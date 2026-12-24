@@ -22,6 +22,7 @@ Each decision has a number that never changes. To add one, copy the template at 
 | [D-12](#d-12-plain-javascript-with-no-build-step) | Plain JavaScript with no build step | All |
 | [D-13](#d-13-fine-tune-one-small-job-not-the-planner) | Fine-tune one small job, not the planner | Model |
 | [D-14](#d-14-rust-and-tauri) | Rust and Tauri | All |
+| [D-15](#d-15-a-native-app-on-the-phone) | A native app on the phone | Mobile |
 
 ## D-01: One core, several front ends
 
@@ -140,6 +141,14 @@ Each decision has a number that never changes. To add one, copy the template at 
 - **Price:** there is a build step. The app uses the web view of the system and not its own Chromium. Pages, microphone and speaker are still JavaScript, because a browser runs nothing else there.
 - **Gain:** the program is about 10 MB and one file. The compiler finds mistakes that only tests could find before.
 - **Proof:** `Cargo.toml`, `crates/app`, `crates/extension`.
+
+## D-15: A native app on the phone
+
+- **Decision:** the Android app is Kotlin around the same Rust engine. It has no web view and no libraries of other people except those of the engine.
+- **Other choice:** the engine in a Capacitor web view, as the first plan said.
+- **Price:** the screens are written a second time. A person who builds it needs the Android NDK.
+- **Gain:** Android pauses a web view when another app opens, and Dost must hear and work exactly then.
+- **Proof:** `mobile/`, `crates/android`, test `hears_the_user_while_another_app_is_in_front`.
 
 ## Template
 

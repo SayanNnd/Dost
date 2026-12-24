@@ -38,6 +38,12 @@ When a step needs you, such as a sign-in, a code or a CAPTCHA, Dost waits and sa
 
 When you describe how your own Dost talks, these words go to Sarvam 105B with each request. They change the style only. The checks before a risky action do not depend on them. A pat on the bird stays on this computer.
 
+**On Android (preview)**
+
+- The key is encrypted with a key in the secure hardware of the phone. Dost is not in the backups of the phone.
+- Dost uses the Accessibility service of Android to read the app in front and to tap in it. It does this only while it works on a task that you gave it. You can turn it off in the settings of the phone.
+- The microphone is on only while the face is orange. A notification with a stop button shows that Dost is with you.
+
 **Refuses**
 
 - To type in password, OTP, PIN and card fields. It does not read what is in fields that it knows are private. A badly made form can hide what a field is for, so stay careful on payment pages.

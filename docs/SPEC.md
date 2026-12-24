@@ -18,7 +18,7 @@ There is also a browser extension. It does the same work on websites, on Mac, Li
 > Dost opens the mail, writes it, and asks in Hindi: "I am about to click Send. Should I go ahead?"
 > "Haan." The mail is sent.
 
-An Android app is in work. It is a preview and not part of the main product. See [MOBILE.md](MOBILE.md).
+There is an Android app too. It is a preview and not part of the main product. See [MOBILE.md](MOBILE.md).
 
 ## Who it is for
 

@@ -74,10 +74,11 @@ cargo run -p dost-app
 | `cargo test -p dost-driver --test windows -- --ignored --test-threads=1` | Tests the real driver with Notepad, Edge and a terminal. Windows only |
 | `cargo test -p dost-app --test windows` | Tests everything together with Edge. Windows only |
 | `cargo run -p dost-eval`, `cargo run -p dost-eval -- --extension` | Ten everyday tasks with the real models. Needs `SARVAM_API_KEY`. On GitHub: Actions, **real-api**, **Run workflow** |
+| `cargo xtask android` | Makes the Android preview. See [the Android app](docs/MOBILE.md) |
 | `cargo xtask dist` | Makes the installer in `dist/`. Windows only, and needs `cargo install tauri-cli` one time |
 
 Read more: [spec](docs/SPEC.md), [how it works](docs/ARCHITECTURE.md), [why we built it this way](docs/DECISIONS.md), [privacy](docs/PRIVACY.md).
 
-In work: [the Android app](docs/MOBILE.md), [a small fine-tuned model](docs/MODEL.md).
+Preview: [the Android app](docs/MOBILE.md). In work: [a small fine-tuned model](docs/MODEL.md).
 
 MIT license.
