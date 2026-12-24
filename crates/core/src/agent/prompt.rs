@@ -47,6 +47,13 @@ pub const BROWSER: &str = prompt! {
     more: "scroll",
 };
 
+pub const PHONE: &str = prompt! {
+    control: "Android phone",
+    view: "app in front",
+    way: "For an app, use open_app. For something on the web, use open_website with the direct address.",
+    more: "scroll, go back, or use look_at_screen for pictures and for apps that give no text",
+};
+
 const NOTEPAD: &str = "- When you need a fact from one page or window on another, such as a price, a date, a name or a number, use note before you leave. Copy it exactly as the screen shows it, and use the note later, not your memory.";
 
 const CHECKLIST: &str = "- When the user asks for two or more results, call checklist first, with one item for each. When the screen shows that an item is done, send the list again with the proof. For a single result, do not use it.";
