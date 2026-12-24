@@ -19,10 +19,21 @@ url.workspace = true
 uuid = { version = "1.30", features = ["v4", "js"] }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
-# The TLS of the operating system: a smaller program, and it trusts what the computer trusts.
-reqwest = { version = "0.13", default-features = false, features = ["native-tls", "stream", "http2", "charset", "system-proxy"] }
+reqwest = { version = "0.13", default-features = false, features = ["stream", "http2", "charset"] }
 tokio = { workspace = true, features = ["rt", "time"] }
 tokio-tungstenite.workspace = true
+
+[target.'cfg(not(any(target_arch = "wasm32", target_os = "android")))'.dependencies]
+# The TLS of the operating system: a smaller program, and it trusts what the computer trusts.
+reqwest = { version = "0.13", default-features = false, features = ["native-tls", "system-proxy"] }
+tokio-tungstenite = { workspace = true, features = ["native-tls"] }
+
+# Android gives its TLS only to Java, so Dost brings its own there, with the list of authorities from Mozilla.
+[target.'cfg(target_os = "android")'.dependencies]
+reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider"] }
+rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "std", "tls12", "prefer-post-quantum"] }
+tokio-tungstenite = { workspace = true, features = ["rustls-tls-webpki-roots"] }
+webpki-root-certs = "1"
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 gloo-timers = { version = "0.4", features = ["futures"] }

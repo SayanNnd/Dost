@@ -68,11 +68,16 @@ fn network(error: reqwest::Error) -> Error {
     Error::new("Dost cannot reach Sarvam. Check the internet connection.")
 }
 
-fn client() -> reqwest::Client {
+pub(super) fn client() -> reqwest::Client {
     thread_local!(static CLIENT: reqwest::Client = {
         let builder = reqwest::Client::builder();
         #[cfg(not(target_arch = "wasm32"))]
         let builder = builder.connect_timeout(Duration::from_secs(10)).read_timeout(Duration::from_secs(300)).tcp_nodelay(true);
+        #[cfg(target_os = "android")]
+        let builder = {
+            let _ = rustls::crypto::aws_lc_rs::default_provider().install_default(); // An error means that it is already there.
+            builder.tls_certs_only(webpki_root_certs::TLS_SERVER_ROOT_CERTS.iter().filter_map(|c| reqwest::Certificate::from_der(c).ok()))
+        };
         builder.build().expect("the TLS library starts")
     });
     CLIENT.with(Clone::clone) // It shares its connections, so the next request does not connect again.
