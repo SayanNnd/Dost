@@ -164,6 +164,8 @@ mod socket {
         let mut request = stt_url(settings)?.as_str().into_client_request().map_err(|e| Error::new(e.to_string()))?;
         let key = HeaderValue::from_str(&protocol(settings)).map_err(|_| Error::new("Sarvam did not accept the API key. Check it in Dost settings."))?;
         request.headers_mut().insert("sec-websocket-protocol", key);
+        #[cfg(target_os = "android")]
+        let _ = crate::sarvam::http::client(); // It chooses the TLS that the socket needs too.
         let (socket, _) = connect_async(request).await.map_err(|_| Error::new("Speech connection closed (1006)."))?;
 
         let (mut sink, mut stream) = socket.split();
