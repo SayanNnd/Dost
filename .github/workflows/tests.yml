@@ -2,6 +2,7 @@ name: tests
 on:
   push:
     branches: [main]
+  pull_request:
 permissions:
   contents: read
 env:
@@ -36,6 +37,19 @@ jobs:
       - run: npx --yes playwright install --with-deps --no-shell chromium
       - run: cargo xtask extension
       - run: cargo test --locked -p dost-extension -- --test-threads=2
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 21 }
+      - uses: actions/cache@v4
+        with: { path: "~/.cargo/registry\n~/.gradle/caches\ntarget", key: "android-${{ runner.os }}-${{ hashFiles('Cargo.lock', 'mobile/**/*.kts') }}" }
+      - run: cargo test --locked -p dost-android
+      - run: cargo xtask android
+      - uses: actions/upload-artifact@v5
+        with: { name: Dost for Android (preview), path: dist/Dost-android-debug.apk, retention-days: 7 }
   installer:
     runs-on: windows-latest
     timeout-minutes: 30
