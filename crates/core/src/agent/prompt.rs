@@ -47,6 +47,13 @@ pub const BROWSER: &str = prompt! {
     more: "scroll",
 };
 
+pub const PHONE: &str = prompt! {
+    control: "Android phone",
+    view: "app in front",
+    way: "For an app, use open_app. For something on the web, use open_website with the direct address.",
+    more: "scroll, go back, or use look_at_screen for pictures and for apps that give no text",
+};
+
 /// For the chat in the app window. It has no tools, so the model must not say that it did something.
 pub fn conversation(settings: &Settings, now: DateTime<Local>) -> String {
     let manner: String = settings.manner();
