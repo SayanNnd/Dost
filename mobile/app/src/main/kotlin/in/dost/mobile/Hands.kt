@@ -1,0 +1,77 @@
+package `in`.dost.mobile
+
+import android.accessibilityservice.AccessibilityService
+import android.content.Context
+import android.content.Intent
+import android.media.AudioManager
+import android.net.Uri
+import android.view.KeyEvent
+import org.json.JSONArray
+import org.json.JSONObject
+
+/** The commands of the engine. crates/android/src/tools.rs decides what to do, and this does it. Runs on its own thread. */
+object Hands {
+    /** A sentence for the model. */
+    class Refused(message: String) : Exception(message)
+
+    private fun service() = HandsService.now
+        ?: throw Refused("Dost cannot see or use other apps yet. The user must open the Dost app, tap the card about apps, and turn on Dost in the Accessibility settings.")
+
+    fun run(context: Context, name: String, args: JSONObject): Any = when (name) {
+        "screen" -> service().screen()
+        "node" -> service().node(args.optInt("ref"))
+        "click" -> service().click(args.optInt("ref"))
+        "type" -> service().type(args.optInt("ref"), args.getString("text"), args.optBoolean("replace"))
+        "enter" -> service().enter(args.optInt("ref"))
+        "key" -> service().key(args.getString("key"))
+        "scroll" -> service().scroll(args.getString("direction") == "down")
+        "picture" -> service().picture()
+        "apps" -> apps(context)
+        "launch" -> {
+            val intent = context.packageManager.getLaunchIntentForPackage(args.getString("package")) ?: throw Refused("This app cannot be opened.")
+            start(context, intent)
+        }
+        "url" -> {
+            val url = Uri.parse(args.getString("url"))
+            if (url.scheme != "https" && url.scheme != "http") throw Refused("Dost opens only http and https addresses.")
+            start(context, Intent(Intent.ACTION_VIEW, url).addCategory(Intent.CATEGORY_BROWSABLE))
+        }
+        "media" -> media(context, args.getString("action"))
+        else -> throw Refused("The phone has no command $name.")
+    }
+
+    private fun start(context: Context, intent: Intent): String {
+        // Android lets the accessibility service open an app from the background.
+        (HandsService.now ?: context).startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        return "Opened."
+    }
+
+    private fun apps(context: Context): JSONArray {
+        val packages = context.packageManager
+        val all = packages.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
+        return JSONArray(all.map { JSONObject().put("name", it.loadLabel(packages).toString()).put("package", it.activityInfo.packageName) })
+    }
+
+    private fun media(context: Context, action: String): String {
+        val audio = context.getSystemService(AudioManager::class.java)
+        fun press(key: Int) = listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP).forEach { audio.dispatchMediaKeyEvent(KeyEvent(it, key)) }
+        fun volume(change: Int) = audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, change, AudioManager.FLAG_SHOW_UI)
+        when (action) {
+            "play_pause" -> press(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
+            "next" -> press(KeyEvent.KEYCODE_MEDIA_NEXT)
+            "previous" -> press(KeyEvent.KEYCODE_MEDIA_PREVIOUS)
+            "volume_up" -> repeat(2) { volume(AudioManager.ADJUST_RAISE) }
+            "volume_down" -> repeat(2) { volume(AudioManager.ADJUST_LOWER) }
+            "mute" -> volume(AudioManager.ADJUST_TOGGLE_MUTE)
+            else -> throw Refused("There is no such button for sound.")
+        }
+        return "Done."
+    }
+
+    val KEYS = mapOf(
+        "back" to AccessibilityService.GLOBAL_ACTION_BACK,
+        "home" to AccessibilityService.GLOBAL_ACTION_HOME,
+        "recent_apps" to AccessibilityService.GLOBAL_ACTION_RECENTS,
+        "notifications" to AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS,
+    )
+}
