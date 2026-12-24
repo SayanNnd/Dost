@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What Dost shows, in its own app and in the panel over other apps. DostView fills it. -->
+<merge xmlns:android="http://schemas.android.com/apk/res/android">
+    <ScrollView android:id="@+id/scroll" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+            <TextView android:id="@+id/hands_off" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="16dp" android:background="@drawable/question" android:padding="14dp" android:text="@string/hands_off" android:visibility="gone" />
+            <TextView android:id="@+id/welcome" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/welcome" android:textSize="20sp" />
+            <LinearLayout android:id="@+id/log" android:layout_width="match_parent" android:layout_height="wrap_content" android:accessibilityLiveRegion="polite" android:orientation="vertical" />
+            <LinearLayout android:id="@+id/later" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="20dp" android:orientation="vertical" android:visibility="gone" />
+        </LinearLayout>
+    </ScrollView>
+    <LinearLayout android:id="@+id/ask" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:background="@drawable/question" android:filterTouchesWhenObscured="true" android:orientation="vertical" android:padding="12dp" android:visibility="gone">
+        <TextView android:id="@+id/question" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="10dp" android:textStyle="bold" />
+        <LinearLayout android:layout_width="match_parent" android:layout_height="48dp">
+            <Button android:id="@+id/yes" style="@style/Yes" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="2" android:filterTouchesWhenObscured="true" android:text="@string/yes" />
+            <Button android:id="@+id/no" style="@style/No" android:layout_width="0dp" android:layout_height="match_parent" android:layout_marginStart="8dp" android:layout_weight="1" android:text="@string/no" />
+        </LinearLayout>
+    </LinearLayout>
+    <TextView android:id="@+id/live" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:textSize="16sp" android:visibility="gone" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:gravity="center_vertical">
+        <in.dost.mobile.FaceView android:id="@+id/talk" android:layout_width="60dp" android:layout_height="60dp" android:contentDescription="@string/talk" />
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginStart="12dp" android:layout_weight="1" android:orientation="vertical">
+            <TextView android:id="@+id/status" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="@color/soft" android:textSize="13sp" />
+            <EditText android:id="@+id/typed" android:layout_width="match_parent" android:layout_height="48dp" android:background="@null" android:hint="@string/type_here" android:imeOptions="actionSend" android:importantForAutofill="no" android:inputType="textCapSentences" />
+        </LinearLayout>
+        <ImageButton android:id="@+id/corner" style="@android:style/Widget.Material.ImageButton" android:layout_width="48dp" android:layout_height="48dp" android:background="?android:attr/selectableItemBackgroundBorderless" />
+    </LinearLayout>
+</merge>
