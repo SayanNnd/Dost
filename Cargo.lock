@@ -977,6 +977,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "dost-android"
+version = "1.0.0"
+dependencies = [
+ "dost-core",
+ "dost-driver",
+ "dost-testkit",
+ "jni 0.21.1",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+]
+
+[[package]]
 name = "dost-app"
 version = "1.0.0"
 dependencies = [
