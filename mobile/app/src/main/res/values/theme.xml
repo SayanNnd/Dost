@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ink">#F6F1E8</color>
+    <color name="soft">#AAA4C4</color>
+    <color name="card">#17162F</color>
+    <color name="raised">#232247</color>
+    <color name="line">#383668</color>
+    <color name="saffron">#FF7A1A</color>
+    <color name="leaf">#58CF9A</color>
+    <color name="alarm">#FF8A80</color>
+
+    <style name="Dost" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/card</item>
+        <item name="android:colorAccent">@color/saffron</item>
+        <item name="android:textColorPrimary">@color/ink</item>
+        <item name="android:textColorHint">@color/soft</item>
+        <item name="android:textColor">@color/ink</item>
+    </style>
+    <style name="Yes">
+        <item name="android:background">@drawable/yes</item>
+        <item name="android:textColor">#0C1F17</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textAllCaps">false</item>
+    </style>
+    <style name="No">
+        <item name="android:background">@drawable/raised</item>
+        <item name="android:textColor">@color/ink</item>
+        <item name="android:textAllCaps">false</item>
+    </style>
+    <style name="Title">
+        <item name="android:textSize">18sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:layout_marginTop">24dp</item>
+        <item name="android:layout_marginBottom">6dp</item>
+    </style>
+</resources>

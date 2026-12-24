@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- crates/app/icons/dost.svg, inside the safe area of an adaptive icon. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="180" android:viewportHeight="180">
+    <group android:translateX="26" android:translateY="26">
+        <path android:fillColor="#FFFFFF" android:pathData="M64,64m-42,0a42,42 0,1 1,84 0a42,42 0,1 1,-84 0" />
+        <path android:fillColor="#1D1A2B" android:pathData="M49.5,50a4.5,4.5 0,0 1,4.5 4.5v6a4.5,4.5 0,0 1,-9 0v-6a4.5,4.5 0,0 1,4.5 -4.5z" />
+        <path android:fillColor="#1D1A2B" android:pathData="M78.5,50a4.5,4.5 0,0 1,4.5 4.5v6a4.5,4.5 0,0 1,-9 0v-6a4.5,4.5 0,0 1,4.5 -4.5z" />
+        <path android:fillColor="#1D1A2B" android:pathData="M44,77h40a20,16 0,0 1,-40 0z" />
+    </group>
+</vector>
