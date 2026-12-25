@@ -48,6 +48,9 @@ jobs:
         with: { path: "~/.cargo/registry\n~/.gradle/caches\ntarget", key: "android-${{ runner.os }}-${{ hashFiles('Cargo.lock', 'mobile/**/*.kts') }}" }
       - run: cargo test --locked -p dost-android
       - run: cargo xtask android
+      - name: Tests on the computer with the classes of Android, and Android lint
+        working-directory: mobile
+        run: ./gradlew --console=plain :app:testDebugUnitTest :app:lintDebug
       - uses: actions/upload-artifact@v5
         with: { name: Dost for Android (preview), path: dist/Dost-android-debug.apk, retention-days: 7 }
   installer:
