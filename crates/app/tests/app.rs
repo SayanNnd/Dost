@@ -42,7 +42,9 @@ async fn writes_a_mail_asks_before_it_sends_and_sends_after_yes() {
     dost.overlay().click("#yes").await;
     dost.answer("आशा को मेल भेज दिया").await;
     assert_eq!(dost.done().await["sent"], json!([{ "to": "asha@example.in", "subject": "", "body": "कल 5 बजे मिलते हैं" }]));
-    assert!(mock.state().spoken.iter().any(|s| s["language_code"] == "hi-IN" && s["model"] == "bulbul:v4-flash"));
+    // The words are on the screen a moment before the voice starts.
+    let voice = || mock.state().spoken.iter().any(|s| s["language_code"] == "hi-IN" && s["model"] == "bulbul:v4-flash");
+    wait_for("the voice", 5_000, async || Ok(voice().then_some(()))).await;
     dost.close().await;
 }
 
