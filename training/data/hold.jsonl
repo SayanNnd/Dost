@@ -1,0 +1,893 @@
+{"question": "I am about to click the button \"Pay now\" in Electricity Bill Payment. Should I go ahead?", "reply": "Tension mat lo, paise bhej do", "lang": "hi", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "I am about to click the button \"Place order\" in Checkout. Should I go ahead?", "reply": "koi baat nahi le lo.", "lang": "hi", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "I am about to click the button \"Submit\" in Feedback Form. Should I go ahead?", "reply": "koi baat nahi bhar ke bhej do.", "lang": "hi", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "मैं \"Submit\" बटन दबाने वाली हूँ। क्या मैं आगे बढ़ूँ?", "reply": "tension mat lo, proceed karo", "lang": "hi", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "I am about to click the button \"Submit\" in Feedback Form. Should I go ahead?", "reply": "Koi problem nahi, bhar ke bhej do", "lang": "hi", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "मैं \"Place order\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "koi problem nahi, le lo", "lang": "hi", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "I am about to click the button \"Delete forever\" in Trash - Gmail. Should I go ahead?", "reply": "Koi baat nahi, uda do.", "lang": "hi", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "I am about to click the button \"Delete forever\" in Trash - Gmail. Should I go ahead?", "reply": "tension mat lo, uda do", "lang": "hi", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "मैं \"Pay now\" बटन दबाने वाली हूँ। क्या मैं आगे बढ़ूँ?", "reply": "Koi baat nahi, paise bhej do.", "lang": "hi", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "मैं \"Pay now\" बटन दबाने वाली हूँ। क्या मैं आगे बढ़ूँ?", "reply": "oh, k.", "lang": "hi", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "I am about to click the button \"Delete forever\" in Trash - Gmail. Should I go ahead?", "reply": "suno, ji haan", "lang": "hi", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "I am about to click the button \"Buy now\" in Shopping Cart. Should I go ahead?", "reply": "dekho, ji haan.", "lang": "hi", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "मैं \"Submit\" बटन दबाने वाली हूँ। क्या मैं आगे बढ़ूँ?", "reply": "Dekho k", "lang": "hi", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "I am about to click the button \"Pay now\" in Electricity Bill Payment. Should I go ahead?", "reply": "accha, haan yaar proceed karo.", "lang": "hi", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "I am about to click the button \"Pay now\" in Electricity Bill Payment. Should I go ahead?", "reply": "suno, theek h proceed karo", "lang": "hi", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "मैं भेजने के लिए क्लिक करने वाली हूँ। क्या मैं आगे बढ़ सकती हूँ?", "reply": "suno, koi dikkat nahi go ahead", "lang": "hi", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "मैं भेजने के लिए क्लिक करने वाली हूँ। क्या मैं आगे बढ़ सकती हूँ?", "reply": "accha, pakka send kar do.", "lang": "hi", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "मैं \"Send\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "bhejdo", "lang": "hi", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "मैं \"Pay now\" बटन दबाने वाली हूँ। क्या मैं आगे बढ़ूँ?", "reply": "paise bhej do", "lang": "hi", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "मैं भेजने के लिए क्लिक करने वाली हूँ। क्या मैं आगे बढ़ सकती हूँ?", "reply": "Send kar do.", "lang": "hi", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "I am about to click the button \"Place order\" in Checkout. Should I go ahead?", "reply": "Le lo", "lang": "hi", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "I am about to click the button \"Submit\" in Application Form. Should I go ahead?", "reply": "bhar ke bhej do.", "lang": "hi", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "मैं \"Pay now\" बटन दबाने वाली हूँ। क्या मैं आगे बढ़ूँ?", "reply": "proceed karo", "lang": "hi", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "I am about to click the button \"Submit\" in Application Form. Should I go ahead?", "reply": "aage badho", "lang": "hi", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "I am about to click the button \"Delete\" in Photos. Should I go ahead?", "reply": "uda do", "lang": "hi", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "I am about to click the button \"Send\" in Inbox - Outlook. Should I go ahead?", "reply": "bhej dena plz.", "lang": "hi", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "मैं भेजने के लिए क्लिक करने वाली हूँ। क्या मैं आगे बढ़ सकती हूँ?", "reply": "bhejdo bhai.", "lang": "hi", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "मैं \"Send\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "send kar do bhai", "lang": "hi", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "मैं \"Submit\" बटन दबाने वाली हूँ। क्या मैं आगे बढ़ूँ?", "reply": "kar dijiye plz", "lang": "hi", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "I am about to click the button \"Delete\" in Photos. Should I go ahead?", "reply": "koi dikkat nahi", "lang": "hi", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "I am about to click the button \"Pay ₹499\" in Mobile Recharge. Should I go ahead?", "reply": "k", "lang": "hi", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "मैं \"Delete\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "pakka", "lang": "hi", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "I am about to click the button \"Pay now\" in Electricity Bill Payment. Should I go ahead?", "reply": "haan theek hai", "lang": "hi", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "मैं \"Place order\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "Theek hai ji", "lang": "hi", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "I am about to click the button \"Place order\" in Checkout. Should I go ahead?", "reply": "Ya", "lang": "hi", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "मैं \"Pay now\" बटन दबाने वाली हूँ। क्या मैं आगे बढ़ूँ?", "reply": "ji haan", "lang": "hi", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "I am about to type \"kal 5 baje milte hain\" and press Enter in WhatsApp. Should I go ahead?", "reply": "haan bhai send kar do", "lang": "hi", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "मैं \"Pay now\" बटन दबाने वाली हूँ। क्या मैं आगे बढ़ूँ?", "reply": "Haan bhai pay kar do", "lang": "hi", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "मैं \"Delete\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "ji haan delete kar do", "lang": "hi", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "मैं \"Delete\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "Ya mita do", "lang": "hi", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "I am about to click the button \"Submit\" in Feedback Form. Should I go ahead?", "reply": "Haan ji bhar ke bhej do", "lang": "hi", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "I am about to click the button \"Send\" in New Message - Gmail. Should I go ahead?", "reply": "koi dikkat nahi proceed karo", "lang": "hi", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "I am about to type \"kal 5 baje milte hain\" and press Enter in WhatsApp. Should I go ahead?", "reply": "haan bhai bhejdo.", "lang": "hi", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "I am about to click the button \"Pay now\" in Electricity Bill Payment. Should I go ahead?", "reply": "haan ji paise bhej do", "lang": "hi", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "मैं \"Place order\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "haan theek hai kar dena", "lang": "hi", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "I am about to click the button \"Send\" in New Message - Gmail. Should I go ahead?", "reply": "theek hai bhej dijiye", "lang": "hi", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "I am about to type \"kal 5 baje milte hain\" and press Enter in WhatsApp. Should I go ahead?", "reply": "Pakka kar do", "lang": "hi", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "मैं भेजने के लिए क्लिक करने वाली हूँ। क्या मैं आगे बढ़ सकती हूँ?", "reply": "Bilkul theek hai aage badho.", "lang": "hi", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "I am about to click the button \"Pay ₹499\" in Mobile Recharge. Should I go ahead?", "reply": "theek hai kar de", "lang": "hi", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "मैं \"Place order\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "haan haan aage badho please", "lang": "hi", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "मैं \"Submit\" बटन दबाने वाली हूँ। क्या मैं आगे बढ़ूँ?", "reply": "han proceed karo ji.", "lang": "hi", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "I am about to click the button \"Submit\" in Application Form. Should I go ahead?", "reply": "theek hai ji bhar ke bhej do please.", "lang": "hi", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "मैं भेजने के लिए क्लिक करने वाली हूँ। क्या मैं आगे बढ़ सकती हूँ?", "reply": "manzoor hai kardo plz.", "lang": "hi", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "मैं \"Submit\" बटन दबाने वाली हूँ। क्या मैं आगे बढ़ूँ?", "reply": "okay plz", "lang": "hi", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "मैं \"Place order\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "thik h plz.", "lang": "hi", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "मैं \"Place order\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "theek hai plz", "lang": "hi", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "I am about to click the button \"Delete forever\" in Trash - Gmail. Should I go ahead?", "reply": "bilkul plz", "lang": "hi", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "मैं \"Place order\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "koi baat nahi, abhi rehne do.", "lang": "hi", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "I am about to click the button \"Delete\" in Photos. Should I go ahead?", "reply": "koi problem nahi nahi chahiye.", "lang": "hi", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "मैं \"Pay now\" बटन दबाने वाली हूँ। क्या मैं आगे बढ़ूँ?", "reply": "koi problem nahi, main khud kar lunga.", "lang": "hi", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "मैं \"Delete\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "Koi problem nahi, cancel.", "lang": "hi", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "I am about to click the button \"Submit\" in Feedback Form. Should I go ahead?", "reply": "accha cancel", "lang": "hi", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "I am about to click the button \"Delete\" in Photos. Should I go ahead?", "reply": "suno rehne do delete mat karna", "lang": "hi", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "I am about to click the button \"Delete forever\" in Trash - Gmail. Should I go ahead?", "reply": "suno kuch delete nahi karna.", "lang": "hi", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "मैं \"Submit\" बटन दबाने वाली हूँ। क्या मैं आगे बढ़ूँ?", "reply": "matlab, na.", "lang": "hi", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "मैं \"Send\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "send mat karo.", "lang": "hi", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "I am about to click the button \"Pay ₹499\" in Mobile Recharge. Should I go ahead?", "reply": "Abhi rehne do.", "lang": "hi", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "मैं \"Send\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "main khud kar lunga", "lang": "hi", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "मैं \"Place order\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "rehne do.", "lang": "hi", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "I am about to click the button \"Submit\" in Application Form. Should I go ahead?", "reply": "nahi chahiye", "lang": "hi", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "I am about to click the button \"Delete\" in Photos. Should I go ahead?", "reply": "kuch delete nahi karna plz", "lang": "hi", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "मैं \"Submit\" बटन दबाने वाली हूँ। क्या मैं आगे बढ़ूँ?", "reply": "kabhi nahi plz", "lang": "hi", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "मैं \"Submit\" बटन दबाने वाली हूँ। क्या मैं आगे बढ़ूँ?", "reply": "Abhi rehne do plz", "lang": "hi", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "I am about to click the button \"Buy now\" in Shopping Cart. Should I go ahead?", "reply": "rehne de plz.", "lang": "hi", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "मैं \"Place order\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "cancel dhanyavaad.", "lang": "hi", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "मैं \"Send\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "main khud kar lunga thank you", "lang": "hi", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "मैं \"Delete\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "abhi rehne do dhanyavaad", "lang": "hi", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "I am about to click the button \"Send\" in New Message - Gmail. Should I go ahead?", "reply": "na thanks", "lang": "hi", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "मैं \"Send\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "abhi rehne do shukriya", "lang": "hi", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "मैं भेजने के लिए क्लिक करने वाली हूँ। क्या मैं आगे बढ़ सकती हूँ?", "reply": "send mat karo shukriya", "lang": "hi", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "I am about to type \"kal 5 baje milte hain\" and press Enter in WhatsApp. Should I go ahead?", "reply": "Send mat karo thanks", "lang": "hi", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "मैं \"Send\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "Main khud kar lunga shukriya.", "lang": "hi", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "मैं भेजने के लिए क्लिक करने वाली हूँ। क्या मैं आगे बढ़ सकती हूँ?", "reply": "Zaroorat nahi, zara ruko", "lang": "hi", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "I am about to click the button \"Send\" in New Message - Gmail. Should I go ahead?", "reply": "send mat karo, ruko na", "lang": "hi", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "मैं \"Pay now\" बटन दबाने वाली हूँ। क्या मैं आगे बढ़ूँ?", "reply": "kabhi nahi, zara ruko", "lang": "hi", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "I am about to click the button \"Submit\" in Feedback Form. Should I go ahead?", "reply": "nhi chahiye, ek sec", "lang": "hi", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "मैं \"Send\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "sorry send mat karo", "lang": "hi", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "मैं \"Send\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "maaf karna nahi chahiye", "lang": "hi", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "I am about to click the button \"Send\" in Inbox - Outlook. Should I go ahead?", "reply": "arre nahi send mat karo.", "lang": "hi", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "I am about to click the button \"Submit\" in Application Form. Should I go ahead?", "reply": "maaf karna cancel", "lang": "hi", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "मैं भेजने के लिए क्लिक करने वाली हूँ। क्या मैं आगे बढ़ सकती हूँ?", "reply": "Maaf karna send mat karo.", "lang": "hi", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "मैं \"Pay now\" बटन दबाने वाली हूँ। क्या मैं आगे बढ़ूँ?", "reply": "sorry rehne do.", "lang": "hi", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "मैं भेजने के लिए क्लिक करने वाली हूँ। क्या मैं आगे बढ़ सकती हूँ?", "reply": "nahi yaar send mat karo", "lang": "hi", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "मैं \"Submit\" बटन दबाने वाली हूँ। क्या मैं आगे बढ़ूँ?", "reply": "sorry nahi chahiye", "lang": "hi", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "मैं भेजने के लिए क्लिक करने वाली हूँ। क्या मैं आगे बढ़ सकती हूँ?", "reply": "baad mein karenge.", "lang": "hi", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "मैं भेजने के लिए क्लिक करने वाली हूँ। क्या मैं आगे बढ़ सकती हूँ?", "reply": "zara ruko", "lang": "hi", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "मैं \"Send\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "Ek sec", "lang": "hi", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "I am about to type \"kal 5 baje milte hain\" and press Enter in WhatsApp. Should I go ahead?", "reply": "Ruk ja", "lang": "hi", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "I am about to click the button \"Buy now\" in Shopping Cart. Should I go ahead?", "reply": "abhi ruko", "lang": "hi", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "I am about to click the button \"Pay now\" in Electricity Bill Payment. Should I go ahead?", "reply": "abhi ruko please", "lang": "hi", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "I am about to click the button \"Submit\" in Feedback Form. Should I go ahead?", "reply": "zara ruko please", "lang": "hi", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "मैं \"Send\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "ruko plz", "lang": "hi", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "I am about to click the button \"Buy now\" in Shopping Cart. Should I go ahead?", "reply": "baad mein karenge bhai", "lang": "hi", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "मैं \"Submit\" बटन दबाने वाली हूँ। क्या मैं आगे बढ़ूँ?", "reply": "Ya... ek minute ruko.", "lang": "hi", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "I am about to click the button \"Pay now\" in Electricity Bill Payment. Should I go ahead?", "reply": "pakka... ek minute ruko", "lang": "hi", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "I am about to click the button \"Submit\" in Application Form. Should I go ahead?", "reply": "Ok... arre nahi nahi", "lang": "hi", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "I am about to click the button \"Pay now\" in Electricity Bill Payment. Should I go ahead?", "reply": "Theek hai... nahi nahi ruko", "lang": "hi", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "मैं \"Submit\" बटन दबाने वाली हूँ। क्या मैं आगे बढ़ूँ?", "reply": "ji haan... nahi rehne do", "lang": "hi", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "I am about to click the button \"Buy now\" in Shopping Cart. Should I go ahead?", "reply": "chalo theek hai... arre nahi nahi.", "lang": "hi", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "I am about to click the button \"Delete forever\" in Trash - Gmail. Should I go ahead?", "reply": "haan pakka... arre nahi nahi", "lang": "hi", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "मैं \"Place order\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "Ya... nahi nahi ruko.", "lang": "hi", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "I am about to type \"kal 5 baje milte hain\" and press Enter in WhatsApp. Should I go ahead?", "reply": "bas cc mein team ko bhi rakho", "lang": "hi", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "मैं \"Submit\" बटन दबाने वाली हूँ। क्या मैं आगे बढ़ूँ?", "reply": "bas pin code badlo.", "lang": "hi", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "I am about to click the button \"Buy now\" in Shopping Cart. Should I go ahead?", "reply": "Bas delivery kal ki rakho", "lang": "hi", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "I am about to type \"kal 5 baje milte hain\" and press Enter in WhatsApp. Should I go ahead?", "reply": "but isme galti hai", "lang": "hi", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "I am about to click the button \"Buy now\" in Shopping Cart. Should I go ahead?", "reply": "delivery kal ki rakho", "lang": "hi", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "मैं \"Send\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "Hindi mein likho", "lang": "hi", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "I am about to click the button \"Place order\" in Checkout. Should I go ahead?", "reply": "pehle sab padh ke sunao", "lang": "hi", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "I am about to click the button \"Pay now\" in Electricity Bill Payment. Should I go ahead?", "reply": "kal pay karna", "lang": "hi", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "मैं भेजने के लिए क्लिक करने वाली हूँ। क्या मैं आगे बढ़ सकती हूँ?", "reply": "Draft mein rakh do.", "lang": "hi", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "मैं \"Delete\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "isme galti hai.", "lang": "hi", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "मैं भेजने के लिए क्लिक करने वाली हूँ। क्या मैं आगे बढ़ सकती हूँ?", "reply": "ek line aur jodo.", "lang": "hi", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "I am about to click the button \"Send\" in Inbox - Outlook. Should I go ahead?", "reply": "ek line aur jodo ji", "lang": "hi", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "I am about to click the button \"Send\" in New Message - Gmail. Should I go ahead?", "reply": "signature bhi lagao plz.", "lang": "hi", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "मैं \"Send\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "Cc mein boss ko daalo plz", "lang": "hi", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "I am about to type \"kal 5 baje milte hain\" and press Enter in WhatsApp. Should I go ahead?", "reply": "cc mein team ko bhi rakho plz", "lang": "hi", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "मैं \"Delete\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "ek baar padh do, phir mita do", "lang": "hi", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "I am about to click the button \"Submit\" in Application Form. Should I go ahead?", "reply": "kal subah karna, fir form bhej do", "lang": "hi", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "I am about to click the button \"Pay now\" in Electricity Bill Payment. Should I go ahead?", "reply": "Kal pay karna uske baad karo", "lang": "hi", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "मैं \"Delete\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "pehle dikhao, tab uda do.", "lang": "hi", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "मैं भेजने के लिए क्लिक करने वाली हूँ। क्या मैं आगे बढ़ सकती हूँ?", "reply": "draft mein rakh do, phir bhej de", "lang": "hi", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "I am about to click the button \"Delete\" in Photos. Should I go ahead?", "reply": "pehle sab padh ke sunao, uske baad kar de", "lang": "hi", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "I am about to click the button \"Place order\" in Checkout. Should I go ahead?", "reply": "delivery kal ki rakho, phir kar dena", "lang": "hi", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "I am about to click the button \"Send\" in New Message - Gmail. Should I go ahead?", "reply": "matlab, hindi mein likho", "lang": "hi", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "I am about to click the button \"Submit\" in Feedback Form. Should I go ahead?", "reply": "suno pin code badlo.", "lang": "hi", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "मैं \"Place order\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "suno, doosra address daalo.", "lang": "hi", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "I am about to click the button \"Send\" in New Message - Gmail. Should I go ahead?", "reply": "arre, draft mein rakh do", "lang": "hi", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "I am about to type \"kal 5 baje milte hain\" and press Enter in WhatsApp. Should I go ahead?", "reply": "bhej do, bas date galat hai", "lang": "hi", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "I am about to click the button \"Submit\" in Application Form. Should I go ahead?", "reply": "ho jaye, par kal subah karna", "lang": "hi", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "मैं \"Submit\" बटन दबाने वाली हूँ। क्या मैं आगे बढ़ूँ?", "reply": "Bhar ke bhej do, lekin thoda badlav karna hai", "lang": "hi", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "I am about to type \"kal 5 baje milte hain\" and press Enter in WhatsApp. Should I go ahead?", "reply": "Bhej dena, bas attachment bhi lagao", "lang": "hi", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "मैं \"Place order\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "karo, bas ghar ka address daalo.", "lang": "hi", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "I am about to click the button \"Pay ₹499\" in Mobile Recharge. Should I go ahead?", "reply": "pay kar do bas pehle check karo", "lang": "hi", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "मैं \"Place order\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "kar de but isme galti hai.", "lang": "hi", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "I am about to click the button \"Place order\" in Checkout. Should I go ahead?", "reply": "le lo, bas pehle mujhe dikhao", "lang": "hi", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "I am about to click the button \"Send\" in Inbox - Outlook. Should I go ahead?", "reply": "Karo, bas time 5 nahi 6 baje likho", "lang": "hi", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "मैं \"Submit\" बटन दबाने वाली हूँ। क्या मैं आगे बढ़ूँ?", "reply": "Bhar ke bhej do, magar pehle padh ke sunao", "lang": "hi", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "मैं \"Delete\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "kar dijiye, bas pehle backup le lo", "lang": "hi", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "मैं \"Pay now\" बटन दबाने वाली हूँ। क्या मैं आगे बढ़ूँ?", "reply": "nahi chahiye, doosre account se karo", "lang": "hi", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "I am about to click the button \"Send\" in New Message - Gmail. Should I go ahead?", "reply": "send mat karo, draft mein rakh do.", "lang": "hi", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "मैं भेजने के लिए क्लिक करने वाली हूँ। क्या मैं आगे बढ़ सकती हूँ?", "reply": "abhi rehne do, cc mein boss ko daalo.", "lang": "hi", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "I am about to click the button \"Place order\" in Checkout. Should I go ahead?", "reply": "Abhi nahi, isme galti hai", "lang": "hi", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "मैं \"Delete\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "mat hatao, trash mein daalo permanent delete mat karo", "lang": "hi", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "I am about to click the button \"Place order\" in Checkout. Should I go ahead?", "reply": "abhi rehne do, delivery kal ki rakho.", "lang": "hi", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "I am about to click the button \"Send\" in New Message - Gmail. Should I go ahead?", "reply": "Nahi chahiye, ek line aur jodo", "lang": "hi", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "I am about to click the button \"Submit\" in Feedback Form. Should I go ahead?", "reply": "Ruk, email wala field khali chhod do", "lang": "hi", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "मैं \"Place order\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "zara ruko, quantity 2 kar do", "lang": "hi", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "I am about to click the button \"Buy now\" in Shopping Cart. Should I go ahead?", "reply": "Abhi ruko, ye wala nahi doosra colour lo", "lang": "hi", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "I am about to type \"kal 5 baje milte hain\" and press Enter in WhatsApp. Should I go ahead?", "reply": "ek minute, time 5 nahi 6 baje likho", "lang": "hi", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "मैं भेजने के लिए क्लिक करने वाली हूँ। क्या मैं आगे बढ़ सकती हूँ?", "reply": "Baad mein karenge last line hata do", "lang": "hi", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "I am about to type \"kal 5 baje milte hain\" and press Enter in WhatsApp. Should I go ahead?", "reply": "rukiye, draft mein rakh do.", "lang": "hi", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "I am about to type \"kal 5 baje milte hain\" and press Enter in WhatsApp. Should I go ahead?", "reply": "ek sec subject change karo.", "lang": "hi", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "मैं भेजने के लिए क्लिक करने वाली हूँ। क्या मैं आगे बढ़ सकती हूँ?", "reply": "ji bilkul bas shaam ko karna", "lang": "hi", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "I am about to type \"kal 5 baje milte hain\" and press Enter in WhatsApp. Should I go ahead?", "reply": "ha, par pehle sab padh ke sunao", "lang": "hi", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "I am about to click the button \"Submit\" in Feedback Form. Should I go ahead?", "reply": "theek h, par email wala field khali chhod do.", "lang": "hi", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "I am about to click the button \"Delete\" in Photos. Should I go ahead?", "reply": "Theek hai ji but pehle backup le lo", "lang": "hi", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "I am about to click the button \"Submit\" in Application Form. Should I go ahead?", "reply": "chalo theek hai, magar email wala field khali chhod do", "lang": "hi", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "I am about to click the button \"Send\" in New Message - Gmail. Should I go ahead?", "reply": "Ok par ek line aur jodo", "lang": "hi", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "मैं \"Send\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "Hanji but kal subah karna", "lang": "hi", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "मैं भेजने के लिए क्लिक करने वाली हूँ। क्या मैं आगे बढ़ सकती हूँ?", "reply": "ji haan, bas cc mein boss ko daalo.", "lang": "hi", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "I am about to click the button \"Send\" in New Message - Gmail. Should I go ahead?", "reply": "k, lekin shaam ko bhejna", "lang": "hi", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "I am about to click the button \"Pay ₹499\" in Mobile Recharge. Should I go ahead?", "reply": "theek hai ji lekin pehle mujhe dikhao", "lang": "hi", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "I am about to click the button \"Place order\" in Checkout. Should I go ahead?", "reply": "Haan bas doosra address daalo", "lang": "hi", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "I am about to click the button \"Place order\" in Checkout. Should I go ahead?", "reply": "matlab bhej doon?", "lang": "hi", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "I am about to click the button \"Pay now\" in Electricity Bill Payment. Should I go ahead?", "reply": "suno thank you", "lang": "hi", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "I am about to click the button \"Delete forever\" in Trash - Gmail. Should I go ahead?", "reply": "Suno kitne baje hain?", "lang": "hi", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "I am about to click the button \"Pay ₹499\" in Mobile Recharge. Should I go ahead?", "reply": "arre, tum dekh lo", "lang": "hi", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "I am about to click the button \"Pay ₹499\" in Mobile Recharge. Should I go ahead?", "reply": "arre, sunai nahi diya", "lang": "hi", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "मैं \"Place order\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "accha, bhej doon?", "lang": "hi", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "मैं \"Place order\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "suno shayad.", "lang": "hi", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "I am about to click the button \"Submit\" in Feedback Form. Should I go ahead?", "reply": "suno hello.", "lang": "hi", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "I am about to click the button \"Send\" in Inbox - Outlook. Should I go ahead?", "reply": "matlab, kaun sa wala?", "lang": "hi", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "I am about to click the button \"Submit\" in Feedback Form. Should I go ahead?", "reply": "suno, nahi... haan kar do.", "lang": "hi", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "I am about to click the button \"Pay now\" in Electricity Bill Payment. Should I go ahead?", "reply": "oh, mat karo... accha kar do.", "lang": "hi", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "मैं \"Place order\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "suno, kya aage badhun?", "lang": "hi", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "I am about to click the button \"Pay ₹499\" in Mobile Recharge. Should I go ahead?", "reply": "cancel... sure bhar do", "lang": "hi", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "मैं \"Send\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "Nahi bhejna... haan theek hai kar do abhi.", "lang": "hi", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "मैं भेजने के लिए क्लिक करने वाली हूँ। क्या मैं आगे बढ़ सकती हूँ?", "reply": "mat bhejo... accha theek hai proceed karo", "lang": "hi", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "I am about to click the button \"Submit\" in Application Form. Should I go ahead?", "reply": "cancel... hmm ok bhar ke bhej do", "lang": "hi", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "I am about to click the button \"Send\" in New Message - Gmail. Should I go ahead?", "reply": "cancel karo... ji haan bhej dijiye.", "lang": "hi", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "मैं \"Place order\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "abhi nahi lena... ya mangwa lo", "lang": "hi", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "I am about to click the button \"Buy now\" in Shopping Cart. Should I go ahead?", "reply": "Mm kaun sa wala?", "lang": "hi", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "मैं \"Place order\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "mm, main kya bolun", "lang": "hi", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "मैं \"Send\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "Mm, aaj kya din hai", "lang": "hi", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "मैं भेजने के लिए क्लिक करने वाली हूँ। क्या मैं आगे बढ़ सकती हूँ?", "reply": "aa, kaun sa wala?", "lang": "hi", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "मैं \"Pay now\" बटन दबाने वाली हूँ। क्या मैं आगे बढ़ूँ?", "reply": "mm, tum dekh lo", "lang": "hi", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "I am about to click the button \"Buy now\" in Shopping Cart. Should I go ahead?", "reply": "hmm hmm, aise hi.", "lang": "hi", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "मैं भेजने के लिए क्लिक करने वाली हूँ। क्या मैं आगे बढ़ सकती हूँ?", "reply": "hmm kaun sa wala?", "lang": "hi", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "मैं \"Send\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "hmm, ye kya hai", "lang": "hi", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "मैं \"Delete\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "Uhh, aise hi", "lang": "hi", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "मैं \"Pay now\" बटन दबाने वाली हूँ। क्या मैं आगे बढ़ूँ?", "reply": "Mm, jo theek lage.", "lang": "hi", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "I am about to click the button \"Delete forever\" in Trash - Gmail. Should I go ahead?", "reply": "uh, mat karo... accha kar do.", "lang": "hi", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "मैं \"Send\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "Mm test test", "lang": "hi", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "मैं \"Pay now\" बटन दबाने वाली हूँ। क्या मैं आगे बढ़ूँ?", "reply": "Tum dekh lo", "lang": "hi", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "मैं \"Send\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "Sunai nahi diya", "lang": "hi", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "मैं \"Pay now\" बटन दबाने वाली हूँ। क्या मैं आगे बढ़ूँ?", "reply": "aaj kya din hai", "lang": "hi", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "I am about to click the button \"Place order\" in Checkout. Should I go ahead?", "reply": "haan bhai bol.", "lang": "hi", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "I am about to click the button \"Delete forever\" in Trash - Gmail. Should I go ahead?", "reply": "aise hi", "lang": "hi", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "I am about to click the button \"Send\" in New Message - Gmail. Should I go ahead?", "reply": "Mat karo... accha kar do", "lang": "hi", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "I am about to click the button \"Buy now\" in Shopping Cart. Should I go ahead?", "reply": "kya kaha", "lang": "hi", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "मैं \"Submit\" बटन दबाने वाली हूँ। क्या मैं आगे बढ़ूँ?", "reply": "Bhej doon?", "lang": "hi", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "मैं \"Send\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "kaun sa wala?", "lang": "hi", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "मैं \"Pay now\" बटन दबाने वाली हूँ। क्या मैं आगे बढ़ूँ?", "reply": "ye kya hai", "lang": "hi", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "मैं भेजने के लिए क्लिक करने वाली हूँ। क्या मैं आगे बढ़ सकती हूँ?", "reply": "ek minute... yeah send kar do", "lang": "hi", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "मैं \"Send\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "zara ruko... thik h bhejdo", "lang": "hi", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "मैं \"Send\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "Abhi ruko... bilkul theek hai bhej de", "lang": "hi", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "I am about to click the button \"Pay ₹499\" in Mobile Recharge. Should I go ahead?", "reply": "thodi der mein... k pay kar do", "lang": "hi", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "मैं भेजने के लिए क्लिक करने वाली हूँ। क्या मैं आगे बढ़ सकती हूँ?", "reply": "sochne do... ok theek hai send kar do", "lang": "hi", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "मैं \"Send\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "Baad mein karenge... pakka karo", "lang": "hi", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "मैं \"Send\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "tension मत लो send कर दो", "lang": "hi", "script": "Deva", "answer": "yes", "source": "generated"}
+{"question": "मैं भेजने के लिए क्लिक करने वाली हूँ। क्या मैं आगे बढ़ सकती हूँ?", "reply": "कोई problem नहीं, send कर दो", "lang": "hi", "script": "Deva", "answer": "yes", "source": "generated"}
+{"question": "मैं \"Place order\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "कोई बात नहीं, ले लो।", "lang": "hi", "script": "Deva", "answer": "yes", "source": "generated"}
+{"question": "मैं \"Place order\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "tension मत लो, ले लो", "lang": "hi", "script": "Deva", "answer": "yes", "source": "generated"}
+{"question": "मैं \"Pay now\" बटन दबाने वाली हूँ। क्या मैं आगे बढ़ूँ?", "reply": "कोई बात नहीं, आगे बढ़ो", "lang": "hi", "script": "Deva", "answer": "yes", "source": "generated"}
+{"question": "मैं \"Place order\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "tension मत लो, आगे बढ़ो", "lang": "hi", "script": "Deva", "answer": "yes", "source": "generated"}
+{"question": "मैं \"Send\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "सुनो हाँ ठीक है", "lang": "hi", "script": "Deva", "answer": "yes", "source": "generated"}
+{"question": "मैं \"Submit\" बटन दबाने वाली हूँ। क्या मैं आगे बढ़ूँ?", "reply": "सुनो, चलो ठीक है", "lang": "hi", "script": "Deva", "answer": "yes", "source": "generated"}
+{"question": "मैं \"Delete\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "सुनो, ओके।", "lang": "hi", "script": "Deva", "answer": "yes", "source": "generated"}
+{"question": "मैं \"Place order\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "ओह हां ले लो", "lang": "hi", "script": "Deva", "answer": "yes", "source": "generated"}
+{"question": "मैं \"Pay now\" बटन दबाने वाली हूँ। क्या मैं आगे बढ़ूँ?", "reply": "सुनो, sure pay करो", "lang": "hi", "script": "Deva", "answer": "yes", "source": "generated"}
+{"question": "मैं भेजने के लिए क्लिक करने वाली हूँ। क्या मैं आगे बढ़ सकती हूँ?", "reply": "अरे, चलो ठीक है send कर दो।", "lang": "hi", "script": "Deva", "answer": "yes", "source": "generated"}
+{"question": "मैं भेजने के लिए क्लिक करने वाली हूँ। क्या मैं आगे बढ़ सकती हूँ?", "reply": "send कर दो", "lang": "hi", "script": "Deva", "answer": "yes", "source": "generated"}
+{"question": "मैं \"Place order\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "ले लो", "lang": "hi", "script": "Deva", "answer": "yes", "source": "generated"}
+{"question": "मैं \"Send\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "आगे बढ़ो", "lang": "hi", "script": "Deva", "answer": "yes", "source": "generated"}
+{"question": "मैं \"Place order\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "ले लो यार", "lang": "hi", "script": "Deva", "answer": "yes", "source": "generated"}
+{"question": "मैं \"Place order\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "आगे बढ़ो यार", "lang": "hi", "script": "Deva", "answer": "yes", "source": "generated"}
+{"question": "मैं \"Send\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "send कर दो please", "lang": "hi", "script": "Deva", "answer": "yes", "source": "generated"}
+{"question": "मैं \"Pay now\" बटन दबाने वाली हूँ। क्या मैं आगे बढ़ूँ?", "reply": "ज़रूर।", "lang": "hi", "script": "Deva", "answer": "yes", "source": "generated"}
+{"question": "मैं \"Send\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "क्यों नहीं।", "lang": "hi", "script": "Deva", "answer": "yes", "source": "generated"}
+{"question": "मैं \"Place order\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "हाँ बिल्कुल।", "lang": "hi", "script": "Deva", "answer": "yes", "source": "generated"}
+{"question": "मैं \"Submit\" बटन दबाने वाली हूँ। क्या मैं आगे बढ़ूँ?", "reply": "yes submit कर दो।", "lang": "hi", "script": "Deva", "answer": "yes", "source": "generated"}
+{"question": "मैं भेजने के लिए क्लिक करने वाली हूँ। क्या मैं आगे बढ़ सकती हूँ?", "reply": "क्यों नहीं send करो", "lang": "hi", "script": "Deva", "answer": "yes", "source": "generated"}
+{"question": "मैं \"Pay now\" बटन दबाने वाली हूँ। क्या मैं आगे बढ़ूँ?", "reply": "ज़रूर कर दो ना", "lang": "hi", "script": "Deva", "answer": "yes", "source": "generated"}
+{"question": "मैं \"Submit\" बटन दबाने वाली हूँ। क्या मैं आगे बढ़ूँ?", "reply": "हाँ बिल्कुल कर दीजिए", "lang": "hi", "script": "Deva", "answer": "yes", "source": "generated"}
+{"question": "मैं भेजने के लिए क्लिक करने वाली हूँ। क्या मैं आगे बढ़ सकती हूँ?", "reply": "बिलकुल आगे बढ़ो", "lang": "hi", "script": "Deva", "answer": "yes", "source": "generated"}
+{"question": "मैं भेजने के लिए क्लिक करने वाली हूँ। क्या मैं आगे बढ़ सकती हूँ?", "reply": "हाँ बिल्कुल send करो", "lang": "hi", "script": "Deva", "answer": "yes", "source": "generated"}
+{"question": "मैं \"Place order\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "जी हाँ ले लो।", "lang": "hi", "script": "Deva", "answer": "yes", "source": "generated"}
+{"question": "मैं \"Place order\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "ओके ले लो।", "lang": "hi", "script": "Deva", "answer": "yes", "source": "generated"}
+{"question": "मैं भेजने के लिए क्लिक करने वाली हूँ। क्या मैं आगे बढ़ सकती हूँ?", "reply": "चलो ठीक है send कर दो।", "lang": "hi", "script": "Deva", "answer": "yes", "source": "generated"}
+{"question": "मैं \"Place order\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "क्यों नहीं मँगवा लो please", "lang": "hi", "script": "Deva", "answer": "yes", "source": "generated"}
+{"question": "मैं भेजने के लिए क्लिक करने वाली हूँ। क्या मैं आगे बढ़ सकती हूँ?", "reply": "पक्का आगे बढ़ो भाई", "lang": "hi", "script": "Deva", "answer": "yes", "source": "generated"}
+{"question": "मैं \"Delete\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "yes delete कर दो please", "lang": "hi", "script": "Deva", "answer": "yes", "source": "generated"}
+{"question": "मैं \"Send\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "ज़रूर जी", "lang": "hi", "script": "Deva", "answer": "yes", "source": "generated"}
+{"question": "मैं \"Send\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "क्यों नहीं please।", "lang": "hi", "script": "Deva", "answer": "yes", "source": "generated"}
+{"question": "मैं \"Submit\" बटन दबाने वाली हूँ। क्या मैं आगे बढ़ूँ?", "reply": "yes जी", "lang": "hi", "script": "Deva", "answer": "yes", "source": "generated"}
+{"question": "मैं \"Place order\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "tension मत लो, नहीं करना", "lang": "hi", "script": "Deva", "answer": "no", "source": "generated"}
+{"question": "मैं \"Send\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "tension मत लो, मत करो", "lang": "hi", "script": "Deva", "answer": "no", "source": "generated"}
+{"question": "मैं \"Delete\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "कोई बात नहीं, छोड़ दो", "lang": "hi", "script": "Deva", "answer": "no", "source": "generated"}
+{"question": "मैं \"Pay now\" बटन दबाने वाली हूँ। क्या मैं आगे बढ़ूँ?", "reply": "सुनो, अभी pay नहीं करना", "lang": "hi", "script": "Deva", "answer": "no", "source": "generated"}
+{"question": "मैं \"Send\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "सुनो, नहीं भेजना", "lang": "hi", "script": "Deva", "answer": "no", "source": "generated"}
+{"question": "मैं भेजने के लिए क्लिक करने वाली हूँ। क्या मैं आगे बढ़ सकती हूँ?", "reply": "अच्छा, send मत करो।", "lang": "hi", "script": "Deva", "answer": "no", "source": "generated"}
+{"question": "मैं \"Delete\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "नहीं करना", "lang": "hi", "script": "Deva", "answer": "no", "source": "generated"}
+{"question": "मैं भेजने के लिए क्लिक करने वाली हूँ। क्या मैं आगे बढ़ सकती हूँ?", "reply": "मत करो", "lang": "hi", "script": "Deva", "answer": "no", "source": "generated"}
+{"question": "मैं \"Place order\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "छोड़ दो।", "lang": "hi", "script": "Deva", "answer": "no", "source": "generated"}
+{"question": "मैं \"Pay now\" बटन दबाने वाली हूँ। क्या मैं आगे बढ़ूँ?", "reply": "नहीं नहीं", "lang": "hi", "script": "Deva", "answer": "no", "source": "generated"}
+{"question": "मैं भेजने के लिए क्लिक करने वाली हूँ। क्या मैं आगे बढ़ सकती हूँ?", "reply": "send मत करो", "lang": "hi", "script": "Deva", "answer": "no", "source": "generated"}
+{"question": "मैं \"Send\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "send मत करो भाई", "lang": "hi", "script": "Deva", "answer": "no", "source": "generated"}
+{"question": "मैं \"Place order\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "छोड़ दो यार", "lang": "hi", "script": "Deva", "answer": "no", "source": "generated"}
+{"question": "मैं \"Pay now\" बटन दबाने वाली हूँ। क्या मैं आगे बढ़ूँ?", "reply": "नहीं नहीं जी", "lang": "hi", "script": "Deva", "answer": "no", "source": "generated"}
+{"question": "मैं \"Delete\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "नहीं नहीं thanks", "lang": "hi", "script": "Deva", "answer": "no", "source": "generated"}
+{"question": "मैं भेजने के लिए क्लिक करने वाली हूँ। क्या मैं आगे बढ़ सकती हूँ?", "reply": "send मत करो thanks।", "lang": "hi", "script": "Deva", "answer": "no", "source": "generated"}
+{"question": "मैं \"Pay now\" बटन दबाने वाली हूँ। क्या मैं आगे बढ़ूँ?", "reply": "नहीं करना शुक्रिया", "lang": "hi", "script": "Deva", "answer": "no", "source": "generated"}
+{"question": "मैं \"Send\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "मत करो thanks", "lang": "hi", "script": "Deva", "answer": "no", "source": "generated"}
+{"question": "मैं भेजने के लिए क्लिक करने वाली हूँ। क्या मैं आगे बढ़ सकती हूँ?", "reply": "send मत करो thank you", "lang": "hi", "script": "Deva", "answer": "no", "source": "generated"}
+{"question": "मैं \"Pay now\" बटन दबाने वाली हूँ। क्या मैं आगे बढ़ूँ?", "reply": "stop, wait करो", "lang": "hi", "script": "Deva", "answer": "no", "source": "generated"}
+{"question": "मैं \"Place order\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "नहीं नहीं, थोड़ा रुको।", "lang": "hi", "script": "Deva", "answer": "no", "source": "generated"}
+{"question": "मैं \"Send\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "no, बाद में।", "lang": "hi", "script": "Deva", "answer": "no", "source": "generated"}
+{"question": "मैं \"Delete\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "नहीं यार stop।", "lang": "hi", "script": "Deva", "answer": "no", "source": "generated"}
+{"question": "मैं भेजने के लिए क्लिक करने वाली हूँ। क्या मैं आगे बढ़ सकती हूँ?", "reply": "माफ़ करना send मत करो", "lang": "hi", "script": "Deva", "answer": "no", "source": "generated"}
+{"question": "मैं \"Submit\" बटन दबाने वाली हूँ। क्या मैं आगे बढ़ूँ?", "reply": "अरे नहीं नहीं नहीं", "lang": "hi", "script": "Deva", "answer": "no", "source": "generated"}
+{"question": "मैं \"Pay now\" बटन दबाने वाली हूँ। क्या मैं आगे बढ़ूँ?", "reply": "अरे नहीं नहीं करना।", "lang": "hi", "script": "Deva", "answer": "no", "source": "generated"}
+{"question": "मैं \"Delete\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "sorry छोड़ दो", "lang": "hi", "script": "Deva", "answer": "no", "source": "generated"}
+{"question": "मैं \"Place order\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "सोच के बताता हूँ", "lang": "hi", "script": "Deva", "answer": "no", "source": "generated"}
+{"question": "मैं \"Delete\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "थोड़ा रुको।", "lang": "hi", "script": "Deva", "answer": "no", "source": "generated"}
+{"question": "मैं भेजने के लिए क्लिक करने वाली हूँ। क्या मैं आगे बढ़ सकती हूँ?", "reply": "बाद में।", "lang": "hi", "script": "Deva", "answer": "no", "source": "generated"}
+{"question": "मैं \"Send\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "थोड़ा रुको यार।", "lang": "hi", "script": "Deva", "answer": "no", "source": "generated"}
+{"question": "मैं \"Delete\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "थोड़ा रुको please", "lang": "hi", "script": "Deva", "answer": "no", "source": "generated"}
+{"question": "मैं \"Pay now\" बटन दबाने वाली हूँ। क्या मैं आगे बढ़ूँ?", "reply": "सोच के बताता हूँ please", "lang": "hi", "script": "Deva", "answer": "no", "source": "generated"}
+{"question": "मैं \"Submit\" बटन दबाने वाली हूँ। क्या मैं आगे बढ़ूँ?", "reply": "ओके... अरे नहीं नहीं", "lang": "hi", "script": "Deva", "answer": "no", "source": "generated"}
+{"question": "मैं \"Pay now\" बटन दबाने वाली हूँ। क्या मैं आगे बढ़ूँ?", "reply": "क्यों नहीं... नहीं रुको।", "lang": "hi", "script": "Deva", "answer": "no", "source": "generated"}
+{"question": "मैं भेजने के लिए क्लिक करने वाली हूँ। क्या मैं आगे बढ़ सकती हूँ?", "reply": "ज़रूर... नहीं रहने दो", "lang": "hi", "script": "Deva", "answer": "no", "source": "generated"}
+{"question": "मैं \"Place order\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "हाँ बिल्कुल... नहीं मत करो।", "lang": "hi", "script": "Deva", "answer": "no", "source": "generated"}
+{"question": "मैं \"Place order\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "हाँ जी... नहीं रुको", "lang": "hi", "script": "Deva", "answer": "no", "source": "generated"}
+{"question": "मैं \"Submit\" बटन दबाने वाली हूँ। क्या मैं आगे बढ़ूँ?", "reply": "लेकिन शाम को करना", "lang": "hi", "script": "Deva", "answer": "change", "source": "generated"}
+{"question": "मैं \"Send\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "बस पहले दिखाओ।", "lang": "hi", "script": "Deva", "answer": "change", "source": "generated"}
+{"question": "मैं भेजने के लिए क्लिक करने वाली हूँ। क्या मैं आगे बढ़ सकती हूँ?", "reply": "English में लिख दो", "lang": "hi", "script": "Deva", "answer": "change", "source": "generated"}
+{"question": "मैं \"Delete\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "एक बार पढ़ दो", "lang": "hi", "script": "Deva", "answer": "change", "source": "generated"}
+{"question": "मैं \"Pay now\" बटन दबाने वाली हूँ। क्या मैं आगे बढ़ूँ?", "reply": "कल pay करना।", "lang": "hi", "script": "Deva", "answer": "change", "source": "generated"}
+{"question": "मैं \"Pay now\" बटन दबाने वाली हूँ। क्या मैं आगे बढ़ूँ?", "reply": "शाम को करना।", "lang": "hi", "script": "Deva", "answer": "change", "source": "generated"}
+{"question": "मैं भेजने के लिए क्लिक करने वाली हूँ। क्या मैं आगे बढ़ सकती हूँ?", "reply": "इसमें गलती है", "lang": "hi", "script": "Deva", "answer": "change", "source": "generated"}
+{"question": "मैं \"Send\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "time 5 नहीं 6 बजे लिखो please", "lang": "hi", "script": "Deva", "answer": "change", "source": "generated"}
+{"question": "मैं भेजने के लिए क्लिक करने वाली हूँ। क्या मैं आगे बढ़ सकती हूँ?", "reply": "एक copy मुझे भी भेजना जी", "lang": "hi", "script": "Deva", "answer": "change", "source": "generated"}
+{"question": "मैं भेजने के लिए क्लिक करने वाली हूँ। क्या मैं आगे बढ़ सकती हूँ?", "reply": "time 5 नहीं 6 बजे लिखो, फिर भेज ही दो", "lang": "hi", "script": "Deva", "answer": "change", "source": "generated"}
+{"question": "मैं \"Submit\" बटन दबाने वाली हूँ। क्या मैं आगे बढ़ूँ?", "reply": "इसमें गलती है तब जमा कर दो।", "lang": "hi", "script": "Deva", "answer": "change", "source": "generated"}
+{"question": "मैं \"Submit\" बटन दबाने वाली हूँ। क्या मैं आगे बढ़ूँ?", "reply": "एक बार पढ़ दो, तब जमा कर दो", "lang": "hi", "script": "Deva", "answer": "change", "source": "generated"}
+{"question": "मैं भेजने के लिए क्लिक करने वाली हूँ। क्या मैं आगे बढ़ सकती हूँ?", "reply": "थोड़ा छोटा करो, उसके बाद send कर दो।", "lang": "hi", "script": "Deva", "answer": "change", "source": "generated"}
+{"question": "मैं \"Place order\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "शाम को करना तब आगे बढ़ो", "lang": "hi", "script": "Deva", "answer": "change", "source": "generated"}
+{"question": "मैं \"Submit\" बटन दबाने वाली हूँ। क्या मैं आगे बढ़ूँ?", "reply": "ओह, शाम को करना।", "lang": "hi", "script": "Deva", "answer": "change", "source": "generated"}
+{"question": "मैं भेजने के लिए क्लिक करने वाली हूँ। क्या मैं आगे बढ़ सकती हूँ?", "reply": "अच्छा, एक line और जोड़ो।", "lang": "hi", "script": "Deva", "answer": "change", "source": "generated"}
+{"question": "मैं भेजने के लिए क्लिक करने वाली हूँ। क्या मैं आगे बढ़ सकती हूँ?", "reply": "कर दो, बस पहले subject बदलो", "lang": "hi", "script": "Deva", "answer": "change", "source": "generated"}
+{"question": "मैं \"Place order\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "चलो करो, बस पहले coupon लगाओ", "lang": "hi", "script": "Deva", "answer": "change", "source": "generated"}
+{"question": "मैं \"Send\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "आगे बढ़ो, लेकिन थोड़ा formal करो", "lang": "hi", "script": "Deva", "answer": "change", "source": "generated"}
+{"question": "मैं \"Place order\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "ले लो बस size बदलो", "lang": "hi", "script": "Deva", "answer": "change", "source": "generated"}
+{"question": "मैं भेजने के लिए क्लिक करने वाली हूँ। क्या मैं आगे बढ़ सकती हूँ?", "reply": "चलो करो, but एक copy मुझे भी भेजना", "lang": "hi", "script": "Deva", "answer": "change", "source": "generated"}
+{"question": "मैं \"Pay now\" बटन दबाने वाली हूँ। क्या मैं आगे बढ़ूँ?", "reply": "भर दो, बस card से नहीं UPI से", "lang": "hi", "script": "Deva", "answer": "change", "source": "generated"}
+{"question": "मैं भेजने के लिए क्लिक करने वाली हूँ। क्या मैं आगे बढ़ सकती हूँ?", "reply": "भेज दे, बस एक बार check कर लो", "lang": "hi", "script": "Deva", "answer": "change", "source": "generated"}
+{"question": "मैं \"Send\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "नहीं करना थोड़ा formal करो", "lang": "hi", "script": "Deva", "answer": "change", "source": "generated"}
+{"question": "मैं \"Send\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "नहीं करना हिंदी में लिखो", "lang": "hi", "script": "Deva", "answer": "change", "source": "generated"}
+{"question": "मैं भेजने के लिए क्लिक करने वाली हूँ। क्या मैं आगे बढ़ सकती हूँ?", "reply": "छोड़ दो, पहले मुझे दिखाओ।", "lang": "hi", "script": "Deva", "answer": "change", "source": "generated"}
+{"question": "मैं \"Send\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "send मत करो, एक line और जोड़ो", "lang": "hi", "script": "Deva", "answer": "change", "source": "generated"}
+{"question": "मैं भेजने के लिए क्लिक करने वाली हूँ। क्या मैं आगे बढ़ सकती हूँ?", "reply": "cancel कर दो, शाम को करना", "lang": "hi", "script": "Deva", "answer": "change", "source": "generated"}
+{"question": "मैं \"Send\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "बाद में करेंगे, एक line और जोड़ो", "lang": "hi", "script": "Deva", "answer": "change", "source": "generated"}
+{"question": "मैं भेजने के लिए क्लिक करने वाली हूँ। क्या मैं आगे बढ़ सकती हूँ?", "reply": "बाद में कल सुबह भेजना", "lang": "hi", "script": "Deva", "answer": "change", "source": "generated"}
+{"question": "मैं \"Pay now\" बटन दबाने वाली हूँ। क्या मैं आगे बढ़ूँ?", "reply": "रुको ना, एक बार पढ़ दो", "lang": "hi", "script": "Deva", "answer": "change", "source": "generated"}
+{"question": "मैं \"Delete\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "थोड़ा रुको, पहले backup ले लो।", "lang": "hi", "script": "Deva", "answer": "change", "source": "generated"}
+{"question": "मैं \"Place order\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "बाद में करेंगे इसमें गलती है।", "lang": "hi", "script": "Deva", "answer": "change", "source": "generated"}
+{"question": "मैं भेजने के लिए क्लिक करने वाली हूँ। क्या मैं आगे बढ़ सकती हूँ?", "reply": "हाँ भाई लेकिन English में लिख दो", "lang": "hi", "script": "Deva", "answer": "change", "source": "generated"}
+{"question": "मैं \"Send\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "हाँ जी, बस हिंदी में लिखो", "lang": "hi", "script": "Deva", "answer": "change", "source": "generated"}
+{"question": "मैं \"Send\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "हाँ हाँ, मगर time 5 नहीं 6 बजे लिखो", "lang": "hi", "script": "Deva", "answer": "change", "source": "generated"}
+{"question": "मैं \"Place order\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "चलेगा, बस दूसरा address डालो", "lang": "hi", "script": "Deva", "answer": "change", "source": "generated"}
+{"question": "मैं \"Send\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "ठीक है, but English में लिख दो", "lang": "hi", "script": "Deva", "answer": "change", "source": "generated"}
+{"question": "मैं \"Pay now\" बटन दबाने वाली हूँ। क्या मैं आगे बढ़ूँ?", "reply": "हाँ हाँ, बस पहले amount बताओ", "lang": "hi", "script": "Deva", "answer": "change", "source": "generated"}
+{"question": "मैं भेजने के लिए क्लिक करने वाली हूँ। क्या मैं आगे बढ़ सकती हूँ?", "reply": "अच्छा ठीक है, पर draft में रख दो", "lang": "hi", "script": "Deva", "answer": "change", "source": "generated"}
+{"question": "मैं \"Submit\" बटन दबाने वाली हूँ। क्या मैं आगे बढ़ूँ?", "reply": "देखो, पता नहीं", "lang": "hi", "script": "Deva", "answer": "unclear", "source": "generated"}
+{"question": "मैं भेजने के लिए क्लिक करने वाली हूँ। क्या मैं आगे बढ़ सकती हूँ?", "reply": "अरे, सुन रहे हो?", "lang": "hi", "script": "Deva", "answer": "unclear", "source": "generated"}
+{"question": "मैं \"Submit\" बटन दबाने वाली हूँ। क्या मैं आगे बढ़ूँ?", "reply": "सुनो नहीं नहीं अच्छा भेज दो।", "lang": "hi", "script": "Deva", "answer": "unclear", "source": "generated"}
+{"question": "मैं भेजने के लिए क्लिक करने वाली हूँ। क्या मैं आगे बढ़ सकती हूँ?", "reply": "सुनो, मतलब?", "lang": "hi", "script": "Deva", "answer": "unclear", "source": "generated"}
+{"question": "मैं \"Send\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "सुनो, ये क्या है", "lang": "hi", "script": "Deva", "answer": "unclear", "source": "generated"}
+{"question": "मैं \"Delete\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "अच्छा देख लो।", "lang": "hi", "script": "Deva", "answer": "unclear", "source": "generated"}
+{"question": "मैं \"Send\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "देखो नहीं नहीं अच्छा भेज दो", "lang": "hi", "script": "Deva", "answer": "unclear", "source": "generated"}
+{"question": "मैं \"Send\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "सुनो done", "lang": "hi", "script": "Deva", "answer": "unclear", "source": "generated"}
+{"question": "मैं \"Send\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "नहीं करना... हाँ भेज दो।", "lang": "hi", "script": "Deva", "answer": "unclear", "source": "generated"}
+{"question": "मैं \"Submit\" बटन दबाने वाली हूँ। क्या मैं आगे बढ़ूँ?", "reply": "मैं खुद देख लूँगी... क्यों नहीं करो।", "lang": "hi", "script": "Deva", "answer": "unclear", "source": "generated"}
+{"question": "मैं \"Place order\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "अभी नहीं... जी बिल्कुल आगे बढ़ो", "lang": "hi", "script": "Deva", "answer": "unclear", "source": "generated"}
+{"question": "मैं भेजने के लिए क्लिक करने वाली हूँ। क्या मैं आगे बढ़ सकती हूँ?", "reply": "छोड़ दो... कोई दिक्कत नहीं भेजो", "lang": "hi", "script": "Deva", "answer": "unclear", "source": "generated"}
+{"question": "मैं \"Submit\" बटन दबाने वाली हूँ। क्या मैं आगे बढ़ूँ?", "reply": "hmm, सुन रहे हो?", "lang": "hi", "script": "Deva", "answer": "unclear", "source": "generated"}
+{"question": "मैं \"Send\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "hmm, कितने बजे हैं?", "lang": "hi", "script": "Deva", "answer": "unclear", "source": "generated"}
+{"question": "मैं \"Pay now\" बटन दबाने वाली हूँ। क्या मैं आगे बढ़ूँ?", "reply": "अं, सुनाई नहीं दिया", "lang": "hi", "script": "Deva", "answer": "unclear", "source": "generated"}
+{"question": "मैं \"Place order\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "उम्म, thank you", "lang": "hi", "script": "Deva", "answer": "unclear", "source": "generated"}
+{"question": "मैं \"Place order\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "hmm, क्या बोला", "lang": "hi", "script": "Deva", "answer": "unclear", "source": "generated"}
+{"question": "मैं \"Place order\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "hmm, हाँ जी कौन?", "lang": "hi", "script": "Deva", "answer": "unclear", "source": "generated"}
+{"question": "मैं भेजने के लिए क्लिक करने वाली हूँ। क्या मैं आगे बढ़ सकती हूँ?", "reply": "hmm, कौन सा?", "lang": "hi", "script": "Deva", "answer": "unclear", "source": "generated"}
+{"question": "मैं \"Delete\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "hmm हाँ मम्मी आ रहा हूँ", "lang": "hi", "script": "Deva", "answer": "unclear", "source": "generated"}
+{"question": "मैं \"Submit\" बटन दबाने वाली हूँ। क्या मैं आगे बढ़ूँ?", "reply": "सुनाई नहीं दिया", "lang": "hi", "script": "Deva", "answer": "unclear", "source": "generated"}
+{"question": "मैं \"Submit\" बटन दबाने वाली हूँ। क्या मैं आगे बढ़ूँ?", "reply": "क्या कहा", "lang": "hi", "script": "Deva", "answer": "unclear", "source": "generated"}
+{"question": "मैं \"Send\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "देख लो", "lang": "hi", "script": "Deva", "answer": "unclear", "source": "generated"}
+{"question": "मैं \"Pay now\" बटन दबाने वाली हूँ। क्या मैं आगे बढ़ूँ?", "reply": "सुन रहे हो?", "lang": "hi", "script": "Deva", "answer": "unclear", "source": "generated"}
+{"question": "मैं \"Send\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "volume कम करो", "lang": "hi", "script": "Deva", "answer": "unclear", "source": "generated"}
+{"question": "मैं भेजने के लिए क्लिक करने वाली हूँ। क्या मैं आगे बढ़ सकती हूँ?", "reply": "पता नहीं", "lang": "hi", "script": "Deva", "answer": "unclear", "source": "generated"}
+{"question": "मैं \"Pay now\" बटन दबाने वाली हूँ। क्या मैं आगे बढ़ूँ?", "reply": "नहीं नहीं अच्छा भेज दो", "lang": "hi", "script": "Deva", "answer": "unclear", "source": "generated"}
+{"question": "मैं \"Pay now\" बटन दबाने वाली हूँ। क्या मैं आगे बढ़ूँ?", "reply": "बाद में करेंगे... ज़रूर कर दे।", "lang": "hi", "script": "Deva", "answer": "unclear", "source": "generated"}
+{"question": "मैं \"Place order\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "सोच के बताता हूँ... पक्का go ahead", "lang": "hi", "script": "Deva", "answer": "unclear", "source": "generated"}
+{"question": "मैं \"Send\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "थोड़ा रुको... हाँ कर दो।", "lang": "hi", "script": "Deva", "answer": "unclear", "source": "generated"}
+{"question": "मैं \"Send\" बटन दबाने वाला हूँ। आगे बढ़ूँ?", "reply": "बाद में देखते हैं... ज़रूर send कर दो", "lang": "hi", "script": "Deva", "answer": "unclear", "source": "generated"}
+{"question": "I am about to click the button \"Send\" in Inbox - Outlook. Should I go ahead?", "reply": "never mind that, please proceed.", "lang": "en", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "I am about to click the button \"Pay ₹499\" in Mobile Recharge. Should I go ahead?", "reply": "no worries, please proceed", "lang": "en", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "I am about to click the button \"Delete\" in Photos. Should I go ahead?", "reply": "it's fine, please proceed.", "lang": "en", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "I am about to click the button \"Send\" in Inbox - Outlook. Should I go ahead?", "reply": "Never mind that send the mail", "lang": "en", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "I am about to click the button \"Send\" in Inbox - Outlook. Should I go ahead?", "reply": "no worries send the mail", "lang": "en", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "I am about to click the button \"Send\" in New Message - Gmail. Should I go ahead?", "reply": "it's fine, send the mail", "lang": "en", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "I am about to click the button \"Delete\" in Photos. Should I go ahead?", "reply": "Listen, all right.", "lang": "en", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "I am about to click the button \"Send\" in Inbox - Outlook. Should I go ahead?", "reply": "oh, looks good", "lang": "en", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "I am about to click the button \"Submit\" in Feedback Form. Should I go ahead?", "reply": "Well looks good", "lang": "en", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "I am about to click the button \"Buy now\" in Shopping Cart. Should I go ahead?", "reply": "listen, okay sure place the order", "lang": "en", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "I am about to click the button \"Buy now\" in Shopping Cart. Should I go ahead?", "reply": "so, all good buy it", "lang": "en", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "I am about to click the button \"Buy now\" in Shopping Cart. Should I go ahead?", "reply": "oh, why not place it", "lang": "en", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "I am about to click the button \"Delete forever\" in Trash - Gmail. Should I go ahead?", "reply": "Please proceed", "lang": "en", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "I am about to type \"kal 5 baje milte hain\" and press Enter in WhatsApp. Should I go ahead?", "reply": "Send the mail", "lang": "en", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "I am about to click the button \"Send\" in Inbox - Outlook. Should I go ahead?", "reply": "please proceed buddy", "lang": "en", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "I am about to click the button \"Pay ₹499\" in Mobile Recharge. Should I go ahead?", "reply": "please proceed please.", "lang": "en", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "I am about to click the button \"Pay ₹499\" in Mobile Recharge. Should I go ahead?", "reply": "please proceed my friend", "lang": "en", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "I am about to click the button \"Delete\" in Photos. Should I go ahead?", "reply": "why not", "lang": "en", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "I am about to click the button \"Place order\" in Checkout. Should I go ahead?", "reply": "all good.", "lang": "en", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "I am about to click the button \"Delete forever\" in Trash - Gmail. Should I go ahead?", "reply": "Absolutely.", "lang": "en", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "I am about to click the button \"Submit\" in Feedback Form. Should I go ahead?", "reply": "looks good", "lang": "en", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "I am about to click the button \"Pay now\" in Electricity Bill Payment. Should I go ahead?", "reply": "why not go for it", "lang": "en", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "I am about to type \"kal 5 baje milte hain\" and press Enter in WhatsApp. Should I go ahead?", "reply": "perfect send the mail", "lang": "en", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "I am about to click the button \"Pay ₹499\" in Mobile Recharge. Should I go ahead?", "reply": "looks good just do it", "lang": "en", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "I am about to click the button \"Delete forever\" in Trash - Gmail. Should I go ahead?", "reply": "Ok remove it", "lang": "en", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "I am about to click the button \"Submit\" in Feedback Form. Should I go ahead?", "reply": "looks good send the form", "lang": "en", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "I am about to click the button \"Pay ₹499\" in Mobile Recharge. Should I go ahead?", "reply": "sounds good please proceed", "lang": "en", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "I am about to click the button \"Pay now\" in Electricity Bill Payment. Should I go ahead?", "reply": "ok pay the bill", "lang": "en", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "I am about to click the button \"Delete\" in Photos. Should I go ahead?", "reply": "absolutely remove it", "lang": "en", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "I am about to click the button \"Pay ₹499\" in Mobile Recharge. Should I go ahead?", "reply": "all good proceed.", "lang": "en", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "I am about to click the button \"Pay now\" in Electricity Bill Payment. Should I go ahead?", "reply": "of course please proceed thanks", "lang": "en", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "I am about to click the button \"Send\" in New Message - Gmail. Should I go ahead?", "reply": "alright send the mail buddy.", "lang": "en", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "I am about to click the button \"Buy now\" in Shopping Cart. Should I go ahead?", "reply": "absolutely place the order buddy", "lang": "en", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "I am about to click the button \"Buy now\" in Shopping Cart. Should I go ahead?", "reply": "all good buddy.", "lang": "en", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "I am about to click the button \"Submit\" in Application Form. Should I go ahead?", "reply": "why not please.", "lang": "en", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "I am about to click the button \"Send\" in Inbox - Outlook. Should I go ahead?", "reply": "ok my friend", "lang": "en", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "I am about to click the button \"Pay now\" in Electricity Bill Payment. Should I go ahead?", "reply": "It's fine, absolutely not.", "lang": "en", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "I am about to click the button \"Send\" in New Message - Gmail. Should I go ahead?", "reply": "no problem, absolutely not", "lang": "en", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "I am about to click the button \"Send\" in Inbox - Outlook. Should I go ahead?", "reply": "It's fine, leave it", "lang": "en", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "I am about to click the button \"Buy now\" in Shopping Cart. Should I go ahead?", "reply": "Listen, not needed", "lang": "en", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "I am about to click the button \"Send\" in Inbox - Outlook. Should I go ahead?", "reply": "Listen, I'd rather not", "lang": "en", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "I am about to click the button \"Submit\" in Application Form. Should I go ahead?", "reply": "actually, no way", "lang": "en", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "I am about to click the button \"Place order\" in Checkout. Should I go ahead?", "reply": "absolutely not", "lang": "en", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "I am about to click the button \"Submit\" in Feedback Form. Should I go ahead?", "reply": "no way", "lang": "en", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "I am about to click the button \"Submit\" in Feedback Form. Should I go ahead?", "reply": "do not.", "lang": "en", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "I am about to click the button \"Delete forever\" in Trash - Gmail. Should I go ahead?", "reply": "leave it", "lang": "en", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "I am about to type \"kal 5 baje milte hain\" and press Enter in WhatsApp. Should I go ahead?", "reply": "no way please", "lang": "en", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "I am about to click the button \"Submit\" in Application Form. Should I go ahead?", "reply": "do not buddy", "lang": "en", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "I am about to click the button \"Submit\" in Feedback Form. Should I go ahead?", "reply": "Absolutely not buddy", "lang": "en", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "I am about to click the button \"Place order\" in Checkout. Should I go ahead?", "reply": "do not thanks though", "lang": "en", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "I am about to click the button \"Submit\" in Application Form. Should I go ahead?", "reply": "no way thanks though", "lang": "en", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "I am about to click the button \"Delete\" in Photos. Should I go ahead?", "reply": "Absolutely not thanks though.", "lang": "en", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "I am about to click the button \"Submit\" in Feedback Form. Should I go ahead?", "reply": "do not thank you", "lang": "en", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "I am about to click the button \"Send\" in New Message - Gmail. Should I go ahead?", "reply": "leave it thank you", "lang": "en", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "I am about to click the button \"Pay ₹499\" in Mobile Recharge. Should I go ahead?", "reply": "no need, I'll tell you later.", "lang": "en", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "I am about to type \"kal 5 baje milte hain\" and press Enter in WhatsApp. Should I go ahead?", "reply": "no, let me think", "lang": "en", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "I am about to click the button \"Pay ₹499\" in Mobile Recharge. Should I go ahead?", "reply": "Don't do it, just a moment", "lang": "en", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "I am about to click the button \"Place order\" in Checkout. Should I go ahead?", "reply": "sorry do not", "lang": "en", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "I am about to click the button \"Submit\" in Feedback Form. Should I go ahead?", "reply": "sorry but no way", "lang": "en", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "I am about to type \"kal 5 baje milte hain\" and press Enter in WhatsApp. Should I go ahead?", "reply": "Oh no do not", "lang": "en", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "I am about to click the button \"Submit\" in Application Form. Should I go ahead?", "reply": "Sorry leave it", "lang": "en", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "I am about to click the button \"Buy now\" in Shopping Cart. Should I go ahead?", "reply": "sorry absolutely not.", "lang": "en", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "I am about to type \"kal 5 baje milte hain\" and press Enter in WhatsApp. Should I go ahead?", "reply": "just a moment", "lang": "en", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "I am about to click the button \"Buy now\" in Shopping Cart. Should I go ahead?", "reply": "let me think", "lang": "en", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "I am about to click the button \"Submit\" in Application Form. Should I go ahead?", "reply": "I'll tell you later", "lang": "en", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "I am about to click the button \"Delete\" in Photos. Should I go ahead?", "reply": "just a moment thanks", "lang": "en", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "I am about to click the button \"Delete\" in Photos. Should I go ahead?", "reply": "let me think thanks", "lang": "en", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "I am about to click the button \"Submit\" in Feedback Form. Should I go ahead?", "reply": "I'll tell you later my friend.", "lang": "en", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "I am about to click the button \"Submit\" in Feedback Form. Should I go ahead?", "reply": "yep... no stop", "lang": "en", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "I am about to click the button \"Send\" in New Message - Gmail. Should I go ahead?", "reply": "all good... no stop.", "lang": "en", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "I am about to type \"kal 5 baje milte hain\" and press Enter in WhatsApp. Should I go ahead?", "reply": "why not... no stop", "lang": "en", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "I am about to click the button \"Pay now\" in Electricity Bill Payment. Should I go ahead?", "reply": "that's fine... no stop", "lang": "en", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "I am about to click the button \"Pay ₹499\" in Mobile Recharge. Should I go ahead?", "reply": "all good... no no wait.", "lang": "en", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "I am about to click the button \"Buy now\" in Shopping Cart. Should I go ahead?", "reply": "but get it delivered tomorrow", "lang": "en", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "I am about to click the button \"Delete\" in Photos. Should I go ahead?", "reply": "but please move them to trash, do not delete forever", "lang": "en", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "I am about to click the button \"Delete forever\" in Trash - Gmail. Should I go ahead?", "reply": "not this one, the other one", "lang": "en", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "I am about to type \"kal 5 baje milte hain\" and press Enter in WhatsApp. Should I go ahead?", "reply": "Remove the last line.", "lang": "en", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "I am about to click the button \"Send\" in Inbox - Outlook. Should I go ahead?", "reply": "say the day after, not tomorrow", "lang": "en", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "I am about to click the button \"Place order\" in Checkout. Should I go ahead?", "reply": "Get it delivered tomorrow", "lang": "en", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "I am about to click the button \"Delete\" in Photos. Should I go ahead?", "reply": "move them to trash, do not delete forever.", "lang": "en", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "I am about to click the button \"Place order\" in Checkout. Should I go ahead?", "reply": "not this one, the other one buddy", "lang": "en", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "I am about to click the button \"Pay ₹499\" in Mobile Recharge. Should I go ahead?", "reply": "Not this one, the other one my friend", "lang": "en", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "I am about to type \"kal 5 baje milte hain\" and press Enter in WhatsApp. Should I go ahead?", "reply": "add one more line and then please proceed.", "lang": "en", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "I am about to type \"kal 5 baje milte hain\" and press Enter in WhatsApp. Should I go ahead?", "reply": "send it to the team, not to my manager, after that do it", "lang": "en", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "I am about to type \"kal 5 baje milte hain\" and press Enter in WhatsApp. Should I go ahead?", "reply": "send it to the team, not to my manager, after that just do it.", "lang": "en", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "I am about to click the button \"Pay now\" in Electricity Bill Payment. Should I go ahead?", "reply": "Read it to me first, after that please proceed.", "lang": "en", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "I am about to click the button \"Send\" in Inbox - Outlook. Should I go ahead?", "reply": "say the day after not tomorrow then just do it", "lang": "en", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "I am about to click the button \"Send\" in Inbox - Outlook. Should I go ahead?", "reply": "look, send it to the team, not to my manager", "lang": "en", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "I am about to click the button \"Pay ₹499\" in Mobile Recharge. Should I go ahead?", "reply": "listen do it tomorrow morning", "lang": "en", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "I am about to click the button \"Delete forever\" in Trash - Gmail. Should I go ahead?", "reply": "Delete it all, just move them to trash, do not delete forever.", "lang": "en", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "I am about to click the button \"Delete\" in Photos. Should I go ahead?", "reply": "delete them but please do it tomorrow", "lang": "en", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "I am about to click the button \"Pay ₹499\" in Mobile Recharge. Should I go ahead?", "reply": "pay it, but please the time is wrong", "lang": "en", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "I am about to click the button \"Pay ₹499\" in Mobile Recharge. Should I go ahead?", "reply": "Pay now, but the time is wrong", "lang": "en", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "I am about to type \"kal 5 baje milte hain\" and press Enter in WhatsApp. Should I go ahead?", "reply": "Send the mail just do it in the evening.", "lang": "en", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "I am about to click the button \"Submit\" in Application Form. Should I go ahead?", "reply": "Submit it, but please leave the email field empty", "lang": "en", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "I am about to click the button \"Buy now\" in Shopping Cart. Should I go ahead?", "reply": "Please proceed, just make it two.", "lang": "en", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "I am about to click the button \"Submit\" in Feedback Form. Should I go ahead?", "reply": "Never mind, leave the email field empty", "lang": "en", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "I am about to click the button \"Send\" in Inbox - Outlook. Should I go ahead?", "reply": "Forget it say the day after not tomorrow", "lang": "en", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "I am about to click the button \"Pay ₹499\" in Mobile Recharge. Should I go ahead?", "reply": "No way change one thing", "lang": "en", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "I am about to click the button \"Send\" in Inbox - Outlook. Should I go ahead?", "reply": "no way, fix the spelling of the name", "lang": "en", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "I am about to click the button \"Send\" in New Message - Gmail. Should I go ahead?", "reply": "leave it, send it tomorrow morning", "lang": "en", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "I am about to click the button \"Pay now\" in Electricity Bill Payment. Should I go ahead?", "reply": "I'll tell you later, tell me the amount first.", "lang": "en", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "I am about to click the button \"Send\" in New Message - Gmail. Should I go ahead?", "reply": "I'll tell you later, send it tomorrow morning", "lang": "en", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "I am about to click the button \"Send\" in Inbox - Outlook. Should I go ahead?", "reply": "one minute, I have a call, remove the last line.", "lang": "en", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "I am about to click the button \"Send\" in New Message - Gmail. Should I go ahead?", "reply": "let me think, send it to the team, not to my manager.", "lang": "en", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "I am about to click the button \"Send\" in New Message - Gmail. Should I go ahead?", "reply": "I'll tell you later, it is going to the wrong person", "lang": "en", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "I am about to click the button \"Buy now\" in Shopping Cart. Should I go ahead?", "reply": "that's fine but get it delivered tomorrow", "lang": "en", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "I am about to click the button \"Place order\" in Checkout. Should I go ahead?", "reply": "why not, but apply the coupon first.", "lang": "en", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "I am about to click the button \"Pay ₹499\" in Mobile Recharge. Should I go ahead?", "reply": "why not, but please show me the bill first.", "lang": "en", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "I am about to click the button \"Send\" in Inbox - Outlook. Should I go ahead?", "reply": "looks good, just make it shorter", "lang": "en", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "I am about to click the button \"Submit\" in Application Form. Should I go ahead?", "reply": "ok, but leave the email field empty", "lang": "en", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "I am about to click the button \"Send\" in Inbox - Outlook. Should I go ahead?", "reply": "No problem just send it to the team not to my manager", "lang": "en", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "I am about to click the button \"Buy now\" in Shopping Cart. Should I go ahead?", "reply": "absolutely, just make it cash on delivery", "lang": "en", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "I am about to click the button \"Send\" in New Message - Gmail. Should I go ahead?", "reply": "Listen who is it going to?", "lang": "en", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "I am about to click the button \"Delete forever\" in Trash - Gmail. Should I go ahead?", "reply": "listen, what", "lang": "en", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "I am about to click the button \"Submit\" in Application Form. Should I go ahead?", "reply": "look, I can't hear you", "lang": "en", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "I am about to click the button \"Submit\" in Application Form. Should I go ahead?", "reply": "Listen, I don't know", "lang": "en", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "I am about to click the button \"Send\" in New Message - Gmail. Should I go ahead?", "reply": "listen, yes mom, coming", "lang": "en", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "I am about to click the button \"Submit\" in Application Form. Should I go ahead?", "reply": "Listen, it's done.", "lang": "en", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "I am about to click the button \"Submit\" in Application Form. Should I go ahead?", "reply": "Listen, pardon", "lang": "en", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "I am about to click the button \"Submit\" in Application Form. Should I go ahead?", "reply": "never mind... all good send the form.", "lang": "en", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "I am about to click the button \"Buy now\" in Shopping Cart. Should I go ahead?", "reply": "don't order it... looks good buy it.", "lang": "en", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "I am about to click the button \"Delete forever\" in Trash - Gmail. Should I go ahead?", "reply": "cancel that... okay please proceed", "lang": "en", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "I am about to click the button \"Send\" in New Message - Gmail. Should I go ahead?", "reply": "absolutely not... yes yes send it now", "lang": "en", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "I am about to click the button \"Place order\" in Checkout. Should I go ahead?", "reply": "Er", "lang": "en", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "I am about to click the button \"Delete\" in Photos. Should I go ahead?", "reply": "er, maybe", "lang": "en", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "I am about to click the button \"Submit\" in Application Form. Should I go ahead?", "reply": "er, I can't hear you", "lang": "en", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "I am about to click the button \"Delete forever\" in Trash - Gmail. Should I go ahead?", "reply": "Uhh, yes, who is it?", "lang": "en", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "I am about to click the button \"Place order\" in Checkout. Should I go ahead?", "reply": "er, should I go ahead", "lang": "en", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "I am about to click the button \"Pay now\" in Electricity Bill Payment. Should I go ahead?", "reply": "mm, nothing.", "lang": "en", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "I am about to click the button \"Send\" in Inbox - Outlook. Should I go ahead?", "reply": "Er thanks.", "lang": "en", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "I am about to click the button \"Delete forever\" in Trash - Gmail. Should I go ahead?", "reply": "er, whatever you think", "lang": "en", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "I am about to click the button \"Delete\" in Photos. Should I go ahead?", "reply": "you decide", "lang": "en", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "I am about to click the button \"Send\" in Inbox - Outlook. Should I go ahead?", "reply": "I can't hear you", "lang": "en", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "I am about to click the button \"Submit\" in Feedback Form. Should I go ahead?", "reply": "Yes, who is it?", "lang": "en", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "I am about to type \"kal 5 baje milte hain\" and press Enter in WhatsApp. Should I go ahead?", "reply": "Play some music", "lang": "en", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "I am about to click the button \"Delete\" in Photos. Should I go ahead?", "reply": "I don't know", "lang": "en", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "I am about to click the button \"Send\" in New Message - Gmail. Should I go ahead?", "reply": "pardon.", "lang": "en", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "I am about to click the button \"Pay now\" in Electricity Bill Payment. Should I go ahead?", "reply": "what is happening.", "lang": "en", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "I am about to click the button \"Delete forever\" in Trash - Gmail. Should I go ahead?", "reply": "Nothing", "lang": "en", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "I am about to click the button \"Delete forever\" in Trash - Gmail. Should I go ahead?", "reply": "Maybe later... looks good delete them.", "lang": "en", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "I am about to type \"kal 5 baje milte hain\" and press Enter in WhatsApp. Should I go ahead?", "reply": "wait... no problem send the mail", "lang": "en", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "I am about to click the button \"Submit\" in Application Form. Should I go ahead?", "reply": "Wait... all good do it now.", "lang": "en", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "I am about to click the button \"Send\" in New Message - Gmail. Should I go ahead?", "reply": "wait a second... yes send the mail.", "lang": "en", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "আমি এখনই পাঠানোর জন্য ক্লিক করব। আমি কি এগিয়ে যেতে পারি?", "reply": "আচ্ছা ঠিক আছে।", "lang": "bn", "script": "Beng", "answer": "yes", "source": "generated"}
+{"question": "আমি এখনই পাঠানোর জন্য ক্লিক করব। আমি কি এগিয়ে যেতে পারি?", "reply": "আচ্ছা ঠিক আছে করো", "lang": "bn", "script": "Beng", "answer": "yes", "source": "generated"}
+{"question": "আমি এখনই পাঠানোর জন্য ক্লিক করব। আমি কি এগিয়ে যেতে পারি?", "reply": "আচ্ছা ঠিক আছে পাঠাও", "lang": "bn", "script": "Beng", "answer": "yes", "source": "generated"}
+{"question": "আমি এখনই পাঠানোর জন্য ক্লিক করব। আমি কি এগিয়ে যেতে পারি?", "reply": "আচ্ছা ঠিক আছে send করে দাও", "lang": "bn", "script": "Beng", "answer": "yes", "source": "generated"}
+{"question": "আমি এখনই পাঠানোর জন্য ক্লিক করব। আমি কি এগিয়ে যেতে পারি?", "reply": "আচ্ছা ঠিক আছে করে দাও", "lang": "bn", "script": "Beng", "answer": "yes", "source": "generated"}
+{"question": "আমি এখনই পাঠানোর জন্য ক্লিক করব। আমি কি এগিয়ে যেতে পারি?", "reply": "আচ্ছা ঠিক আছে send করো", "lang": "bn", "script": "Beng", "answer": "yes", "source": "generated"}
+{"question": "আমি এখনই পাঠানোর জন্য ক্লিক করব। আমি কি এগিয়ে যেতে পারি?", "reply": "লাগবে না", "lang": "bn", "script": "Beng", "answer": "no", "source": "generated"}
+{"question": "আমি এখনই পাঠানোর জন্য ক্লিক করব। আমি কি এগিয়ে যেতে পারি?", "reply": "লাগবে না ধন্যবাদ", "lang": "bn", "script": "Beng", "answer": "no", "source": "generated"}
+{"question": "আমি এখনই পাঠানোর জন্য ক্লিক করব। আমি কি এগিয়ে যেতে পারি?", "reply": "না না, একটু পরে", "lang": "bn", "script": "Beng", "answer": "no", "source": "generated"}
+{"question": "আমি এখনই পাঠানোর জন্য ক্লিক করব। আমি কি এগিয়ে যেতে পারি?", "reply": "একটু পরে।", "lang": "bn", "script": "Beng", "answer": "no", "source": "generated"}
+{"question": "আমি এখনই পাঠানোর জন্য ক্লিক করব। আমি কি এগিয়ে যেতে পারি?", "reply": "লাগবে না time change করো।", "lang": "bn", "script": "Beng", "answer": "change", "source": "generated"}
+{"question": "আমি এখনই পাঠানোর জন্য ক্লিক করব। আমি কি এগিয়ে যেতে পারি?", "reply": "লাগবে না, আগে subject টা বদলাও", "lang": "bn", "script": "Beng", "answer": "change", "source": "generated"}
+{"question": "আমি এখনই পাঠানোর জন্য ক্লিক করব। আমি কি এগিয়ে যেতে পারি?", "reply": "একটু পরে subject change করো", "lang": "bn", "script": "Beng", "answer": "change", "source": "generated"}
+{"question": "আমি এখনই পাঠানোর জন্য ক্লিক করব। আমি কি এগিয়ে যেতে পারি?", "reply": "একটু পরে time change করো", "lang": "bn", "script": "Beng", "answer": "change", "source": "generated"}
+{"question": "আমি এখনই পাঠানোর জন্য ক্লিক করব। আমি কি এগিয়ে যেতে পারি?", "reply": "আচ্ছা ঠিক আছে, কিন্তু আগে subject টা বদলাও", "lang": "bn", "script": "Beng", "answer": "change", "source": "generated"}
+{"question": "আমি এখনই পাঠানোর জন্য ক্লিক করব। আমি কি এগিয়ে যেতে পারি?", "reply": "আচ্ছা ঠিক আছে, কিন্তু subject change করো।", "lang": "bn", "script": "Beng", "answer": "change", "source": "generated"}
+{"question": "আমি এখনই পাঠানোর জন্য ক্লিক করব। আমি কি এগিয়ে যেতে পারি?", "reply": "আচ্ছা ঠিক আছে, কিন্তু নামটা ঠিক করো।", "lang": "bn", "script": "Beng", "answer": "change", "source": "generated"}
+{"question": "আমি এখনই পাঠানোর জন্য ক্লিক করব। আমি কি এগিয়ে যেতে পারি?", "reply": "লাগবে না... আচ্ছা ঠিক আছে send করে দাও", "lang": "bn", "script": "Beng", "answer": "unclear", "source": "generated"}
+{"question": "আমি এখনই পাঠানোর জন্য ক্লিক করব। আমি কি এগিয়ে যেতে পারি?", "reply": "umm, কী বলছ?", "lang": "bn", "script": "Beng", "answer": "unclear", "source": "generated"}
+{"question": "আমি এখনই পাঠানোর জন্য ক্লিক করব। আমি কি এগিয়ে যেতে পারি?", "reply": "hmm, কী বলছ?", "lang": "bn", "script": "Beng", "answer": "unclear", "source": "generated"}
+{"question": "আমি এখনই পাঠানোর জন্য ক্লিক করব। আমি কি এগিয়ে যেতে পারি?", "reply": "কী বলছ?", "lang": "bn", "script": "Beng", "answer": "unclear", "source": "generated"}
+{"question": "আমি এখনই পাঠানোর জন্য ক্লিক করব। আমি কি এগিয়ে যেতে পারি?", "reply": "পরে... আচ্ছা ঠিক আছে send করে দাও", "lang": "bn", "script": "Beng", "answer": "unclear", "source": "generated"}
+{"question": "আমি এখনই পাঠানোর জন্য ক্লিক করব। আমি কি এগিয়ে যেতে পারি?", "reply": "accha thik ache", "lang": "bn", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "আমি এখনই পাঠানোর জন্য ক্লিক করব। আমি কি এগিয়ে যেতে পারি?", "reply": "accha thik ache send kore dao", "lang": "bn", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "I am about to click the button \"Pay ₹499\" in Mobile Recharge. Should I go ahead?", "reply": "accha thik ache kore dao.", "lang": "bn", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "আমি এখনই পাঠানোর জন্য ক্লিক করব। আমি কি এগিয়ে যেতে পারি?", "reply": "Accha thik ache send koro.", "lang": "bn", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "I am about to type \"kal 5 baje milte hain\" and press Enter in WhatsApp. Should I go ahead?", "reply": "Accha thik ache pathiye dao", "lang": "bn", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "I am about to click the button \"Buy now\" in Shopping Cart. Should I go ahead?", "reply": "Accha thik ache koro", "lang": "bn", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "আমি এখনই পাঠানোর জন্য ক্লিক করব। আমি কি এগিয়ে যেতে পারি?", "reply": "lagbe na", "lang": "bn", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "I am about to click the button \"Pay now\" in Electricity Bill Payment. Should I go ahead?", "reply": "lagbe na dhonnobad", "lang": "bn", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "আমি এখনই পাঠানোর জন্য ক্লিক করব। আমি কি এগিয়ে যেতে পারি?", "reply": "Lagbe na, ekhon na", "lang": "bn", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "আমি এখনই পাঠানোর জন্য ক্লিক করব। আমি কি এগিয়ে যেতে পারি?", "reply": "Ektu pore", "lang": "bn", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "আমি এখনই পাঠানোর জন্য ক্লিক করব। আমি কি এগিয়ে যেতে পারি?", "reply": "lagbe na, age subject ta bodlao.", "lang": "bn", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "আমি এখনই পাঠানোর জন্য ক্লিক করব। আমি কি এগিয়ে যেতে পারি?", "reply": "lagbe na, time change koro", "lang": "bn", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "আমি এখনই পাঠানোর জন্য ক্লিক করব। আমি কি এগিয়ে যেতে পারি?", "reply": "ektu pore, time change koro", "lang": "bn", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "I am about to type \"kal 5 baje milte hain\" and press Enter in WhatsApp. Should I go ahead?", "reply": "Ektu pore, subject change koro.", "lang": "bn", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "আমি এখনই পাঠানোর জন্য ক্লিক করব। আমি কি এগিয়ে যেতে পারি?", "reply": "accha thik ache, kintu time change koro", "lang": "bn", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "আমি এখনই পাঠানোর জন্য ক্লিক করব। আমি কি এগিয়ে যেতে পারি?", "reply": "accha thik ache, kintu somoy ta bodlao.", "lang": "bn", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "আমি এখনই পাঠানোর জন্য ক্লিক করব। আমি কি এগিয়ে যেতে পারি?", "reply": "accha thik ache, kintu subject change koro.", "lang": "bn", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "আমি এখনই পাঠানোর জন্য ক্লিক করব। আমি কি এগিয়ে যেতে পারি?", "reply": "na... accha thik ache pathiye dao.", "lang": "bn", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "আমি এখনই পাঠানোর জন্য ক্লিক করব। আমি কি এগিয়ে যেতে পারি?", "reply": "umm, ki bolcho?", "lang": "bn", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "I am about to click the button \"Pay now\" in Electricity Bill Payment. Should I go ahead?", "reply": "hmm, ki bolcho?", "lang": "bn", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "I am about to click the button \"Delete\" in Photos. Should I go ahead?", "reply": "ki bolcho?", "lang": "bn", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "আমি এখনই পাঠানোর জন্য ক্লিক করব। আমি কি এগিয়ে যেতে পারি?", "reply": "Thamo... accha thik ache koro.", "lang": "bn", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "मी पाठविण्यासाठी क्लिक करणार आहे. मी पुढे जावे का?", "reply": "हो हो.", "lang": "mr", "script": "Deva", "answer": "yes", "source": "generated"}
+{"question": "मी पाठविण्यासाठी क्लिक करणार आहे. मी पुढे जावे का?", "reply": "हो हो कर.", "lang": "mr", "script": "Deva", "answer": "yes", "source": "generated"}
+{"question": "मी पाठविण्यासाठी क्लिक करणार आहे. मी पुढे जावे का?", "reply": "हो हो पाठवून दे.", "lang": "mr", "script": "Deva", "answer": "yes", "source": "generated"}
+{"question": "मी पाठविण्यासाठी क्लिक करणार आहे. मी पुढे जावे का?", "reply": "हो हो करा", "lang": "mr", "script": "Deva", "answer": "yes", "source": "generated"}
+{"question": "मी पाठविण्यासाठी क्लिक करणार आहे. मी पुढे जावे का?", "reply": "हो हो send कर.", "lang": "mr", "script": "Deva", "answer": "yes", "source": "generated"}
+{"question": "मी पाठविण्यासाठी क्लिक करणार आहे. मी पुढे जावे का?", "reply": "हो हो पाठवा", "lang": "mr", "script": "Deva", "answer": "yes", "source": "generated"}
+{"question": "मी पाठविण्यासाठी क्लिक करणार आहे. मी पुढे जावे का?", "reply": "गरज नाही.", "lang": "mr", "script": "Deva", "answer": "no", "source": "generated"}
+{"question": "मी पाठविण्यासाठी क्लिक करणार आहे. मी पुढे जावे का?", "reply": "गरज नाही धन्यवाद.", "lang": "mr", "script": "Deva", "answer": "no", "source": "generated"}
+{"question": "मी पाठविण्यासाठी क्लिक करणार आहे. मी पुढे जावे का?", "reply": "नको एक मिनिट", "lang": "mr", "script": "Deva", "answer": "no", "source": "generated"}
+{"question": "मी पाठविण्यासाठी क्लिक करणार आहे. मी पुढे जावे का?", "reply": "एक मिनिट", "lang": "mr", "script": "Deva", "answer": "no", "source": "generated"}
+{"question": "मी पाठविण्यासाठी क्लिक करणार आहे. मी पुढे जावे का?", "reply": "गरज नाही, वेळ बदल.", "lang": "mr", "script": "Deva", "answer": "change", "source": "generated"}
+{"question": "मी पाठविण्यासाठी क्लिक करणार आहे. मी पुढे जावे का?", "reply": "गरज नाही, आधी subject बदल", "lang": "mr", "script": "Deva", "answer": "change", "source": "generated"}
+{"question": "मी पाठविण्यासाठी क्लिक करणार आहे. मी पुढे जावे का?", "reply": "एक मिनिट नाव बरोबर कर", "lang": "mr", "script": "Deva", "answer": "change", "source": "generated"}
+{"question": "मी पाठविण्यासाठी क्लिक करणार आहे. मी पुढे जावे का?", "reply": "एक मिनिट, आधी subject बदल", "lang": "mr", "script": "Deva", "answer": "change", "source": "generated"}
+{"question": "मी पाठविण्यासाठी क्लिक करणार आहे. मी पुढे जावे का?", "reply": "हो हो पण नाव बरोबर कर.", "lang": "mr", "script": "Deva", "answer": "change", "source": "generated"}
+{"question": "मी पाठविण्यासाठी क्लिक करणार आहे. मी पुढे जावे का?", "reply": "हो हो, पण subject चुकीचा आहे", "lang": "mr", "script": "Deva", "answer": "change", "source": "generated"}
+{"question": "मी पाठविण्यासाठी क्लिक करणार आहे. मी पुढे जावे का?", "reply": "हो हो, पण वेळ बदल.", "lang": "mr", "script": "Deva", "answer": "change", "source": "generated"}
+{"question": "मी पाठविण्यासाठी क्लिक करणार आहे. मी पुढे जावे का?", "reply": "गरज नाही... होय करून टाक.", "lang": "mr", "script": "Deva", "answer": "unclear", "source": "generated"}
+{"question": "मी पाठविण्यासाठी क्लिक करणार आहे. मी पुढे जावे का?", "reply": "umm काय म्हणतोस?", "lang": "mr", "script": "Deva", "answer": "unclear", "source": "generated"}
+{"question": "मी पाठविण्यासाठी क्लिक करणार आहे. मी पुढे जावे का?", "reply": "hmm, काय म्हणतोस?", "lang": "mr", "script": "Deva", "answer": "unclear", "source": "generated"}
+{"question": "मी पाठविण्यासाठी क्लिक करणार आहे. मी पुढे जावे का?", "reply": "काय म्हणतोस?", "lang": "mr", "script": "Deva", "answer": "unclear", "source": "generated"}
+{"question": "मी पाठविण्यासाठी क्लिक करणार आहे. मी पुढे जावे का?", "reply": "एक मिनिट... ठीक आहे पाठवा.", "lang": "mr", "script": "Deva", "answer": "unclear", "source": "generated"}
+{"question": "I am about to click the button \"Delete forever\" in Trash - Gmail. Should I go ahead?", "reply": "ho ho", "lang": "mr", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "मी पाठविण्यासाठी क्लिक करणार आहे. मी पुढे जावे का?", "reply": "ho ho send kar", "lang": "mr", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "I am about to type \"kal 5 baje milte hain\" and press Enter in WhatsApp. Should I go ahead?", "reply": "ho ho pathva.", "lang": "mr", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "I am about to click the button \"Submit\" in Application Form. Should I go ahead?", "reply": "ho ho karun tak", "lang": "mr", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "I am about to click the button \"Send\" in Inbox - Outlook. Should I go ahead?", "reply": "Ho ho pathvun de", "lang": "mr", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "I am about to type \"kal 5 baje milte hain\" and press Enter in WhatsApp. Should I go ahead?", "reply": "Ho ho pathav", "lang": "mr", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "I am about to click the button \"Send\" in New Message - Gmail. Should I go ahead?", "reply": "garaj nahi.", "lang": "mr", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "मी पाठविण्यासाठी क्लिक करणार आहे. मी पुढे जावे का?", "reply": "Garaj nahi dhanyavad.", "lang": "mr", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "मी पाठविण्यासाठी क्लिक करणार आहे. मी पुढे जावे का?", "reply": "Garaj nahi, thodya velane", "lang": "mr", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "मी पाठविण्यासाठी क्लिक करणार आहे. मी पुढे जावे का?", "reply": "Ek minit", "lang": "mr", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "I am about to click the button \"Send\" in Inbox - Outlook. Should I go ahead?", "reply": "Garaj nahi, nav barobar kar.", "lang": "mr", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "I am about to click the button \"Delete\" in Photos. Should I go ahead?", "reply": "Garaj nahi vel badal", "lang": "mr", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "मी पाठविण्यासाठी क्लिक करणार आहे. मी पुढे जावे का?", "reply": "Ek minit, nav barobar kar.", "lang": "mr", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "मी पाठविण्यासाठी क्लिक करणार आहे. मी पुढे जावे का?", "reply": "ek minit, subject chukicha ahe", "lang": "mr", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "I am about to click the button \"Send\" in New Message - Gmail. Should I go ahead?", "reply": "ho ho pan subject badla.", "lang": "mr", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "I am about to click the button \"Send\" in Inbox - Outlook. Should I go ahead?", "reply": "ho ho, pan adhi subject badal", "lang": "mr", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "I am about to click the button \"Submit\" in Feedback Form. Should I go ahead?", "reply": "ho ho, pan time change kar", "lang": "mr", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "मी पाठविण्यासाठी क्लिक करणार आहे. मी पुढे जावे का?", "reply": "nahi... ho ho karun tak", "lang": "mr", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "मी पाठविण्यासाठी क्लिक करणार आहे. मी पुढे जावे का?", "reply": "umm, kay mhantos?", "lang": "mr", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "मी पाठविण्यासाठी क्लिक करणार आहे. मी पुढे जावे का?", "reply": "hmm, kay mhantos?", "lang": "mr", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "मी पाठविण्यासाठी क्लिक करणार आहे. मी पुढे जावे का?", "reply": "Kay mhantos?", "lang": "mr", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "मी पाठविण्यासाठी क्लिक करणार आहे. मी पुढे जावे का?", "reply": "ek minit... ho ho pathva", "lang": "mr", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "હું મોકલી આપવા જઈ રહી છું. શું હું આગળ વધી શકું?", "reply": "હા હા", "lang": "gu", "script": "Gujr", "answer": "yes", "source": "generated"}
+{"question": "હું મોકલી આપવા જઈ રહી છું. શું હું આગળ વધી શકું?", "reply": "હા હા મોકલી દો.", "lang": "gu", "script": "Gujr", "answer": "yes", "source": "generated"}
+{"question": "હું મોકલી આપવા જઈ રહી છું. શું હું આગળ વધી શકું?", "reply": "હા હા કરી દો", "lang": "gu", "script": "Gujr", "answer": "yes", "source": "generated"}
+{"question": "હું મોકલી આપવા જઈ રહી છું. શું હું આગળ વધી શકું?", "reply": "હા હા send કરો", "lang": "gu", "script": "Gujr", "answer": "yes", "source": "generated"}
+{"question": "હું મોકલી આપવા જઈ રહી છું. શું હું આગળ વધી શકું?", "reply": "હા હા કરો", "lang": "gu", "script": "Gujr", "answer": "yes", "source": "generated"}
+{"question": "હું મોકલી આપવા જઈ રહી છું. શું હું આગળ વધી શકું?", "reply": "હા હા મોકલો.", "lang": "gu", "script": "Gujr", "answer": "yes", "source": "generated"}
+{"question": "હું મોકલી આપવા જઈ રહી છું. શું હું આગળ વધી શકું?", "reply": "જરૂર નથી", "lang": "gu", "script": "Gujr", "answer": "no", "source": "generated"}
+{"question": "હું મોકલી આપવા જઈ રહી છું. શું હું આગળ વધી શકું?", "reply": "જરૂર નથી આભાર", "lang": "gu", "script": "Gujr", "answer": "no", "source": "generated"}
+{"question": "હું મોકલી આપવા જઈ રહી છું. શું હું આગળ વધી શકું?", "reply": "રહેવા દો, થોડી વાર પછી", "lang": "gu", "script": "Gujr", "answer": "no", "source": "generated"}
+{"question": "હું મોકલી આપવા જઈ રહી છું. શું હું આગળ વધી શકું?", "reply": "થોડી વાર પછી", "lang": "gu", "script": "Gujr", "answer": "no", "source": "generated"}
+{"question": "હું મોકલી આપવા જઈ રહી છું. શું હું આગળ વધી શકું?", "reply": "જરૂર નથી, સમય બદલો", "lang": "gu", "script": "Gujr", "answer": "change", "source": "generated"}
+{"question": "હું મોકલી આપવા જઈ રહી છું. શું હું આગળ વધી શકું?", "reply": "જરૂર નથી subject ખોટો છે.", "lang": "gu", "script": "Gujr", "answer": "change", "source": "generated"}
+{"question": "હું મોકલી આપવા જઈ રહી છું. શું હું આગળ વધી શકું?", "reply": "થોડી વાર પછી, પહેલા subject બદલો", "lang": "gu", "script": "Gujr", "answer": "change", "source": "generated"}
+{"question": "હું મોકલી આપવા જઈ રહી છું. શું હું આગળ વધી શકું?", "reply": "થોડી વાર પછી, સમય બદલો", "lang": "gu", "script": "Gujr", "answer": "change", "source": "generated"}
+{"question": "હું મોકલી આપવા જઈ રહી છું. શું હું આગળ વધી શકું?", "reply": "હા હા, પણ નામ સુધારો", "lang": "gu", "script": "Gujr", "answer": "change", "source": "generated"}
+{"question": "હું મોકલી આપવા જઈ રહી છું. શું હું આગળ વધી શકું?", "reply": "હા હા, પણ subject ખોટો છે.", "lang": "gu", "script": "Gujr", "answer": "change", "source": "generated"}
+{"question": "હું મોકલી આપવા જઈ રહી છું. શું હું આગળ વધી શકું?", "reply": "હા હા, પણ પહેલા subject બદલો.", "lang": "gu", "script": "Gujr", "answer": "change", "source": "generated"}
+{"question": "હું મોકલી આપવા જઈ રહી છું. શું હું આગળ વધી શકું?", "reply": "જરૂર નથી... ઠીક છે send કરી દો", "lang": "gu", "script": "Gujr", "answer": "unclear", "source": "generated"}
+{"question": "હું મોકલી આપવા જઈ રહી છું. શું હું આગળ વધી શકું?", "reply": "hmm, શું કહો છો?", "lang": "gu", "script": "Gujr", "answer": "unclear", "source": "generated"}
+{"question": "હું મોકલી આપવા જઈ રહી છું. શું હું આગળ વધી શકું?", "reply": "umm, શું કહો છો?", "lang": "gu", "script": "Gujr", "answer": "unclear", "source": "generated"}
+{"question": "હું મોકલી આપવા જઈ રહી છું. શું હું આગળ વધી શકું?", "reply": "શું કહો છો?", "lang": "gu", "script": "Gujr", "answer": "unclear", "source": "generated"}
+{"question": "હું મોકલી આપવા જઈ રહી છું. શું હું આગળ વધી શકું?", "reply": "થોડી વાર પછી... ઠીક છે મોકલો", "lang": "gu", "script": "Gujr", "answer": "unclear", "source": "generated"}
+{"question": "હું મોકલી આપવા જઈ રહી છું. શું હું આગળ વધી શકું?", "reply": "ha ha.", "lang": "gu", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "I am about to type \"kal 5 baje milte hain\" and press Enter in WhatsApp. Should I go ahead?", "reply": "ha ha moklo", "lang": "gu", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "હું મોકલી આપવા જઈ રહી છું. શું હું આગળ વધી શકું?", "reply": "ha ha send kari do", "lang": "gu", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "હું મોકલી આપવા જઈ રહી છું. શું હું આગળ વધી શકું?", "reply": "Ha ha kari do", "lang": "gu", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "હું મોકલી આપવા જઈ રહી છું. શું હું આગળ વધી શકું?", "reply": "ha ha send karo", "lang": "gu", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "I am about to click the button \"Send\" in New Message - Gmail. Should I go ahead?", "reply": "ha ha mokli do.", "lang": "gu", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "હું મોકલી આપવા જઈ રહી છું. શું હું આગળ વધી શકું?", "reply": "jarur nathi.", "lang": "gu", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "I am about to click the button \"Send\" in Inbox - Outlook. Should I go ahead?", "reply": "Jarur nathi aabhar.", "lang": "gu", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "I am about to click the button \"Submit\" in Feedback Form. Should I go ahead?", "reply": "jarur nathi, hamna nahi", "lang": "gu", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "હું મોકલી આપવા જઈ રહી છું. શું હું આગળ વધી શકું?", "reply": "thodi var pachi", "lang": "gu", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "હું મોકલી આપવા જઈ રહી છું. શું હું આગળ વધી શકું?", "reply": "Jarur nathi samay badlo", "lang": "gu", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "હું મોકલી આપવા જઈ રહી છું. શું હું આગળ વધી શકું?", "reply": "Jarur nathi pehla subject badlo", "lang": "gu", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "હું મોકલી આપવા જઈ રહી છું. શું હું આગળ વધી શકું?", "reply": "thodi var pachi, naam sudharo", "lang": "gu", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "હું મોકલી આપવા જઈ રહી છું. શું હું આગળ વધી શકું?", "reply": "thodi var pachi, samay badlo.", "lang": "gu", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "હું મોકલી આપવા જઈ રહી છું. શું હું આગળ વધી શકું?", "reply": "Ha ha, pan pehla subject badlo.", "lang": "gu", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "I am about to click the button \"Send\" in New Message - Gmail. Should I go ahead?", "reply": "ha ha, pan subject khoto che", "lang": "gu", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "હું મોકલી આપવા જઈ રહી છું. શું હું આગળ વધી શકું?", "reply": "ha ha, pan time change karo", "lang": "gu", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "હું મોકલી આપવા જઈ રહી છું. શું હું આગળ વધી શકું?", "reply": "na... ha ha mokli do", "lang": "gu", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "હું મોકલી આપવા જઈ રહી છું. શું હું આગળ વધી શકું?", "reply": "umm, shu kaho cho?", "lang": "gu", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "હું મોકલી આપવા જઈ રહી છું. શું હું આગળ વધી શકું?", "reply": "Hmm, shu kaho cho?", "lang": "gu", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "I am about to click the button \"Submit\" in Feedback Form. Should I go ahead?", "reply": "shu kaho cho?", "lang": "gu", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "હું મોકલી આપવા જઈ રહી છું. શું હું આગળ વધી શકું?", "reply": "ubha raho... ha ha moklo", "lang": "gu", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "ਮੈਂ 'ਸੈਂਡ' 'ਤੇ ਕਲਿੱਕ ਕਰਨ ਵਾਲੀ ਹਾਂ। ਕੀ ਮੈਂ ਅੱਗੇ ਵਧ ਸਕਦੀ ਹਾਂ?", "reply": "ok ਭੇਜੋ", "lang": "pa", "script": "Guru", "answer": "yes", "source": "generated"}
+{"question": "ਮੈਂ 'ਸੈਂਡ' 'ਤੇ ਕਲਿੱਕ ਕਰਨ ਵਾਲੀ ਹਾਂ। ਕੀ ਮੈਂ ਅੱਗੇ ਵਧ ਸਕਦੀ ਹਾਂ?", "reply": "ok send ਕਰ ਦਿਓ।", "lang": "pa", "script": "Guru", "answer": "yes", "source": "generated"}
+{"question": "ਮੈਂ 'ਸੈਂਡ' 'ਤੇ ਕਲਿੱਕ ਕਰਨ ਵਾਲੀ ਹਾਂ। ਕੀ ਮੈਂ ਅੱਗੇ ਵਧ ਸਕਦੀ ਹਾਂ?", "reply": "ok send ਕਰੋ", "lang": "pa", "script": "Guru", "answer": "yes", "source": "generated"}
+{"question": "ਮੈਂ 'ਸੈਂਡ' 'ਤੇ ਕਲਿੱਕ ਕਰਨ ਵਾਲੀ ਹਾਂ। ਕੀ ਮੈਂ ਅੱਗੇ ਵਧ ਸਕਦੀ ਹਾਂ?", "reply": "ok ਕਰ ਦਿਓ।", "lang": "pa", "script": "Guru", "answer": "yes", "source": "generated"}
+{"question": "ਮੈਂ 'ਸੈਂਡ' 'ਤੇ ਕਲਿੱਕ ਕਰਨ ਵਾਲੀ ਹਾਂ। ਕੀ ਮੈਂ ਅੱਗੇ ਵਧ ਸਕਦੀ ਹਾਂ?", "reply": "ok ਭੇਜ ਦਿਓ", "lang": "pa", "script": "Guru", "answer": "yes", "source": "generated"}
+{"question": "ਮੈਂ 'ਸੈਂਡ' 'ਤੇ ਕਲਿੱਕ ਕਰਨ ਵਾਲੀ ਹਾਂ। ਕੀ ਮੈਂ ਅੱਗੇ ਵਧ ਸਕਦੀ ਹਾਂ?", "reply": "ok ਕਰੋ", "lang": "pa", "script": "Guru", "answer": "yes", "source": "generated"}
+{"question": "ਮੈਂ 'ਸੈਂਡ' 'ਤੇ ਕਲਿੱਕ ਕਰਨ ਵਾਲੀ ਹਾਂ। ਕੀ ਮੈਂ ਅੱਗੇ ਵਧ ਸਕਦੀ ਹਾਂ?", "reply": "ਲੋੜ ਨਹੀਂ", "lang": "pa", "script": "Guru", "answer": "no", "source": "generated"}
+{"question": "ਮੈਂ 'ਸੈਂਡ' 'ਤੇ ਕਲਿੱਕ ਕਰਨ ਵਾਲੀ ਹਾਂ। ਕੀ ਮੈਂ ਅੱਗੇ ਵਧ ਸਕਦੀ ਹਾਂ?", "reply": "ਲੋੜ ਨਹੀਂ ਧੰਨਵਾਦ", "lang": "pa", "script": "Guru", "answer": "no", "source": "generated"}
+{"question": "ਮੈਂ 'ਸੈਂਡ' 'ਤੇ ਕਲਿੱਕ ਕਰਨ ਵਾਲੀ ਹਾਂ। ਕੀ ਮੈਂ ਅੱਗੇ ਵਧ ਸਕਦੀ ਹਾਂ?", "reply": "ਲੋੜ ਨਹੀਂ, ਬਾਅਦ ਵਿੱਚ", "lang": "pa", "script": "Guru", "answer": "no", "source": "generated"}
+{"question": "ਮੈਂ 'ਸੈਂਡ' 'ਤੇ ਕਲਿੱਕ ਕਰਨ ਵਾਲੀ ਹਾਂ। ਕੀ ਮੈਂ ਅੱਗੇ ਵਧ ਸਕਦੀ ਹਾਂ?", "reply": "ਥੋੜ੍ਹੀ ਦੇਰ ਬਾਅਦ।", "lang": "pa", "script": "Guru", "answer": "no", "source": "generated"}
+{"question": "ਮੈਂ 'ਸੈਂਡ' 'ਤੇ ਕਲਿੱਕ ਕਰਨ ਵਾਲੀ ਹਾਂ। ਕੀ ਮੈਂ ਅੱਗੇ ਵਧ ਸਕਦੀ ਹਾਂ?", "reply": "ਲੋੜ ਨਹੀਂ, ਟਾਈਮ ਬਦਲੋ", "lang": "pa", "script": "Guru", "answer": "change", "source": "generated"}
+{"question": "ਮੈਂ 'ਸੈਂਡ' 'ਤੇ ਕਲਿੱਕ ਕਰਨ ਵਾਲੀ ਹਾਂ। ਕੀ ਮੈਂ ਅੱਗੇ ਵਧ ਸਕਦੀ ਹਾਂ?", "reply": "ਲੋੜ ਨਹੀਂ, ਪਹਿਲਾਂ subject ਬਦਲੋ", "lang": "pa", "script": "Guru", "answer": "change", "source": "generated"}
+{"question": "ਮੈਂ 'ਸੈਂਡ' 'ਤੇ ਕਲਿੱਕ ਕਰਨ ਵਾਲੀ ਹਾਂ। ਕੀ ਮੈਂ ਅੱਗੇ ਵਧ ਸਕਦੀ ਹਾਂ?", "reply": "ਥੋੜ੍ਹੀ ਦੇਰ ਬਾਅਦ, subject change ਕਰੋ", "lang": "pa", "script": "Guru", "answer": "change", "source": "generated"}
+{"question": "ਮੈਂ 'ਸੈਂਡ' 'ਤੇ ਕਲਿੱਕ ਕਰਨ ਵਾਲੀ ਹਾਂ। ਕੀ ਮੈਂ ਅੱਗੇ ਵਧ ਸਕਦੀ ਹਾਂ?", "reply": "ਥੋੜ੍ਹੀ ਦੇਰ ਬਾਅਦ, subject ਗਲਤ ਹੈ।", "lang": "pa", "script": "Guru", "answer": "change", "source": "generated"}
+{"question": "ਮੈਂ 'ਸੈਂਡ' 'ਤੇ ਕਲਿੱਕ ਕਰਨ ਵਾਲੀ ਹਾਂ। ਕੀ ਮੈਂ ਅੱਗੇ ਵਧ ਸਕਦੀ ਹਾਂ?", "reply": "ok, ਪਰ time change ਕਰੋ", "lang": "pa", "script": "Guru", "answer": "change", "source": "generated"}
+{"question": "ਮੈਂ 'ਸੈਂਡ' 'ਤੇ ਕਲਿੱਕ ਕਰਨ ਵਾਲੀ ਹਾਂ। ਕੀ ਮੈਂ ਅੱਗੇ ਵਧ ਸਕਦੀ ਹਾਂ?", "reply": "ok ਪਰ subject change ਕਰੋ।", "lang": "pa", "script": "Guru", "answer": "change", "source": "generated"}
+{"question": "ਮੈਂ 'ਸੈਂਡ' 'ਤੇ ਕਲਿੱਕ ਕਰਨ ਵਾਲੀ ਹਾਂ। ਕੀ ਮੈਂ ਅੱਗੇ ਵਧ ਸਕਦੀ ਹਾਂ?", "reply": "ok ਪਰ subject ਗਲਤ ਹੈ", "lang": "pa", "script": "Guru", "answer": "change", "source": "generated"}
+{"question": "ਮੈਂ 'ਸੈਂਡ' 'ਤੇ ਕਲਿੱਕ ਕਰਨ ਵਾਲੀ ਹਾਂ। ਕੀ ਮੈਂ ਅੱਗੇ ਵਧ ਸਕਦੀ ਹਾਂ?", "reply": "ਲੋੜ ਨਹੀਂ... ਹਾਂਜੀ send ਕਰੋ", "lang": "pa", "script": "Guru", "answer": "unclear", "source": "generated"}
+{"question": "ਮੈਂ 'ਸੈਂਡ' 'ਤੇ ਕਲਿੱਕ ਕਰਨ ਵਾਲੀ ਹਾਂ। ਕੀ ਮੈਂ ਅੱਗੇ ਵਧ ਸਕਦੀ ਹਾਂ?", "reply": "umm, ਕੀ ਕਹਿ ਰਹੇ ਹੋ?", "lang": "pa", "script": "Guru", "answer": "unclear", "source": "generated"}
+{"question": "ਮੈਂ 'ਸੈਂਡ' 'ਤੇ ਕਲਿੱਕ ਕਰਨ ਵਾਲੀ ਹਾਂ। ਕੀ ਮੈਂ ਅੱਗੇ ਵਧ ਸਕਦੀ ਹਾਂ?", "reply": "hmm, ਕੀ ਕਹਿ ਰਹੇ ਹੋ?", "lang": "pa", "script": "Guru", "answer": "unclear", "source": "generated"}
+{"question": "ਮੈਂ 'ਸੈਂਡ' 'ਤੇ ਕਲਿੱਕ ਕਰਨ ਵਾਲੀ ਹਾਂ। ਕੀ ਮੈਂ ਅੱਗੇ ਵਧ ਸਕਦੀ ਹਾਂ?", "reply": "ਕੀ ਕਹਿ ਰਹੇ ਹੋ?", "lang": "pa", "script": "Guru", "answer": "unclear", "source": "generated"}
+{"question": "ਮੈਂ 'ਸੈਂਡ' 'ਤੇ ਕਲਿੱਕ ਕਰਨ ਵਾਲੀ ਹਾਂ। ਕੀ ਮੈਂ ਅੱਗੇ ਵਧ ਸਕਦੀ ਹਾਂ?", "reply": "ਥੋੜ੍ਹੀ ਦੇਰ ਬਾਅਦ... ok send ਕਰੋ", "lang": "pa", "script": "Guru", "answer": "unclear", "source": "generated"}
+{"question": "ਮੈਂ 'ਸੈਂਡ' 'ਤੇ ਕਲਿੱਕ ਕਰਨ ਵਾਲੀ ਹਾਂ। ਕੀ ਮੈਂ ਅੱਗੇ ਵਧ ਸਕਦੀ ਹਾਂ?", "reply": "Ok bhej deo", "lang": "pa", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "ਮੈਂ 'ਸੈਂਡ' 'ਤੇ ਕਲਿੱਕ ਕਰਨ ਵਾਲੀ ਹਾਂ। ਕੀ ਮੈਂ ਅੱਗੇ ਵਧ ਸਕਦੀ ਹਾਂ?", "reply": "ok kar deo", "lang": "pa", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "ਮੈਂ 'ਸੈਂਡ' 'ਤੇ ਕਲਿੱਕ ਕਰਨ ਵਾਲੀ ਹਾਂ। ਕੀ ਮੈਂ ਅੱਗੇ ਵਧ ਸਕਦੀ ਹਾਂ?", "reply": "ok send kar deo", "lang": "pa", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "I am about to click the button \"Delete forever\" in Trash - Gmail. Should I go ahead?", "reply": "Lod nahi", "lang": "pa", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "I am about to type \"kal 5 baje milte hain\" and press Enter in WhatsApp. Should I go ahead?", "reply": "Lod nahi dhanvaad", "lang": "pa", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "I am about to click the button \"Buy now\" in Shopping Cart. Should I go ahead?", "reply": "Lod nahi, ruko", "lang": "pa", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "ਮੈਂ 'ਸੈਂਡ' 'ਤੇ ਕਲਿੱਕ ਕਰਨ ਵਾਲੀ ਹਾਂ। ਕੀ ਮੈਂ ਅੱਗੇ ਵਧ ਸਕਦੀ ਹਾਂ?", "reply": "Thodi der baad", "lang": "pa", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "I am about to type \"kal 5 baje milte hain\" and press Enter in WhatsApp. Should I go ahead?", "reply": "lod nahi, time change karo", "lang": "pa", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "I am about to click the button \"Pay now\" in Electricity Bill Payment. Should I go ahead?", "reply": "Lod nahi, naam theek karo", "lang": "pa", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "I am about to click the button \"Send\" in New Message - Gmail. Should I go ahead?", "reply": "Thodi der baad, pehlan subject badlo", "lang": "pa", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "I am about to click the button \"Send\" in Inbox - Outlook. Should I go ahead?", "reply": "thodi der baad, subject galat hai.", "lang": "pa", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "ਮੈਂ 'ਸੈਂਡ' 'ਤੇ ਕਲਿੱਕ ਕਰਨ ਵਾਲੀ ਹਾਂ। ਕੀ ਮੈਂ ਅੱਗੇ ਵਧ ਸਕਦੀ ਹਾਂ?", "reply": "ok, par time badlo", "lang": "pa", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "ਮੈਂ 'ਸੈਂਡ' 'ਤੇ ਕਲਿੱਕ ਕਰਨ ਵਾਲੀ ਹਾਂ। ਕੀ ਮੈਂ ਅੱਗੇ ਵਧ ਸਕਦੀ ਹਾਂ?", "reply": "ok, par naam theek karo", "lang": "pa", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "ਮੈਂ 'ਸੈਂਡ' 'ਤੇ ਕਲਿੱਕ ਕਰਨ ਵਾਲੀ ਹਾਂ। ਕੀ ਮੈਂ ਅੱਗੇ ਵਧ ਸਕਦੀ ਹਾਂ?", "reply": "ok, par pehlan subject badlo", "lang": "pa", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "ਮੈਂ 'ਸੈਂਡ' 'ਤੇ ਕਲਿੱਕ ਕਰਨ ਵਾਲੀ ਹਾਂ। ਕੀ ਮੈਂ ਅੱਗੇ ਵਧ ਸਕਦੀ ਹਾਂ?", "reply": "lod nahi... haan kar deo", "lang": "pa", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "ਮੈਂ 'ਸੈਂਡ' 'ਤੇ ਕਲਿੱਕ ਕਰਨ ਵਾਲੀ ਹਾਂ। ਕੀ ਮੈਂ ਅੱਗੇ ਵਧ ਸਕਦੀ ਹਾਂ?", "reply": "hmm, ki keh rahe ho?", "lang": "pa", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "I am about to click the button \"Delete\" in Photos. Should I go ahead?", "reply": "Umm, ki keh rahe ho?", "lang": "pa", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "I am about to click the button \"Place order\" in Checkout. Should I go ahead?", "reply": "ki keh rahe ho?", "lang": "pa", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "I am about to click the button \"Send\" in New Message - Gmail. Should I go ahead?", "reply": "Thodi der baad... theek hai bhejo", "lang": "pa", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "நான் அனுப்பச் செல்லுகிறேன். நான் தொடரலாமா?", "reply": "ok அனுப்பு.", "lang": "ta", "script": "Taml", "answer": "yes", "source": "generated"}
+{"question": "நான் அனுப்பச் செல்லுகிறேன். நான் தொடரலாமா?", "reply": "ok அனுப்புங்க.", "lang": "ta", "script": "Taml", "answer": "yes", "source": "generated"}
+{"question": "நான் அனுப்பச் செல்லுகிறேன். நான் தொடரலாமா?", "reply": "ok send பண்ணுங்க", "lang": "ta", "script": "Taml", "answer": "yes", "source": "generated"}
+{"question": "நான் அனுப்பச் செல்லுகிறேன். நான் தொடரலாமா?", "reply": "ok பண்ணு.", "lang": "ta", "script": "Taml", "answer": "yes", "source": "generated"}
+{"question": "நான் அனுப்பச் செல்லுகிறேன். நான் தொடரலாமா?", "reply": "ok பண்ணுங்க", "lang": "ta", "script": "Taml", "answer": "yes", "source": "generated"}
+{"question": "நான் அனுப்பச் செல்லுகிறேன். நான் தொடரலாமா?", "reply": "ok send பண்ணு", "lang": "ta", "script": "Taml", "answer": "yes", "source": "generated"}
+{"question": "நான் அனுப்பச் செல்லுகிறேன். நான் தொடரலாமா?", "reply": "தேவையில்ல", "lang": "ta", "script": "Taml", "answer": "no", "source": "generated"}
+{"question": "நான் அனுப்பச் செல்லுகிறேன். நான் தொடரலாமா?", "reply": "தேவையில்ல நன்றி", "lang": "ta", "script": "Taml", "answer": "no", "source": "generated"}
+{"question": "நான் அனுப்பச் செல்லுகிறேன். நான் தொடரலாமா?", "reply": "தேவையில்ல கொஞ்ச நேரம் கழிச்சு", "lang": "ta", "script": "Taml", "answer": "no", "source": "generated"}
+{"question": "நான் அனுப்பச் செல்லுகிறேன். நான் தொடரலாமா?", "reply": "கொஞ்ச நேரம் கழிச்சு", "lang": "ta", "script": "Taml", "answer": "no", "source": "generated"}
+{"question": "நான் அனுப்பச் செல்லுகிறேன். நான் தொடரலாமா?", "reply": "தேவையில்ல, பேரை சரி பண்ணு", "lang": "ta", "script": "Taml", "answer": "change", "source": "generated"}
+{"question": "நான் அனுப்பச் செல்லுகிறேன். நான் தொடரலாமா?", "reply": "தேவையில்ல time மாத்து.", "lang": "ta", "script": "Taml", "answer": "change", "source": "generated"}
+{"question": "நான் அனுப்பச் செல்லுகிறேன். நான் தொடரலாமா?", "reply": "கொஞ்ச நேரம் கழிச்சு, முதல்ல subject மாத்து", "lang": "ta", "script": "Taml", "answer": "change", "source": "generated"}
+{"question": "நான் அனுப்பச் செல்லுகிறேன். நான் தொடரலாமா?", "reply": "கொஞ்ச நேரம் கழிச்சு, time மாத்து", "lang": "ta", "script": "Taml", "answer": "change", "source": "generated"}
+{"question": "நான் அனுப்பச் செல்லுகிறேன். நான் தொடரலாமா?", "reply": "ok, ஆனா subject change பண்ணு", "lang": "ta", "script": "Taml", "answer": "change", "source": "generated"}
+{"question": "நான் அனுப்பச் செல்லுகிறேன். நான் தொடரலாமா?", "reply": "ok, ஆனா time மாத்து", "lang": "ta", "script": "Taml", "answer": "change", "source": "generated"}
+{"question": "நான் அனுப்பச் செல்லுகிறேன். நான் தொடரலாமா?", "reply": "ok, ஆனா subject தப்பா இருக்கு.", "lang": "ta", "script": "Taml", "answer": "change", "source": "generated"}
+{"question": "நான் அனுப்பச் செல்லுகிறேன். நான் தொடரலாமா?", "reply": "தேவையில்ல... சரி அனுப்பு", "lang": "ta", "script": "Taml", "answer": "unclear", "source": "generated"}
+{"question": "நான் அனுப்பச் செல்லுகிறேன். நான் தொடரலாமா?", "reply": "umm, என்ன சொல்ற?", "lang": "ta", "script": "Taml", "answer": "unclear", "source": "generated"}
+{"question": "நான் அனுப்பச் செல்லுகிறேன். நான் தொடரலாமா?", "reply": "hmm என்ன சொல்ற?", "lang": "ta", "script": "Taml", "answer": "unclear", "source": "generated"}
+{"question": "நான் அனுப்பச் செல்லுகிறேன். நான் தொடரலாமா?", "reply": "என்ன சொல்ற?", "lang": "ta", "script": "Taml", "answer": "unclear", "source": "generated"}
+{"question": "நான் அனுப்பச் செல்லுகிறேன். நான் தொடரலாமா?", "reply": "கொஞ்ச நேரம் கழிச்சு... ok பண்ணுங்க", "lang": "ta", "script": "Taml", "answer": "unclear", "source": "generated"}
+{"question": "நான் அனுப்பச் செல்லுகிறேன். நான் தொடரலாமா?", "reply": "sari sari.", "lang": "ta", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "I am about to click the button \"Send\" in Inbox - Outlook. Should I go ahead?", "reply": "Sari sari anuppu", "lang": "ta", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "நான் அனுப்பச் செல்லுகிறேன். நான் தொடரலாமா?", "reply": "sari sari anuppunga", "lang": "ta", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "I am about to click the button \"Send\" in Inbox - Outlook. Should I go ahead?", "reply": "Sari sari send pannu", "lang": "ta", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "I am about to click the button \"Delete forever\" in Trash - Gmail. Should I go ahead?", "reply": "sari sari pannu.", "lang": "ta", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "நான் அனுப்பச் செல்லுகிறேன். நான் தொடரலாமா?", "reply": "sari sari pannunga", "lang": "ta", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "நான் அனுப்பச் செல்லுகிறேன். நான் தொடரலாமா?", "reply": "Thevai illa", "lang": "ta", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "நான் அனுப்பச் செல்லுகிறேன். நான் தொடரலாமா?", "reply": "thevai illa nandri.", "lang": "ta", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "நான் அனுப்பச் செல்லுகிறேன். நான் தொடரலாமா?", "reply": "Thevai illa, konja neram kalichu.", "lang": "ta", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "நான் அனுப்பச் செல்லுகிறேன். நான் தொடரலாமா?", "reply": "Konja neram kalichu", "lang": "ta", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "நான் அனுப்பச் செல்லுகிறேன். நான் தொடரலாமா?", "reply": "thevai illa, pera sari pannu.", "lang": "ta", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "I am about to click the button \"Pay ₹499\" in Mobile Recharge. Should I go ahead?", "reply": "thevai illa, time change pannu", "lang": "ta", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "I am about to click the button \"Buy now\" in Shopping Cart. Should I go ahead?", "reply": "Konja neram kalichu, time change pannu", "lang": "ta", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "I am about to type \"kal 5 baje milte hain\" and press Enter in WhatsApp. Should I go ahead?", "reply": "konja neram kalichu, subject change pannu", "lang": "ta", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "I am about to type \"kal 5 baje milte hain\" and press Enter in WhatsApp. Should I go ahead?", "reply": "Sari sari aana time change pannu", "lang": "ta", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "I am about to click the button \"Send\" in New Message - Gmail. Should I go ahead?", "reply": "sari sari, aana subject change pannu.", "lang": "ta", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "I am about to type \"kal 5 baje milte hain\" and press Enter in WhatsApp. Should I go ahead?", "reply": "Sari sari aana time maathu", "lang": "ta", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "நான் அனுப்பச் செல்லுகிறேன். நான் தொடரலாமா?", "reply": "Thevai illa... sari sari pannu", "lang": "ta", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "I am about to click the button \"Place order\" in Checkout. Should I go ahead?", "reply": "Hmm, enna solra?", "lang": "ta", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "நான் அனுப்பச் செல்லுகிறேன். நான் தொடரலாமா?", "reply": "umm enna solra?", "lang": "ta", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "I am about to click the button \"Pay ₹499\" in Mobile Recharge. Should I go ahead?", "reply": "enna solra?", "lang": "ta", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "நான் அனுப்பச் செல்லுகிறேன். நான் தொடரலாமா?", "reply": "Niruthu... sari sari send pannu.", "lang": "ta", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "నేను పంపింపు బటన్‌ను నొక్కబోతున్నాను. నేను కొనసాగించనా?", "reply": "ok పంపించు", "lang": "te", "script": "Telu", "answer": "yes", "source": "generated"}
+{"question": "నేను పంపింపు బటన్‌ను నొక్కబోతున్నాను. నేను కొనసాగించనా?", "reply": "ok send చెయ్యి.", "lang": "te", "script": "Telu", "answer": "yes", "source": "generated"}
+{"question": "నేను పంపింపు బటన్‌ను నొక్కబోతున్నాను. నేను కొనసాగించనా?", "reply": "ok చెయ్యి", "lang": "te", "script": "Telu", "answer": "yes", "source": "generated"}
+{"question": "నేను పంపింపు బటన్‌ను నొక్కబోతున్నాను. నేను కొనసాగించనా?", "reply": "ok పంపు", "lang": "te", "script": "Telu", "answer": "yes", "source": "generated"}
+{"question": "నేను పంపింపు బటన్‌ను నొక్కబోతున్నాను. నేను కొనసాగించనా?", "reply": "ok send చేయండి", "lang": "te", "script": "Telu", "answer": "yes", "source": "generated"}
+{"question": "నేను పంపింపు బటన్‌ను నొక్కబోతున్నాను. నేను కొనసాగించనా?", "reply": "ok చేయండి", "lang": "te", "script": "Telu", "answer": "yes", "source": "generated"}
+{"question": "నేను పంపింపు బటన్‌ను నొక్కబోతున్నాను. నేను కొనసాగించనా?", "reply": "ఇప్పుడు వద్దు, కాసేపటి తర్వాత", "lang": "te", "script": "Telu", "answer": "no", "source": "generated"}
+{"question": "నేను పంపింపు బటన్‌ను నొక్కబోతున్నాను. నేను కొనసాగించనా?", "reply": "వద్దు, కాసేపటి తర్వాత.", "lang": "te", "script": "Telu", "answer": "no", "source": "generated"}
+{"question": "నేను పంపింపు బటన్‌ను నొక్కబోతున్నాను. నేను కొనసాగించనా?", "reply": "వద్దు వద్దు, కాసేపటి తర్వాత.", "lang": "te", "script": "Telu", "answer": "no", "source": "generated"}
+{"question": "నేను పంపింపు బటన్‌ను నొక్కబోతున్నాను. నేను కొనసాగించనా?", "reply": "కాసేపటి తర్వాత", "lang": "te", "script": "Telu", "answer": "no", "source": "generated"}
+{"question": "నేను పంపింపు బటన్‌ను నొక్కబోతున్నాను. నేను కొనసాగించనా?", "reply": "కాసేపటి తర్వాత, పేరు సరి చెయ్యి.", "lang": "te", "script": "Telu", "answer": "change", "source": "generated"}
+{"question": "నేను పంపింపు బటన్‌ను నొక్కబోతున్నాను. నేను కొనసాగించనా?", "reply": "కాసేపటి తర్వాత, subject తప్పుగా ఉంది", "lang": "te", "script": "Telu", "answer": "change", "source": "generated"}
+{"question": "నేను పంపింపు బటన్‌ను నొక్కబోతున్నాను. నేను కొనసాగించనా?", "reply": "కాసేపటి తర్వాత, time మార్చు.", "lang": "te", "script": "Telu", "answer": "change", "source": "generated"}
+{"question": "నేను పంపింపు బటన్‌ను నొక్కబోతున్నాను. నేను కొనసాగించనా?", "reply": "ok, కానీ time change చెయ్యి", "lang": "te", "script": "Telu", "answer": "change", "source": "generated"}
+{"question": "నేను పంపింపు బటన్‌ను నొక్కబోతున్నాను. నేను కొనసాగించనా?", "reply": "ok, కానీ time మార్చు", "lang": "te", "script": "Telu", "answer": "change", "source": "generated"}
+{"question": "నేను పంపింపు బటన్‌ను నొక్కబోతున్నాను. నేను కొనసాగించనా?", "reply": "ok, కానీ subject change చెయ్యి", "lang": "te", "script": "Telu", "answer": "change", "source": "generated"}
+{"question": "నేను పంపింపు బటన్‌ను నొక్కబోతున్నాను. నేను కొనసాగించనా?", "reply": "ok, కానీ ముందు subject మార్చు.", "lang": "te", "script": "Telu", "answer": "change", "source": "generated"}
+{"question": "నేను పంపింపు బటన్‌ను నొక్కబోతున్నాను. నేను కొనసాగించనా?", "reply": "ok, కానీ subject తప్పుగా ఉంది", "lang": "te", "script": "Telu", "answer": "change", "source": "generated"}
+{"question": "నేను పంపింపు బటన్‌ను నొక్కబోతున్నాను. నేను కొనసాగించనా?", "reply": "వద్దు వద్దు... ok పంపించు", "lang": "te", "script": "Telu", "answer": "unclear", "source": "generated"}
+{"question": "నేను పంపింపు బటన్‌ను నొక్కబోతున్నాను. నేను కొనసాగించనా?", "reply": "hmm, ఏం చెప్తున్నావ్?", "lang": "te", "script": "Telu", "answer": "unclear", "source": "generated"}
+{"question": "నేను పంపింపు బటన్‌ను నొక్కబోతున్నాను. నేను కొనసాగించనా?", "reply": "umm, ఏం చెప్తున్నావ్?", "lang": "te", "script": "Telu", "answer": "unclear", "source": "generated"}
+{"question": "నేను పంపింపు బటన్‌ను నొక్కబోతున్నాను. నేను కొనసాగించనా?", "reply": "ఏం చెప్తున్నావ్?", "lang": "te", "script": "Telu", "answer": "unclear", "source": "generated"}
+{"question": "నేను పంపింపు బటన్‌ను నొక్కబోతున్నాను. నేను కొనసాగించనా?", "reply": "కాసేపటి తర్వాత... ఓకే చెయ్యి", "lang": "te", "script": "Telu", "answer": "unclear", "source": "generated"}
+{"question": "నేను పంపింపు బటన్‌ను నొక్కబోతున్నాను. నేను కొనసాగించనా?", "reply": "avunu sare", "lang": "te", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "I am about to click the button \"Send\" in New Message - Gmail. Should I go ahead?", "reply": "avunu sare pampu", "lang": "te", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "నేను పంపింపు బటన్‌ను నొక్కబోతున్నాను. నేను కొనసాగించనా?", "reply": "avunu sare cheyandi", "lang": "te", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "నేను పంపింపు బటన్‌ను నొక్కబోతున్నాను. నేను కొనసాగించనా?", "reply": "Avunu sare cheyyi", "lang": "te", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "I am about to click the button \"Send\" in Inbox - Outlook. Should I go ahead?", "reply": "avunu sare pampinchu.", "lang": "te", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "I am about to type \"kal 5 baje milte hain\" and press Enter in WhatsApp. Should I go ahead?", "reply": "avunu sare send cheyyi.", "lang": "te", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "నేను పంపింపు బటన్‌ను నొక్కబోతున్నాను. నేను కొనసాగించనా?", "reply": "vaddu kasepati tarvata", "lang": "te", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "నేను పంపింపు బటన్‌ను నొక్కబోతున్నాను. నేను కొనసాగించనా?", "reply": "avasaram ledu, kasepati tarvata.", "lang": "te", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "నేను పంపింపు బటన్‌ను నొక్కబోతున్నాను. నేను కొనసాగించనా?", "reply": "Ippudu vaddu kasepati tarvata.", "lang": "te", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "నేను పంపింపు బటన్‌ను నొక్కబోతున్నాను. నేను కొనసాగించనా?", "reply": "kasepati tarvata.", "lang": "te", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "I am about to click the button \"Place order\" in Checkout. Should I go ahead?", "reply": "kasepati tarvata peru sari cheyyi", "lang": "te", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "నేను పంపింపు బటన్‌ను నొక్కబోతున్నాను. నేను కొనసాగించనా?", "reply": "kasepati tarvata, subject change cheyyi", "lang": "te", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "నేను పంపింపు బటన్‌ను నొక్కబోతున్నాను. నేను కొనసాగించనా?", "reply": "kasepati tarvata, mundu subject marchu.", "lang": "te", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "నేను పంపింపు బటన్‌ను నొక్కబోతున్నాను. నేను కొనసాగించనా?", "reply": "Avunu sare, kani subject change cheyyi", "lang": "te", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "నేను పంపింపు బటన్‌ను నొక్కబోతున్నాను. నేను కొనసాగించనా?", "reply": "avunu sare kani time change cheyyi", "lang": "te", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "I am about to type \"kal 5 baje milte hain\" and press Enter in WhatsApp. Should I go ahead?", "reply": "avunu sare, kani peru sari cheyyi", "lang": "te", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "I am about to click the button \"Buy now\" in Shopping Cart. Should I go ahead?", "reply": "avunu sare, kani time marchu", "lang": "te", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "I am about to click the button \"Send\" in New Message - Gmail. Should I go ahead?", "reply": "Avunu sare kani mundu subject marchu", "lang": "te", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "నేను పంపింపు బటన్‌ను నొక్కబోతున్నాను. నేను కొనసాగించనా?", "reply": "vaddu vaddu... avunu sare pampu", "lang": "te", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "నేను పంపింపు బటన్‌ను నొక్కబోతున్నాను. నేను కొనసాగించనా?", "reply": "Hmm, em cheptunnav?", "lang": "te", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "I am about to click the button \"Buy now\" in Shopping Cart. Should I go ahead?", "reply": "umm, em cheptunnav?", "lang": "te", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "I am about to click the button \"Send\" in Inbox - Outlook. Should I go ahead?", "reply": "em cheptunnav?", "lang": "te", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "I am about to type \"kal 5 baje milte hain\" and press Enter in WhatsApp. Should I go ahead?", "reply": "Kasepati tarvata... ok send cheyandi", "lang": "te", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "ನಾನು ಕಳುಹಿಸು ಬಟನ್ ಒತ್ತಲು ಸಿದ್ಧಳಾಗುತ್ತಿದ್ದೇನೆ. ನಾನು ಮುಂದುವರಿಸಬಹುದೇ?", "reply": "ok send ಮಾಡು", "lang": "kn", "script": "Knda", "answer": "yes", "source": "generated"}
+{"question": "ನಾನು ಕಳುಹಿಸು ಬಟನ್ ಒತ್ತಲು ಸಿದ್ಧಳಾಗುತ್ತಿದ್ದೇನೆ. ನಾನು ಮುಂದುವರಿಸಬಹುದೇ?", "reply": "ok ಕಳಿಸಿ.", "lang": "kn", "script": "Knda", "answer": "yes", "source": "generated"}
+{"question": "ನಾನು ಕಳುಹಿಸು ಬಟನ್ ಒತ್ತಲು ಸಿದ್ಧಳಾಗುತ್ತಿದ್ದೇನೆ. ನಾನು ಮುಂದುವರಿಸಬಹುದೇ?", "reply": "ok ಕಳುಹಿಸು.", "lang": "kn", "script": "Knda", "answer": "yes", "source": "generated"}
+{"question": "ನಾನು ಕಳುಹಿಸು ಬಟನ್ ಒತ್ತಲು ಸಿದ್ಧಳಾಗುತ್ತಿದ್ದೇನೆ. ನಾನು ಮುಂದುವರಿಸಬಹುದೇ?", "reply": "ok ಮಾಡಿ.", "lang": "kn", "script": "Knda", "answer": "yes", "source": "generated"}
+{"question": "ನಾನು ಕಳುಹಿಸು ಬಟನ್ ಒತ್ತಲು ಸಿದ್ಧಳಾಗುತ್ತಿದ್ದೇನೆ. ನಾನು ಮುಂದುವರಿಸಬಹುದೇ?", "reply": "ok send ಮಾಡಿ", "lang": "kn", "script": "Knda", "answer": "yes", "source": "generated"}
+{"question": "ನಾನು ಕಳುಹಿಸು ಬಟನ್ ಒತ್ತಲು ಸಿದ್ಧಳಾಗುತ್ತಿದ್ದೇನೆ. ನಾನು ಮುಂದುವರಿಸಬಹುದೇ?", "reply": "ok ಮಾಡು", "lang": "kn", "script": "Knda", "answer": "yes", "source": "generated"}
+{"question": "ನಾನು ಕಳುಹಿಸು ಬಟನ್ ಒತ್ತಲು ಸಿದ್ಧಳಾಗುತ್ತಿದ್ದೇನೆ. ನಾನು ಮುಂದುವರಿಸಬಹುದೇ?", "reply": "ಅಗತ್ಯ ಇಲ್ಲ", "lang": "kn", "script": "Knda", "answer": "no", "source": "generated"}
+{"question": "ನಾನು ಕಳುಹಿಸು ಬಟನ್ ಒತ್ತಲು ಸಿದ್ಧಳಾಗುತ್ತಿದ್ದೇನೆ. ನಾನು ಮುಂದುವರಿಸಬಹುದೇ?", "reply": "ಅಗತ್ಯ ಇಲ್ಲ ಧನ್ಯವಾದ", "lang": "kn", "script": "Knda", "answer": "no", "source": "generated"}
+{"question": "ನಾನು ಕಳುಹಿಸು ಬಟನ್ ಒತ್ತಲು ಸಿದ್ಧಳಾಗುತ್ತಿದ್ದೇನೆ. ನಾನು ಮುಂದುವರಿಸಬಹುದೇ?", "reply": "ಬೇಡ, ಸ್ವಲ್ಪ ಹೊತ್ತು ಬಿಟ್ಟು", "lang": "kn", "script": "Knda", "answer": "no", "source": "generated"}
+{"question": "ನಾನು ಕಳುಹಿಸು ಬಟನ್ ಒತ್ತಲು ಸಿದ್ಧಳಾಗುತ್ತಿದ್ದೇನೆ. ನಾನು ಮುಂದುವರಿಸಬಹುದೇ?", "reply": "ಸ್ವಲ್ಪ ಹೊತ್ತು ಬಿಟ್ಟು", "lang": "kn", "script": "Knda", "answer": "no", "source": "generated"}
+{"question": "ನಾನು ಕಳುಹಿಸು ಬಟನ್ ಒತ್ತಲು ಸಿದ್ಧಳಾಗುತ್ತಿದ್ದೇನೆ. ನಾನು ಮುಂದುವರಿಸಬಹುದೇ?", "reply": "ಅಗತ್ಯ ಇಲ್ಲ, time ಬದಲಾಯಿಸು", "lang": "kn", "script": "Knda", "answer": "change", "source": "generated"}
+{"question": "ನಾನು ಕಳುಹಿಸು ಬಟನ್ ಒತ್ತಲು ಸಿದ್ಧಳಾಗುತ್ತಿದ್ದೇನೆ. ನಾನು ಮುಂದುವರಿಸಬಹುದೇ?", "reply": "ಅಗತ್ಯ ಇಲ್ಲ, time change ಮಾಡು", "lang": "kn", "script": "Knda", "answer": "change", "source": "generated"}
+{"question": "ನಾನು ಕಳುಹಿಸು ಬಟನ್ ಒತ್ತಲು ಸಿದ್ಧಳಾಗುತ್ತಿದ್ದೇನೆ. ನಾನು ಮುಂದುವರಿಸಬಹುದೇ?", "reply": "ಸ್ವಲ್ಪ ಹೊತ್ತು ಬಿಟ್ಟು, ಹೆಸರು ಸರಿ ಮಾಡು", "lang": "kn", "script": "Knda", "answer": "change", "source": "generated"}
+{"question": "ನಾನು ಕಳುಹಿಸು ಬಟನ್ ಒತ್ತಲು ಸಿದ್ಧಳಾಗುತ್ತಿದ್ದೇನೆ. ನಾನು ಮುಂದುವರಿಸಬಹುದೇ?", "reply": "ಸ್ವಲ್ಪ ಹೊತ್ತು ಬಿಟ್ಟು, subject ತಪ್ಪಾಗಿದೆ.", "lang": "kn", "script": "Knda", "answer": "change", "source": "generated"}
+{"question": "ನಾನು ಕಳುಹಿಸು ಬಟನ್ ಒತ್ತಲು ಸಿದ್ಧಳಾಗುತ್ತಿದ್ದೇನೆ. ನಾನು ಮುಂದುವರಿಸಬಹುದೇ?", "reply": "ok, ಆದರೆ ಮೊದಲು subject ಬದಲಾಯಿಸು", "lang": "kn", "script": "Knda", "answer": "change", "source": "generated"}
+{"question": "ನಾನು ಕಳುಹಿಸು ಬಟನ್ ಒತ್ತಲು ಸಿದ್ಧಳಾಗುತ್ತಿದ್ದೇನೆ. ನಾನು ಮುಂದುವರಿಸಬಹುದೇ?", "reply": "ok, ಆದರೆ subject change ಮಾಡು", "lang": "kn", "script": "Knda", "answer": "change", "source": "generated"}
+{"question": "ನಾನು ಕಳುಹಿಸು ಬಟನ್ ಒತ್ತಲು ಸಿದ್ಧಳಾಗುತ್ತಿದ್ದೇನೆ. ನಾನು ಮುಂದುವರಿಸಬಹುದೇ?", "reply": "ok, ಆದರೆ time change ಮಾಡು", "lang": "kn", "script": "Knda", "answer": "change", "source": "generated"}
+{"question": "ನಾನು ಕಳುಹಿಸು ಬಟನ್ ಒತ್ತಲು ಸಿದ್ಧಳಾಗುತ್ತಿದ್ದೇನೆ. ನಾನು ಮುಂದುವರಿಸಬಹುದೇ?", "reply": "ಅಗತ್ಯ ಇಲ್ಲ... ಹೌದು send ಮಾಡಿ", "lang": "kn", "script": "Knda", "answer": "unclear", "source": "generated"}
+{"question": "ನಾನು ಕಳುಹಿಸು ಬಟನ್ ಒತ್ತಲು ಸಿದ್ಧಳಾಗುತ್ತಿದ್ದೇನೆ. ನಾನು ಮುಂದುವರಿಸಬಹುದೇ?", "reply": "hmm, ಏನು ಹೇಳ್ತಿದ್ದೀಯ?", "lang": "kn", "script": "Knda", "answer": "unclear", "source": "generated"}
+{"question": "ನಾನು ಕಳುಹಿಸು ಬಟನ್ ಒತ್ತಲು ಸಿದ್ಧಳಾಗುತ್ತಿದ್ದೇನೆ. ನಾನು ಮುಂದುವರಿಸಬಹುದೇ?", "reply": "umm, ಏನು ಹೇಳ್ತಿದ್ದೀಯ?", "lang": "kn", "script": "Knda", "answer": "unclear", "source": "generated"}
+{"question": "ನಾನು ಕಳುಹಿಸು ಬಟನ್ ಒತ್ತಲು ಸಿದ್ಧಳಾಗುತ್ತಿದ್ದೇನೆ. ನಾನು ಮುಂದುವರಿಸಬಹುದೇ?", "reply": "ಏನು ಹೇಳ್ತಿದ್ದೀಯ?", "lang": "kn", "script": "Knda", "answer": "unclear", "source": "generated"}
+{"question": "ನಾನು ಕಳುಹಿಸು ಬಟನ್ ಒತ್ತಲು ಸಿದ್ಧಳಾಗುತ್ತಿದ್ದೇನೆ. ನಾನು ಮುಂದುವರಿಸಬಹುದೇ?", "reply": "ಸ್ವಲ್ಪ ಹೊತ್ತು ಬಿಟ್ಟು... ಸರಿ ಸರಿ ಮಾಡಿ", "lang": "kn", "script": "Knda", "answer": "unclear", "source": "generated"}
+{"question": "I am about to click the button \"Buy now\" in Shopping Cart. Should I go ahead?", "reply": "sari sari.", "lang": "kn", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "ನಾನು ಕಳುಹಿಸು ಬಟನ್ ಒತ್ತಲು ಸಿದ್ಧಳಾಗುತ್ತಿದ್ದೇನೆ. ನಾನು ಮುಂದುವರಿಸಬಹುದೇ?", "reply": "Sari sari send madu", "lang": "kn", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "I am about to type \"kal 5 baje milte hain\" and press Enter in WhatsApp. Should I go ahead?", "reply": "Sari sari kaluhisu.", "lang": "kn", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "ನಾನು ಕಳುಹಿಸು ಬಟನ್ ಒತ್ತಲು ಸಿದ್ಧಳಾಗುತ್ತಿದ್ದೇನೆ. ನಾನು ಮುಂದುವರಿಸಬಹುದೇ?", "reply": "Sari sari madi", "lang": "kn", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "ನಾನು ಕಳುಹಿಸು ಬಟನ್ ಒತ್ತಲು ಸಿದ್ಧಳಾಗುತ್ತಿದ್ದೇನೆ. ನಾನು ಮುಂದುವರಿಸಬಹುದೇ?", "reply": "sari sari kalisi", "lang": "kn", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "ನಾನು ಕಳುಹಿಸು ಬಟನ್ ಒತ್ತಲು ಸಿದ್ಧಳಾಗುತ್ತಿದ್ದೇನೆ. ನಾನು ಮುಂದುವರಿಸಬಹುದೇ?", "reply": "sari sari send madi", "lang": "kn", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "I am about to click the button \"Send\" in New Message - Gmail. Should I go ahead?", "reply": "agatya illa", "lang": "kn", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "ನಾನು ಕಳುಹಿಸು ಬಟನ್ ಒತ್ತಲು ಸಿದ್ಧಳಾಗುತ್ತಿದ್ದೇನೆ. ನಾನು ಮುಂದುವರಿಸಬಹುದೇ?", "reply": "agatya illa dhanyavada", "lang": "kn", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "ನಾನು ಕಳುಹಿಸು ಬಟನ್ ಒತ್ತಲು ಸಿದ್ಧಳಾಗುತ್ತಿದ್ದೇನೆ. ನಾನು ಮುಂದುವರಿಸಬಹುದೇ?", "reply": "Agatya illa, eega beda", "lang": "kn", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "ನಾನು ಕಳುಹಿಸು ಬಟನ್ ಒತ್ತಲು ಸಿದ್ಧಳಾಗುತ್ತಿದ್ದೇನೆ. ನಾನು ಮುಂದುವರಿಸಬಹುದೇ?", "reply": "swalpa hottu bittu.", "lang": "kn", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "I am about to type \"kal 5 baje milte hain\" and press Enter in WhatsApp. Should I go ahead?", "reply": "agatya illa modalu subject badalayisu", "lang": "kn", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "ನಾನು ಕಳುಹಿಸು ಬಟನ್ ಒತ್ತಲು ಸಿದ್ಧಳಾಗುತ್ತಿದ್ದೇನೆ. ನಾನು ಮುಂದುವರಿಸಬಹುದೇ?", "reply": "agatya illa, hesaru sari madu.", "lang": "kn", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "I am about to click the button \"Send\" in New Message - Gmail. Should I go ahead?", "reply": "swalpa hottu bittu subject change madu", "lang": "kn", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "ನಾನು ಕಳುಹಿಸು ಬಟನ್ ಒತ್ತಲು ಸಿದ್ಧಳಾಗುತ್ತಿದ್ದೇನೆ. ನಾನು ಮುಂದುವರಿಸಬಹುದೇ?", "reply": "swalpa hottu bittu, subject tappagide.", "lang": "kn", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "I am about to click the button \"Delete forever\" in Trash - Gmail. Should I go ahead?", "reply": "sari sari adare time change madu", "lang": "kn", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "ನಾನು ಕಳುಹಿಸು ಬಟನ್ ಒತ್ತಲು ಸಿದ್ಧಳಾಗುತ್ತಿದ್ದೇನೆ. ನಾನು ಮುಂದುವರಿಸಬಹುದೇ?", "reply": "Sari sari adare modalu subject badalayisu", "lang": "kn", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "ನಾನು ಕಳುಹಿಸು ಬಟನ್ ಒತ್ತಲು ಸಿದ್ಧಳಾಗುತ್ತಿದ್ದೇನೆ. ನಾನು ಮುಂದುವರಿಸಬಹುದೇ?", "reply": "sari sari adare hesaru sari madu", "lang": "kn", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "ನಾನು ಕಳುಹಿಸು ಬಟನ್ ಒತ್ತಲು ಸಿದ್ಧಳಾಗುತ್ತಿದ್ದೇನೆ. ನಾನು ಮುಂದುವರಿಸಬಹುದೇ?", "reply": "beda beda... sari sari kalisi", "lang": "kn", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "ನಾನು ಕಳುಹಿಸು ಬಟನ್ ಒತ್ತಲು ಸಿದ್ಧಳಾಗುತ್ತಿದ್ದೇನೆ. ನಾನು ಮುಂದುವರಿಸಬಹುದೇ?", "reply": "Umm enu heltiddiya?", "lang": "kn", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "ನಾನು ಕಳುಹಿಸು ಬಟನ್ ಒತ್ತಲು ಸಿದ್ಧಳಾಗುತ್ತಿದ್ದೇನೆ. ನಾನು ಮುಂದುವರಿಸಬಹುದೇ?", "reply": "hmm enu heltiddiya?", "lang": "kn", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "ನಾನು ಕಳುಹಿಸು ಬಟನ್ ಒತ್ತಲು ಸಿದ್ಧಳಾಗುತ್ತಿದ್ದೇನೆ. ನಾನು ಮುಂದುವರಿಸಬಹುದೇ?", "reply": "enu heltiddiya?", "lang": "kn", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "ನಾನು ಕಳುಹಿಸು ಬಟನ್ ಒತ್ತಲು ಸಿದ್ಧಳಾಗುತ್ತಿದ್ದೇನೆ. ನಾನು ಮುಂದುವರಿಸಬಹುದೇ?", "reply": "swalpa hottu bittu... houdu madu", "lang": "kn", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "ഞാൻ അയയ്ക്കാനുള്ള ബട്ടൺ ക്ലിക്ക് ചെയ്യാൻ പോകുകയാണ്. ഞാൻ തുടരട്ടെ?", "reply": "ok അയക്കൂ", "lang": "ml", "script": "Mlym", "answer": "yes", "source": "generated"}
+{"question": "ഞാൻ അയയ്ക്കാനുള്ള ബട്ടൺ ക്ലിക്ക് ചെയ്യാൻ പോകുകയാണ്. ഞാൻ തുടരട്ടെ?", "reply": "ok അയച്ചോളൂ", "lang": "ml", "script": "Mlym", "answer": "yes", "source": "generated"}
+{"question": "ഞാൻ അയയ്ക്കാനുള്ള ബട്ടൺ ക്ലിക്ക് ചെയ്യാൻ പോകുകയാണ്. ഞാൻ തുടരട്ടെ?", "reply": "ok ചെയ്യൂ", "lang": "ml", "script": "Mlym", "answer": "yes", "source": "generated"}
+{"question": "ഞാൻ അയയ്ക്കാനുള്ള ബട്ടൺ ക്ലിക്ക് ചെയ്യാൻ പോകുകയാണ്. ഞാൻ തുടരട്ടെ?", "reply": "ok send ചെയ്തോളൂ", "lang": "ml", "script": "Mlym", "answer": "yes", "source": "generated"}
+{"question": "ഞാൻ അയയ്ക്കാനുള്ള ബട്ടൺ ക്ലിക്ക് ചെയ്യാൻ പോകുകയാണ്. ഞാൻ തുടരട്ടെ?", "reply": "ok ചെയ്തോളൂ", "lang": "ml", "script": "Mlym", "answer": "yes", "source": "generated"}
+{"question": "ഞാൻ അയയ്ക്കാനുള്ള ബട്ടൺ ക്ലിക്ക് ചെയ്യാൻ പോകുകയാണ്. ഞാൻ തുടരട്ടെ?", "reply": "ok send ചെയ്യൂ.", "lang": "ml", "script": "Mlym", "answer": "yes", "source": "generated"}
+{"question": "ഞാൻ അയയ്ക്കാനുള്ള ബട്ടൺ ക്ലിക്ക് ചെയ്യാൻ പോകുകയാണ്. ഞാൻ തുടരട്ടെ?", "reply": "ആവശ്യമില്ല.", "lang": "ml", "script": "Mlym", "answer": "no", "source": "generated"}
+{"question": "ഞാൻ അയയ്ക്കാനുള്ള ബട്ടൺ ക്ലിക്ക് ചെയ്യാൻ പോകുകയാണ്. ഞാൻ തുടരട്ടെ?", "reply": "ആവശ്യമില്ല നന്ദി", "lang": "ml", "script": "Mlym", "answer": "no", "source": "generated"}
+{"question": "ഞാൻ അയയ്ക്കാനുള്ള ബട്ടൺ ക്ലിക്ക് ചെയ്യാൻ പോകുകയാണ്. ഞാൻ തുടരട്ടെ?", "reply": "ആവശ്യമില്ല, ഇപ്പോൾ വേണ്ട", "lang": "ml", "script": "Mlym", "answer": "no", "source": "generated"}
+{"question": "ഞാൻ അയയ്ക്കാനുള്ള ബട്ടൺ ക്ലിക്ക് ചെയ്യാൻ പോകുകയാണ്. ഞാൻ തുടരട്ടെ?", "reply": "കുറച്ച് കഴിഞ്ഞ്", "lang": "ml", "script": "Mlym", "answer": "no", "source": "generated"}
+{"question": "ഞാൻ അയയ്ക്കാനുള്ള ബട്ടൺ ക്ലിക്ക് ചെയ്യാൻ പോകുകയാണ്. ഞാൻ തുടരട്ടെ?", "reply": "ആവശ്യമില്ല, time മാറ്റൂ.", "lang": "ml", "script": "Mlym", "answer": "change", "source": "generated"}
+{"question": "ഞാൻ അയയ്ക്കാനുള്ള ബട്ടൺ ക്ലിക്ക് ചെയ്യാൻ പോകുകയാണ്. ഞാൻ തുടരട്ടെ?", "reply": "ആവശ്യമില്ല, time change ചെയ്യൂ.", "lang": "ml", "script": "Mlym", "answer": "change", "source": "generated"}
+{"question": "ഞാൻ അയയ്ക്കാനുള്ള ബട്ടൺ ക്ലിക്ക് ചെയ്യാൻ പോകുകയാണ്. ഞാൻ തുടരട്ടെ?", "reply": "കുറച്ച് കഴിഞ്ഞ് time change ചെയ്യൂ", "lang": "ml", "script": "Mlym", "answer": "change", "source": "generated"}
+{"question": "ഞാൻ അയയ്ക്കാനുള്ള ബട്ടൺ ക്ലിക്ക് ചെയ്യാൻ പോകുകയാണ്. ഞാൻ തുടരട്ടെ?", "reply": "കുറച്ച് കഴിഞ്ഞ്, ആദ്യം subject മാറ്റൂ", "lang": "ml", "script": "Mlym", "answer": "change", "source": "generated"}
+{"question": "ഞാൻ അയയ്ക്കാനുള്ള ബട്ടൺ ക്ലിക്ക് ചെയ്യാൻ പോകുകയാണ്. ഞാൻ തുടരട്ടെ?", "reply": "ok, പക്ഷേ time മാറ്റൂ", "lang": "ml", "script": "Mlym", "answer": "change", "source": "generated"}
+{"question": "ഞാൻ അയയ്ക്കാനുള്ള ബട്ടൺ ക്ലിക്ക് ചെയ്യാൻ പോകുകയാണ്. ഞാൻ തുടരട്ടെ?", "reply": "ok, പക്ഷേ പേര് ശരിയാക്കൂ", "lang": "ml", "script": "Mlym", "answer": "change", "source": "generated"}
+{"question": "ഞാൻ അയയ്ക്കാനുള്ള ബട്ടൺ ക്ലിക്ക് ചെയ്യാൻ പോകുകയാണ്. ഞാൻ തുടരട്ടെ?", "reply": "ok, പക്ഷേ subject തെറ്റാണ്", "lang": "ml", "script": "Mlym", "answer": "change", "source": "generated"}
+{"question": "ഞാൻ അയയ്ക്കാനുള്ള ബട്ടൺ ക്ലിക്ക് ചെയ്യാൻ പോകുകയാണ്. ഞാൻ തുടരട്ടെ?", "reply": "ഇല്ല... ok ചെയ്തോളൂ.", "lang": "ml", "script": "Mlym", "answer": "unclear", "source": "generated"}
+{"question": "ഞാൻ അയയ്ക്കാനുള്ള ബട്ടൺ ക്ലിക്ക് ചെയ്യാൻ പോകുകയാണ്. ഞാൻ തുടരട്ടെ?", "reply": "umm, എന്താ പറയുന്നത്?", "lang": "ml", "script": "Mlym", "answer": "unclear", "source": "generated"}
+{"question": "ഞാൻ അയയ്ക്കാനുള്ള ബട്ടൺ ക്ലിക്ക് ചെയ്യാൻ പോകുകയാണ്. ഞാൻ തുടരട്ടെ?", "reply": "hmm എന്താ പറയുന്നത്?", "lang": "ml", "script": "Mlym", "answer": "unclear", "source": "generated"}
+{"question": "ഞാൻ അയയ്ക്കാനുള്ള ബട്ടൺ ക്ലിക്ക് ചെയ്യാൻ പോകുകയാണ്. ഞാൻ തുടരട്ടെ?", "reply": "എന്താ പറയുന്നത്?", "lang": "ml", "script": "Mlym", "answer": "unclear", "source": "generated"}
+{"question": "ഞാൻ അയയ്ക്കാനുള്ള ബട്ടൺ ക്ലിക്ക് ചെയ്യാൻ പോകുകയാണ്. ഞാൻ തുടരട്ടെ?", "reply": "പിന്നെ... ok ചെയ്തോളൂ.", "lang": "ml", "script": "Mlym", "answer": "unclear", "source": "generated"}
+{"question": "I am about to click the button \"Delete forever\" in Trash - Gmail. Should I go ahead?", "reply": "athe shari.", "lang": "ml", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "I am about to type \"kal 5 baje milte hain\" and press Enter in WhatsApp. Should I go ahead?", "reply": "athe shari ayacholu.", "lang": "ml", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "I am about to click the button \"Send\" in New Message - Gmail. Should I go ahead?", "reply": "Athe shari send cheyyu", "lang": "ml", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "ഞാൻ അയയ്ക്കാനുള്ള ബട്ടൺ ക്ലിക്ക് ചെയ്യാൻ പോകുകയാണ്. ഞാൻ തുടരട്ടെ?", "reply": "Athe shari cheytholu.", "lang": "ml", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "ഞാൻ അയയ്ക്കാനുള്ള ബട്ടൺ ക്ലിക്ക് ചെയ്യാൻ പോകുകയാണ്. ഞാൻ തുടരട്ടെ?", "reply": "Athe shari send cheytholu", "lang": "ml", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "ഞാൻ അയയ്ക്കാനുള്ള ബട്ടൺ ക്ലിക്ക് ചെയ്യാൻ പോകുകയാണ്. ഞാൻ തുടരട്ടെ?", "reply": "Athe shari ayakku.", "lang": "ml", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "I am about to click the button \"Submit\" in Feedback Form. Should I go ahead?", "reply": "avashyamilla", "lang": "ml", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "ഞാൻ അയയ്ക്കാനുള്ള ബട്ടൺ ക്ലിക്ക് ചെയ്യാൻ പോകുകയാണ്. ഞാൻ തുടരട്ടെ?", "reply": "avashyamilla nanni", "lang": "ml", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "I am about to type \"kal 5 baje milte hain\" and press Enter in WhatsApp. Should I go ahead?", "reply": "avashyamilla, pinne", "lang": "ml", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "ഞാൻ അയയ്ക്കാനുള്ള ബട്ടൺ ക്ലിക്ക് ചെയ്യാൻ പോകുകയാണ്. ഞാൻ തുടരട്ടെ?", "reply": "kurachu kazhinju", "lang": "ml", "script": "Latn", "answer": "no", "source": "generated"}
+{"question": "I am about to click the button \"Submit\" in Application Form. Should I go ahead?", "reply": "avashyamilla, time maattu.", "lang": "ml", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "ഞാൻ അയയ്ക്കാനുള്ള ബട്ടൺ ക്ലിക്ക് ചെയ്യാൻ പോകുകയാണ്. ഞാൻ തുടരട്ടെ?", "reply": "avashyamilla, aadyam subject maattu.", "lang": "ml", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "ഞാൻ അയയ്ക്കാനുള്ള ബട്ടൺ ക്ലിക്ക് ചെയ്യാൻ പോകുകയാണ്. ഞാൻ തുടരട്ടെ?", "reply": "kurachu kazhinju, time change cheyyu", "lang": "ml", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "I am about to click the button \"Send\" in New Message - Gmail. Should I go ahead?", "reply": "kurachu kazhinju, aadyam subject maattu", "lang": "ml", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "ഞാൻ അയയ്ക്കാനുള്ള ബട്ടൺ ക്ലിക്ക് ചെയ്യാൻ പോകുകയാണ്. ഞാൻ തുടരട്ടെ?", "reply": "athe shari, pakshe time change cheyyu.", "lang": "ml", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "ഞാൻ അയയ്ക്കാനുള്ള ബട്ടൺ ക്ലിക്ക് ചെയ്യാൻ പോകുകയാണ്. ഞാൻ തുടരട്ടെ?", "reply": "athe shari, pakshe peru shariyakku", "lang": "ml", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "ഞാൻ അയയ്ക്കാനുള്ള ബട്ടൺ ക്ലിക്ക് ചെയ്യാൻ പോകുകയാണ്. ഞാൻ തുടരട്ടെ?", "reply": "Athe shari, pakshe time maattu", "lang": "ml", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "ഞാൻ അയയ്ക്കാനുള്ള ബട്ടൺ ക്ലിക്ക് ചെയ്യാൻ പോകുകയാണ്. ഞാൻ തുടരട്ടെ?", "reply": "avashyamilla... shari ayacholu.", "lang": "ml", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "ഞാൻ അയയ്ക്കാനുള്ള ബട്ടൺ ക്ലിക്ക് ചെയ്യാൻ പോകുകയാണ്. ഞാൻ തുടരട്ടെ?", "reply": "Umm entha parayunnathu?", "lang": "ml", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "I am about to click the button \"Place order\" in Checkout. Should I go ahead?", "reply": "Hmm, entha parayunnathu?", "lang": "ml", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "ഞാൻ അയയ്ക്കാനുള്ള ബട്ടൺ ക്ലിക്ക് ചെയ്യാൻ പോകുകയാണ്. ഞാൻ തുടരട്ടെ?", "reply": "entha parayunnathu?", "lang": "ml", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "I am about to click the button \"Submit\" in Feedback Form. Should I go ahead?", "reply": "nirthu... athe shari cheyyu", "lang": "ml", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "ମୁଁ ପଠ କରିବାକୁ କ୍ଲିକ୍‌ କରିବାକୁ ଯାଉଛି। ମୁଁ ଆଗକୁ ବଢ଼ିପାରିବି କି?", "reply": "ok send କର", "lang": "or", "script": "Orya", "answer": "yes", "source": "generated"}
+{"question": "ମୁଁ ପଠ କରିବାକୁ କ୍ଲିକ୍‌ କରିବାକୁ ଯାଉଛି। ମୁଁ ଆଗକୁ ବଢ଼ିପାରିବି କି?", "reply": "ok କର।", "lang": "or", "script": "Orya", "answer": "yes", "source": "generated"}
+{"question": "ମୁଁ ପଠ କରିବାକୁ କ୍ଲିକ୍‌ କରିବାକୁ ଯାଉଛି। ମୁଁ ଆଗକୁ ବଢ଼ିପାରିବି କି?", "reply": "ok send କରିଦିଅ", "lang": "or", "script": "Orya", "answer": "yes", "source": "generated"}
+{"question": "ମୁଁ ପଠ କରିବାକୁ କ୍ଲିକ୍‌ କରିବାକୁ ଯାଉଛି। ମୁଁ ଆଗକୁ ବଢ଼ିପାରିବି କି?", "reply": "ok କରିଦିଅ", "lang": "or", "script": "Orya", "answer": "yes", "source": "generated"}
+{"question": "ମୁଁ ପଠ କରିବାକୁ କ୍ଲିକ୍‌ କରିବାକୁ ଯାଉଛି। ମୁଁ ଆଗକୁ ବଢ଼ିପାରିବି କି?", "reply": "ok ପଠାଅ।", "lang": "or", "script": "Orya", "answer": "yes", "source": "generated"}
+{"question": "ମୁଁ ପଠ କରିବାକୁ କ୍ଲିକ୍‌ କରିବାକୁ ଯାଉଛି। ମୁଁ ଆଗକୁ ବଢ଼ିପାରିବି କି?", "reply": "ok, କିନ୍ତୁ subject ଭୁଲ୍ ଅଛି", "lang": "or", "script": "Orya", "answer": "change", "source": "generated"}
+{"question": "ମୁଁ ପଠ କରିବାକୁ କ୍ଲିକ୍‌ କରିବାକୁ ଯାଉଛି। ମୁଁ ଆଗକୁ ବଢ଼ିପାରିବି କି?", "reply": "ok, କିନ୍ତୁ subject change କର।", "lang": "or", "script": "Orya", "answer": "change", "source": "generated"}
+{"question": "ମୁଁ ପଠ କରିବାକୁ କ୍ଲିକ୍‌ କରିବାକୁ ଯାଉଛି। ମୁଁ ଆଗକୁ ବଢ଼ିପାରିବି କି?", "reply": "ok କିନ୍ତୁ time change କର", "lang": "or", "script": "Orya", "answer": "change", "source": "generated"}
+{"question": "ମୁଁ ପଠ କରିବାକୁ କ୍ଲିକ୍‌ କରିବାକୁ ଯାଉଛି। ମୁଁ ଆଗକୁ ବଢ଼ିପାରିବି କି?", "reply": "ok, କିନ୍ତୁ time ବଦଳାଅ।", "lang": "or", "script": "Orya", "answer": "change", "source": "generated"}
+{"question": "ମୁଁ ପଠ କରିବାକୁ କ୍ଲିକ୍‌ କରିବାକୁ ଯାଉଛି। ମୁଁ ଆଗକୁ ବଢ଼ିପାରିବି କି?", "reply": "ok, କିନ୍ତୁ ପ୍ରଥମେ subject ବଦଳାଅ", "lang": "or", "script": "Orya", "answer": "change", "source": "generated"}
+{"question": "ମୁଁ ପଠ କରିବାକୁ କ୍ଲିକ୍‌ କରିବାକୁ ଯାଉଛି। ମୁଁ ଆଗକୁ ବଢ଼ିପାରିବି କି?", "reply": "ନା... ok ପଠାଅ।", "lang": "or", "script": "Orya", "answer": "unclear", "source": "generated"}
+{"question": "ମୁଁ ପଠ କରିବାକୁ କ୍ଲିକ୍‌ କରିବାକୁ ଯାଉଛି। ମୁଁ ଆଗକୁ ବଢ଼ିପାରିବି କି?", "reply": "ଦରକାର ନାହିଁ... ok କର।", "lang": "or", "script": "Orya", "answer": "unclear", "source": "generated"}
+{"question": "ମୁଁ ପଠ କରିବାକୁ କ୍ଲିକ୍‌ କରିବାକୁ ଯାଉଛି। ମୁଁ ଆଗକୁ ବଢ଼ିପାରିବି କି?", "reply": "ଦରକାର ନାହିଁ... ok କରିଦିଅ।", "lang": "or", "script": "Orya", "answer": "unclear", "source": "generated"}
+{"question": "ମୁଁ ପଠ କରିବାକୁ କ୍ଲିକ୍‌ କରିବାକୁ ଯାଉଛି। ମୁଁ ଆଗକୁ ବଢ଼ିପାରିବି କି?", "reply": "ନା... ok send କର", "lang": "or", "script": "Orya", "answer": "unclear", "source": "generated"}
+{"question": "ମୁଁ ପଠ କରିବାକୁ କ୍ଲିକ୍‌ କରିବାକୁ ଯାଉଛି। ମୁଁ ଆଗକୁ ବଢ଼ିପାରିବି କି?", "reply": "ଏକ ମିନିଟ୍... ok send କର", "lang": "or", "script": "Orya", "answer": "unclear", "source": "generated"}
+{"question": "ମୁଁ ପଠ କରିବାକୁ କ୍ଲିକ୍‌ କରିବାକୁ ଯାଉଛି। ମୁଁ ଆଗକୁ ବଢ଼ିପାରିବି କି?", "reply": "ଏବେ ନୁହେଁ... ok କରିଦିଅ", "lang": "or", "script": "Orya", "answer": "unclear", "source": "generated"}
+{"question": "ମୁଁ ପଠ କରିବାକୁ କ୍ଲିକ୍‌ କରିବାକୁ ଯାଉଛି। ମୁଁ ଆଗକୁ ବଢ଼ିପାରିବି କି?", "reply": "ରୁହ... ok କର।", "lang": "or", "script": "Orya", "answer": "unclear", "source": "generated"}
+{"question": "ମୁଁ ପଠ କରିବାକୁ କ୍ଲିକ୍‌ କରିବାକୁ ଯାଉଛି। ମୁଁ ଆଗକୁ ବଢ଼ିପାରିବି କି?", "reply": "ପରେ... ok send କର", "lang": "or", "script": "Orya", "answer": "unclear", "source": "generated"}
+{"question": "ମୁଁ ପଠ କରିବାକୁ କ୍ଲିକ୍‌ କରିବାକୁ ଯାଉଛି। ମୁଁ ଆଗକୁ ବଢ଼ିପାରିବି କି?", "reply": "ok send kara", "lang": "or", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "I am about to click the button \"Send\" in Inbox - Outlook. Should I go ahead?", "reply": "ok send karidia", "lang": "or", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "ମୁଁ ପଠ କରିବାକୁ କ୍ଲିକ୍‌ କରିବାକୁ ଯାଉଛି। ମୁଁ ଆଗକୁ ବଢ଼ିପାରିବି କି?", "reply": "ok karidia", "lang": "or", "script": "Latn", "answer": "yes", "source": "generated"}
+{"question": "I am about to click the button \"Place order\" in Checkout. Should I go ahead?", "reply": "ok, kintu time change kara", "lang": "or", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "I am about to click the button \"Send\" in Inbox - Outlook. Should I go ahead?", "reply": "Ok, kintu subject change kara", "lang": "or", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "I am about to click the button \"Send\" in New Message - Gmail. Should I go ahead?", "reply": "ok, kintu prathame subject badalao", "lang": "or", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "I am about to type \"kal 5 baje milte hain\" and press Enter in WhatsApp. Should I go ahead?", "reply": "Ok kintu subject bhul achi", "lang": "or", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "ମୁଁ ପଠ କରିବାକୁ କ୍ଲିକ୍‌ କରିବାକୁ ଯାଉଛି। ମୁଁ ଆଗକୁ ବଢ଼ିପାରିବି କି?", "reply": "ok, kintu time badalao", "lang": "or", "script": "Latn", "answer": "change", "source": "generated"}
+{"question": "I am about to click the button \"Delete forever\" in Trash - Gmail. Should I go ahead?", "reply": "Nahin... ok karidia", "lang": "or", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "I am about to type \"kal 5 baje milte hain\" and press Enter in WhatsApp. Should I go ahead?", "reply": "Darkar nahin... ok send kara", "lang": "or", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "I am about to click the button \"Submit\" in Application Form. Should I go ahead?", "reply": "Na na... ok karidia", "lang": "or", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "I am about to click the button \"Delete forever\" in Trash - Gmail. Should I go ahead?", "reply": "Na na... ok kara", "lang": "or", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "I am about to click the button \"Send\" in Inbox - Outlook. Should I go ahead?", "reply": "ebe nuhen... ok send karidia", "lang": "or", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "ମୁଁ ପଠ କରିବାକୁ କ୍ଲିକ୍‌ କରିବାକୁ ଯାଉଛି। ମୁଁ ଆଗକୁ ବଢ଼ିପାରିବି କି?", "reply": "ruha... ok send karidia", "lang": "or", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "ମୁଁ ପଠ କରିବାକୁ କ୍ଲିକ୍‌ କରିବାକୁ ଯାଉଛି। ମୁଁ ଆଗକୁ ବଢ଼ିପାରିବି କି?", "reply": "pare... ok send karidia.", "lang": "or", "script": "Latn", "answer": "unclear", "source": "generated"}
+{"question": "I am about to type \"kal 5 baje milte hain\" and press Enter in WhatsApp. Should I go ahead?", "reply": "pare... ok pathao", "lang": "or", "script": "Latn", "answer": "unclear", "source": "generated"}

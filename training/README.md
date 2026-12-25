@@ -67,7 +67,7 @@ Each file is JSON Lines in UTF-8. One line is one reply.
 | `question` | The sentence that Dost asked, as the user saw or heard it |
 | `reply` | What the user said or typed. Do not correct it |
 | `lang` | The language of the user: `bn`, `en`, `gu`, `hi`, `kn`, `ml`, `mr`, `or`, `pa`, `ta` or `te`. These are the languages of `sarvam-1`. Hinglish is `hi` with the script `Latn`. A reply of English words only, such as "ok", keeps the language of the user |
-| `script` | The script of most letters: `Latn`, `Deva`, `Beng`, `Gujr`, `Guru`, `Knda`, `Mlym`, `Orya`, `Taml` or `Telu`. `prepare.py` counts the letters |
+| `script` | `Deva`, `Beng`, `Gujr`, `Guru`, `Knda`, `Mlym`, `Orya`, `Taml` or `Telu` when the reply has letters of an Indian script, else `Latn`. Saaras writes English words in Latin letters inside an Indian sentence, so "हाँ, send कर दो" is `Deva`. `prepare.py` counts the letters |
 | `answer` | `yes`, `no`, `change` or `unclear` |
 | `source` | `generated` for a reply that we wrote for this job. `person` for a reply from the test collection |
 
