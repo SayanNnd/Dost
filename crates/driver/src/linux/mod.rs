@@ -3,6 +3,9 @@
 use std::{
     collections::{HashMap, HashSet},
     fmt::Write,
+    os::unix::process::CommandExt,
+    path::PathBuf,
+    process::{Command, Stdio},
     thread,
     time::{Duration, Instant},
 };
@@ -638,6 +641,44 @@ impl Desk {
         Ok(format!("Scrolled {direction}.").into())
     }
 
+    /// Starts a program by its name in the menu of the desktop. It takes no path and no arguments.
+    fn open(&self, wanted: &str) -> Result<Value> {
+        let programs = programs();
+        let mut best = None;
+        let mut most = 0;
+        for (name, command) in &programs {
+            let points = score(name, wanted);
+            if points > most {
+                (most, best) = (points, Some((name, command)));
+            }
+        }
+        let Some((name, command)) = best else {
+            let first = wanted.chars().next().map(|c| c.to_lowercase().to_string()).unwrap_or_default();
+            let near: Vec<_> =
+                programs.iter().map(|(n, _)| n.as_str()).filter(|n| !first.is_empty() && n.to_lowercase().starts_with(&first)).take(15).collect();
+            return Err(format!("There is no program named {wanted} on this computer. Similar: {}.", near.join(", ")));
+        };
+        let before = self.x.front();
+        // A group of its own: the program goes on when Dost ends.
+        let mut child = Command::new(&command[0])
+            .args(&command[1..])
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .process_group(0)
+            .spawn()
+            .map_err(|e| format!("Could not open {wanted}: {e}"))?;
+        thread::spawn(move || child.wait());
+        for _ in 0..40 {
+            let front = self.x.front();
+            if front != before && self.x.is_usable(front) {
+                break;
+            }
+            pause(100);
+        }
+        Ok(format!("Opened {name}.").into())
+    }
+
     fn media(&self, action: &str) -> Result<Value> {
         let (key, times) = match action {
             "play_pause" => (0xB3, 1),
@@ -687,6 +728,7 @@ impl Commands for Desk {
                 .collect()),
             "focus" => self.focus(&args.text("window")),
             "media" => self.media(&args.text("action")),
+            "open" => self.open(&args.text("name")),
             _ => Err(format!("There is no command {name}.")),
         }
     }
@@ -718,4 +760,81 @@ struct State {
     private: bool,
     /// A text field without any text.
     empty: bool,
+}
+
+// ---------------------------------------------------------------- starting programs
+
+/// The programs in the menu of the desktop: the name and the command of each desktop entry.
+fn programs() -> Vec<(String, Vec<String>)> {
+    let home = std::env::var_os("XDG_DATA_HOME").map(PathBuf::from).or_else(|| std::env::home_dir().map(|h| h.join(".local/share")));
+    let system = std::env::var("XDG_DATA_DIRS").ok().filter(|d| !d.is_empty()).unwrap_or_else(|| "/usr/local/share:/usr/share".into());
+    let mut seen = HashSet::new();
+    let mut found = Vec::new();
+    for folder in home.into_iter().chain(system.split(':').map(PathBuf::from)) {
+        let Ok(files) = std::fs::read_dir(folder.join("applications")) else { continue };
+        for file in files.flatten() {
+            // The first folder wins: an entry in the home folder hides the one of the system.
+            if file.path().extension().is_some_and(|e| e == "desktop") && seen.insert(file.file_name()) {
+                found.extend(std::fs::read_to_string(file.path()).ok().as_deref().and_then(entry));
+            }
+        }
+    }
+    found
+}
+
+/// The name and the command of a desktop entry that the menu shows.
+fn entry(text: &str) -> Option<(String, Vec<String>)> {
+    let mut fields = HashMap::new();
+    let mut inside = false;
+    for line in text.lines().map(str::trim) {
+        if line.starts_with('[') {
+            inside = line == "[Desktop Entry]";
+        } else if let Some((key, value)) = line.split_once('=').filter(|_| inside) {
+            fields.entry(key.trim()).or_insert(value.trim());
+        }
+    }
+    let yes = |key| fields.get(key) == Some(&"true");
+    // A program for the terminal needs a terminal, and Dost does not type there.
+    if fields.get("Type") != Some(&"Application") || yes("NoDisplay") || yes("Hidden") || yes("Terminal") {
+        return None;
+    }
+    let command = command_line(fields.get("Exec")?);
+    Some((fields.get("Name")?.to_string(), command)).filter(|(_, command)| !command.is_empty())
+}
+
+/// The words of an Exec line, without the codes for files and addresses such as %f and %U.
+fn command_line(exec: &str) -> Vec<String> {
+    let mut words = Vec::new();
+    let mut word = None::<String>;
+    let mut quoted = false;
+    let mut letters = exec.chars();
+    while let Some(letter) = letters.next() {
+        match letter {
+            '"' => {
+                quoted = !quoted;
+                word.get_or_insert_default();
+            }
+            '\\' if quoted => word.get_or_insert_default().extend(letters.next()),
+            ' ' | '\t' if !quoted => words.extend(word.take()),
+            letter => word.get_or_insert_default().push(letter),
+        }
+    }
+    words.extend(word);
+    let codes = ["%f", "%F", "%u", "%U", "%d", "%D", "%n", "%N", "%i", "%c", "%k", "%v", "%m"];
+    words.into_iter().filter(|w| !codes.contains(&w.as_str())).map(|w| w.replace("%%", "%")).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reads_the_command_of_a_desktop_entry() {
+        assert_eq!(command_line(r#"gtk-builder-tool preview "/tmp/a b/window.ui" %U"#), ["gtk-builder-tool", "preview", "/tmp/a b/window.ui"]);
+        assert_eq!(command_line(r#"env A=1 "say \"hi\"" 100%%"#), ["env", "A=1", r#"say "hi""#, "100%"]);
+        let shown = "[Desktop Entry]\nType=Application\nName=Text Editor\nName[hi]=पाठ संपादक\nExec=gedit %U\n[Desktop Action new]\nName=New\nExec=gedit --new";
+        assert_eq!(entry(shown), Some(("Text Editor".into(), vec!["gedit".into()])));
+        assert_eq!(entry("[Desktop Entry]\nType=Application\nName=Top\nExec=htop\nTerminal=true"), None);
+        assert_eq!(entry("[Desktop Entry]\nType=Application\nName=Hidden\nExec=x\nNoDisplay=true"), None);
+    }
 }

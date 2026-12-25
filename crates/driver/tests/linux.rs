@@ -43,6 +43,27 @@ impl Drop for Program {
     }
 }
 
+/// A menu of the desktop with one program in it, the practice window. The window ends with the test.
+struct Menu(std::path::PathBuf);
+
+impl Menu {
+    fn new() -> Self {
+        let menu = std::env::temp_dir().join(format!("dost-menu-{}", std::process::id()));
+        std::fs::create_dir_all(menu.join("applications")).unwrap();
+        let exec = format!("gtk-builder-tool preview \"{}\"", root().join("tests/pages/window.ui").display());
+        std::fs::write(menu.join("applications/dost-hostel.desktop"), format!("[Desktop Entry]\nType=Application\nName=Hostel Window\nExec={exec}\n")).unwrap();
+        Self(menu)
+    }
+}
+
+impl Drop for Menu {
+    fn drop(&mut self) {
+        let window = format!("preview {}", root().join("tests/pages/window.ui").display());
+        let _ = Command::new("pkill").args(["-f", &window]).status();
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
 /// Reads the screen until it contains the words.
 async fn see(driver: &Driver, words: &str) -> View {
     let text = wait_for(words, 15_000, async || {
@@ -250,6 +271,21 @@ async fn fills_a_password_on_a_web_page_for_its_site() {
                 if draft.as_ref().is_some_and(|d| d["pw"] == "hunter2") { Ok(Some(())) } else { Err(format!("{draft:?}")) }
             })
             .await;
+        })
+        .await;
+}
+
+#[tokio::test]
+#[ignore = "it needs a screen, see the command at the top"]
+async fn opens_a_program_by_its_name_in_the_menu() {
+    LocalSet::new()
+        .run_until(async {
+            let (_desktop, menu) = (Program::desktop(), Menu::new());
+            let data = format!("XDG_DATA_HOME={}", menu.0.display());
+            let driver = Driver::new("env", &[&data, env!("CARGO_BIN_EXE_dost-driver"), "--driver", "0"]);
+            assert!(fails(&driver, "open", json!({ "name": "zzz no such app" })).await.contains("no program named"));
+            assert_eq!(driver.call("open", json!({ "name": "hostel window" })).await.unwrap(), json!("Opened Hostel Window."));
+            assert!(see(&driver, "Hostel office").await.has("Window: Test Window"));
         })
         .await;
 }
