@@ -1,0 +1,150 @@
+//! Tasks for later. The app gives a store, so the desktop and the browser can keep them in their own way.
+use std::fmt;
+
+use chrono::{DateTime, Days, Local, NaiveDate, NaiveDateTime, TimeDelta, TimeZone};
+use serde::{Deserialize, Serialize};
+use tokio::sync::Mutex;
+
+use crate::{Error, LocalBoxFuture, Result};
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Repeat {
+    #[default]
+    None,
+    Daily,
+    Weekly,
+}
+
+impl Repeat {
+    fn days(self) -> Option<Days> {
+        match self {
+            Self::None => None,
+            Self::Daily => Some(Days::new(1)),
+            Self::Weekly => Some(Days::new(7)),
+        }
+    }
+}
+
+impl fmt::Display for Repeat {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::None => "none",
+            Self::Daily => "daily",
+            Self::Weekly => "weekly",
+        })
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Task {
+    pub id: String,
+    pub task: String,
+    /// Milliseconds since 1970.
+    pub at: i64,
+    #[serde(default)]
+    pub repeat: Repeat,
+}
+
+pub trait Store {
+    fn load(&self) -> LocalBoxFuture<'_, Result<Vec<Task>>>;
+    fn save(&self, list: Vec<Task>) -> LocalBoxFuture<'_, Result<()>>;
+}
+
+pub struct Later {
+    /// The lock keeps two changes from mixing.
+    store: Mutex<Box<dyn Store>>,
+}
+
+impl Later {
+    pub fn new(store: impl Store + 'static) -> Self {
+        Self { store: Mutex::new(Box::new(store)) }
+    }
+
+    pub async fn list(&self) -> Result<Vec<Task>> {
+        sorted(&**self.store.lock().await).await
+    }
+
+    pub async fn add(&self, task: &str, at: &str, repeat: Option<&str>, now: i64) -> Result<Task> {
+        let at = parse(at).ok_or_else(|| Error::new("The time is not valid. Use the form 2026-12-26T18:30."))?;
+        if at <= now {
+            return Err(Error::new("That time is in the past. Ask the user for a new time."));
+        }
+        let repeat = match repeat {
+            None | Some("none") => Repeat::None,
+            Some("daily") => Repeat::Daily,
+            Some("weekly") => Repeat::Weekly,
+            Some(_) => return Err(Error::new("repeat must be none, daily or weekly.")),
+        };
+        let mut id = uuid::Uuid::new_v4().simple().to_string();
+        id.truncate(8);
+        let item = Task { id, task: task.to_owned(), at, repeat };
+        let store = self.store.lock().await;
+        let mut all = sorted(&**store).await?;
+        all.push(item.clone());
+        store.save(all).await?;
+        Ok(item)
+    }
+
+    pub async fn remove(&self, id: &str) -> Result<()> {
+        let store = self.store.lock().await;
+        let mut all = sorted(&**store).await?;
+        let before = all.len();
+        all.retain(|t| t.id != id);
+        if all.len() == before {
+            return Err(Error::new("There is no saved task with that id."));
+        }
+        store.save(all).await
+    }
+
+    /// Returns the tasks whose time has come. Removes them, or moves a repeating one to its next time.
+    pub async fn take_due(&self, now: i64) -> Result<Vec<Task>> {
+        let store = self.store.lock().await;
+        let (due, mut rest): (Vec<_>, Vec<_>) = sorted(&**store).await?.into_iter().partition(|t| t.at <= now);
+        if due.is_empty() {
+            return Ok(due);
+        }
+        rest.extend(due.iter().filter_map(|t| {
+            let step = t.repeat.days()?;
+            let mut next = local(t.at).naive_local();
+            while to_ms(next)? <= now {
+                next = next.checked_add_days(step)?; // The clock on the wall stays the same.
+            }
+            Some(Task { at: to_ms(next)?, ..t.clone() })
+        }));
+        store.save(rest).await?;
+        Ok(due)
+    }
+}
+
+async fn sorted(store: &dyn Store) -> Result<Vec<Task>> {
+    let mut all = store.load().await?;
+    all.sort_by_key(|t| t.at);
+    Ok(all)
+}
+
+pub fn local(ms: i64) -> DateTime<Local> {
+    Local.timestamp_millis_opt(ms).single().unwrap_or_default()
+}
+
+/// A time that daylight saving skips moves one hour on.
+fn to_ms(time: NaiveDateTime) -> Option<i64> {
+    let found = Local.from_local_datetime(&time).earliest().or_else(|| Local.from_local_datetime(&(time + TimeDelta::hours(1))).earliest());
+    found.map(|t| t.timestamp_millis())
+}
+
+/// A date and time without a zone is local. A date alone is midnight UTC, as in JavaScript.
+fn parse(text: &str) -> Option<i64> {
+    let text = text.trim();
+    if let Ok(date) = NaiveDate::parse_from_str(text, "%Y-%m-%d") {
+        return Some(date.and_hms_opt(0, 0, 0)?.and_utc().timestamp_millis());
+    }
+    if let Some(time) =
+        ["%Y-%m-%dT%H:%M", "%Y-%m-%dT%H:%M:%S%.f", "%Y-%m-%d %H:%M", "%Y-%m-%d %H:%M:%S%.f"].iter().find_map(|f| NaiveDateTime::parse_from_str(text, f).ok())
+    {
+        return to_ms(time);
+    }
+    let zoned = text.strip_suffix(['Z', 'z']).map(|t| format!("{t}+00:00"));
+    let zoned = zoned.as_deref().unwrap_or(text);
+    ["%Y-%m-%dT%H:%M%:z", "%Y-%m-%dT%H:%M:%S%.f%:z"].iter().find_map(|f| DateTime::parse_from_str(zoned, f).ok()).map(|t| t.timestamp_millis())
+}
