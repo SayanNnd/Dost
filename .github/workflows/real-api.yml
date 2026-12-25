@@ -1,0 +1,55 @@
+# Ten everyday tasks with the real models of Sarvam. It uses credits, so it runs only when somebody asks for it:
+# with "Run workflow" on the Actions page, or with a push to a branch whose name starts with real-api/ (three times each).
+name: real-api
+on:
+  workflow_dispatch:
+    inputs:
+      only: { description: 'A part of the name of a task, such as shop. Empty: all ten', default: '' }
+      runs: { description: How many times, default: '1' }
+  push:
+    branches: ['real-api/**']
+permissions:
+  contents: read
+concurrency: { group: real-api, cancel-in-progress: false }
+env:
+  CARGO_INCREMENTAL: 0
+  ONLY: ${{ inputs.only }}
+  RUNS: ${{ inputs.runs || '3' }}
+jobs:
+  desktop:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/cache@v4
+        with: { path: "~/.cargo/registry\ntarget", key: "eval-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}" }
+      - run: cargo build --locked -p dost-eval
+      - name: Measure
+        env: { SARVAM_API_KEY: '${{ secrets.SARVAM_API_KEY }}' }
+        run: |
+          set -o pipefail
+          cargo run --locked -p dost-eval -- --runs "$RUNS" --only "$ONLY" | tee result.txt
+          { echo '```'; cat result.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with: { name: desktop, path: tests/eval/results/*.json, retention-days: 14 }
+  extension:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/cache@v4
+        with: { path: "~/.cargo/registry\ntarget", key: "eval-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}" }
+      - run: npx --yes playwright install --with-deps --no-shell chromium
+      - run: cargo xtask extension
+      - run: cargo build --locked -p dost-eval
+      - name: Measure
+        shell: bash
+        env: { SARVAM_API_KEY: '${{ secrets.SARVAM_API_KEY }}' }
+        run: |
+          cargo run --locked -p dost-eval -- --extension --runs "$RUNS" --only "$ONLY" | tee result.txt
+          { echo '```'; cat result.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with: { name: extension, path: tests/eval/results/*.json, retention-days: 14 }

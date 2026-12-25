@@ -1,0 +1,56 @@
+name: tests
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+env:
+  CARGO_INCREMENTAL: 0
+jobs:
+  logic-and-driver:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/cache@v4
+        with: { path: "~/.cargo/registry\ntarget", key: "logic-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}" }
+      - run: cargo test --locked
+      - run: cargo test --locked -p dost-driver --test windows -- --ignored --test-threads=1
+  app:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/cache@v4
+        with: { path: "~/.cargo/registry\ntarget", key: "app-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}" }
+      - run: cargo test --locked -p dost-app --test app -- --test-threads=2
+      - if: always()
+        run: cargo test --locked -p dost-app --test windows
+  extension:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/cache@v4
+        with: { path: "~/.cargo/registry\ntarget", key: "extension-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}" }
+      - run: npx --yes playwright install --with-deps --no-shell chromium
+      - run: cargo xtask extension
+      - run: cargo test --locked -p dost-extension -- --test-threads=2
+  installer:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/cache@v4
+        with: { path: "~/.cargo/registry\ntarget", key: "installer-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}" }
+      - uses: ./.github/actions/tauri
+      - run: cargo xtask dist
+      - name: Install it, then run the app tests on the installed program
+        shell: pwsh
+        run: |
+          Start-Process (Get-Item dist\Dost-Setup-*.exe) -ArgumentList '/S' -Wait
+          $env:DOST_APP = "$env:LOCALAPPDATA\Dost\Dost.exe"
+          if (!(Test-Path $env:DOST_APP)) { Get-ChildItem "$env:LOCALAPPDATA" -Filter 'Dost*' -Recurse -Depth 2; throw 'Dost.exe was not installed' }
+          cargo test --locked -p dost-app --test windows
+      - uses: actions/upload-artifact@v5
+        with: { name: Dost for Windows, path: dist/*.exe, retention-days: 7 }

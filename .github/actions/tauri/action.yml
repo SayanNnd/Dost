@@ -1,0 +1,10 @@
+name: tauri
+description: Gets the ready-made Tauri command, because building it takes many minutes.
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env: { GH_TOKEN: '${{ github.token }}' }
+      run: |
+        gh release download tauri-cli-v2.13.1 --repo tauri-apps/tauri --pattern cargo-tauri-x86_64-pc-windows-msvc.zip --dir "$RUNNER_TEMP"
+        7z x "$RUNNER_TEMP/cargo-tauri-x86_64-pc-windows-msvc.zip" -o"$HOME/.cargo/bin" -y
