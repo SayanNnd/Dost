@@ -1,0 +1,194 @@
+// The settings page of the app window.
+import { choose, chosen, find, list, onChange } from './audio/devices.js';
+import { openMic } from './audio/mic.js';
+import { Speaker } from './audio/speaker.js';
+import { ask, plain } from './bridge.js';
+import { guards } from './guards.js';
+import { mascots } from './mascots.js';
+import { cookie } from './shape.js';
+
+const form = document.getElementById('form');
+const fields = form.elements;
+const say = (text) => { document.getElementById('saved').textContent = text; };
+
+export const settings = await ask('settings');
+let saved = () => {};
+/** Calls back after each save, when `settings` has the new choices. */
+export const onSaved = (callback) => { saved = callback; };
+document.getElementById('settings-title').textContent = settings.hasKey ? 'Settings' : 'Set up Dost';
+document.body.classList.toggle('new', !settings.hasKey);
+
+fields.language.replaceChildren(...settings.languages.map(([code, name]) => new Option(name, code)));
+fields.language.value = settings.language;
+guards(settings, (change) => ask('save_settings', change));
+document.getElementById('terminals').hidden = document.getElementById('screens').hidden = !settings.windows;
+
+const switches = [...form.querySelectorAll('input[type=checkbox][name]')];
+for (const box of switches) box.checked = settings[box.name];
+const showKey = (saved) => {
+  fields.apiKey.required = !saved;
+  fields.apiKey.placeholder = saved ? 'Paste a new key to change it' : 'Paste your key';
+  document.getElementById('key-state').textContent = saved ? 'Saved on this computer' : 'Dost needs it to work';
+};
+showKey(settings.hasKey);
+const hotkey = settings.hotkey.replace('Control', 'Ctrl');
+for (const key of document.querySelectorAll('.hotkey')) key.textContent = hotkey;
+fields.size.value = settings.size;
+if (!fields.size.value) fields.size.value = 'medium';
+fields.holdToTalk.value = settings.holdToTalk ? 'yes' : '';
+const showHow = () => {
+  document.getElementById('how-toggle').hidden = Boolean(fields.holdToTalk.value);
+  document.getElementById('how-hold').hidden = !fields.holdToTalk.value;
+};
+fields.holdToTalk.onchange = showHow;
+showHow();
+
+const speaker = new Speaker();
+let sample = 0;
+
+const picker = mascots(settings, { language: () => fields.language.value, resolve: (choice) => ask('voice', choice), hear, voice: () => speaker.level });
+// More waves for each next bird.
+document.querySelectorAll('#mascots .pick').forEach((pick, i) => pick.prepend(cookie(6 + i, 0.09 - i * 0.007)));
+// A sample of the voice is a request to Bulbul too.
+const showHear = () => picker.update(fields.spokenReplies.checked);
+fields.spokenReplies.addEventListener('change', showHear);
+fields.language.addEventListener('change', showHear);
+showHear();
+
+// ---------------------------------------------------------------- microphone and speaker
+
+const note = (text) => { document.getElementById('audio-note').textContent = text; };
+
+/** Fills a list and keeps the choice, also when the device is away now. */
+async function offer(select, kind, device) {
+  const all = await list(kind);
+  const id = await find(kind, device);
+  const away = device && !id ? [new Option(`${device.label} (not connected, using the default)`, device.id)] : [];
+  select.replaceChildren(new Option('System default', ''), ...all.map((d) => new Option(d.label, d.id)), ...away);
+  select.value = id || device?.id || '';
+}
+
+const picked = (select) => (select.value ? { id: select.value, label: select.selectedOptions[0].text.replace(/ \(not connected.*\)$/, '') } : null);
+
+async function offerAll(devices) {
+  await Promise.all([offer(fields.mic, 'audioinput', devices.mic), offer(fields.speaker, 'audiooutput', devices.speaker)]);
+}
+// The list can take a moment. The page does not wait for it, and Save before that keeps the old choice.
+let offered = false;
+offerAll(chosen()).then(() => {
+  offered = true;
+  onChange(() => offerAll({ mic: picked(fields.mic), speaker: picked(fields.speaker) }));
+  if (!Speaker.canRoute) {
+    fields.speaker.disabled = true;
+    note('This system plays Dost only on its default speaker.');
+  } else if (fields.mic.options.length === 1) {
+    note('Test the microphone one time to see the names of your devices.');
+  }
+});
+
+// The test stays on this computer: it only moves the bar.
+const test = document.getElementById('mic-test');
+const meter = document.getElementById('mic-level');
+const ignoreSound = document.getElementById('ignore-sound');
+ignoreSound.checked = chosen().ignoreSound;
+let testing = 0; // The number of the test that runs, or 0.
+let tests = 0;
+let closeTest = null;
+
+function endTest() {
+  testing = 0;
+  closeTest?.();
+  closeTest = null;
+  meter.hidden = true;
+  test.textContent = 'Test the microphone';
+  test.setAttribute('aria-pressed', 'false');
+}
+
+async function startTest() {
+  const mine = (testing = ++tests);
+  test.textContent = 'End the test';
+  test.setAttribute('aria-pressed', 'true');
+  meter.value = 0;
+  meter.hidden = false;
+  note('');
+  try {
+    const mic = await openMic((_, loud) => { meter.value = Math.min(1, loud * 8); }, await find('audioinput', picked(fields.mic)), ignoreSound.checked);
+    if (testing !== mine) return mic.close();
+    closeTest = mic.close;
+    if (ignoreSound.checked && !mic.ignoresSound) note('This computer cannot ignore the sound of other programs yet. Update Microsoft Edge WebView2, or use headphones.');
+    await offerAll({ mic: picked(fields.mic), speaker: picked(fields.speaker) }); // Now the devices have names.
+  } catch (error) {
+    if (testing !== mine) return;
+    endTest();
+    note(error.name === 'NotFoundError' ? 'No microphone found.' : 'Dost cannot use the microphone. Allow it in the Windows privacy settings.');
+  }
+}
+
+test.onclick = () => (testing ? endTest() : startTest());
+// A change during the test shows its effect at once.
+fields.mic.onchange = ignoreSound.onchange = () => { if (testing) { endTest(); startTest(); } };
+addEventListener('pagehide', endTest);
+
+const route = async () => speaker.route(await find('audiooutput', picked(fields.speaker)));
+
+// Two soft notes, made here. No request to Sarvam.
+document.getElementById('tone').onclick = async () => {
+  await route();
+  const block = Int16Array.from({ length: 16800 }, (_, i) => {
+    const at = (i % 8400) / 8400;
+    return Math.sin((2 * Math.PI * (i < 8400 ? 440 : 660) * i) / 24000) * Math.sin(Math.PI * at) * 9000;
+  });
+  speaker.stop();
+  speaker.play({ id: ++sample, block });
+};
+
+/** Ends when the voice does. */
+async function hear(choice) {
+  say('');
+  try {
+    const pcm = await ask('sample', { ...choice, language: fields.language.value, apiKey: fields.apiKey.value.trim(), spokenReplies: fields.spokenReplies.checked });
+    await route();
+    speaker.stop();
+    speaker.play({ id: ++sample, block: new Int16Array(pcm) });
+    await new Promise((done) => { setTimeout(done, pcm.byteLength / 48); });
+  } catch (error) {
+    say(plain(error));
+  }
+}
+
+/** After the first key, each change is saved at once. */
+let soon = 0;
+function saveSoon() {
+  if (!settings.hasKey) return;
+  clearTimeout(soon);
+  soon = setTimeout(() => form.requestSubmit(), 300);
+}
+form.addEventListener('change', saveSoon);
+form.addEventListener('click', ({ target }) => { if (target.closest('.chips button, #voice-reset, #manner-clear')) saveSoon(); });
+
+form.onsubmit = async (event) => {
+  event.preventDefault();
+  clearTimeout(soon);
+  const first = !settings.hasKey;
+  document.getElementById('save').classList.remove('done');
+  try {
+    await ask('save_settings', {
+      apiKey: fields.apiKey.value.trim(), language: fields.language.value, ...picker.choice(), size: fields.size.value,
+      holdToTalk: Boolean(fields.holdToTalk.value),
+      ...Object.fromEntries(switches.map((box) => [box.name, box.checked])),
+    });
+    choose({ ...chosen(), ...(offered && { mic: picked(fields.mic), speaker: picked(fields.speaker) }), ignoreSound: ignoreSound.checked });
+    fields.apiKey.value = '';
+    showKey(true); // The page can save again without the key.
+    Object.assign(settings, picker.choice(), { hasKey: true });
+    document.body.classList.remove('new');
+    saved();
+    say(first ? `Saved. ${fields.holdToTalk.value ? 'Hold' : 'Press'} ${hotkey} and talk.` : 'Saved');
+    const box = document.getElementById('save');
+    box.classList.remove('done');
+    void box.offsetWidth; // Starts the animation again.
+    box.classList.add('done');
+  } catch (error) {
+    say(plain(error));
+  }
+};

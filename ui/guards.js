@@ -1,0 +1,54 @@
+// The switches that make Dost less careful. Each one starts off, shows its warning when the user turns it on,
+// and is saved only after the user confirms. The words are the same as in docs/PRIVACY.md.
+const WARNING = {
+  fillPrivate: 'A fake form or the wrong field can expose your credentials or payment details. Check the site or app and the field before you approve.',
+  useTerminals: 'Commands and registry changes can expose files, cause data loss or make Windows unusable. Check the exact command or change and its destination.',
+  screens: 'Dost can then work on your other displays too. It can send more pictures, which can cost more, and they can show other things from your screens to Sarvam. Each picture is of one display.',
+  trustRequests: 'A message, charge, deletion or submission can happen without another prompt and may be impossible to undo.',
+};
+
+function confirm(title, warning) {
+  const dialog = document.createElement('dialog');
+  const add = (tag, text, parent = dialog) => {
+    const el = document.createElement(tag);
+    el.textContent = text;
+    parent.append(el);
+    return el;
+  };
+  dialog.setAttribute('aria-label', title);
+  add('h2', title);
+  add('p', `Warning: ${warning}`);
+  const buttons = add('div', '');
+  const cancel = add('button', 'Cancel', buttons);
+  const accept = add('button', 'Turn it on', buttons);
+  cancel.className = 'key';
+  accept.className = 'key go';
+  document.body.append(dialog);
+  dialog.showModal();
+  cancel.focus();
+  return new Promise((resolve) => {
+    cancel.onclick = () => dialog.close();
+    accept.onclick = () => dialog.close('yes');
+    dialog.onclose = () => { dialog.remove(); resolve(dialog.returnValue === 'yes'); };
+  });
+}
+
+/** `save({ name: on })` must save at once. */
+export function guards(settings, save) {
+  for (const box of document.querySelectorAll('#guards input')) {
+    const say = (text) => { document.getElementById('guards-note').textContent = text; };
+    box.checked = settings[box.name] === true;
+    box.onchange = async () => {
+      const on = box.checked;
+      box.checked = !on;
+      if (on && !(await confirm(box.closest('label').querySelector('b').textContent, WARNING[box.name]))) return;
+      try {
+        await save({ [box.name]: on });
+        box.checked = on;
+        say(on ? 'Turned on.' : 'Turned off.');
+      } catch (error) {
+        say(error?.message ?? String(error));
+      }
+    };
+  }
+}
