@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dost: logo sheet</title>
+<style>
+  :root { --ink: #1b1f3b; --soft: #5f5b78; --paper: #f6f5f2; --line: #e3e1db; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 32px 28px 96px; font: 15px/1.5 system-ui, "Segoe UI", sans-serif; color: var(--ink); background: var(--paper); }
+  header, main, #wall { max-width: 1320px; margin: 0 auto; }
+  h1 { font-size: 28px; letter-spacing: -.02em; margin: 0 0 4px; }
+  header p { margin: 0 0 28px; color: var(--soft); max-width: 75ch; }
+  h2 { font-size: 18px; margin: 44px 0 14px; }
+  main { display: grid; grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); gap: 20px; }
+  .logo { background: #fff; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; display: grid; }
+  .logo header { display: flex; justify-content: space-between; gap: 12px; margin: 0; padding: 12px 16px 0; font-weight: 600; }
+  .logo header small { font-weight: 400; color: var(--soft); }
+  .logo p { margin: 2px 16px 12px; color: var(--soft); font-size: 13px; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; }
+  .pair div { height: 132px; display: grid; place-items: center; padding: 18px; }
+  .pair div:last-child { background: var(--ink); }
+  .pair img { max-width: 100%; max-height: 64px; }
+  .sizes { display: flex; align-items: end; gap: 18px; padding: 14px 16px; border-top: 1px solid var(--line); }
+  .sizes img { display: block; }
+  .icon { width: 64px; height: 64px; border-radius: 15px; display: grid; place-items: center; background: var(--tile, #fff); box-shadow: 0 1px 2px rgba(0,0,0,.12), 0 6px 16px -8px rgba(0,0,0,.3); margin-left: auto; }
+  .icon img { width: 44px; height: 44px; }
+  .tab { display: flex; align-items: center; gap: 7px; padding: 6px 12px; background: #e9e8e4; border-radius: 9px 9px 0 0; font-size: 12px; color: #3b3a44; }
+  #wall { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+  #wall figure { margin: 0; background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 18px 12px 10px; display: grid; justify-items: center; gap: 10px; font-size: 12px; color: var(--soft); }
+  #wall img { width: 56px; height: 56px; }
+  .missing { color: var(--soft); font-size: 13px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Dost logo sheet</h1>
+  <p>Each logo on white and on ink, then its mark at 128, 64, 32 and 16 px, as an app icon, and in a browser tab. The wall at the end
+     shows all marks at one size, the way a directory of companies would.</p>
+</header>
+<main id="sheet"></main>
+<h2 style="max-width:1320px;margin-left:auto;margin-right:auto">The wall</h2>
+<div id="wall"></div>
+<script type="module">
+// Each set file gives a list: { id, name, idea, logo, mark, mono?, tile? }. Paths start at this folder. ?only=set-a shows one set.
+const only = new URLSearchParams(location.search).get('only');
+const add = (tag, parent, text = '', className = '') => { const e = document.createElement(tag); e.textContent = text; if (className) e.className = className; parent.append(e); return e; };
+const picture = (parent, src, size) => { const img = add('img', parent); img.src = src; img.alt = ''; if (size) { img.width = size; img.height = size; } return img; };
+const sheet = document.getElementById('sheet');
+const wall = document.getElementById('wall');
+
+for (const set of ['set-a', 'set-b']) {
+  if (only && only !== set) continue;
+  let logos;
+  try { logos = (await import(`./${set}.js`)).default; } catch (error) {
+    if (!String(error).includes('Failed to fetch')) add('p', sheet, `${set}: ${error}`, 'missing'); // A set that is not there yet is not an error.
+    continue;
+  }
+  for (const logo of logos) {
+    const card = add('section', sheet, '', 'logo');
+    const head = add('header', card, logo.name);
+    add('small', head, logo.id);
+    add('p', card, logo.idea ?? '');
+    const pair = add('div', card, '', 'pair');
+    picture(add('div', pair), logo.logo);
+    picture(add('div', pair), logo.logoOnDark ?? logo.logo);
+    const sizes = add('div', card, '', 'sizes');
+    for (const size of [128, 64, 32, 16]) picture(sizes, logo.mark, size);
+    const tab = add('div', sizes, '', 'tab');
+    picture(tab, logo.mark, 16);
+    add('span', tab, 'Dost');
+    const icon = add('div', sizes, '', 'icon');
+    if (logo.tile) icon.style.setProperty('--tile', logo.tile);
+    picture(icon, logo.icon ?? logo.mark);
+    const tile = add('figure', wall);
+    picture(tile, logo.mark);
+    add('figcaption', tile, logo.name);
+  }
+}
+</script>
+</body>
+</html>
