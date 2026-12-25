@@ -277,7 +277,7 @@ pub fn computer_tools(computer: Rc<dyn Computer>) -> Vec<Tool> {
                     {
                         return Ok(Some(facts));
                     }
-                    let web = item.role == "link" && (item.url.starts_with("http:") || item.url.starts_with("https:"));
+                    let web = item.role == "link" && (item.url.starts_with("http:") || item.url.starts_with("https:")) && !item.url.ends_with('#');
                     // The right button only opens a menu, and what the user chooses there goes to the gate. In a picture, such as a
                     // game, it can act at once.
                     let menu = text(&args, "button") == "right" && item.role != "picture";

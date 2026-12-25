@@ -43,6 +43,8 @@ async fn buttons_go_to_the_gate_ordinary_links_and_fields_do_not() {
     assert_eq!(click("button", "").await, Some(Facts { action: "click the button \"Send\"".into(), app: "mail".into(), place: "Inbox".into() }));
     assert_eq!(click("link", "https://a.in").await, None);
     assert!(click("link", "javascript:pay()").await.is_some());
+    // A link to "#" goes nowhere: a script of the page does the work, such as Delete or Pay.
+    assert!(click("link", "https://a.in/mail#").await.is_some());
     assert_eq!(click("textbox", "").await, None);
 }
 

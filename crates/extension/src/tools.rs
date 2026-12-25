@@ -85,7 +85,8 @@ pub fn page_tools(browser: &Rc<Browser>) -> Vec<Tool> {
         .risky(with!(|b, args| {
             let Some(item) = b.describe(args["ref"].clone()).await? else { return Ok(None) };
             same_item(&args, &item.name)?;
-            if item.role == "link" && (item.href.starts_with("http:") || item.href.starts_with("https:")) {
+            // A link to "#" goes nowhere: a script of the page does the work, such as Delete or Pay.
+            if item.role == "link" && (item.href.starts_with("http:") || item.href.starts_with("https:")) && !item.href.ends_with('#') {
                 return Ok(None);
             }
             let action = format!("click the {} \"{}\"", item.role, item.name);
