@@ -201,7 +201,7 @@ fn tools(hand: &Rc<Hand>) -> Vec<Tool> {
             let name = screen.name(0);
             same_item(&args, &name)?;
             let node = &screen.items[0];
-            let web = node.role() == "link" && (node.url.starts_with("http:") || node.url.starts_with("https:"));
+            let web = node.role() == "link" && (node.url.starts_with("http:") || node.url.starts_with("https:")) && !node.url.ends_with('#');
             if web || matches!(node.role(), "textbox" | "dropdown" | "tab") {
                 return Ok(None);
             }
