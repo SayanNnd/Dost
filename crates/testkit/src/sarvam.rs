@@ -1,0 +1,251 @@
+//! A local stand-in for Sarvam, so everything can be tested without a key or credits.
+use std::{
+    collections::VecDeque,
+    sync::{Arc, LazyLock, Mutex, MutexGuard},
+};
+
+use futures_util::{SinkExt, StreamExt};
+use regex_lite::Regex;
+use serde_json::{Value, json};
+use tokio::{
+    io::BufReader,
+    net::{TcpListener, TcpStream},
+    task::AbortHandle,
+};
+use tokio_tungstenite::{
+    accept_hdr_async,
+    tungstenite::{
+        Message,
+        handshake::server::{Request as WsRequest, Response as WsResponse},
+    },
+};
+
+use crate::http::{self, Request, Response};
+
+pub enum Say {
+    /// The model answers in words.
+    Words(String),
+    /// The model picks a tool.
+    Tool(&'static str, Value),
+}
+
+pub fn words(text: &str) -> Say {
+    Say::Words(text.to_owned())
+}
+
+/// The newest view, as the model sees it.
+pub struct View(pub String);
+
+impl View {
+    /// The number of the first item whose line contains this label.
+    pub fn item(&self, label: &str) -> Value {
+        let line = self.0.lines().find_map(|line| {
+            let (number, rest) = line.strip_prefix('[')?.split_once("] ")?;
+            rest.contains(label).then(|| number.parse::<i64>().ok())?
+        });
+        line.map_or(Value::Null, Value::from)
+    }
+
+    pub fn has(&self, text: &str) -> bool {
+        self.0.contains(text)
+    }
+}
+
+pub type Step = Box<dyn FnOnce(&View) -> Say + Send>;
+
+/// One step of a plan. It can look up an item in the newest view.
+pub fn step(f: impl FnOnce(&View) -> Say + Send + 'static) -> Step {
+    Box::new(f)
+}
+
+#[derive(Default)]
+pub struct State {
+    pub plan: VecDeque<Step>,
+    /// What the microphone hears: every half second of sound gives the next line.
+    pub speech: VecDeque<String>,
+    /// The words that become final only when the sound ends.
+    pub last_words: Option<String>,
+    pub spoken: Vec<Value>,
+    /// How long each sentence of the voice is, in seconds. 0 is a tenth of a second.
+    pub voice_seconds: usize,
+    /// How long every answer takes, in milliseconds.
+    pub delay_ms: u64,
+    /// The model or the address of every request, in order.
+    pub requests: Vec<String>,
+    pub bodies: Vec<String>,
+    pub protocols: Vec<String>,
+    pub audio_bytes: usize,
+    calls: usize,
+}
+
+pub struct Mock {
+    pub url: String,
+    state: Arc<Mutex<State>>,
+    server: AbortHandle,
+}
+
+impl Mock {
+    pub async fn start() -> Self {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        let state = Arc::new(Mutex::new(State::default()));
+        let shared = state.clone();
+        let server = tokio::spawn(async move {
+            while let Ok((stream, _)) = listener.accept().await {
+                let state = shared.clone();
+                tokio::spawn(async move { if http::is_websocket(&stream).await { listen(stream, state).await } else { serve(stream, state).await } });
+            }
+        });
+        Self { url, state, server: server.abort_handle() }
+    }
+
+    pub fn state(&self) -> MutexGuard<'_, State> {
+        self.state.lock().unwrap()
+    }
+
+    /// Plays the model with a fixed plan.
+    pub fn plan(&self, steps: impl IntoIterator<Item = Step>) {
+        self.state().plan = steps.into_iter().collect();
+    }
+
+    pub fn hear(&self, sentence: &str) {
+        self.state().speech = [sentence.to_owned()].into();
+    }
+}
+
+impl Drop for Mock {
+    fn drop(&mut self) {
+        self.server.abort();
+    }
+}
+
+async fn serve(stream: TcpStream, state: Arc<Mutex<State>>) {
+    let mut stream = BufReader::new(stream);
+    let Some(request) = http::read(&mut stream).await else { return };
+    let response =
+        if request.method == "OPTIONS" { Response { status: 204, kind: "text/plain", body: vec![] } } else { answer(&request, &mut state.lock().unwrap()) };
+    let delay = state.lock().unwrap().delay_ms;
+    crate::sleep(delay).await;
+    http::write(&mut stream, response).await;
+}
+
+fn reply(status: u16, body: &Value) -> Response {
+    Response { status, kind: "application/json", body: body.to_string().into_bytes() }
+}
+
+fn answer(request: &Request, state: &mut State) -> Response {
+    static RISKY: LazyLock<Regex> = LazyLock::new(|| Regex::new("(?i)send|place order|submit application").unwrap());
+    static YES: LazyLock<Regex> = LazyLock::new(|| Regex::new("(?i)haan|yes|ஆமா").unwrap());
+    if request.headers.get("api-subscription-key").map(String::as_str) != Some("test-key") {
+        return reply(403, &json!({ "error": { "message": "bad key" } }));
+    }
+    let body: Value = serde_json::from_slice(&request.body).unwrap_or_default();
+    state.bodies.push(body.to_string());
+    state.requests.push(body["model"].as_str().unwrap_or(&request.path).to_owned());
+    match request.path.as_str() {
+        // What is in the picture? The game of the practice computer always has the same three things.
+        "/v2/chat/completions" if body["model"] == "gemma4" && body.to_string().contains("Never guess the name") => {
+            let list = json!({ "shows": "A menu with a pig.", "things": [
+                { "name": "green play button", "box_2d": [500, 250, 600, 350] },
+                { "name": "orange button Place order", "box_2d": [0, 0, 100, 100] },
+                { "name": "empty grid square row 1 col 1", "box_2d": [800, 800, 900, 900] },
+                { "name": "nonsense", "box_2d": [900, 0, 100, 100] },
+            ] });
+            reply(200, &json!({ "choices": [{ "message": { "content": format!("```json\n{list}\n```") } }] }))
+        }
+        // Where is it? Always at the same place. A thing that is "missing" is nowhere.
+        "/v2/chat/completions" if body["model"] == "gemma4" && body.to_string().contains("box_2d") => {
+            let ask = body["messages"].to_string();
+            let words = if ask.contains("orange button") { "Place order" } else { "" };
+            let spot = if ask.contains("missing") { json!({ "box_2d": null }) } else { json!({ "box_2d": [500, 250, 600, 350], "words": words }) };
+            reply(200, &json!({ "choices": [{ "message": { "content": format!("```json\n{spot}\n```") } }] }))
+        }
+        "/v2/chat/completions" if body["model"] == "gemma4" => reply(200, &json!({ "choices": [{ "message": { "content": "A red flower." } }] })),
+        "/v2/chat/completions" => {
+            state.calls += 1;
+            let messages = body["messages"].as_array().cloned().unwrap_or_default();
+            let view = messages.iter().rev().find(|m| m["role"] == "tool").and_then(|m| m["content"].as_str()).unwrap_or_default();
+            let say = state.plan.pop_front().map_or_else(|| words("ok"), |step| step(&View(view.to_owned())));
+            let (finish, message) = match say {
+                Say::Words(text) => ("stop", json!({ "role": "assistant", "content": text })),
+                Say::Tool(name, args) => (
+                    "tool_calls",
+                    json!({ "role": "assistant", "content": null, "tool_calls": [{ "id": format!("call-{}", state.calls), "type": "function", "function": { "name": name, "arguments": args.to_string() } }] }),
+                ),
+            };
+            let usage = json!({ "prompt_tokens": 1000, "completion_tokens": 50 });
+            if body["stream"] == true {
+                // Two pieces, and then the numbers, as Sarvam sends them.
+                let text = message["content"].as_str().unwrap_or_default();
+                let half = text.char_indices().nth(text.chars().count() / 2).map_or(0, |(i, _)| i);
+                let piece = |words: &str| format!("data: {}\n\n", json!({ "choices": [{ "index": 0, "delta": { "content": words } }] }));
+                let end = json!({ "choices": [], "usage": usage });
+                let body = format!("{}{}data: {end}\n\ndata: [DONE]\n\n", piece(&text[..half]), piece(&text[half..]));
+                return Response { status: 200, kind: "text/event-stream", body: body.into_bytes() };
+            }
+            reply(200, &json!({ "choices": [{ "index": 0, "finish_reason": finish, "message": message }], "usage": usage }))
+        }
+        "/v2/systemone" if body["questions"]["commits"].is_object() => {
+            let risky = RISKY.is_match(body["state"]["next_action"].as_str().unwrap_or_default());
+            reply(200, &json!({ "answers": { "commits": { "type": "noul", "noul": if risky { 0.97 } else { 0.04 } } } }))
+        }
+        "/v2/systemone" => {
+            let choice = if YES.is_match(body["state"]["reply"].as_str().unwrap_or_default()) { "yes" } else { "no" };
+            reply(200, &json!({ "answers": { "answer": { "type": "choice", "choice": choice, "probabilities": { choice: 0.96 } } } }))
+        }
+        "/translate" => reply(
+            200,
+            &json!({ "translated_text": format!("[{}] {}", body["target_language_code"].as_str().unwrap_or_default(), body["input"].as_str().unwrap_or_default()) }),
+        ),
+        "/text-to-speech/stream" => {
+            state.spoken.push(body);
+            Response { status: 200, kind: "audio/pcm", body: vec![0; if state.voice_seconds == 0 { 4800 } else { 48_000 * state.voice_seconds }] }
+        }
+        _ => reply(404, &json!({ "error": { "message": "no route" } })),
+    }
+}
+
+async fn listen(stream: TcpStream, state: Arc<Mutex<State>>) {
+    let shared = state.clone();
+    #[allow(clippy::result_large_err)]
+    let greet = move |request: &WsRequest, mut response: WsResponse| {
+        if let Some(protocol) = request.headers().get("sec-websocket-protocol") {
+            shared.lock().unwrap().protocols.push(protocol.to_str().unwrap_or_default().to_owned());
+            response.headers_mut().insert("sec-websocket-protocol", protocol.clone());
+        }
+        Ok(response)
+    };
+    let Ok(mut socket) = accept_hdr_async(stream, greet).await else { return };
+    let text = |value: Value| Message::text(value.to_string());
+    let _ = socket.send(text(json!({ "event": "session.begin", "request_id": "mock" }))).await;
+    let mut frames = 0;
+    while let Some(Ok(message)) = socket.next().await {
+        if let Message::Text(end) = &message
+            && end.contains("\"end\"")
+        {
+            let last = state.lock().unwrap().last_words.take();
+            if let Some(last) = last {
+                let _ = socket.send(text(json!({ "event": "transcript.final", "text": last, "language": "hi-IN" }))).await;
+            }
+            let _ = socket.send(text(json!({ "event": "session.end" }))).await;
+            continue;
+        }
+        let Message::Binary(pcm) = message else { continue };
+        frames += 1;
+        let line = {
+            let mut state = state.lock().unwrap();
+            state.audio_bytes += pcm.len();
+            if frames % 5 == 0 { state.speech.pop_front() } else { None }
+        };
+        let Some(line) = line else { continue };
+        for event in [
+            json!({ "event": "vad.speech_start" }),
+            json!({ "event": "transcript.partial", "text": line }),
+            json!({ "event": "transcript.final", "text": line }),
+        ] {
+            let mut event = event;
+            event["language"] = "hi-IN".into();
+            let _ = socket.send(text(event)).await;
+        }
+    }
+}
