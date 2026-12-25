@@ -1,0 +1,81 @@
+/* The launch film. The colours, the edges and the keys come from ui/look.css. This file makes them big enough for a film
+   frame of 1920 x 1080. One pixel of the app is --u film pixels. */
+@font-face { font-family: "Anek Latin"; src: url("fonts/AnekLatin.woff2") format("woff2"); font-weight: 100 800; font-stretch: 75% 125%; unicode-range: U+0000-024F, U+2000-206F, U+20B9; }
+@font-face { font-family: "Anek Devanagari"; src: url("fonts/AnekDevanagari.woff2") format("woff2"); font-weight: 100 800; font-stretch: 75% 125%; unicode-range: U+0900-097F, U+A8E0-A8FF; }
+@font-face { font-family: "Anek Tamil"; src: url("fonts/AnekTamil.woff2") format("woff2"); font-weight: 100 800; font-stretch: 75% 125%; unicode-range: U+0B80-0BFF; }
+@font-face { font-family: "Anek Bangla"; src: url("fonts/AnekBangla.woff2") format("woff2"); font-weight: 100 800; font-stretch: 75% 125%; unicode-range: U+0980-09FF; }
+
+:root { --words: "Anek Latin", "Anek Devanagari", "Anek Tamil", "Anek Bangla", sans-serif; --u: 5px; --brown: rgba(38, 27, 20, .92); --cream: #fff6e0; }
+html, body { margin: 0; overflow: hidden; background: var(--paper); }
+#stage { position: relative; width: 1920px; height: 1080px; overflow: hidden; background: var(--paper); font: 500 62px/84px var(--words); color: var(--ink); }
+/* :where() keeps this rule weak, so a class can give a place of its own. */
+:where(#stage > *), .abs { position: absolute; left: 0; top: 0; }
+canvas { image-rendering: pixelated; }
+.unseen { visibility: hidden; }
+
+/* The bird, its branch and the light on the top edge: the same pictures as in the app, ten film pixels for one pixel. */
+#waves { width: 1920px; height: 300px; }
+#branch { left: 430px; top: 246px; width: 1060px; height: 140px; filter: drop-shadow(0 8px 10px rgba(0, 0, 0, .3)); }
+#bird { left: 810px; top: 36px; width: 300px; height: 260px; filter: drop-shadow(0 5px 8px rgba(0, 0, 0, .3)); }
+
+/* The lines of the film itself, in the title face of the app. */
+.line { width: 1920px; top: 392px; text-align: center; font: 400 150px/150px var(--title); white-space: nowrap; }
+.line b { font-weight: 400; color: var(--saffron); }
+.line .n { display: inline-block; width: .42em; text-align: center; }
+.line kbd { display: inline-block; margin: 0 14px; padding: 0 30px 10px; font: 400 112px/122px var(--title); vertical-align: 12px; background: var(--raised); color: var(--ink);
+  box-shadow: inset 0 -14px rgba(27, 31, 59, .22), inset 0 8px rgba(255, 255, 255, .5), 0 -8px var(--edge), 0 8px var(--edge), -8px 0 var(--edge), 8px 0 var(--edge), 8px 20px 0 var(--shade); }
+.line kbd.down { box-shadow: inset 0 10px rgba(27, 31, 59, .28), 0 -8px var(--edge), 0 8px var(--edge), -8px 0 var(--edge), 8px 0 var(--edge); background: var(--saffron); }
+.line i { font-style: normal; color: var(--soft); }
+
+/* The one line of the floating window: the words of the user, or the step. */
+#pill { background: var(--brown); color: var(--cream); border-radius: 60px; overflow: hidden; }
+#pill > div { white-space: nowrap; text-align: center; }
+/* More air between the words that the user says: some of them get a ground of their own. */
+#pill [lang="hi-Latn"], .chip { word-spacing: 14px; }
+#pill .long { white-space: normal; width: max-content; max-width: 1500px; }
+.w { display: inline-block; }
+.chip { z-index: 3; padding: 0 12px; margin: 0 -12px; height: 84px; background: var(--saffron); color: var(--ink); white-space: nowrap;
+  box-shadow: 0 -5px var(--edge), 0 5px var(--edge), -5px 0 var(--edge), 5px 0 var(--edge), 5px 12px 0 var(--shade); }
+
+/* The panel of the floating window: the question with its two buttons, or the answer. */
+#bubble { width: 900px; background: var(--brown); color: var(--cream); border-radius: 80px; overflow: hidden; transform-origin: 50% 0; }
+#bubble > div { left: 48px; top: 44px; width: 804px; }
+#bubble p { margin: 0; }
+#ask p { font-weight: 600; font-size: 58px; }
+#ask .two { position: static; display: grid; grid-template-columns: 2fr 1fr; gap: 32px; margin-top: 36px; }
+#ask span { height: 112px; border-radius: 999px; text-align: center; font: 600 50px/112px var(--words); background: #4a382c; }
+#ask .yes { background: var(--leaf); color: #fff; }
+#ask .yes.down { background: #57c98c; color: var(--ink); }
+
+/* A small task that waits. */
+.card { width: 300px; height: 260px; margin: -130px 0 0 -150px; background: var(--card); --px: 8px;
+  box-shadow: 0 -8px var(--edge), 0 8px var(--edge), -8px 0 var(--edge), 8px 0 var(--edge), 8px 20px 0 var(--shade); }
+.card > canvas, .face > canvas { left: 90px; top: 26px; width: 120px; height: 120px; }
+.card b, .face b { position: absolute; left: 0; top: 156px; width: 300px; text-align: center; font: 400 58px/50px var(--title); }
+.card em { position: absolute; left: 196px; top: -26px; padding: 0 14px 6px; font: 400 46px/48px var(--title); font-style: normal; background: var(--saffron);
+  box-shadow: 0 -5px var(--edge), 0 5px var(--edge), -5px 0 var(--edge), 5px 0 var(--edge); }
+.card i { left: 204px; top: -30px; width: 110px; height: 110px; }
+.card.done { background: #e4f3e2; }
+
+/* The mail program. It is not a real one: it shows the work in the look of Dost. */
+#mail { background: var(--card); overflow: hidden; box-shadow: 0 -8px var(--edge), 0 8px var(--edge), -8px 0 var(--edge), 8px 0 var(--edge), 8px 20px 0 var(--shade); }
+#mail .face { width: 300px; height: 260px; background: var(--card); }
+#mail header { width: 800px; height: 84px; background: var(--accent); color: var(--on-accent); font: 400 68px/80px var(--title); text-indent: 104px; }
+#mail header canvas { left: 24px; top: 12px; width: 60px; height: 60px; }
+#mail label { left: 36px; font: 500 36px/40px var(--words); color: var(--soft); }
+#mail .field { left: 36px; width: 728px; margin: 0; padding: 0 0 0 28px; background: var(--raised); white-space: nowrap;
+  box-shadow: inset 0 8px rgba(27, 31, 59, .12), 0 -5px var(--edge), 0 5px var(--edge), -5px 0 var(--edge), 5px 0 var(--edge); }
+#mail .field u { text-decoration: none; display: inline-block; width: 5px; height: 62px; margin-left: 4px; vertical-align: -12px; background: var(--ink); }
+#send { left: 534px; top: 568px; width: 230px; height: 96px; text-align: center; font: 400 68px/86px var(--title); background: var(--accent); color: var(--on-accent);
+  box-shadow: inset 0 -12px rgba(27, 31, 59, .22), inset 0 6px rgba(255, 255, 255, .3), 0 -5px var(--edge), 0 5px var(--edge), -5px 0 var(--edge), 5px 0 var(--edge); }
+#send.down { line-height: 98px; box-shadow: inset 0 10px rgba(27, 31, 59, .3), 0 -5px var(--edge), 0 5px var(--edge), -5px 0 var(--edge), 5px 0 var(--edge); }
+/* The orange frame that Dost puts on an item before it uses it. */
+#frame { box-shadow: 0 -10px var(--saffron), 0 10px var(--saffron), -10px 0 var(--saffron), 10px 0 var(--saffron); }
+
+/* The last picture. */
+#brand { width: 1920px; top: 470px; text-align: center; white-space: nowrap; font: 400 190px/190px var(--title); }
+#brand span { display: inline-block; }
+#brand .hi { font: 700 156px/190px "Anek Devanagari"; font-stretch: 84%; margin-right: 44px; }
+#address { width: 1920px; top: 742px; text-align: center; font: 400 84px/90px var(--title); color: var(--soft); }
+#address b { font-weight: 400; color: var(--ink); background: var(--saffron); padding: 0 16px 6px; margin-left: 4px;
+  box-shadow: 0 -5px var(--edge), 0 5px var(--edge), -5px 0 var(--edge), 5px 0 var(--edge); }
