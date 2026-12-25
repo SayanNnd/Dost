@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width">
+  <title>Dost</title>
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <div id="bar" data-tauri-drag-region></div>
+  <div id="controls">
+    <button id="minimize" type="button" aria-label="Minimize"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M1.5 6h9"/></svg></button>
+    <button id="maximize" type="button" aria-label="Maximize or restore"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 2h8v8H2z"/></svg></button>
+    <button id="close" type="button" aria-label="Close"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8"/></svg></button>
+  </div>
+
+  <div id="rail">
+    <p id="brand"><canvas class="bird" aria-hidden="true"></canvas><span>Dost</span> <kbd class="hotkey"></kbd></p>
+    <nav id="nav" aria-label="Pages">
+      <a href="#home"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 7L8 2.5 13.5 7v6h-4V9.5h-3V13h-4z"/></svg>Home</a>
+      <a href="#chat"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 3.5h11v7.5H7.5l-3 2.5V11h-2z"/></svg>Chat</a>
+      <a href="#settings"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 5h6.5M12 5h2M2 11h2M7.5 11H14M10.2 3.3a1.7 1.7 0 1 0 0 3.4 1.7 1.7 0 0 0 0-3.4zM5.8 9.3a1.7 1.7 0 1 0 0 3.4 1.7 1.7 0 0 0 0-3.4z"/></svg>Settings</a>
+    </nav>
+    <section id="past" aria-labelledby="past-title">
+      <h2 id="past-title">Chats</h2>
+      <button id="new-chat" type="button" aria-label="New chat" title="New chat"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg></button>
+      <ul id="chats"></ul>
+      <button id="forget" type="button" hidden>Delete all chats</button>
+    </section>
+    <nav id="sections" aria-label="Settings"></nav>
+  </div>
+
+  <main id="home" class="page" hidden>
+    <header class="top">
+      <h1>Home</h1>
+      <div id="filters">
+        <fieldset class="tabs"><legend>Time</legend>
+          <label><input type="radio" name="range" value="7" checked><span>7 days</span></label>
+          <label><input type="radio" name="range" value="30"><span>30 days</span></label>
+          <label><input type="radio" name="range" value="90"><span>90 days</span></label>
+        </fieldset>
+      </div>
+    </header>
+    <div class="body">
+      <p id="total"><strong id="total-value"></strong> <span id="total-name"></span></p>
+      <div id="perch" class="perch"><canvas class="bird" aria-hidden="true"></canvas></div>
+      <section id="numbers" aria-labelledby="total-name"><p id="legend"><span class="tokens">Tokens</span> <span class="rupees">Rupees</span></p><div id="chart"></div></section>
+      <p id="cost"><span></span><strong></strong></p>
+      <dl id="facts"></dl>
+      <section id="models"><h2>Models</h2><table><thead><tr><th scope="col">Model</th><th scope="col">Requests</th><th scope="col">Used</th><th scope="col">Estimate</th></tr></thead><tbody></tbody></table><p id="basis"></p></section>
+      <section id="next"><h2>Later</h2><ul id="tasks"></ul></section>
+    </div>
+  </main>
+
+  <main id="chat" class="page" hidden>
+    <div id="talk-area">
+      <div id="lines" role="log" aria-live="polite"></div>
+    </div>
+    <div id="empty"><div id="seat" class="perch"><canvas class="bird" aria-hidden="true"></canvas></div><h1></h1></div>
+    <form id="composer">
+      <textarea id="message" rows="1" aria-label="Message" placeholder="Ask anything, in any language"></textarea>
+      <div id="send-row">
+        <fieldset id="way" class="tabs"><legend>What should Dost do?</legend>
+          <label><input type="radio" name="way" value="chat" checked><span>Chat</span></label>
+          <label><input type="radio" name="way" value="do"><span>Do it</span></label>
+        </fieldset>
+        <span id="way-note"></span>
+        <button id="send" type="submit" aria-label="Send"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="go" d="M8 13V3M3.8 7.2L8 3l4.2 4.2"/><path class="halt" d="M5 5h6v6H5z"/></svg></button>
+      </div>
+    </form>
+    <div id="ideas"></div>
+  </main>
+
+  <main id="settings" class="page" hidden>
+    <header class="top"><h1 id="settings-title">Settings</h1></header>
+    <div class="body">
+    <form id="form">
+      <section id="mascots">
+        <h2>Your Dost</h2>
+        <div class="rows">
+        <label id="size-row">Size on the screen <select class="field" name="size"><option value="small">Small</option><option value="medium">Medium</option><option value="large">Large</option></select></label>
+        </div>
+      </section>
+      <section id="key">
+        <h2>API key</h2>
+        <div class="rows">
+        <p>Create a key on <a href="https://indus.sarvam.ai/key-management" target="_blank" rel="noreferrer">Indus</a> and paste it here. Dost keeps it encrypted on this computer and sends it only to Sarvam.</p>
+        <label><span>Your key<small id="key-state"></small></span> <input class="field" name="apiKey" type="password" autocomplete="off"></label>
+        </div>
+      </section>
+      <section id="speech">
+        <h2>Voice</h2>
+        <div class="rows">
+        <label>You speak <select class="field" name="language"></select></label>
+        <div id="voice"></div>
+        </div>
+      </section>
+      <section id="sound">
+        <h2>Sound</h2>
+        <div class="rows">
+        <label>Microphone <select class="field" name="mic"><option value="">System default</option></select></label>
+        <div class="row"><button id="mic-test" class="key" type="button" aria-pressed="false">Test the microphone</button> <meter id="mic-level" min="0" max="1" value="0" aria-label="Microphone level" hidden></meter></div>
+        <label class="check"><input id="ignore-sound" type="checkbox"> <span>Ignore the sound of this computer<small>Dost does not listen to videos, music or calls that play on your speakers. Off: it may hear them.</small></span></label>
+        <label>Speaker <select class="field" name="speaker"><option value="">System default</option></select></label>
+        <button id="tone" class="key" type="button">Play a test sound</button>
+        <p id="audio-note" role="status"></p>
+        </div>
+      </section>
+      <section id="start">
+        <h2>Shortcut</h2>
+        <div class="rows">
+        <label>How it works <select class="field" name="holdToTalk"><option value="">Press to talk, press again to stop</option><option value="yes">Hold to talk, let go to send</option></select></label>
+        <p id="how-toggle">Press <kbd class="hotkey"></kbd> in any program and talk. Press it again to stop Dost at once.</p>
+        <p id="how-hold">Hold <kbd class="hotkey"></kbd> in any program, talk, and let go. A short tap stops Dost at once.</p>
+        <label class="check"><input name="startWithComputer" type="checkbox"> <span>Start Dost with the computer<small>Then it can remind you of saved tasks.</small></span></label>
+        </div>
+      </section>
+      <section id="switches">
+        <h2>Models</h2>
+        <div class="rows">
+        <p>What each model does for you. A model that is off gets nothing from Dost.</p>
+        <label class="check"><input name="tasks" type="checkbox"> <span>Tasks and chat<small>Sarvam 105B. Without it, Dost cannot do tasks or chat.</small></span></label>
+        <label class="check"><input name="speechInput" type="checkbox"> <span>Listening<small>Saaras v4. Without it, the microphone stays closed and you type.</small></span></label>
+        <label class="check"><input name="spokenReplies" type="checkbox"> <span>Speaking<small>Bulbul v4 Flash. Without it, you read what Dost says.</small></span></label>
+        <label class="check"><input name="pictures" type="checkbox"> <span>Seeing the screen<small>Gemma 4. Without it, Dost reads only text and tells you when a task needs a picture.</small></span></label>
+        <label class="check"><input name="translation" type="checkbox"> <span>Questions in your language<small>Mayura and Sarvam Translate. Without them, Dost asks for permission in English.</small></span></label>
+        <label class="check"><input name="riskCheck" type="checkbox"> <span>Risk check<small>Sarvam Prism. Without it, Dost asks before every click that could matter, and only the Yes button gives permission.</small></span></label>
+        </div>
+      </section>
+      <div id="save"><span id="saved" role="status"></span><button class="key go" type="submit">Save</button></div>
+    </form>
+    <section id="guards">
+      <h2>Privacy</h2>
+        <div class="rows">
+      <p>Dost refuses these things. Each switch turns one refusal off, and it is saved at once.</p>
+      <label class="check"><input name="fillPrivate" type="checkbox"> <span><b>Fill private fields</b><small>Dost may fill a password, OTP, PIN or card field after you type the value here on this computer and approve the field.</small></span></label>
+      <label id="terminals" class="check"><input name="useTerminals" type="checkbox"> <span><b>Type in terminals and Registry Editor</b><small>Dost may enter commands or registry changes. It asks each time with the exact text.</small></span></label>
+      <label class="check"><input name="trustRequests" type="checkbox"> <span><b>Skip per-action prompts for authorized actions</b><small>Dost may send, buy, delete or submit without a second question when your request names the action and its target.</small></span></label>
+      <label id="screens" class="check"><input name="screens" type="checkbox"> <span><b>Allow tasks across monitors</b><small>Dost knows which display a window is on, and can look at a picture of that display when the task needs it.</small></span></label>
+      <p id="guards-note" role="status"></p>
+        </div>
+    </section>
+    </div>
+  </main>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
