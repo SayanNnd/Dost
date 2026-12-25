@@ -31,7 +31,7 @@ class SettingsActivity : Activity() {
         findViewById<Button>(R.id.hear).setOnClickListener {
             said.text = ""
             Dost.onSample = { problem -> said.text = problem.orEmpty() }
-            Dost.sample(voice(), key.text.toString().trim())
+            Dost.sample(voice(), language(), key.text.toString().trim())
         }
         findViewById<Button>(R.id.save).setOnClickListener {
             if (!Dost.prefs.hasKey && key.text.isBlank()) {

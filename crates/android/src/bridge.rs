@@ -19,7 +19,7 @@ use dost_core::{
     Error, LocalBoxFuture, Result,
     agent::safety::Answer,
     engine::{Emit, Engine, Event},
-    languages::{LANGUAGES, VOICES, sample},
+    languages::{LANGUAGES, sample, voices},
     later::{Later, Store, Task},
     sarvam::tts::open_speech,
     settings::Settings,
@@ -91,7 +91,7 @@ impl Bridge {
 
 /// What the settings offer.
 pub fn tables() -> Value {
-    json!({ "languages": LANGUAGES, "voices": VOICES, "language": Settings::default().language, "voice": Settings::default().voice })
+    json!({ "languages": LANGUAGES, "voices": voices(), "language": Settings::default().language, "voice": Settings::default().voice })
 }
 
 #[derive(Clone)]
@@ -180,14 +180,14 @@ impl Store for FileStore {
 }
 
 async fn say_sample(screen: &Screen, mut settings: Settings, wanted: &Value) -> Result<()> {
-    if let Some(voice) = wanted["voice"].as_str() {
-        settings.voice = voice.into();
+    // What the settings screen shows now can be different from what is saved.
+    for (field, name) in [(&mut settings.language, "language"), (&mut settings.voice, "voice"), (&mut settings.api_key, "apiKey")] {
+        if let Some(text) = wanted[name].as_str().filter(|t| !t.is_empty()) {
+            *field = text.into();
+        }
     }
-    if let Some(key) = wanted["apiKey"].as_str().filter(|k| !k.is_empty()) {
-        settings.api_key = key.into();
-    }
-    let (words, hint) = sample(&settings.voice).ok_or_else(|| Error::new("There is no such voice."))?;
-    let mut speech = open_speech(&settings, words, &hint).await?;
+    let (words, hint) = sample(&settings.language).ok_or_else(|| Error::new("Bulbul has no voice for this language yet."))?;
+    let mut speech = open_speech(&settings, words, hint).await?;
     let id = u32::try_from(wanted["id"].as_u64().unwrap_or_default()).unwrap_or_default();
     while let Some(block) = speech.next().await? {
         screen.voice(id, &block);

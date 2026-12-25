@@ -77,10 +77,10 @@ object Dost {
     /** From the thread of the microphone. */
     fun audio(pcm: ByteArray) = Native.audio(session, pcm)
 
-    fun sample(voice: String, apiKey: String) {
+    fun sample(voice: String, language: String, apiKey: String) {
         speaker.stop()
         // The numbers of these sentences must be higher than those of the engine.
-        send(JSONObject().put("do", "sample").put("voice", voice).put("apiKey", apiKey).put("id", 1_000_000 + ++samples))
+        send(JSONObject().put("do", "sample").put("voice", voice).put("language", language).put("apiKey", apiKey).put("id", 1_000_000 + ++samples))
     }
 
     private fun tell(what: String, text: String = "") = send(JSONObject().put("do", what).put("text", text))
