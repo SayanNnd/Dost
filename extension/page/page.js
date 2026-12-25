@@ -1,0 +1,297 @@
+// Injected into the page the user is looking at. It does two jobs:
+//   view(): turn the page into short numbered text that a language model can read.
+//   act():  click, type, choose or scroll, using those numbers.
+// It runs in the extension's isolated world, so the page's own scripts cannot see or change it.
+(() => {
+  if (globalThis.__dost) return;
+
+  const MAX_CHARS = 9000;
+  const MAX_TEXT = 220;
+  const SKIP = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE', 'SVG', 'IFRAME', 'CANVAS', 'VIDEO', 'AUDIO']);
+  const ROLES = new Set(['button', 'link', 'textbox', 'searchbox', 'combobox', 'checkbox', 'radio', 'switch', 'tab',
+    'menuitem', 'menuitemcheckbox', 'menuitemradio', 'option', 'slider', 'spinbutton', 'treeitem']);
+  const refs = new Map();
+  let next = 1;
+  // What Dost typed. Other values can come from the browser, which fills in names, mails and addresses.
+  const typed = new WeakMap();
+  let signIn = false;
+  // Private values that the user gave for a field. No view shows them.
+  const hidden = new Set();
+
+  const squash = (s) => (s || '').replace(/\s+/g, ' ').trim();
+  const cut = (s, n) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
+
+  function isVisible(el) {
+    if (el.closest('[aria-hidden="true"], [inert]')) return false;
+    const box = el.getBoundingClientRect();
+    if (box.width < 2 || box.height < 2) return false;
+    const style = getComputedStyle(el);
+    return style.visibility !== 'hidden' && style.opacity !== '0';
+  }
+
+  const isInView = (box) => box.bottom > 0 && box.top < innerHeight && box.right > 0 && box.left < innerWidth;
+
+  function roleOf(el) {
+    const role = el.getAttribute('role');
+    if (ROLES.has(role)) return role;
+    if (el.isContentEditable && !el.parentElement?.isContentEditable) return 'textbox';
+    switch (el.tagName) {
+      case 'A': return el.href ? 'link' : null;
+      case 'BUTTON': case 'SUMMARY': return 'button';
+      case 'TEXTAREA': return 'textbox';
+      case 'SELECT': return 'dropdown';
+      case 'INPUT':
+        if (el.type === 'hidden') return null;
+        if (['button', 'submit', 'reset', 'image'].includes(el.type)) return 'button';
+        return ['checkbox', 'radio', 'file'].includes(el.type) ? el.type : 'textbox';
+      default:
+        return el.hasAttribute('onclick') ? 'button' : null;
+    }
+  }
+
+  function nameOf(el) {
+    const by = el.getAttribute('aria-labelledby');
+    const fromIds = by && by.split(/\s+/).map((id) => el.getRootNode().getElementById?.(id)?.textContent).join(' ');
+    const field = /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName);
+    const name = el.getAttribute('aria-label') || fromIds
+      || (field && [...(el.labels || [])].map((l) => l.textContent).join(' '))
+      || el.getAttribute('placeholder') || el.getAttribute('data-placeholder')
+      || (field && ['submit', 'button', 'reset'].includes(el.type) && el.value)
+      || (!field && el.innerText) || el.getAttribute('title') || el.querySelector?.('img[alt]')?.alt
+      || (field && el.name) || '';
+    return cut(squash(name), 100);
+  }
+
+  /** Fields Dost must never fill in: passwords, one-time codes and card numbers. */
+  function isSecret(el) {
+    const auto = (el.getAttribute('autocomplete') || '').toLowerCase();
+    if (el.type === 'password' || auto.includes('password') || auto === 'one-time-code' || auto.startsWith('cc-')) return true;
+    const words = `${el.name || ''} ${el.id || ''} ${nameOf(el)}`;
+    return /\b(otp|cvv|cvc|passwd|password|upi ?pin|card ?number)\b/i.test(words.replace(/[_-]/g, ' '));
+  }
+
+  function refOf(el) {
+    for (const [ref, known] of refs) if (known === el) return ref;
+    refs.set(next, el);
+    return next++;
+  }
+
+  function stateOf(el, role) {
+    const bits = [];
+    if (role === 'textbox' || role === 'searchbox' || role === 'combobox') {
+      if (isSecret(el)) bits.push('(private field, only the user can fill it)');
+      else {
+        const value = squash(el.value ?? el.innerText);
+        const own = !signIn && !el.matches(':autofill') || value === typed.get(el);
+        if (!value) bits.push('(empty)');
+        else bits.push(own ? `value="${cut(value, 120)}"` : '(filled)');
+      }
+    }
+    if (role === 'dropdown') bits.push(`value="${squash(el.selectedOptions[0]?.text)}" options: ${cut([...el.options].map((o) => squash(o.text)).join(' | '), 300)}`);
+    if (el.checked || el.getAttribute('aria-checked') === 'true') bits.push('(checked)');
+    if (el.getAttribute('aria-selected') === 'true') bits.push('(selected)');
+    if (el.disabled || el.getAttribute('aria-disabled') === 'true') bits.push('(disabled)');
+    return bits.join(' ');
+  }
+
+  function collect() {
+    signIn = [...document.querySelectorAll('input')].some((el) => isSecret(el) && isVisible(el));
+    const lines = [];
+    const push = (el, text, box) => lines.push({ text, inView: isInView(box), top: box.top });
+
+    const walk = (node) => {
+      for (const child of node.childNodes) {
+        if (child.nodeType === Node.TEXT_NODE) {
+          const text = squash(child.data);
+          const parent = child.parentElement;
+          if (text.length > 1 && parent && isVisible(parent)) {
+            const heading = parent.closest('h1,h2,h3,[role="heading"]');
+            push(parent, (heading ? '# ' : '') + cut(text, MAX_TEXT), parent.getBoundingClientRect());
+          }
+          continue;
+        }
+        if (child.nodeType !== Node.ELEMENT_NODE || SKIP.has(child.tagName.toUpperCase())) continue;
+        const role = roleOf(child);
+        if (role) {
+          if (!isVisible(child) && !['checkbox', 'radio', 'file'].includes(role)) continue;
+          const name = nameOf(child);
+          const line = `[${refOf(child)}] ${role} "${name}" ${stateOf(child, role)}`.trim();
+          push(child, line, child.getBoundingClientRect());
+          continue;
+        }
+        if (child.shadowRoot) walk(child.shadowRoot);
+        walk(child);
+      }
+    };
+    walk(document.body);
+    return lines;
+  }
+
+  /** What is on screen always fits first. Then the nearest lines outside the screen, until the budget is used. */
+  function fit(lines) {
+    const distance = (l) => (l.inView ? 0 : l.top < 0 ? -l.top : l.top - innerHeight + 1);
+    const order = lines.map((l, i) => [distance(l), i]).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    const keep = new Set();
+    let used = 0;
+    for (const [, i] of order) {
+      used += lines[i].text.length + 1;
+      if (used > MAX_CHARS) break;
+      keep.add(i);
+    }
+    return { kept: lines.filter((_, i) => keep.has(i)), dropped: lines.length - keep.size };
+  }
+
+  function view() {
+    for (const [ref, el] of refs) if (!el.isConnected) refs.delete(ref);
+    const { kept, dropped } = fit(collect());
+    const seen = Math.round(((scrollY + innerHeight) / Math.max(document.documentElement.scrollHeight, 1)) * 100);
+    const out = [`Page: ${document.title}`, `Address: ${cut(location.href, 200)}`, `Scrolled: ${Math.min(seen, 100)}% of the page seen`, ''];
+    out.push(...kept.map((l) => l.text));
+    if (dropped) out.push(`(${dropped} more lines on this page. Scroll to see them.)`);
+    let text = out.join('\n');
+    for (const value of hidden) text = text.replaceAll(value, '•••');
+    return text;
+  }
+
+  function find(ref) {
+    const el = refs.get(Number(ref));
+    if (!el?.isConnected) throw new Error(`Item [${ref}] is not on the page now. Read the page again.`);
+    return el;
+  }
+
+  function describe(ref) {
+    const el = find(ref);
+    const role = roleOf(el) || 'item';
+    return { role, name: nameOf(el), href: el.tagName === 'A' ? el.href : '', host: location.host, title: document.title };
+  }
+
+  /** Where a private value would go, for the question to the user. Null when the field is not private. */
+  function secret(ref) {
+    try {
+      const el = find(ref);
+      return isSecret(el) ? { name: nameOf(el), origin: location.origin, title: document.title } : null;
+    } catch {
+      return null;
+    }
+  }
+
+  async function fillSecret(ref, value, origin) {
+    try {
+      const el = find(ref);
+      if (!isSecret(el) || location.origin !== origin) throw new Error('The page changed after the user agreed. Nothing was filled.');
+      await point(el);
+      if (value.length >= 3) hidden.add(value);
+      setText(el, value);
+      return { ok: true, text: 'The user filled the field.' };
+    } catch (error) {
+      return { ok: false, text: error.message };
+    }
+  }
+
+  async function point(el) {
+    el.scrollIntoView({ block: 'center', behavior: 'instant' });
+    const box = el.getBoundingClientRect();
+    const ring = document.createElement('div');
+    ring.style.cssText = `position:fixed;z-index:2147483647;pointer-events:none;left:${box.left - 5}px;top:${box.top - 5}px;`
+      + `width:${box.width + 10}px;height:${box.height + 10}px;border:3px solid #ff7a1a;border-radius:8px;`
+      + 'box-shadow:0 0 0 4px rgba(255,122,26,.25);transition:opacity .25s';
+    document.documentElement.append(ring);
+    await new Promise((r) => setTimeout(r, 220));
+    ring.style.opacity = '0';
+    setTimeout(() => ring.remove(), 300);
+  }
+
+  function key(el, name) {
+    const init = { key: name, code: name, keyCode: { Enter: 13, Escape: 27, Tab: 9, ArrowDown: 40, ArrowUp: 38 }[name] || 0, bubbles: true, cancelable: true, composed: true };
+    const go = el.dispatchEvent(new KeyboardEvent('keydown', init));
+    el.dispatchEvent(new KeyboardEvent('keypress', init));
+    el.dispatchEvent(new KeyboardEvent('keyup', init));
+    return go;
+  }
+
+  function setText(el, text) {
+    el.focus();
+    if (el.isContentEditable) {
+      getSelection().selectAllChildren(el);
+      document.execCommand('insertText', false, text);
+      return;
+    }
+    // Frameworks such as React replace the value setter, so call the browser's own one.
+    const proto = el.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+    Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, text);
+    el.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true, data: text, inputType: 'insertText' }));
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+
+  const actions = {
+    async click({ ref }) {
+      const el = find(ref);
+      if (el.disabled) throw new Error(`Item [${ref}] is disabled.`);
+      await point(el);
+      const box = el.getBoundingClientRect();
+      const at = { bubbles: true, cancelable: true, composed: true, view: window, clientX: box.left + box.width / 2, clientY: box.top + box.height / 2 };
+      el.dispatchEvent(new PointerEvent('pointerdown', at));
+      el.dispatchEvent(new MouseEvent('mousedown', at));
+      el.focus?.();
+      el.dispatchEvent(new PointerEvent('pointerup', at));
+      el.dispatchEvent(new MouseEvent('mouseup', at));
+      el.click();
+      return `Clicked "${nameOf(el)}".`;
+    },
+    async type({ ref, text, submit }) {
+      let el = find(ref);
+      if (!/^(INPUT|TEXTAREA)$/.test(el.tagName) && !el.isContentEditable) {
+        el = el.querySelector('input, textarea, [contenteditable="true"]') || el;
+      }
+      if (!/^(INPUT|TEXTAREA)$/.test(el.tagName) && !el.isContentEditable) throw new Error(`Item [${ref}] is not a text field.`);
+      if (isSecret(el)) throw new Error('This is a password, OTP or card field. Dost never fills these. Call wait_for_user, so that the user can type it.');
+      await point(el);
+      setText(el, String(text));
+      typed.set(el, squash(String(text)));
+      if (submit && key(el, 'Enter') && el.form && el.tagName !== 'TEXTAREA') el.form.requestSubmit();
+      return `Typed into "${nameOf(el)}"${submit ? ' and pressed Enter' : ''}.`;
+    },
+    async choose({ ref, option }) {
+      const el = find(ref);
+      if (el.tagName !== 'SELECT') throw new Error(`Item [${ref}] is not a dropdown. Click it and then click the option.`);
+      const want = squash(option).toLowerCase();
+      const all = [...el.options];
+      const match = all.find((o) => squash(o.text).toLowerCase() === want) || all.find((o) => squash(o.text).toLowerCase().includes(want));
+      if (!match) throw new Error(`"${option}" is not one of the options.`);
+      await point(el);
+      el.value = match.value;
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+      return `Chose "${squash(match.text)}".`;
+    },
+    async scroll({ direction }) {
+      const by = innerHeight * 0.85 * (direction === 'up' ? -1 : 1);
+      const before = scrollY;
+      scrollBy({ top: by, behavior: 'instant' });
+      if (scrollY === before) {
+        // Apps such as mail clients scroll an inner area and not the page.
+        const inner = [...document.querySelectorAll('main, [role="main"], div, section')]
+          .filter((el) => el.scrollHeight > el.clientHeight + 40 && /auto|scroll/.test(getComputedStyle(el).overflowY) && isVisible(el))
+          .sort((a, b) => b.clientHeight * b.clientWidth - a.clientHeight * a.clientWidth)[0];
+        const start = inner?.scrollTop;
+        inner?.scrollBy({ top: by, behavior: 'instant' });
+        if (!inner || inner.scrollTop === start) return `The page does not scroll ${direction} any more.`;
+      }
+      return `Scrolled ${direction}.`;
+    },
+  };
+
+  globalThis.__dost = {
+    view,
+    describe,
+    secret,
+    fillSecret,
+    async act(name, args) {
+      try {
+        return { ok: true, text: await actions[name](args) };
+      } catch (error) {
+        return { ok: false, text: error.message };
+      }
+    },
+  };
+})();

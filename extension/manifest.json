@@ -1,0 +1,22 @@
+{
+  "manifest_version": 3,
+  "name": "Dost",
+  "version": "1.0.0",
+  "description": "Say it in your language. Dost does it in your browser.",
+  "minimum_chrome_version": "116",
+  "icons": { "16": "app/icons/16.png", "48": "app/icons/48.png", "128": "app/icons/128.png" },
+  "action": { "default_title": "Talk to Dost" },
+  "background": { "service_worker": "extension/background.js", "type": "module" },
+  "content_security_policy": { "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'" },
+  "side_panel": { "default_path": "extension/panel/panel.html" },
+  "options_ui": { "page": "extension/setup/setup.html", "open_in_tab": true },
+  "permissions": ["sidePanel", "storage", "tabs", "scripting", "alarms", "notifications"],
+  "host_permissions": ["<all_urls>"],
+  "commands": {
+    "talk": {
+      "suggested_key": { "default": "Ctrl+Shift+9" },
+      "description": "Open Dost and start listening",
+      "global": true
+    }
+  }
+}
