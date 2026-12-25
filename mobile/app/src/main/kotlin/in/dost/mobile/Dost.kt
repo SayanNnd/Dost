@@ -25,6 +25,8 @@ object Dost {
     var listening = false; private set
     var live = ""; private set
     var question: String? = null; private set
+    /** The names of the two buttons under the question: "Continue" and "Stop" when a step belongs to the user. */
+    var buttons: Pair<String, String>? = null; private set
     var later = JSONArray(); private set
     val lines = mutableListOf<Line>()
 
@@ -86,11 +88,8 @@ object Dost {
     private fun tell(what: String, text: String = "") = send(JSONObject().put("do", what).put("text", text))
     private fun send(message: JSONObject, to: Long = session) = Native.send(to, message.toString().toByteArray())
 
-    /** Stops the work, the voice and the microphone. */
-    fun stopAll() {
-        if (listening) stopListening()
-        if (state != "idle") tell("talk") // The same as the key on a computer: it stops what goes on.
-    }
+    /** Stops the work, the voice and the microphone. The engine decides, because the state here can be a moment old. */
+    fun stopAll() = tell("stop")
 
     // ------------------------------------------------------------ from the engine
 
@@ -141,6 +140,7 @@ object Dost {
             }
             "dost", "error" -> add(type, event.getString("payload"))
             "step" -> step(event.getJSONObject("payload"))
+            "buttons" -> buttons = event.getJSONArray("payload").let { it.getString(0) to it.getString(1) }
             "ask" -> question = if (event.isNull("payload")) null else event.getString("payload")
             "later" -> {
                 later = event.getJSONArray("payload")

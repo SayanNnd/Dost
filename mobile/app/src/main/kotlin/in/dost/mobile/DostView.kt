@@ -105,6 +105,10 @@ class DostView(context: Context, private val overOthers: Boolean) : LinearLayout
         }
         find<View>(R.id.ask).visibility = if (Dost.question == null) GONE else VISIBLE
         find<TextView>(R.id.question).text = Dost.question
+        Dost.buttons?.let { (yes, no) ->
+            find<TextView>(R.id.yes).text = yes
+            find<TextView>(R.id.no).text = no
+        }
         find<TextView>(R.id.live).apply {
             text = Dost.live
             visibility = if (Dost.live.isEmpty()) GONE else VISIBLE

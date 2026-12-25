@@ -416,6 +416,12 @@ impl Engine {
         }
     }
 
+    /// Stops listening, talking and working, and starts nothing. For a button that only stops.
+    pub async fn stop(&self) {
+        self.stop_listening();
+        self.session.stop().await;
+    }
+
     pub async fn submit(&self, text: &str) {
         self.session.submit(text).await;
     }

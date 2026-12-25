@@ -147,6 +147,11 @@ impl Test {
     fn sent(&self) -> Vec<Value> {
         self.phone.lock().unwrap().sent.clone()
     }
+
+    /// What Dost shows now of this kind.
+    fn last(&self, kind: &str) -> Value {
+        self.phone.lock().unwrap().shown.iter().rev().find(|e| e["type"] == kind).map(|e| e["payload"].clone()).unwrap_or_default()
+    }
 }
 
 impl Drop for Test {
@@ -264,6 +269,28 @@ async fn a_tap_with_the_name_of_another_item_does_nothing() {
     let answer = answers.recv().unwrap();
     assert!(answer.contains("Nothing was clicked") && answer.contains("\"Compose\""), "{answer}");
     assert!(!t.phone.lock().unwrap().writing);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn one_stop_ends_the_work_and_the_microphone_and_starts_nothing() {
+    let t = Test::start(json!([])).await;
+    // With nothing to stop, a stop must not open the microphone, as the button to talk would.
+    t.tell("stop", "");
+    dost_testkit::sleep(300).await;
+    assert_eq!(t.last("listening"), Value::Null);
+
+    t.mock.plan(mail_plan());
+    t.tell("talk", "");
+    t.see("listening", "true").await;
+    t.tell("submit", "Asha ko mail karo ki kal 5 baje milte hain");
+    t.see("ask", "Send").await;
+    t.tell("stop", "");
+    wait_for("the stop", 10_000, async || Ok((t.last("ask").is_null() && t.last("state") == "idle").then_some(()))).await;
+    assert_eq!(t.last("listening"), false);
+    // The question is gone, so a late yes sends nothing.
+    t.tell("press", "yes");
+    dost_testkit::sleep(300).await;
+    assert!(t.sent().is_empty());
 }
 
 #[tokio::test(flavor = "multi_thread")]

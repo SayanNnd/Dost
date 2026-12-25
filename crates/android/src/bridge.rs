@@ -226,6 +226,9 @@ async fn run(config: Config, mut inbox: mpsc::UnboundedReceiver<Ask>, screen: Sc
                 spawn_local(async move { engine.submit(&text).await });
             }
             "press" => engine.press(Answer::parse(&text)),
+            "stop" => {
+                spawn_local(async move { engine.stop().await });
+            }
             "stop_listening" => engine.stop_listening(),
             "mic_failed" => {
                 engine.stop_listening();
