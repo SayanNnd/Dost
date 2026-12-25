@@ -1,0 +1,24 @@
+[package]
+name = "dost-extension"
+description = "Dost for Chrome: the engine and the browser tools as WebAssembly."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+dost-core.workspace = true
+js-sys = "0.3"
+serde.workspace = true
+serde-wasm-bindgen = "0.6"
+serde_json.workspace = true
+wasm-bindgen = "0.2"
+wasm-bindgen-futures = "0.4"
+
+[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+dost-testkit.workspace = true
+serde_json.workspace = true
+tokio = { workspace = true, features = ["rt-multi-thread", "macros", "time"] }

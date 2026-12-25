@@ -1,0 +1,165 @@
+//! Dost for Chrome. The side panel makes one `Dost`, and the settings page uses `tables` and `sample`.
+#![cfg(target_arch = "wasm32")]
+
+mod browser;
+mod tools;
+
+use std::rc::Rc;
+
+use dost_core::{
+    Error, LocalBoxFuture, Result,
+    agent::safety::Answer,
+    engine::{Engine, Event},
+    languages,
+    later::{Later, Store, Task},
+    sarvam::tts::open_speech,
+    settings::Settings,
+};
+use js_sys::{Function, Int16Array, Uint8Array};
+use serde::Serialize;
+use serde_json::json;
+use wasm_bindgen::prelude::*;
+
+use browser::{Browser, problem};
+
+fn to_js(value: &impl Serialize) -> JsValue {
+    value.serialize(&serde_wasm_bindgen::Serializer::json_compatible()).unwrap_or_default()
+}
+
+fn to_error(error: Error) -> JsValue {
+    js_sys::Error::new(&error.to_string()).into()
+}
+
+/// The page gives 16-bit samples to the speaker.
+fn samples(block: &[u8]) -> Int16Array {
+    Int16Array::new(&Uint8Array::from(block).buffer())
+}
+
+#[wasm_bindgen]
+extern "C" {
+    #[wasm_bindgen(js_namespace = ["chrome", "storage", "local"], js_name = get, catch)]
+    async fn storage_get(key: &str) -> Result<JsValue, JsValue>;
+    #[wasm_bindgen(js_namespace = ["chrome", "storage", "local"], js_name = set, catch)]
+    async fn storage_set(values: &JsValue) -> Result<JsValue, JsValue>;
+}
+
+struct ChromeStore;
+
+impl Store for ChromeStore {
+    fn load(&self) -> LocalBoxFuture<'_, Result<Vec<Task>>> {
+        Box::pin(async {
+            let found = storage_get("later").await.map_err(problem)?;
+            let list = js_sys::Reflect::get(&found, &"later".into()).unwrap_or_default();
+            Ok(serde_wasm_bindgen::from_value(list).unwrap_or_default())
+        })
+    }
+
+    fn save(&self, list: Vec<Task>) -> LocalBoxFuture<'_, Result<()>> {
+        Box::pin(async move { storage_set(&to_js(&json!({ "later": list }))).await.map(drop).map_err(problem) })
+    }
+}
+
+#[wasm_bindgen]
+pub struct Dost(Rc<Engine>);
+
+#[wasm_bindgen]
+impl Dost {
+    /// `emit(type, payload)` shows things. `in_page(tab, name, args)` runs a function of page.js in a tab.
+    #[wasm_bindgen(constructor)]
+    pub fn new(settings: JsValue, emit: Function, in_page: Function) -> Self {
+        let settings: Settings = serde_wasm_bindgen::from_value(settings).unwrap_or_default();
+        let show = move |event: Event| {
+            let voice = |payload: js_sys::Object| ("voice".into(), payload.into());
+            let set = |object: &js_sys::Object, key: &str, value: JsValue| {
+                let _ = js_sys::Reflect::set(object, &key.into(), &value);
+            };
+            let (kind, payload): (JsValue, JsValue) = match &event {
+                Event::Voice { id, block } => {
+                    let part = js_sys::Object::new();
+                    set(&part, "id", (*id).into());
+                    set(&part, "block", samples(block).into());
+                    voice(part)
+                }
+                Event::Hush => {
+                    let part = js_sys::Object::new();
+                    set(&part, "stop", true.into());
+                    voice(part)
+                }
+                event => {
+                    let event = to_js(event);
+                    let get = |key: &str| js_sys::Reflect::get(&event, &key.into()).unwrap_or_default();
+                    (get("type"), get("payload"))
+                }
+            };
+            let _ = emit.call2(&JsValue::NULL, &kind, &payload);
+        };
+        let hands = Browser::hands(in_page, &settings);
+        Self(Engine::new(settings, hands, Rc::new(Later::new(ChromeStore)), Rc::new(show)))
+    }
+
+    /// Call one time when the page is ready to show things.
+    pub async fn start(self: &Dost) {
+        self.0.clone().start().await;
+    }
+
+    pub fn talk(&self) {
+        let engine = self.0.clone();
+        wasm_bindgen_futures::spawn_local(async move { engine.talk().await });
+    }
+
+    pub fn listen(&self) {
+        let engine = self.0.clone();
+        wasm_bindgen_futures::spawn_local(async move { engine.listen().await });
+    }
+
+    pub fn submit(&self, text: String) {
+        let engine = self.0.clone();
+        wasm_bindgen_futures::spawn_local(async move { engine.submit(&text).await });
+    }
+
+    pub fn press(&self, answer: &str) {
+        self.0.press(Answer::parse(answer));
+    }
+
+    pub fn audio(&self, pcm: Vec<u8>) {
+        self.0.audio(pcm);
+    }
+
+    #[wasm_bindgen(js_name = stopListening)]
+    pub fn stop_listening(&self) {
+        self.0.stop_listening();
+    }
+
+    #[wasm_bindgen(js_name = removeLater)]
+    pub async fn remove_later(&self, id: String) -> Result<(), JsValue> {
+        self.0.clone().remove_later(&id).await.map_err(to_error)
+    }
+}
+
+/// What the settings page offers.
+#[wasm_bindgen]
+pub fn tables() -> JsValue {
+    to_js(&json!({ "defaults": Settings::default(), "languages": languages::LANGUAGES, "voices": languages::voices() }))
+}
+
+/// The voice that these settings give in the language of the user.
+#[wasm_bindgen]
+pub fn voice(settings: JsValue) -> JsValue {
+    let settings: Settings = serde_wasm_bindgen::from_value(settings).unwrap_or_default();
+    to_js(&settings.voice_shown())
+}
+
+/// Says one sentence with a voice, block by block.
+#[wasm_bindgen]
+pub async fn sample(settings: JsValue, play: Function) -> Result<(), JsValue> {
+    let settings: Settings = serde_wasm_bindgen::from_value(settings).unwrap_or_default();
+    let work = async {
+        let (text, hint) = languages::sample(&settings.language).ok_or_else(|| Error::new("Sarvam has no voice for this language yet."))?;
+        let mut speech = open_speech(&settings, text, hint).await?;
+        while let Some(block) = speech.next().await? {
+            let _ = play.call1(&JsValue::NULL, &samples(&block));
+        }
+        Ok(())
+    };
+    work.await.map_err(to_error)
+}

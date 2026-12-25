@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/core", "crates/testkit", "crates/desktop", "crates/driver", "crates/app"]
+members = ["crates/core", "crates/testkit", "crates/desktop", "crates/driver", "crates/app", "crates/extension", "xtask"]
 default-members = ["crates/core", "crates/desktop", "crates/driver"]
 
 
