@@ -6,7 +6,7 @@ Dost is a voice agent built on Sarvam AI. It is a desktop app for Windows, and a
 
 Made for the Sarvam Year-End Hackathon 2026, track **Stop Procrastinating**.
 
-> The first release is planned for 29 December. The download links below work then. Until that day, run Dost from the code.
+> [Dost v0.1](https://github.com/SayanNnd/Dost/releases/tag/v0.1) is the first release, an early one. Its files and the app say 1.0.0. The final version for the hackathon is planned for 29 December.
 
 ## Try it
 
@@ -78,6 +78,6 @@ cargo run -p dost-app
 
 Read more: [spec](docs/SPEC.md), [how it works](docs/ARCHITECTURE.md), [why we built it this way](docs/DECISIONS.md), [privacy](docs/PRIVACY.md).
 
-In work: [the Android app](docs/MOBILE.md), [a small fine-tuned model](docs/MODEL.md).
+In work: [the Android app](docs/MOBILE.md) on the branch [`mobile-port`](https://github.com/SayanNnd/Dost/tree/mobile-port), new versions of the site on [`site-versions`](https://github.com/SayanNnd/Dost/tree/site-versions), and [a small fine-tuned model](docs/MODEL.md).
 
 MIT license.
