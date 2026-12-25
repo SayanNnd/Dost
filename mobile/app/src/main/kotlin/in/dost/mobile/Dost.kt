@@ -29,7 +29,7 @@ object Dost {
     var buttons: Pair<String, String>? = null; private set
     var later = JSONArray(); private set
     /** The bird that speaks. It changes with a new engine, as its voice does. */
-    var mascot = "neeli"; private set
+    var mascot = "bulbul"; private set
     val lines = mutableListOf<Line>()
 
     /** Called after every change. */

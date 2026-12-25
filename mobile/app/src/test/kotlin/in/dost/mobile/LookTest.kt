@@ -29,8 +29,8 @@ class LookTest {
     private val context = ContextThemeWrapper(RuntimeEnvironment.getApplication(), R.style.Dost)
 
     @Test
-    fun the_phone_has_the_five_birds_of_the_computer() {
-        assertEquals(listOf("Neeli", "Mithu", "Gyani", "Mayuri", "Gauri"), Birds.all(context).values.map { it.name })
+    fun the_phone_has_the_six_birds_of_the_computer() {
+        assertEquals(listOf("Bulbul", "Neeli", "Mithu", "Gyani", "Mayuri", "Gauri"), Birds.all(context).values.map { it.name })
     }
 
     @Test

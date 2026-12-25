@@ -118,7 +118,7 @@ class BirdView(context: Context, attributes: AttributeSet?) : View(context, attr
     private var state = "idle"
 
     /** The id of the bird in ui/birds.js. */
-    var bird = "neeli"
+    var bird = "bulbul"
         set(value) {
             field = value
             invalidate()
@@ -132,7 +132,7 @@ class BirdView(context: Context, attributes: AttributeSet?) : View(context, attr
     }
 
     override fun onDraw(canvas: Canvas) {
-        val look = Birds.all(context).let { it[bird] ?: it.getValue("neeli") }
+        val look = Birds.all(context).let { it[bird] ?: it.getValue("bulbul") }
         val unit = maxOf(1, minOf(width / WIDTH, height / HEIGHT))
         val left = (width - unit * WIDTH) / 2
         val top = (height - unit * HEIGHT) / 2
