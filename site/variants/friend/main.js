@@ -284,12 +284,6 @@ function languages() {
   }
 }
 
-/* The bar comes in once the hero has gone by. */
-function bar() {
-  const header = $('[data-bar]');
-  ScrollTrigger.create({ trigger: '.app', start: 'top 8%', end: 'max', onToggle: (self) => header.classList.toggle('shown', self.isActive) });
-}
-
 /* Calm motion: things rise and settle, and layers move at their own speed. */
 function motion() {
   document.documentElement.classList.add('ready');
@@ -321,7 +315,6 @@ languages();
 film();
 demo();
 scenes();
-bar();
 motion();
 wave();
 document.fonts.ready.then(() => ScrollTrigger.refresh());

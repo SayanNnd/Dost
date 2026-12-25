@@ -74,9 +74,8 @@ canvas.px { image-rendering: pixelated; }
 .head h2, .say-head h2 { font: 400 31px/1.15 var(--display); letter-spacing: -0.012em; }
 .intro { max-width: 480px; margin-top: 12px; color: var(--soft); font-size: 15px; line-height: 1.65; }
 
-/* The bar that comes in after the hero */
-.bar { position: fixed; inset: 0 0 auto; z-index: 50; height: 56px; padding: 0 20px; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; background: rgb(248 248 246 / 0.84); backdrop-filter: blur(14px) saturate(1.4); -webkit-backdrop-filter: blur(14px) saturate(1.4); border-bottom: 1px solid var(--line); transform: translateY(-101%); transition: transform 0.5s cubic-bezier(0.2, 0.7, 0.2, 1); }
-.bar.shown, .bar:focus-within { transform: none; }
+/* Fixed navigation */
+.bar { position: fixed; inset: 0 0 auto; z-index: 50; height: 56px; padding: 0 20px; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; background: rgb(248 248 246 / 0.84); backdrop-filter: blur(14px) saturate(1.4); -webkit-backdrop-filter: blur(14px) saturate(1.4); border-bottom: 1px solid var(--line); }
 .bar-mark { display: inline-flex; align-items: center; gap: 8px; justify-self: start; text-decoration: none; font: 500 15px/1 var(--display); }
 .bar-mark canvas { width: 30px; height: 26px; }
 .bar-nav { display: flex; gap: 26px; font-size: 13.5px; }
@@ -368,5 +367,4 @@ kbd { display: inline-flex; align-items: center; height: 20px; padding: 0 6px; b
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
-  .bar { transition: none; }
 }
