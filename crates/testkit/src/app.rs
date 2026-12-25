@@ -44,9 +44,10 @@ impl App {
             .unwrap_or_else(|e| panic!("{} did not start: {e}", program.display()));
         let pipe = Mutex::new((child.stdin.take().unwrap(), BufReader::new(child.stdout.take().unwrap()).lines()));
         let app = Self { child, pipe, next: Cell::new(1), _folder: folder };
-        // The page is visible before its script runs, and a click before that does nothing.
+        // A cold WebView2 launch on CI can take time. Wait for the click handler,
+        // which is installed after the window opens.
         let ready = "document.readyState === 'complete' && Boolean(document.getElementById('talk')?.onclick)";
-        wait_for("the floating window", 20_000, async || Ok((app.overlay().eval(ready).await? == true).then_some(()))).await;
+        wait_for("the floating window", 45_000, async || Ok((app.overlay().eval(ready).await? == true).then_some(()))).await;
         app
     }
 

@@ -328,12 +328,6 @@ async fn holding_the_shortcut_keeps_the_last_words_and_a_tap_sends_nothing() {
     let mock = Mock::start().await;
     let settings = json!({ "apiKey": "test-key", "apiBase": mock.url, "language": "hi-IN", "holdToTalk": true });
     let dost = App::launch(env!("CARGO_BIN_EXE_dost"), settings, "practice", json!([])).await;
-    dost.key(true).await;
-    dost.key(false).await;
-    dost.overlay().see("#talk[aria-pressed=\"false\"]", "").await;
-    sleep(600).await;
-    assert!(mock.state().requests.is_empty());
-
     mock.plan([step(|_| words("Theek hai."))]);
     mock.state().last_words = Some("bijli ka bill dikhao".into());
     dost.key(true).await;
@@ -343,6 +337,13 @@ async fn holding_the_shortcut_keeps_the_last_words_and_a_tap_sends_nothing() {
     dost.key(false).await;
     dost.answer("Theek hai").await;
     dost.overlay().see("#talk[aria-pressed=\"false\"]", "").await;
+
+    // Closing a tap's socket sends an end event, so test the tap after
+    // the held request has received its final words from the mock.
+    dost.key(true).await;
+    dost.key(false).await;
+    dost.overlay().see("#talk[aria-pressed=\"false\"]", "").await;
+    sleep(600).await;
     assert_eq!(mock.state().requests.iter().filter(|r| *r == "sarvam-105b").count(), 1);
     dost.close().await;
 }
