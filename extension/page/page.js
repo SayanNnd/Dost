@@ -132,13 +132,15 @@
     return lines;
   }
 
-  /** What is on screen always fits first. Then the nearest lines outside the screen, until the budget is used. */
+  /** What is on screen always fits first. Then the items outside the screen, then their text, nearest first, until the budget is used.
+   *  Items go before text: a long log once pushed the one button that the user wanted out of the view. */
   function fit(lines) {
     const distance = (l) => (l.inView ? 0 : l.top < 0 ? -l.top : l.top - innerHeight + 1);
-    const order = lines.map((l, i) => [distance(l), i]).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    const rank = (l) => (l.inView ? 0 : l.text.startsWith('[') ? 1 : 2);
+    const order = lines.map((l, i) => [rank(l), distance(l), i]).sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]);
     const keep = new Set();
     let used = 0;
-    for (const [, i] of order) {
+    for (const [, , i] of order) {
       used += lines[i].text.length + 1;
       if (used > MAX_CHARS) break;
       keep.add(i);
