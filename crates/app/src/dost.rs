@@ -182,7 +182,7 @@ struct Dost {
 
 fn make_driver() -> Driver {
     let program = std::env::current_exe().unwrap_or_default();
-    if cfg!(windows) && std::env::var("DOST_DRIVER").as_deref() != Ok("practice") {
+    if cfg!(any(windows, target_os = "linux")) && std::env::var("DOST_DRIVER").as_deref() != Ok("practice") {
         Driver::new(program, &["--driver", &std::process::id().to_string()])
     } else {
         // No driver for this system yet: a small imitation of a computer, for work on the rest of Dost.
