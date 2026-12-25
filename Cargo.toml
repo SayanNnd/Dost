@@ -1,0 +1,41 @@
+[workspace]
+resolver = "3"
+members = ["crates/core"]
+default-members = ["crates/core"]
+
+
+[workspace.package]
+version = "1.0.0"
+edition = "2024"
+license = "MIT"
+authors = ["The Dost team"]
+publish = false
+
+[workspace.dependencies]
+dost-core = { path = "crates/core" }
+dost-desktop = { path = "crates/desktop" }
+dost-driver = { path = "crates/driver" }
+dost-testkit = { path = "crates/testkit" }
+base64 = "0.23"
+chrono = { version = "0.4.46", default-features = false, features = ["clock", "std", "wasmbind"] }
+futures-util = { version = "0.3.34", default-features = false, features = ["std", "sink"] }
+serde = { version = "1", features = ["derive", "rc"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+tempfile = "3"
+tokio = { version = "1.55", default-features = false, features = ["sync", "macros"] }
+tokio-tungstenite = { version = "0.30", features = ["native-tls"] }
+tokio-util = "0.7"
+url = "2.5"
+
+[profile.release]
+lto = "fat"
+codegen-units = 1
+strip = true
+
+# The extension: small code loads faster than fast code runs.
+[profile.release.package.dost-extension]
+opt-level = "s"
+
+# Tests start faster with less debug information to link.
+[profile.dev]
+debug = "line-tables-only"

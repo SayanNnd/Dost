@@ -1,0 +1,566 @@
+//! Ears, brain, voice and saved tasks together. The desktop app and the browser extension
+//! give it their own tools and show what it emits.
+use std::{
+    cell::{Cell, RefCell},
+    rc::Rc,
+};
+
+use serde::Serialize;
+use serde_json::Value;
+
+use crate::{
+    LocalBoxFuture, Result, Signal,
+    agent::{
+        handoff::wait_for_user,
+        later_tools::later_tools,
+        run::{Chat, Step, StepState},
+        safety::{Answer, Decide},
+        session::{Deps, Session, Show},
+        tool::Tool,
+    },
+    languages::speech_language,
+    later::{Later, Task},
+    rt,
+    sarvam::{
+        chat::{ChatReply, ChatRequest, chat},
+        decide::decide,
+        stt::{Heard, Stt, open_stt},
+        translate::translate,
+        tts::{SAMPLE_RATE, open_speech, speakable},
+    },
+    settings::{Model, Settings},
+    until,
+};
+
+const QUIET_LIMIT_MS: i64 = 45_000;
+const DUE_CHECK_MS: u64 = 10_000;
+/// The last word is still on its way from the microphone when the user lets go of the key.
+const TAIL_MS: u64 = 250;
+/// Less sound than this is a tap and not a sentence. 32 bytes are one millisecond.
+const TAP_BYTES: usize = 32 * 500;
+/// The system can lose the release of a key, so the microphone closes by itself.
+const HOLD_LIMIT_BYTES: usize = 32 * 60_000;
+/// Sarvam sends the last words well within this time.
+const LAST_WORDS_MS: i64 = 4000;
+
+/// What the window shows.
+#[derive(Debug, Clone, Serialize)]
+#[serde(tag = "type", content = "payload", rename_all = "lowercase")]
+pub enum Event {
+    State(&'static str),
+    User(String),
+    Dost(String),
+    Step(Step),
+    /// The names of the two buttons under the next question.
+    Buttons((&'static str, &'static str)),
+    Ask(Option<String>),
+    Error(String),
+    /// The task waits for "continue". The text says why.
+    Paused(String),
+    Timing((&'static str, u64)),
+    /// What the user is saying now.
+    Live(String),
+    Listening(bool),
+    Later(Vec<Task>),
+    /// The time of a saved task has come.
+    Due(String),
+    /// 16-bit samples of the sentence `id`. They do not travel as JSON.
+    #[serde(skip)]
+    Voice {
+        id: u32,
+        block: Vec<u8>,
+    },
+    #[serde(skip)]
+    Hush,
+}
+
+pub type Emit = Rc<dyn Fn(Event)>;
+type Place = Box<dyn Fn() -> LocalBoxFuture<'static, Result<String>>>;
+
+/// What Dost can do in a place: the prompt, the tools, and a name for where the user is.
+pub struct Hands {
+    pub system: &'static str,
+    pub tools: Vec<Tool>,
+    pub place: Place,
+}
+
+pub struct Engine {
+    link: Rc<Link>,
+    session: Session,
+    ears: RefCell<Ears>,
+    ear: Cell<u64>,
+    last_active: Cell<i64>,
+    hold: RefCell<Option<Hold>>,
+    closed: Signal,
+}
+
+/// One sentence of push-to-talk, from the press of the key to the last word.
+struct Hold {
+    id: u64,
+    /// Dost was working when the key went down.
+    busy: bool,
+    bytes: usize,
+    released: bool,
+    /// Sarvam has sent everything, or cannot.
+    done: bool,
+    words: Vec<String>,
+    partial: String,
+    language: Option<String>,
+}
+
+impl Hold {
+    fn text(&self) -> String {
+        self.words.iter().chain([&self.partial]).filter(|w| !w.trim().is_empty()).map(|w| w.trim()).collect::<Vec<_>>().join(" ")
+    }
+}
+
+enum Ears {
+    Closed,
+    /// Sound that arrives while Sarvam connects waits here.
+    Opening {
+        id: u64,
+        early: Vec<Vec<u8>>,
+    },
+    Open {
+        id: u64,
+        stt: Stt,
+    },
+}
+
+impl Ears {
+    fn id(&self) -> Option<u64> {
+        match self {
+            Self::Closed => None,
+            Self::Opening { id, .. } | Self::Open { id, .. } => Some(*id),
+        }
+    }
+}
+
+impl Engine {
+    pub fn new(settings: Settings, hands: Hands, later: Rc<Later>, emit: Emit) -> Rc<Self> {
+        let Hands { system, mut tools, place } = hands;
+        tools.extend(later_tools(&later));
+        tools.push(wait_for_user());
+        let system = system.to_owned() + &settings.style();
+        let language = settings.language.clone();
+        let conversation = uuid::Uuid::new_v4().to_string();
+        let link = Rc::new(Link { settings, conversation, place, later, emit, voice: RefCell::new(None), voice_id: Cell::new(0) });
+        Rc::new(Self {
+            session: Session::new(link.clone(), &language, &system, tools),
+            link,
+            ears: RefCell::new(Ears::Closed),
+            ear: Cell::new(0),
+            last_active: Cell::new(0),
+            hold: RefCell::new(None),
+            closed: Signal::new(),
+        })
+    }
+
+    fn emit(&self, event: Event) {
+        (self.link.emit)(event);
+    }
+
+    /// Call one time when the app is ready to show things.
+    pub async fn start(self: &Rc<Self>) {
+        self.link.show_later().await;
+        let engine = self.clone();
+        rt::spawn(async move {
+            while !engine.closed.is_cancelled() {
+                for task in engine.link.later.take_due(rt::now_ms()).await.unwrap_or_default() {
+                    engine.emit(Event::Due(task.task.clone()));
+                    engine.link.show_later().await;
+                    if engine.closed.is_cancelled() {
+                        return;
+                    }
+                    engine.session.offer(&task.task).await;
+                }
+                tokio::select! {
+                    () = engine.closed.cancelled() => {}
+                    () = rt::sleep(rt::ms(DUE_CHECK_MS)) => {}
+                }
+            }
+        });
+    }
+
+    pub async fn close(&self) {
+        self.closed.cancel();
+        self.stop().await;
+    }
+
+    /// Everything at once: the voice, the microphone, the task and its question.
+    pub async fn stop(&self) {
+        self.stop_listening();
+        self.session.stop().await;
+    }
+
+    // ---------------------------------------------------------------- ears
+
+    pub fn listening(&self) -> bool {
+        self.ears.borrow().id().is_some() && !self.released()
+    }
+
+    /// The user let go of the key, and the last words are on their way.
+    fn released(&self) -> bool {
+        self.hold.borrow().as_ref().is_some_and(|h| h.released)
+    }
+
+    pub async fn listen(self: &Rc<Self>) {
+        if self.listening() {
+            return;
+        }
+        if let Err(error) = self.link.settings.need(Model::Saaras) {
+            self.emit(Event::Error(error.to_string()));
+            return self.emit(Event::Listening(false));
+        }
+        self.active();
+        let id = self.ear.get() + 1;
+        self.ear.set(id);
+        *self.ears.borrow_mut() = Ears::Opening { id, early: Vec::new() };
+        self.emit(Event::Listening(true));
+
+        let engine = Rc::downgrade(self);
+        let opened = open_stt(
+            &self.link.settings,
+            Rc::new(move |heard| {
+                if let Some(engine) = engine.upgrade() {
+                    engine.hear(id, heard)
+                }
+            }),
+        )
+        .await;
+
+        // The user can press the key again while Sarvam connects.
+        if self.ears.borrow().id() != Some(id) {
+            return;
+        }
+        match opened {
+            Ok(stt) => {
+                let mut ears = self.ears.borrow_mut();
+                if let Ears::Opening { early, .. } = &mut *ears {
+                    early.drain(..).for_each(|pcm| stt.send(pcm));
+                }
+                if self.released() {
+                    stt.finish();
+                }
+                *ears = Ears::Open { id, stt };
+            }
+            Err(error) => {
+                *self.ears.borrow_mut() = Ears::Closed;
+                self.hold.take();
+                self.emit(Event::Error(error.to_string()));
+                self.emit(Event::Listening(false));
+            }
+        }
+    }
+
+    fn hear(self: &Rc<Self>, id: u64, heard: Heard) {
+        // A connection that closes late must not disturb the next one.
+        if self.ears.borrow().id() != Some(id) {
+            return;
+        }
+        let Some(heard) = self.keep(id, heard) else { return };
+        match heard {
+            Heard::SpeechStart => self.active(),
+            Heard::Partial(text) => {
+                self.active();
+                self.emit(Event::Live(text.clone()));
+                self.session.heard_partial(&text);
+            }
+            Heard::Final { text, language } => {
+                self.active();
+                self.emit(Event::Live(String::new()));
+                let engine = self.clone();
+                rt::spawn(async move { engine.session.heard(&text, language.as_deref()).await });
+            }
+            Heard::Error(message) => self.emit(Event::Error(message)),
+            Heard::Closed => self.stop_listening(),
+        }
+    }
+
+    /// During push-to-talk the words wait until the user lets go of the key. Returns what is not a word.
+    fn keep(&self, id: u64, heard: Heard) -> Option<Heard> {
+        let mut hold = self.hold.borrow_mut();
+        let Some(hold) = hold.as_mut().filter(|h| h.id == id) else { return Some(heard) };
+        match heard {
+            Heard::Partial(text) => hold.partial = text,
+            Heard::Final { text, language } => {
+                hold.partial.clear();
+                hold.words.push(text);
+                hold.language = language.or(hold.language.take());
+            }
+            Heard::Closed if hold.released => {
+                hold.done = true;
+                return None;
+            }
+            other => return Some(other),
+        }
+        let text = hold.text();
+        self.active();
+        self.emit(Event::Live(text));
+        None
+    }
+
+    /// The key of push-to-talk goes down. The system repeats this while the user holds the key.
+    pub async fn hold(self: &Rc<Self>) {
+        if self.hold.borrow().as_ref().is_some_and(|h| !h.released) {
+            return;
+        }
+        // The sentence before this one is complete enough. It must not get lost.
+        self.send_held();
+        let ears = self.ears.replace(Ears::Closed);
+        drop(ears);
+        self.session.hush();
+        let id = self.ear.get() + 1; // The number that `listen` takes next.
+        let busy = self.session.busy();
+        *self.hold.borrow_mut() = Some(Hold { id, busy, bytes: 0, released: false, done: false, words: Vec::new(), partial: String::new(), language: None });
+        self.listen().await;
+        if self.ears.borrow().id().is_none() {
+            self.hold.borrow_mut().take_if(|h| h.id == id); // It could not start.
+        }
+    }
+
+    /// The key goes up: the microphone closes, and the last words become the request. A tap stops the work.
+    pub async fn release(self: &Rc<Self>) {
+        let Some(id) = self.hold.borrow().as_ref().filter(|h| !h.released).map(|h| h.id) else { return };
+        rt::sleep(rt::ms(TAIL_MS)).await;
+        let Some((tap, busy)) = self.hold.borrow().as_ref().filter(|h| h.id == id && !h.released).map(|h| (h.bytes < TAP_BYTES, h.busy)) else { return };
+        if tap {
+            self.stop_listening();
+            if busy {
+                self.session.stop().await;
+            }
+            return;
+        }
+        if let Some(hold) = self.hold.borrow_mut().as_mut() {
+            hold.released = true;
+        }
+        self.emit(Event::Listening(false));
+        if let Ears::Open { stt, .. } = &*self.ears.borrow() {
+            stt.finish();
+        }
+        let end = rt::now_ms() + LAST_WORDS_MS;
+        while rt::now_ms() < end {
+            match self.hold.borrow().as_ref().filter(|h| h.id == id) {
+                None => return, // Stopped, or the next sentence began.
+                Some(hold) if hold.done => break,
+                _ => {}
+            }
+            rt::sleep(rt::ms(50)).await;
+        }
+        if self.hold.borrow().as_ref().is_some_and(|h| h.id == id) {
+            self.ears.replace(Ears::Closed);
+            self.send_held();
+        }
+    }
+
+    /// Gives the words of push-to-talk to the session. Silence gives nothing.
+    fn send_held(self: &Rc<Self>) {
+        let Some(hold) = self.hold.take() else { return };
+        self.emit(Event::Live(String::new()));
+        let text = hold.text();
+        if !text.is_empty() {
+            let engine = self.clone();
+            rt::spawn(async move { engine.session.heard(&text, hold.language.as_deref()).await });
+        }
+    }
+
+    fn active(&self) {
+        self.last_active.set(rt::now_ms());
+    }
+
+    /// 100 ms of 16 kHz PCM from the microphone.
+    pub fn audio(self: &Rc<Self>, pcm: Vec<u8>) {
+        let mut too_long = false;
+        if let Some(hold) = &mut *self.hold.borrow_mut() {
+            if hold.released {
+                return;
+            }
+            hold.bytes += pcm.len();
+            too_long = hold.bytes > HOLD_LIMIT_BYTES;
+        }
+        if too_long {
+            let engine = self.clone();
+            rt::spawn(async move { engine.release().await });
+        }
+        match &mut *self.ears.borrow_mut() {
+            Ears::Closed => return,
+            Ears::Opening { early, .. } => return early.push(pcm),
+            Ears::Open { stt, .. } => stt.send(pcm),
+        }
+        // An open microphone uses credits, so it closes after a quiet time.
+        if self.session.busy() {
+            self.active();
+        } else if rt::now_ms() - self.last_active.get() > QUIET_LIMIT_MS {
+            self.stop_listening();
+        }
+    }
+
+    pub fn stop_listening(&self) {
+        self.hold.take();
+        let ears = self.ears.replace(Ears::Closed);
+        if ears.id().is_some() {
+            drop(ears);
+            self.emit(Event::Live(String::new()));
+            self.emit(Event::Listening(false));
+        }
+    }
+
+    // ---------------------------------------------------------------- conversation
+
+    /// The hotkey and the main button: start, or stop everything at once.
+    pub async fn talk(self: &Rc<Self>) {
+        if self.listening() || self.released() || self.session.busy() {
+            self.stop().await;
+        } else {
+            self.listen().await;
+        }
+    }
+
+    pub async fn submit(&self, text: &str) {
+        self.session.submit(text).await;
+    }
+
+    /// The Yes and No buttons. While the task is paused they are Continue and Stop.
+    pub fn press(self: &Rc<Self>, answer: Answer) {
+        if !self.session.paused() || self.session.busy() {
+            return self.session.press(answer);
+        }
+        let engine = self.clone();
+        rt::spawn(async move { if answer == Answer::Yes { engine.session.submit("Continue.").await } else { engine.session.stop().await } });
+    }
+
+    pub async fn pause(&self, why: &str) {
+        self.session.pause(why).await;
+    }
+
+    pub async fn remove_later(&self, id: &str) -> Result<()> {
+        self.link.later.remove(id).await?;
+        self.link.show_later().await;
+        Ok(())
+    }
+}
+
+/// What the session needs from the world: Sarvam, the voice and the window.
+struct Link {
+    settings: Settings,
+    conversation: String,
+    place: Place,
+    later: Rc<Later>,
+    emit: Emit,
+    voice: RefCell<Option<(u32, Signal)>>,
+    voice_id: Cell<u32>,
+}
+
+impl Link {
+    async fn show_later(&self) {
+        (self.emit)(match self.later.list().await {
+            Ok(list) => Event::Later(list),
+            Err(error) => Event::Error(error.to_string()),
+        });
+    }
+
+    /// Sends sound to the window while Bulbul still produces it. Resolves when it has been heard, or was stopped.
+    async fn say(&self, text: &str, hint: &str, on_start: &dyn Fn()) -> Result<()> {
+        self.hush();
+        let clean = speakable(text);
+        if clean.is_empty() || speech_language(&clean, hint).is_none() {
+            return Ok(());
+        }
+        let id = self.voice_id.get() + 1;
+        self.voice_id.set(id);
+        let stop = Signal::new();
+        *self.voice.borrow_mut() = Some((id, stop.clone()));
+
+        let work = async {
+            let mut speech = open_speech(&self.settings, &clean, hint).await?;
+            let mut started = None;
+            let mut samples = 0;
+            while let Some(block) = speech.next().await? {
+                if started.is_none() {
+                    started = Some(rt::clock());
+                    on_start();
+                }
+                samples += block.len() / 2;
+                (self.emit)(Event::Voice { id, block });
+            }
+            if let Some(started) = started {
+                let left = started + samples as f64 / f64::from(SAMPLE_RATE) * 1000.0 + 150.0 - rt::clock();
+                if left > 0.0 {
+                    rt::sleep(rt::ms(left as u64)).await;
+                }
+            }
+            Ok(())
+        };
+        let result = until(&stop, work).await;
+        self.voice.borrow_mut().take_if(|(voice, _)| *voice == id);
+        if stop.is_cancelled() { Ok(()) } else { result }
+    }
+}
+
+impl Chat for Link {
+    fn chat<'a>(&'a self, request: ChatRequest<'a>) -> LocalBoxFuture<'a, Result<ChatReply>> {
+        Box::pin(chat(&self.settings, request, &self.conversation))
+    }
+}
+
+impl Decide for Link {
+    fn decide(&self, state: Value, questions: Value) -> LocalBoxFuture<'_, Result<Value>> {
+        Box::pin(decide(&self.settings, state, questions))
+    }
+}
+
+impl Deps for Link {
+    fn translate<'a>(&'a self, text: &'a str, language: &'a str) -> LocalBoxFuture<'a, Result<String>> {
+        Box::pin(translate(&self.settings, text, language))
+    }
+
+    fn speak<'a>(&'a self, text: &'a str, hint: &'a str, on_start: &'a dyn Fn()) -> LocalBoxFuture<'a, Result<()>> {
+        Box::pin(self.say(text, hint, on_start))
+    }
+
+    fn allows(&self, model: Model) -> bool {
+        self.settings.allows(model)
+    }
+
+    fn trusts_requests(&self) -> bool {
+        self.settings.trust_requests
+    }
+
+    fn hush(&self) {
+        let voice = self.voice.borrow_mut().take();
+        if let Some((_, stop)) = voice {
+            stop.cancel();
+            (self.emit)(Event::Hush);
+        }
+    }
+
+    fn place(&self) -> LocalBoxFuture<'_, String> {
+        let place = (self.place)();
+        Box::pin(async { place.await.unwrap_or_default() })
+    }
+
+    fn show(&self, what: Show) {
+        (self.emit)(match what {
+            Show::State(state) => Event::State(state.name()),
+            Show::User(text) => Event::User(text),
+            Show::Dost(text) => Event::Dost(text),
+            Show::Buttons(yes, no) => Event::Buttons((yes, no)),
+            Show::Ask(question) => Event::Ask(question),
+            Show::Error(message) => Event::Error(message),
+            Show::Paused(why) => Event::Paused(why),
+            Show::Timing(name, ms) => Event::Timing((name, ms)),
+            Show::Step(step) => {
+                if step.name.ends_with("_later") && step.state == StepState::Done {
+                    // The list on the screen follows. The store can be slow, so do not wait for it here.
+                    let (later, emit) = (self.later.clone(), self.emit.clone());
+                    rt::spawn(async move {
+                        if let Ok(list) = later.list().await {
+                            emit(Event::Later(list));
+                        }
+                    });
+                }
+                Event::Step(step)
+            }
+        });
+    }
+}
