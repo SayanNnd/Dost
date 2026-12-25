@@ -5,7 +5,7 @@ use dost_core::{
     Error, LocalBoxFuture, Result,
     agent::{
         prompt::PHONE,
-        tool::{Args, Facts, Output, Tool, cut, text, web_address, yes},
+        tool::{Args, Facts, Output, Tool, cut, same_item, text, web_address, yes},
     },
     engine::Hands,
     rt::{ms, sleep},
@@ -188,14 +188,24 @@ fn tools(hand: &Rc<Hand>) -> Vec<Tool> {
             &["url"],
             with!(|h, args| h.open_website(text(&args, "url")).await),
         ),
-        Tool::new("click", "Tap an item.", json!({ "ref": item_number }), &["ref"], with!(|h, args| h.click(args).await)).risky(with!(|h, args| {
+        Tool::new(
+            "click",
+            "Tap an item.",
+            json!({ "ref": item_number, "name": { "type": "string", "description": "The name of that item, copied from the view." } }),
+            &["ref"],
+            with!(|h, args| h.click(args).await),
+        )
+        .wants("name")
+        .risky(with!(|h, args| {
             let screen = h.node(&args).await?;
+            let name = screen.name(0);
+            same_item(&args, &name)?;
             let node = &screen.items[0];
             let web = node.role() == "link" && (node.url.starts_with("http:") || node.url.starts_with("https:"));
             if web || matches!(node.role(), "textbox" | "dropdown" | "tab") {
                 return Ok(None);
             }
-            Ok(facts(&screen, format!("tap the {} \"{}\"", node.role(), screen.name(0))))
+            Ok(facts(&screen, format!("tap the {} \"{name}\"", node.role())))
         })),
         Tool::new(
             "type",

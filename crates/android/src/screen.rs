@@ -158,8 +158,10 @@ impl Screen {
                 let mut line = format!("[{}] {} \"{name}\"", node.number, node.role());
                 if node.is_private() {
                     line.push_str(" (private field, only the user can fill it)");
-                } else if node.editable && !node.text.is_empty() {
-                    line.push_str(&format!(" value=\"{}\"", cut(squash(&node.text), 300)));
+                } else if node.editable {
+                    // The gate reads "(empty)", as in the views of the computer and of the browser.
+                    let value = cut(squash(&node.text), 300);
+                    line.push_str(&if value.is_empty() { " (empty)".to_owned() } else { format!(" value=\"{value}\"") });
                 }
                 if node.checkable {
                     line.push_str(if node.checked { " (checked)" } else { " (not checked)" });
@@ -246,6 +248,15 @@ mod tests {
             assert!(s.items[0].is_private());
         }
         assert!(!screen(json!([{ "ref": 1, "editable": true, "hint": "Message" }])).items[0].is_private());
+    }
+
+    #[test]
+    fn says_which_fields_are_empty() {
+        let s = screen(json!([
+            { "ref": 1, "editable": true, "hint": "To", "text": "asha@example.in" },
+            { "ref": 2, "editable": true, "hint": "Message body", "text": " " },
+        ]));
+        assert!(s.to_text().ends_with("\n[1] textbox \"To\" value=\"asha@example.in\"\n[2] textbox \"Message body\" (empty)\n"), "{}", s.to_text());
     }
 
     #[test]

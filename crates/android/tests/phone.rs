@@ -248,6 +248,25 @@ async fn does_not_fill_a_password_or_type_in_a_terminal() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_tap_with_the_name_of_another_item_does_nothing() {
+    let t = Test::start(json!([])).await;
+    let (tell, answers) = std::sync::mpsc::channel();
+    t.mock.plan([
+        step(|_| Say::Tool("read_screen", json!({}))),
+        step(|v| Say::Tool("click", json!({ "ref": v.item("Compose"), "name": "Send" }))),
+        step(move |v| {
+            tell.send(v.0.clone()).unwrap();
+            words("Galat button tha.")
+        }),
+    ]);
+    t.tell("submit", "mail bhejo");
+    t.see("dost", "Galat button tha").await;
+    let answer = answers.recv().unwrap();
+    assert!(answer.contains("Nothing was clicked") && answer.contains("\"Compose\""), "{answer}");
+    assert!(!t.phone.lock().unwrap().writing);
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn offers_a_saved_task_saves_new_ones_and_looks_at_pictures() {
     let t = Test::start(json!([{ "id": "a1", "task": "Bijli ka bill bharna", "at": 1000, "repeat": "none" }])).await;
     t.mock.plan([
