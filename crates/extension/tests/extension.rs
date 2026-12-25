@@ -1,0 +1,175 @@
+//! The real extension in Chromium, with an imitation of Sarvam. Make it first: cargo xtask extension
+#![cfg(not(target_arch = "wasm32"))]
+use dost_testkit::{
+    Page,
+    browser::{Extension, Tab},
+    sarvam::{Mock, Say, Step, step, words},
+    wait_for,
+};
+use serde_json::{Value, json};
+
+async fn start() -> (Mock, Extension) {
+    let mock = Mock::start().await;
+    let dost = Extension::launch(json!({ "apiKey": "test-key", "apiBase": mock.url, "language": "hi-IN" }), true).await;
+    (mock, dost)
+}
+
+fn mail_plan() -> Vec<Step> {
+    vec![
+        step(|_| Say::Tool("read_page", json!({}))),
+        step(|v| Say::Tool("click", json!({ "ref": v.item("Compose") }))),
+        step(|v| Say::Tool("type", json!({ "ref": v.item("\"To\""), "text": "asha@example.in" }))),
+        step(|v| Say::Tool("type", json!({ "ref": v.item("Subject"), "text": "Kal ki meeting" }))),
+        step(|v| Say::Tool("type", json!({ "ref": v.item("Message body"), "text": "नमस्ते आशा, कल 5 बजे मिलते हैं।" }))),
+        step(|v| Say::Tool("click", json!({ "ref": v.item("\"Send\"") }))),
+        step(|v| {
+            words(if v.has("Message sent to") {
+                "आशा को मेल भेज दिया।"
+            } else {
+                "मैंने मेल नहीं भेजा।"
+            })
+        }),
+    ]
+}
+
+#[tokio::test]
+async fn writes_a_mail_asks_before_it_sends_and_sends_after_yes() {
+    let (mock, dost) = start().await;
+    dost.page("mail.html").await;
+    let panel = dost.open_dost().await;
+    mock.plan(mail_plan());
+    panel.ask("Asha ko mail karo ki kal 5 baje milte hain").await;
+    let question = panel.see("#ask p", "Send").await;
+    assert!(question.starts_with("[hi-IN]"), "{question}");
+    assert_eq!(dost.site.all("sent"), Vec::<Value>::new());
+    panel.click("#yes").await;
+    panel.see(".dost", "आशा को मेल भेज दिया").await;
+    assert_eq!(dost.site.all("sent"), [json!({ "to": "asha@example.in", "subject": "Kal ki meeting", "body": "नमस्ते आशा, कल 5 बजे मिलते हैं।" })]);
+    assert!(mock.state().spoken.iter().any(|s| s["language_code"] == "hi-IN" && s["model"] == "bulbul:v4-flash"));
+    dost.close().await;
+}
+
+#[tokio::test]
+async fn no_means_the_mail_stays_a_draft() {
+    let (mock, dost) = start().await;
+    dost.page("mail.html").await;
+    let panel = dost.open_dost().await;
+    mock.plan(mail_plan());
+    panel.ask("mail bhejo").await;
+    panel.click("#no").await;
+    panel.see(".dost", "मैंने मेल नहीं भेजा").await;
+    assert_eq!(dost.site.all("sent"), Vec::<Value>::new());
+    dost.close().await;
+}
+
+#[tokio::test]
+async fn listens_to_the_microphone_and_accepts_a_spoken_yes() {
+    let (mock, dost) = start().await;
+    dost.page("shop.html").await;
+    mock.plan([
+        step(|_| Say::Tool("read_page", json!({}))),
+        step(|v| Say::Tool("click", json!({ "ref": v.item("Add Tea 250 g") }))),
+        step(|v| Say::Tool("click", json!({ "ref": v.item("Place order") }))),
+        step(|v| words(if v.has("Order placed") { "Order ho gaya." } else { "Nahi hua." })),
+    ]);
+    mock.hear("chai ka chhota packet order karo");
+    let panel = dost.open_dost().await;
+    // With a key and the microphone allowed, Dost listens as soon as it opens.
+    panel.see("#talk[aria-pressed=\"true\"]", "").await;
+    panel.see(".user", "chhota packet").await;
+    panel.see("#ask", "Place order").await;
+    mock.hear("haan");
+    panel.see(".dost", "Order ho gaya").await;
+    assert_eq!(dost.site.all("order"), [json!(["Tea 250 g"])]);
+    assert_eq!(mock.state().protocols, ["api-subscription-key.test-key"]);
+    assert!(mock.state().audio_bytes > 3200);
+    dost.close().await;
+}
+
+#[tokio::test]
+async fn fills_a_form_but_never_the_password() {
+    let (mock, dost) = start().await;
+    let page = dost.page("form.html").await;
+    let panel = dost.open_dost().await;
+    let (tell, refusal) = std::sync::mpsc::channel();
+    mock.plan([
+        step(|_| Say::Tool("read_page", json!({}))),
+        step(|v| Say::Tool("type", json!({ "ref": v.item("Full name"), "text": "Ravi Das" }))),
+        step(|v| Say::Tool("choose", json!({ "ref": v.item("City"), "option": "guwahati" }))),
+        step(|v| Say::Tool("click", json!({ "ref": v.item("I am a student") }))),
+        step(|v| Say::Tool("type", json!({ "ref": v.item("Portal password"), "text": "hunter2" }))),
+        step(move |v| {
+            tell.send(v.0.clone()).unwrap();
+            words("Password aap likhiye.")
+        }),
+    ]);
+    panel.ask("form bhar do").await;
+    panel.see(".dost", "Password aap likhiye").await;
+    assert!(refusal.recv().unwrap().contains("never fills these"));
+    let form =
+        page.eval("(() => { const f = document.getElementById('f'); return [f.name.value, f.city.value, f.student.checked, f.pw.value]; })()").await.unwrap();
+    assert_eq!(form, json!(["Ravi Das", "Guwahati", true, ""]));
+    dost.close().await;
+}
+
+#[tokio::test]
+async fn saves_a_task_rings_when_it_is_due_and_offers_to_do_it() {
+    let (mock, dost) = start().await;
+    dost.page("shop.html").await;
+    let worker = dost.worker().await;
+    let alarms = async |worker: &Tab<'_>| worker.eval("chrome.alarms.getAll().then((all) => all.map((a) => a.scheduledTime))").await.unwrap();
+    let notes = async |worker: &Tab<'_>| worker.eval("chrome.notifications.getAll().then((all) => Object.keys(all).length)").await;
+
+    let panel = dost.open_dost().await;
+    mock.plan([step(|_| Say::Tool("do_later", json!({ "task": "Bijli ka bill bharna", "at": "2099-01-01T09:00" }))), step(|_| words("Yaad dila dunga."))]);
+    panel.ask("Kal bijli ka bill yaad dilana").await;
+    panel.see(".dost", "Yaad dila dunga").await;
+    panel.see("#later", "Bijli ka bill bharna").await;
+    assert_eq!(json!([worker.eval("new Date('2099-01-01T09:00').getTime()").await.unwrap()]), alarms(&worker).await);
+    panel.close().await;
+
+    // The time comes while Dost is closed.
+    let come = "chrome.storage.local.get('later').then(({ later: [task] }) => chrome.storage.local.set({ later: [{ ...task, at: Date.now() - 1000 }] })).then(() => true)";
+    worker.eval(come).await.unwrap();
+    wait_for("the notification", 5000, async || Ok((notes(&worker).await? == 1).then_some(()))).await;
+    mock.plan([step(|_| words("Chaliye, bill bharte hain."))]);
+    let panel = dost.open_dost().await;
+    panel.see("#ask", "Bijli ka bill bharna").await;
+    panel.click("#yes").await;
+    panel.see(".dost", "Chaliye, bill bharte hain").await;
+    assert_eq!(alarms(&worker).await, json!([]));
+    assert_eq!(notes(&worker).await.unwrap(), 0);
+    dost.close().await;
+}
+
+#[tokio::test]
+async fn says_what_is_wrong_when_the_key_is_refused() {
+    let (_mock, dost) = start().await;
+    dost.worker().await.eval("chrome.storage.local.set({ apiKey: 'wrong' }).then(() => true)").await.unwrap();
+    let panel = dost.open_dost().await;
+    panel.ask("hello").await;
+    panel.see(".error", "did not accept the API key").await;
+    dost.close().await;
+}
+
+#[tokio::test]
+async fn a_private_value_goes_to_the_page_and_never_to_the_model() {
+    let mock = Mock::start().await;
+    let dost =
+        Extension::launch(json!({ "apiKey": "test-key", "apiBase": mock.url, "language": "hi-IN", "fillPrivate": true, "speechInput": false }), true).await;
+    let page = dost.page("form.html").await;
+    let panel = dost.open_dost().await;
+    mock.plan([
+        step(|_| Say::Tool("read_page", json!({}))),
+        step(|v| Say::Tool("fill_private_field", json!({ "ref": v.item("Portal password") }))),
+        step(|v| words(if v.has("The user filled the field") { "Bhar diya." } else { "Nahi hua." })),
+    ]);
+    panel.ask("login karo").await;
+    panel.see("#secret p", "http://").await;
+    panel.eval("(() => { const f = document.getElementById('secret'); f.elements.value.value = 'dummy-4711'; f.requestSubmit(); })()").await.unwrap();
+    panel.see(".dost", "Bhar diya").await;
+    assert_eq!(page.eval("document.getElementById('f').pw.value").await.unwrap(), "dummy-4711");
+    assert!(mock.state().bodies.iter().all(|b| !b.contains("dummy-4711")));
+    assert!(mock.state().protocols.is_empty(), "speech input is off");
+    dost.close().await;
+}
