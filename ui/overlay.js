@@ -43,6 +43,7 @@ const STEP = {
   drag: () => 'Dragging',
   media: (a) => `Sound: ${a.action.replace('_', ' ')}`,
   wait_for_user: () => 'Continuing',
+  note: () => 'Making a note',
   fill_private_field: () => 'Filling a private field',
   enter_command: () => 'Entering the command',
   do_later: (a) => `Saving for later: ${a.task}`,

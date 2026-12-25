@@ -46,6 +46,8 @@ pub struct ChatRequest<'a> {
     pub messages: Vec<Outgoing<'a>>,
     pub tools: &'a Value,
     pub signal: &'a Signal,
+    /// The last step did not work, so the model thinks longer.
+    pub stuck: bool,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -89,9 +91,10 @@ pub async fn chat(settings: &Settings, request: ChatRequest<'_>, session: &str) 
         tools: request.tools,
         tool_choice: "auto",
         parallel_tool_calls: false,
-        reasoning_effort: "low",
+        reasoning_effort: settings.effort(request.stuck),
         temperature: 0.2,
-        max_tokens: 2048,
+        // The thinking counts too, so a longer one needs room.
+        max_tokens: 4096,
     };
     let reply = post(settings, "/v2/chat/completions", &body, Some(request.signal), Some(session)).await?;
     let response: Response = crate::until(request.signal, reply.json()).await?;
@@ -159,7 +162,7 @@ pub async fn converse(settings: &Settings, system: &str, lines: &[Line], signal:
     let body = json!({
         "model": settings.chat_model,
         "messages": messages,
-        "reasoning_effort": "low",
+        "reasoning_effort": settings.effort(false),
         "temperature": 0.5,
         "max_tokens": 4096,
         "stream": true,

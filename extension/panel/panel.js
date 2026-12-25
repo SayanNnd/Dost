@@ -25,6 +25,7 @@ const STEP = {
   list_tabs: () => 'Looking at your tabs',
   switch_tab: () => 'Switching tab',
   wait_for_user: () => 'Continuing',
+  note: () => 'Making a note',
   fill_private_field: () => 'Filling a private field',
   do_later: (a) => `Saving for later: ${a.task}`,
   list_later: () => 'Looking at saved tasks',

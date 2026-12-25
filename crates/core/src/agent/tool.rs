@@ -95,6 +95,17 @@ impl Tool {
     }
 }
 
+/// A notepad for long tasks. The result stays in the history, unlike an old view of the screen.
+pub fn note() -> Tool {
+    Tool::new(
+        "note",
+        "Write down something to remember during this task: the parts of the request, or a fact from the screen that you need later, such as a price, a date or a name. Never a password, OTP, PIN or card number.",
+        json!({ "text": { "type": "string" } }),
+        &["text"],
+        |args| std::future::ready(Ok(Output::text(format!("Noted: {}", cut(&text(&args, "text"), 1000))))),
+    )
+}
+
 /// The shape Sarvam's chat API expects.
 pub fn to_schema(tools: &[Tool]) -> Value {
     tools

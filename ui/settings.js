@@ -35,6 +35,8 @@ const hotkey = settings.hotkey.replace('Control', 'Ctrl');
 for (const key of document.querySelectorAll('.hotkey')) key.textContent = hotkey;
 fields.size.value = settings.size;
 if (!fields.size.value) fields.size.value = 'medium';
+fields.reasoning.value = settings.reasoning;
+if (!fields.reasoning.value) fields.reasoning.value = 'medium';
 fields.holdToTalk.value = settings.holdToTalk ? 'yes' : '';
 const showHow = () => {
   document.getElementById('how-toggle').hidden = Boolean(fields.holdToTalk.value);
@@ -174,7 +176,7 @@ form.onsubmit = async (event) => {
   try {
     await ask('save_settings', {
       apiKey: fields.apiKey.value.trim(), language: fields.language.value, ...picker.choice(), size: fields.size.value,
-      holdToTalk: Boolean(fields.holdToTalk.value),
+      holdToTalk: Boolean(fields.holdToTalk.value), reasoning: fields.reasoning.value,
       ...Object.fromEntries(switches.map((box) => [box.name, box.checked])),
     });
     choose({ ...chosen(), ...(offered && { mic: picked(fields.mic), speaker: picked(fields.speaker) }), ignoreSound: ignoreSound.checked });

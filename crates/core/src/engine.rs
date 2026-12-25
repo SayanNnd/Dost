@@ -16,6 +16,7 @@ use crate::{
         run::{Chat, Step, StepState},
         safety::{Answer, Decide},
         session::{Deps, Session, Show},
+        tool::note,
         tool::Tool,
     },
     languages::speech_language,
@@ -141,6 +142,7 @@ impl Engine {
         let Hands { system, mut tools, place } = hands;
         tools.extend(later_tools(&later));
         tools.push(wait_for_user());
+        tools.push(note());
         let system = system.to_owned() + &settings.style();
         let language = settings.language.clone();
         let conversation = uuid::Uuid::new_v4().to_string();

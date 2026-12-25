@@ -13,7 +13,7 @@ use crate::{
     sarvam::chat::{ChatReply, ChatRequest, Outgoing, ToolCall},
 };
 
-const MAX_STEPS: usize = 25;
+const MAX_STEPS: usize = 60;
 const MAX_REPEATS: usize = 3;
 const KEEP_MESSAGES: usize = 60;
 /// Scrolls without progress before the model gets a hint, and before the work stops.
@@ -101,6 +101,11 @@ pub struct Step {
     pub text: Option<String>,
 }
 
+/// Tools that only look or remember. The same view after one of them is no problem.
+fn only_looks(name: &str) -> bool {
+    name == "note" || ["read_", "look_", "list_"].iter().any(|start| name.starts_with(start))
+}
+
 /// Watches the scrolling. Each call differs from the one before when a model scrolls up and down in turn,
 /// so the limit for repeated calls does not see that nothing happens.
 #[derive(Default)]
@@ -134,7 +139,7 @@ impl Scrolls {
                 self.way.clone_from(&call.function.arguments);
             }
             // To look again is not progress.
-            name if name.starts_with("read_") || name.starts_with("look_") || name.starts_with("list_") => {}
+            name if only_looks(name) => {}
             _ if new => *self = Self { seen: std::mem::take(&mut self.seen), ..Self::default() },
             _ => {}
         }
@@ -181,10 +186,11 @@ impl Agent<'_> {
         let mut last = (String::new(), String::new());
         let mut repeats = 0;
         let mut scrolls = Scrolls::default();
+        let mut stuck = false;
 
-        for _ in 0..MAX_STEPS {
+        for step in 0..MAX_STEPS {
             self.go_on()?;
-            let request = ChatRequest { messages: for_model(messages), tools: &schema, signal: self.signal };
+            let request = ChatRequest { messages: for_model(messages), tools: &schema, signal: self.signal, stuck };
             let ChatReply { message, finish } = crate::until(self.signal, self.chat.chat(request)).await?;
             let content = message.content.unwrap_or_default();
             let calls = message.tool_calls.unwrap_or_default();
@@ -208,7 +214,8 @@ impl Agent<'_> {
                 repeats = if signature == last { repeats + 1 } else { 1 };
                 last = signature;
                 // A long page needs many equal scrolls. They have their own limit.
-                let mut output = if repeats > MAX_REPEATS && call.function.name != "scroll" {
+                let repeated = repeats > MAX_REPEATS && call.function.name != "scroll";
+                let mut output = if repeated {
                     Output::text("You did the same action many times and nothing changed. Try another way or tell the user.")
                 } else {
                     self.run_tool(&call).await?
@@ -216,23 +223,29 @@ impl Agent<'_> {
                 if let Some(gate) = self.gate.filter(|_| output.view) {
                     gate.saw(&output.text);
                 }
+                let unchanged = output.view && !only_looks(&call.function.name) && scrolls.last == Some(view_id(&output.text));
                 let lost = scrolls.after(&call, &output);
+                stuck = repeated || unchanged || lost >= LOST_HINT || output.text.starts_with("Failed:");
                 if call.function.name == "scroll" && lost >= LOST_HINT {
                     output.text.insert_str(
                         0,
-                        "Scrolling shows nothing new. What you look for is not here. Take another way: a link, a search, another page, or ask the user. ",
+                        "Scrolling shows nothing new. What you look for is not here. Take another way: a link, a search or another page. ",
                     );
+                }
+                // The next request is the last one. The model says itself where it got stuck, in the user's language.
+                if step + 2 == MAX_STEPS {
+                    output.text.insert_str(0, "No more actions are possible. Use no tool. Say that you got stuck, what is done and what is not. ");
                 }
                 messages.push(Message::Tool { id: call.id, content: output.text, view: output.view });
                 if lost >= LOST_LIMIT {
                     return Ok(answer(
                         messages,
-                        "I scrolled up and down and found nothing new, so I stopped. The task is not done. Tell me where to look or what to try.",
+                        "I got stuck: I scrolled up and down and found nothing new. The task is not done.",
                     ));
                 }
             }
         }
-        Ok(answer(messages, "This is taking too many steps, so I stopped. Tell me how to continue."))
+        Ok(answer(messages, "I got stuck: I tried many steps and could not finish. The task is not done."))
     }
 
     /// Fails only when the user stopped the work. Every other problem goes back to the model as text.

@@ -105,13 +105,21 @@ fn languages_the_script_picks_the_voice_language() {
     assert_eq!(speech_language("شکریہ", "hi-IN"), None);
 }
 
+#[test]
+fn a_step_after_a_problem_thinks_one_level_longer() {
+    for (chosen, normal, harder) in [("low", "low", "medium"), ("medium", "medium", "high"), ("high", "high", "high"), ("", "medium", "high")] {
+        let settings = Settings { reasoning: chosen.into(), ..settings() };
+        assert_eq!((settings.effort(false), settings.effort(true)), (normal, harder), "{chosen}");
+    }
+}
+
 #[tokio::test]
 async fn a_model_that_is_off_gets_no_request() {
     // Nothing answers at this address, so a request would give another error.
     let on = Settings { api_base: "http://127.0.0.1:9".into(), ..settings() };
     let off = Settings { speech_input: false, spoken_replies: false, pictures: false, translation: false, risk_check: false, tasks: false, ..on };
     let signal = Default::default();
-    let request = chat::ChatRequest { messages: vec![], tools: &json!([]), signal: &signal };
+    let request = chat::ChatRequest { messages: vec![], tools: &json!([]), signal: &signal, stuck: false };
     let errors = [
         chat::chat(&off, request, "").await.err(),
         decide::decide(&off, json!({}), json!({})).await.err(),
