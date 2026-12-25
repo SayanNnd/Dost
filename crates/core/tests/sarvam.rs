@@ -107,7 +107,7 @@ fn languages_the_script_picks_the_voice_language() {
 
 #[test]
 fn a_step_after_a_problem_thinks_one_level_longer() {
-    for (chosen, normal, harder) in [("low", "low", "medium"), ("medium", "medium", "high"), ("high", "high", "high"), ("", "medium", "high")] {
+    for (chosen, normal, harder) in [("low", "low", "medium"), ("medium", "medium", "high"), ("high", "high", "high"), ("", "low", "medium")] {
         let settings = Settings { reasoning: chosen.into(), ..settings() };
         assert_eq!((settings.effort(false), settings.effort(true)), (normal, harder), "{chosen}");
     }

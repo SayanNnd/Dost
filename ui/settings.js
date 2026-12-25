@@ -36,7 +36,7 @@ for (const key of document.querySelectorAll('.hotkey')) key.textContent = hotkey
 fields.size.value = settings.size;
 if (!fields.size.value) fields.size.value = 'medium';
 fields.reasoning.value = settings.reasoning;
-if (!fields.reasoning.value) fields.reasoning.value = 'medium';
+if (!fields.reasoning.value) fields.reasoning.value = 'low';
 fields.holdToTalk.value = settings.holdToTalk ? 'yes' : '';
 const showHow = () => {
   document.getElementById('how-toggle').hidden = Boolean(fields.holdToTalk.value);

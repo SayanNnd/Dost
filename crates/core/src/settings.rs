@@ -53,7 +53,7 @@ pub struct Settings {
     pub start_with_computer: bool,
     pub api_base: String,
     pub chat_model: String,
-    /// How long Sarvam 105B thinks: low, medium or high. Everything else counts as medium.
+    /// How long Sarvam 105B thinks: low, medium or high. Everything else counts as low.
     pub reasoning: String,
     pub speech_input: bool,
     pub spoken_replies: bool,
@@ -84,7 +84,7 @@ impl Default for Settings {
             start_with_computer: true,
             api_base: "https://api.sarvam.ai".into(),
             chat_model: "sarvam-105b".into(),
-            reasoning: "medium".into(),
+            reasoning: "low".into(),
             speech_input: true,
             spoken_replies: true,
             pictures: true,
@@ -115,7 +115,7 @@ impl Settings {
     /// The `reasoning_effort` of a request. A step after a problem gets one level more.
     pub fn effort(&self, harder: bool) -> &'static str {
         const LEVELS: [&str; 3] = ["low", "medium", "high"];
-        let at = LEVELS.iter().position(|level| *level == self.reasoning).unwrap_or(1);
+        let at = LEVELS.iter().position(|level| *level == self.reasoning).unwrap_or(0);
         LEVELS[(at + usize::from(harder)).min(2)]
     }
 
