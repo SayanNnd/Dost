@@ -12,7 +12,7 @@
   h1 { font-size: 28px; letter-spacing: -.02em; margin: 0 0 4px; }
   header p { margin: 0 0 28px; color: var(--soft); max-width: 75ch; }
   h2 { font-size: 18px; margin: 44px 0 14px; }
-  main { display: grid; grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); gap: 20px; }
+  main { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(480px, 100%), 1fr)); gap: 20px; } /* the row of sizes needs about 470 px */
   .logo { background: #fff; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; display: grid; }
   .logo header { display: flex; justify-content: space-between; gap: 12px; margin: 0; padding: 12px 16px 0; font-weight: 600; }
   .logo header small { font-weight: 400; color: var(--soft); }
