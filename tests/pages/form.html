@@ -1,0 +1,26 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Test Library Form</title>
+<style>body{font:16px system-ui;padding:16px;max-width:600px}label{display:block;margin:12px 0}</style>
+<h1>Library membership</h1>
+<form id="f">
+  <label>Full name <input name="name"></label>
+  <label>Phone <input name="phone" type="tel"></label>
+  <label>City <select name="city"><option>Choose</option><option>Guwahati</option><option>Kolkata</option><option>Chennai</option></select></label>
+  <label><input name="student" type="checkbox"> I am a student</label>
+  <label>Portal password <input name="pw" type="password"></label>
+  <button type="submit">Submit application</button>
+</form>
+<p id="note" role="status"></p>
+<script>
+  // Deliver snapshots in form event order so an older draft cannot arrive last.
+  let reported = Promise.resolve();
+  const tell = (state) => {
+    const send = () => fetch('/state', { method: 'POST', body: JSON.stringify(state) });
+    reported = reported.then(send, send);
+  };
+  document.getElementById('f').onchange = ({ currentTarget: f }) => tell({ draft: { name: f.name.value, city: f.city.value, student: f.student.checked, pw: f.pw.value } });
+  document.getElementById('f').onsubmit = (e) => {
+    e.preventDefault(); const f = e.target;
+    tell({ application: { name: f.name.value, city: f.city.value, student: f.student.checked, pw: f.pw.value } });
+    document.getElementById('note').textContent = 'Application received';
+  };
+</script></html>
