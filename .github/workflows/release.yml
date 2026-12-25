@@ -1,0 +1,22 @@
+# A tag such as v1.0.0 builds the Windows installer and the browser extension, and puts both on a GitHub release.
+name: release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/tauri
+      - run: cargo test --locked
+      - run: cargo xtask dist
+      - run: cargo xtask extension
+      - shell: pwsh
+        run: Compress-Archive dist\extension\* dist\Dost-extension.zip
+      - shell: bash
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: gh release create "$GITHUB_REF_NAME" dist/Dost-*.exe dist/Dost-extension.zip --title "Dost $GITHUB_REF_NAME" --generate-notes
