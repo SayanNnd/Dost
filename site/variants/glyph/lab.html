@@ -1,0 +1,37 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>lab</title>
+<!-- Dev only: shapes from several sides. ?shape=bird,clock&views=0,45&size=320&letters=1&cell=11&palette=dost-neeli -->
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anek+Latin:wght@400..800&family=Anek+Devanagari:wght@400..800&family=Anek+Bangla:wght@600&family=Anek+Tamil:wght@600&family=Anek+Telugu:wght@600&family=Anek+Kannada:wght@600&family=Anek+Malayalam:wght@600&family=Anek+Gujarati:wght@600&family=Anek+Gurmukhi:wght@600&family=Anek+Odia:wght@600&family=Noto+Nastaliq+Urdu:wght@500&family=Noto+Sans+Ol+Chiki:wght@600&family=Noto+Sans+Meetei+Mayek:wght@600&family=Geist+Mono:wght@400..600&display=swap">
+<style>
+  :root { --type: "Anek Latin", "Anek Devanagari", "Anek Bangla", "Anek Tamil", "Anek Telugu", "Anek Kannada", "Anek Malayalam", "Anek Gujarati", "Anek Gurmukhi", "Anek Odia", "Noto Sans Ol Chiki", "Noto Sans Meetei Mayek", "Noto Nastaliq Urdu", system-ui, sans-serif; }
+  body { margin: 0; padding: 8px; background: #0d0f24; color: #f7f0e2; font: 12px system-ui; display: flex; flex-wrap: wrap; gap: 8px; }
+  figure { margin: 0; }
+  .box { position: relative; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+</style>
+<script type="module">
+  import { SHAPES } from './engine/glyph3d.js';
+  import { figure, MIX } from './figures.js';
+  const q = new URLSearchParams(location.search);
+  const num = (key, otherwise) => Number(q.get(key) ?? otherwise);
+  const size = num('size', 320);
+  const look = Object.fromEntries(['cell', 'zoom', 'bright', 'levels', 'variation', 'glow'].filter((k) => q.has(k)).map((k) => [k, num(k)]));
+  for (const key of ['grid', 'palette']) if (q.has(key)) look[key] = q.get(key);
+  window.figs = [];
+  for (const shape of (q.get('shape') ?? 'bird').split(',')) for (const turn of (q.get('views') ?? '0').split(',').map(Number)) {
+    const def = SHAPES[shape];
+    const keep = def.view;
+    def.view = [keep[0] + turn, num('el', keep[1])];
+    const box = document.createElement('figure');
+    box.innerHTML = `<div class="box" style="width:${size}px;height:${num('h', size)}px"><canvas></canvas></div><figcaption>${shape} ${def.view}</figcaption>`;
+    document.body.append(box);
+    const fig = figure(box.querySelector('canvas'), { shape, intro: false, spin: 0, hover: false, ...look });
+    if (q.has('bird')) fig.tint(q.get('bird'));
+    if (q.has('letters')) fig.wear('lab', q.get('letters'));
+    if (q.has('plain')) setTimeout(() => fig.set({ signs: 'squares', palette: 'bone', cell: 5 }), 1500);
+    window.figs.push(fig);
+    def.view = keep;
+  }
+</script>
