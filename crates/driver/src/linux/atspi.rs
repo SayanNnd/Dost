@@ -132,6 +132,10 @@ impl Bus {
         self.get(node, ACCESSIBLE, "Name").unwrap_or_default()
     }
 
+    pub fn parent(&self, node: &Node) -> Option<Node> {
+        self.get::<Node>(node, ACCESSIBLE, "Parent").filter(|(_, path)| !path.as_str().ends_with("/null"))
+    }
+
     fn related(&self, node: &Node, relation: u32) -> Vec<Node> {
         let relations: Vec<(u32, Vec<Node>)> = self.call(node, ACCESSIBLE, "GetRelationSet", &()).unwrap_or_default();
         relations.into_iter().filter(|(kind, _)| *kind == relation).flat_map(|(_, targets)| targets).collect()
@@ -197,6 +201,12 @@ impl Bus {
 
     pub fn value(&self, node: &Node) -> Option<f64> {
         self.get(node, "org.a11y.atspi.Value", "CurrentValue")
+    }
+
+    /// The address of a web page, as the browser knows it.
+    pub fn address(&self, node: &Node) -> String {
+        let mut facts: HashMap<String, String> = self.call(node, "org.a11y.atspi.Document", "GetAttributes", &()).unwrap_or_default();
+        facts.remove("URI").or_else(|| facts.remove("DocURL")).unwrap_or_default()
     }
 
     /// The address that a link goes to.

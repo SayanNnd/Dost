@@ -202,3 +202,54 @@ async fn never_types_in_a_terminal() {
         })
         .await;
 }
+
+#[tokio::test]
+#[ignore = "it needs a screen, see the command at the top"]
+async fn fills_private_fields_only_with_the_value_of_the_user() {
+    LocalSet::new()
+        .run_until(async {
+            let (_desktop, _window, driver) = (Program::desktop(), Program::window(), driver());
+            let view = see(&driver, "Hostel office").await;
+            assert!(fails(&driver, "private", json!({ "ref": view.item("Full name") })).await.contains("not a private field"));
+            for (label, value) in [("Portal password", "hunter2"), ("Enter OTP", "482913")] {
+                let place = driver.call("private", json!({ "ref": view.item(label) })).await.unwrap();
+                assert_eq!(
+                    (&place["name"], &place["title"], &place["site"], &place["browser"]),
+                    (&json!(label), &json!("Test Window"), &json!(""), &json!(false))
+                );
+                let mut fill = json!({ "ref": view.item(label), "value": value, "window": place["window"], "title": "Another window", "site": "" });
+                assert!(fails(&driver, "fill_private", fill.clone()).await.contains("Nothing was filled"));
+                fill["title"] = place["title"].clone();
+                driver.call("fill_private", fill).await.unwrap();
+            }
+            // The password shows dots, and the code is plain text in its field.
+            assert_eq!(driver.call("private_shown", json!({})).await.unwrap(), json!(true));
+            assert!(!see(&driver, "Hostel office").await.has("482913"));
+        })
+        .await;
+}
+
+#[tokio::test]
+#[ignore = "it needs a screen, see the command at the top"]
+async fn fills_a_password_on_a_web_page_for_its_site() {
+    LocalSet::new()
+        .run_until(async {
+            let (_desktop, driver, site) = (Program::desktop(), driver(), Site::serve().await);
+            let _chromium = chromium(&driver, &format!("{}/form.html", site.url)).await;
+            let page = see(&driver, "Portal password").await;
+            let place = driver.call("private", json!({ "ref": page.item("Portal password") })).await.unwrap();
+            assert_eq!((&place["site"], &place["browser"]), (&json!(site.url), &json!(true)));
+            let fill =
+                json!({ "ref": page.item("Portal password"), "value": "hunter2", "window": place["window"], "title": place["title"], "site": place["site"] });
+            driver.call("fill_private", fill).await.unwrap();
+            assert_eq!(driver.call("private_shown", json!({})).await.unwrap(), json!(false));
+            driver.call("press", json!({ "keys": "tab" })).await.unwrap(); // The form tells the page when the field loses the cursor.
+
+            wait_for("the password in the form", 5000, async || {
+                let draft = site.last("draft");
+                if draft.as_ref().is_some_and(|d| d["pw"] == "hunter2") { Ok(Some(())) } else { Err(format!("{draft:?}")) }
+            })
+            .await;
+        })
+        .await;
+}

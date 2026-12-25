@@ -107,7 +107,8 @@ pub struct Desk {
     frame: Option<Node>,
     /// The title of the target in the last view. A browser shows the open tab there.
     title: String,
-    /// Values that the user filled through Dost, so that no view shows them.
+    /// Fields that the user filled through Dost, and the values, so that no view shows them.
+    filled: Vec<Node>,
     hidden: Vec<String>,
     /// When the reading of the present window stops.
     until: Instant,
@@ -134,6 +135,7 @@ impl Desk {
             target: 0,
             frame: None,
             title: String::new(),
+            filled: Vec::new(),
             hidden: Vec::new(),
             until: Instant::now(),
         })
@@ -524,6 +526,68 @@ impl Desk {
         Ok(format!("Typed the text{}", if submit { " and pressed Enter." } else { "." }).into())
     }
 
+    /// The address of the web page around an item, from the browser itself and not from the page.
+    fn site_of(&self, node: &Node) -> String {
+        let mut at = Some(node.clone());
+        let mut site = String::new();
+        // A page inside another page has an address too. The outer one is the one that the user sees.
+        for _ in 0..60 {
+            let Some(node) = at else { break };
+            if self.bus.role(&node).is_ok_and(|kind| kind == atspi::DOCUMENT_WEB) {
+                let address = self.bus.address(&node);
+                if let Some((scheme, rest)) = address.split_once("://") {
+                    site = format!("{scheme}://{}", rest.split(['/', '?', '#']).next().unwrap_or_default());
+                }
+            }
+            at = self.bus.parent(&node);
+        }
+        site
+    }
+
+    /// Where a private value would go. The app shows this to the user, and `fill_private` compares it again.
+    fn private(&self, node: &Node) -> Result<Value> {
+        let kind = self.bus.role(node).map_err(gone)?;
+        let name = self.name_of(node);
+        if kind != atspi::PASSWORD_TEXT && !is_secret_name(&name, &self.id_of(node)) {
+            return Err("This is not a private field. Use type.".into());
+        }
+        let app = self.x.app_of(self.target);
+        Ok(json!({
+            "name": cut(squash(&name), 80),
+            "site": self.site_of(node),
+            "browser": is_browser(&app),
+            "app": app,
+            "title": self.x.title_of(self.target),
+            "window": self.target.to_string(),
+        }))
+    }
+
+    fn fill_private(&mut self, node: &Node, args: &Args) -> Result<Value> {
+        self.refuse_terminals()?;
+        let place = self.private(node)?;
+        if ["window", "title", "site"].iter().any(|key| place[key].as_str().unwrap_or_default() != args.text(key)) {
+            return Err("The window changed after the user agreed. Nothing was filled.".into());
+        }
+        let value = args.text("value");
+        self.put_cursor(node)?;
+        if value.chars().count() >= 3 {
+            self.hidden.push(value.clone());
+        }
+        self.filled.push(node.clone());
+        takeover::allow()?;
+        if self.bus.write(node, &value, true) {
+            return Ok("Filled.".into());
+        }
+        self.x.combo(&[CTRL], u16::from(b'A'))?;
+        for letter in value.chars() {
+            if self.x.front() != self.target {
+                return Err("Another window came to the front. The field is not complete.".into());
+            }
+            self.x.text(letter.encode_utf8(&mut [0; 4]))?;
+        }
+        Ok("Filled.".into())
+    }
+
     fn put_cursor(&self, node: &Node) -> Result<()> {
         self.x.activate(self.target)?;
         self.bus.grab_focus(node);
@@ -593,7 +657,7 @@ impl Desk {
 
 impl Commands for Desk {
     fn run(&mut self, name: &str, args: &Args) -> Result<Value> {
-        if matches!(name, "click" | "type" | "press" | "scroll") {
+        if matches!(name, "click" | "type" | "press" | "scroll" | "fill_private") {
             self.same_place()?;
         }
         match name {
@@ -605,6 +669,13 @@ impl Commands for Desk {
                 self.typed.insert(args.number("ref"), cut(squash(&args.text("text")), 200));
                 Ok(done)
             }
+            "private" => self.private(&self.find(args)?),
+            "fill_private" => {
+                let node = self.find(args)?;
+                self.fill_private(&node, args)
+            }
+            // A password field shows dots. Every other field shows what is in it.
+            "private_shown" => Ok(self.filled.iter().any(|n| self.bus.role(n).is_ok_and(|kind| kind != atspi::PASSWORD_TEXT)).into()),
             "press" => self.press(&args.text("keys")),
             "scroll" => self.scroll(&args.text("direction")),
             "windows" => Ok(self
