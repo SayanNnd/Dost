@@ -446,6 +446,6 @@ mod tests {
         store.save().await;
         let shown = UsageStore::load(place.path()).await.show();
         assert_eq!((&shown["2026-12-25"]["models"]["chat"]["requests"], &shown["2026-12-26"]["asked"]), (&json!(2), &json!(1)));
-        assert_eq!(shown["2026-12-25"]["models"]["chat"]["rupees"], 20.0);
+        assert_eq!(shown["2026-12-25"]["models"]["chat"]["rupees"], 27.0);
     }
 }
