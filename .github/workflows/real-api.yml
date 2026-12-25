@@ -1,10 +1,10 @@
-# Ten everyday tasks with the real models of Sarvam. It uses credits, so it runs only when somebody asks for it:
+# Ten everyday tasks and seven harder ones with the real models of Sarvam. It uses credits, so it runs only when somebody asks for it:
 # with "Run workflow" on the Actions page, or with a push to a branch whose name starts with real-api/ (three times each).
 name: real-api
 on:
   workflow_dispatch:
     inputs:
-      only: { description: 'A part of the name of a task, such as shop. Empty: all ten', default: '' }
+      only: { description: 'A part of the name of a task, such as shop. Empty: all of them', default: '' }
       runs: { description: How many times, default: '1' }
   push:
     branches: ['real-api/**']

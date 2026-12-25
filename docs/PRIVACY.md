@@ -19,6 +19,7 @@ When you ask for a fact, Dost searches the web and reads websites in a window th
 - Your API key. The desktop app lets Windows encrypt it for your user account. The extension keeps it in Chrome's storage for this extension, and Chrome does not encrypt that.
 - Your settings, your choice of microphone and speaker, and your saved tasks, as plain files in `%APPDATA%\Dost`, or in the same Chrome storage.
 - What you say to the bird is only in memory. It is gone when you quit Dost.
+- The notes that you ask Dost to remember, in the desktop app, with your settings as plain text. Dost sends them to Sarvam with each task. You can see and delete them in Settings.
 - The last 50 chats of the app window, as plain text in the storage of that window. Dost does not encrypt them. You can delete one chat or all of them on the chat page.
 - Numbers for the dashboard, for each day, in `%APPDATA%\Dost\usage.json`: requests, tokens, letters and seconds of sound for each model, and how often you asked. No words, sound or pictures. These numbers go nowhere.
 

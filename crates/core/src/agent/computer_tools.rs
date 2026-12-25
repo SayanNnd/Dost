@@ -43,6 +43,10 @@ pub trait Computer {
     fn website(&self, address: String) -> LocalBoxFuture<'_, Result<String>>;
     fn folder(&self, name: String) -> LocalBoxFuture<'_, Result<String>>;
     fn look(&self, question: String) -> LocalBoxFuture<'_, Result<String>>;
+    /// Shows the user an item with a frame and a label, without a click.
+    fn point(&self, _item: Value, _label: String) -> LocalBoxFuture<'_, Result<String>> {
+        Box::pin(async { Err(crate::Error::new("Dost cannot point at things here.")) })
+    }
 }
 
 fn facts(item: Item, action: String) -> Option<Facts> {
@@ -226,6 +230,16 @@ pub fn computer_tools(computer: Rc<dyn Computer>) -> Vec<Tool> {
             json!({ "question": { "type": "string" } }),
             &["question"],
             with!(|c, args| Ok(Output::text(c.look(text(&args, "question")).await?))),
+        ),
+        Tool::new(
+            "show_where",
+            "Show the user where an item is, with a frame and a short label, without a click. Use it when the user asks where something is or wants to do the step themselves.",
+            json!({ "ref": item_number, "label": { "type": "string", "description": "A few words in the language of the user." } }),
+            &["ref", "label"],
+            with!(|c, args| {
+                let item = args.get("ref").cloned().unwrap_or_default();
+                Ok(Output::text(c.point(item, cut(&text(&args, "label"), 40)).await?))
+            }),
         ),
         Tool::new(
             "media",

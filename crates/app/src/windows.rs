@@ -1,5 +1,12 @@
 //! The floating window, the frame around an item, and the app window.
-use std::{path::PathBuf, sync::Mutex, time::Duration};
+use std::{
+    path::PathBuf,
+    sync::{
+        Mutex,
+        atomic::{AtomicU32, Ordering},
+    },
+    time::Duration,
+};
 
 use serde_json::{Value, json};
 use tauri::{
@@ -297,6 +304,57 @@ pub async fn show_ring(app: &AppHandle, area: &Value) {
     let _ = ring.set_ignore_cursor_events(true);
     sleep(Duration::from_millis(260)).await;
     quiet::hide(&ring);
+}
+
+/// A frame around an item with a label under it, for "show me where". It goes away by itself.
+pub async fn show_point(app: &AppHandle, area: &Value, label: &str) {
+    static SHOWN: AtomicU32 = AtomicU32::new(0);
+    let point = match app.get_webview_window("point") {
+        Some(point) => point,
+        None => {
+            let loaded = std::sync::Arc::new(Notify::new());
+            let done = loaded.clone();
+            let built = floating(app, "point", "point.html")
+                .on_page_load(move |_, page| {
+                    if page.event() == PageLoadEvent::Finished {
+                        done.notify_one()
+                    }
+                })
+                .build();
+            let Ok(point) = built else { return };
+            #[cfg(windows)]
+            let _ = point.set_ignore_cursor_events(true);
+            let _ = timeout(Duration::from_secs(2), loaded.notified()).await;
+            point
+        }
+    };
+    let number = |key: &str| area[key].as_i64().unwrap_or(0) as i32;
+    let scale = point.scale_factor().unwrap_or(1.0);
+    let real = |size: f64| (size * scale).round() as i32;
+    let (edge, below, least) = (real(6.0), real(34.0), real(260.0));
+    let width = (number("width") + 2 * edge).max(least);
+    let height = number("height") + 2 * edge + below;
+    let _ = point.set_position(PhysicalPosition::new(number("x") - edge, number("y") - edge));
+    let _ = point.set_size(PhysicalSize::new(u32::try_from(width).unwrap_or(1), u32::try_from(height).unwrap_or(1)));
+    // The driver counts in real pixels, and the page does not.
+    let css = |key: &str| f64::from(number(key) + 2 * edge) / scale;
+    let _ = point.eval(format!(
+        "const f = document.getElementById('frame'); f.style.width = '{}px'; f.style.height = '{}px'; document.getElementById('label').textContent = {};",
+        css("width"),
+        css("height"),
+        Value::from(label),
+    ));
+    quiet::show(&point);
+    #[cfg(not(windows))]
+    let _ = point.set_ignore_cursor_events(true);
+    let mine = SHOWN.fetch_add(1, Ordering::Relaxed) + 1;
+    tauri::async_runtime::spawn(async move {
+        sleep(Duration::from_secs(4)).await;
+        // A newer label stays for its own time.
+        if SHOWN.load(Ordering::Relaxed) == mine {
+            quiet::hide(&point);
+        }
+    });
 }
 
 /// Opens the app window at a page: "home", "chat" or "settings". Its page draws the title bar, so the system draws none.

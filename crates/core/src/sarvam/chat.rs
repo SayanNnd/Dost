@@ -89,7 +89,7 @@ pub async fn chat(settings: &Settings, request: ChatRequest<'_>, session: &str) 
         tools: request.tools,
         tool_choice: "auto",
         parallel_tool_calls: false,
-        reasoning_effort: "low",
+        reasoning_effort: "none",
         temperature: 0.2,
         max_tokens: 2048,
     };

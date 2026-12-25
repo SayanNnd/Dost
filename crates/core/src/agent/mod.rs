@@ -1,6 +1,7 @@
 pub mod computer_tools;
 pub mod handoff;
 pub mod later_tools;
+pub mod memory_tools;
 pub mod prompt;
 pub mod run;
 pub mod safety;

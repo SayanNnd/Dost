@@ -95,13 +95,15 @@ Install [Rust via rustup](https://rustup.rs/). Use Windows for real desktop cont
 
 | Command | Purpose |
 |---|---|
-| `cargo run -p dost-app` | Start the desktop app |
-| `cargo test` | Run default workspace tests |
-| `cargo xtask extension` | Build the unpacked Chrome extension in `dist/extension` |
-| `cargo test -p dost-extension` | Test in Chromium. First run `npx playwright install chromium` or set `DOST_CHROMIUM` to a Chromium executable |
-| `cargo test -p dost-driver --test windows -- --ignored --test-threads=1` | Exercise Notepad, Edge and a terminal on Windows |
-| `cargo test -p dost-app --test windows` | Test the Windows app with Edge |
-| `cargo xtask dist` | Build the Windows installer in `dist/`. First run `cargo install tauri-cli` |
+| `node preview/serve.mjs` | Shows every page in a browser with an imitation of the engine. Nothing is built, and a saved change shows at once |
+| `cargo test` | Tests the logic |
+| `cargo test -p dost-app --test app` | Tests the app with an imitation of Sarvam. No key needed |
+| `cargo xtask extension` | Makes the extension in `dist/extension`, ready for **Load unpacked** |
+| `cargo test -p dost-extension` | Tests that extension in Chromium. Run `npx playwright install chromium` one time first, or set `DOST_CHROMIUM` to the path of a Chromium |
+| `cargo test -p dost-driver --test windows -- --ignored --test-threads=1` | Tests the real driver with Notepad, Edge and a terminal. Windows only |
+| `cargo test -p dost-app --test windows` | Tests everything together with Edge. Windows only |
+| `cargo run -p dost-eval`, `cargo run -p dost-eval -- --extension` | Ten everyday tasks and seven harder ones with the real models. Needs `SARVAM_API_KEY`. On GitHub: Actions, **real-api**, **Run workflow** |
+| `cargo xtask dist` | Makes the installer in `dist/`. Windows only, and needs `cargo install tauri-cli` one time |
 
 </details>
 

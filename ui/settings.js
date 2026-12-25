@@ -43,6 +43,36 @@ const showHow = () => {
 fields.holdToTalk.onchange = showHow;
 showHow();
 
+// ---------------------------------------------------------------- memory
+
+function showNotes(notes = []) {
+  const rows = notes.map((note) => {
+    const row = document.createElement('li');
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.textContent = 'Delete';
+    remove.onclick = async () => {
+      try {
+        // A note can come by voice while this page is open, so take the newest list.
+        const now = (await ask('settings')).notes ?? [];
+        const left = now.filter((other) => other !== note);
+        await ask('save_settings', { notes: left });
+        showNotes(left);
+      } catch (error) {
+        document.getElementById('notes-note').textContent = plain(error);
+      }
+    };
+    row.append(note, ' ', remove);
+    return row;
+  });
+  document.getElementById('notes').replaceChildren(...rows);
+}
+showNotes(settings.notes);
+// Dost saves notes while the window is in the back, or on another page.
+const refreshNotes = async () => showNotes((await ask('settings')).notes);
+addEventListener('focus', refreshNotes);
+new IntersectionObserver(([entry]) => { if (entry.isIntersecting) refreshNotes(); }).observe(document.getElementById('memory'));
+
 const speaker = new Speaker();
 let sample = 0;
 

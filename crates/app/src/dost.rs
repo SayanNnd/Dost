@@ -8,7 +8,7 @@ use std::{
 
 use dost_core::{
     Error, LocalBoxFuture, Result, Signal,
-    agent::{prompt::conversation, run::StepState, safety::Answer},
+    agent::{memory_tools::memory_tool, prompt::conversation, run::StepState, safety::Answer},
     engine::{Emit, Engine, Event},
     languages::{LANGUAGES, sample, voices},
     later::{Later, Store, local},
@@ -360,11 +360,31 @@ impl Dost {
         }
         let dost = self.clone();
         let emit: Emit = Rc::new(move |event| dost.emit(event));
-        let hands = Desktop::new(self.driver.clone(), Computer(self.clone())).hands(&self.settings.borrow());
+        let mut hands = Desktop::new(self.driver.clone(), Computer(self.clone())).hands(&self.settings.borrow());
+        let dost = self.clone();
+        hands.tools.push(memory_tool(move |note| {
+            let dost = dost.clone();
+            Box::pin(async move { dost.remember(note).await })
+        }));
         let later = Rc::new(Later::new(ListStore::new(&self.folder, "later")));
         let engine = Engine::new(self.settings.borrow().clone(), hands, later, emit);
         self.engine.replace(Some(engine.clone()));
         engine.start().await;
+    }
+
+    /// Saves a note without a new engine, so the task that runs goes on.
+    async fn remember(&self, note: String) -> Result<()> {
+        let mut notes = self.settings.borrow().notes.clone();
+        if notes.contains(&note) {
+            return Ok(());
+        }
+        if notes.len() >= 50 {
+            return Err(Error::new("The memory is full. The user can delete notes in Settings."));
+        }
+        notes.push(note);
+        let saved = self.store.save(&json!({ "notes": notes })).await?;
+        self.settings.borrow_mut().notes = saved.notes;
+        Ok(())
     }
 
     async fn save(self: &Rc<Self>, change: &Value) -> Result<()> {
@@ -643,5 +663,9 @@ impl World for Computer {
 
     fn ring(&self, area: Value) -> LocalBoxFuture<'_, ()> {
         Box::pin(async move { windows::show_ring(&self.0.app, &area).await })
+    }
+
+    fn point(&self, area: Value, label: String) -> LocalBoxFuture<'_, ()> {
+        Box::pin(async move { windows::show_point(&self.0.app, &area, &label).await })
     }
 }

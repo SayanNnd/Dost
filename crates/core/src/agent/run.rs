@@ -19,6 +19,8 @@ const KEEP_MESSAGES: usize = 60;
 /// Scrolls without progress before the model gets a hint, and before the work stops.
 const LOST_HINT: usize = 3;
 const LOST_LIMIT: usize = 6;
+/// Stands above a view that is the same as before the action.
+pub const UNCHANGED: &str = "Nothing on the screen changed after this action. Do not say that it worked.\n";
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Message {
@@ -114,7 +116,7 @@ struct Scrolls {
 /// A name for a view, without the sentence about the action above it.
 fn view_id(text: &str) -> u64 {
     let mut hasher = DefaultHasher::new();
-    text.split_once("\n\n").map_or(text, |(_, view)| view).hash(&mut hasher);
+    text.split_once("\n\n").map_or(text, |(_, view)| view).replace(UNCHANGED, "").hash(&mut hasher);
     hasher.finish()
 }
 
@@ -160,6 +162,10 @@ pub trait Gate {
     fn check<'a>(&'a self, tool: &'a Tool, args: &'a Args) -> LocalBoxFuture<'a, Result<Verdict>>;
     /// A new view of the screen, before the next action.
     fn saw(&self, _view: &str) {}
+    /// Compares the reply with what really happened. Returns a hint for the model when the reply claims more.
+    fn claim<'a>(&'a self, _reply: &'a str, _steps: &'a [String], _view: &'a str) -> LocalBoxFuture<'a, Option<String>> {
+        Box::pin(async { None })
+    }
 }
 
 pub struct Agent<'a> {
@@ -181,6 +187,9 @@ impl Agent<'_> {
         let mut last = (String::new(), String::new());
         let mut repeats = 0;
         let mut scrolls = Scrolls::default();
+        let mut steps = Vec::new();
+        let mut view = String::new();
+        let mut checked = false;
 
         for _ in 0..MAX_STEPS {
             self.go_on()?;
@@ -197,6 +206,16 @@ impl Agent<'_> {
                     } else {
                         "Sarvam 105B sent an empty answer."
                     }));
+                }
+                // One check for each task. A second hint would only make the model argue.
+                if let Some(gate) = self.gate.filter(|_| !checked && !steps.is_empty()) {
+                    checked = true;
+                    let hint = crate::until(self.signal, async { Ok(gate.claim(text, &steps, &view).await) }).await?;
+                    if let Some(hint) = hint {
+                        messages.push(Message::Assistant { content: text.to_owned(), calls: Vec::new() });
+                        messages.push(Message::User(hint));
+                        continue;
+                    }
                 }
                 return Ok(answer(messages, text));
             }
@@ -215,6 +234,10 @@ impl Agent<'_> {
                 };
                 if let Some(gate) = self.gate.filter(|_| output.view) {
                     gate.saw(&output.text);
+                }
+                steps.push(format!("{} {} -> {}", call.function.name, call.function.arguments, output.text.lines().next().unwrap_or_default()));
+                if output.view {
+                    view.clone_from(&output.text);
                 }
                 let lost = scrolls.after(&call, &output);
                 if call.function.name == "scroll" && lost >= LOST_HINT {

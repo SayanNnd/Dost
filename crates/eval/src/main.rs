@@ -247,24 +247,28 @@ fn main() {
 
 async fn measure(settings: &Settings, runs: usize, only: &str, extension: bool) {
     let mut results = Vec::new();
-    let mut times = Vec::new();
     for _ in 0..runs {
         for task in TASKS.iter().filter(|t| t.id.contains(only)) {
             let r = if extension { in_extension(task, settings).await } else { in_desktop(task, settings).await };
             let words: String = r.error.as_ref().unwrap_or(&r.said).chars().take(100).collect();
             println!("{}  {:15} {:.1} s  {} steps  {words}", if r.pass { "pass" } else { "FAIL" }, task.id, r.total_ms as f64 / 1000.0, r.steps.len());
-            if r.pass {
-                times.push(r.total_ms);
-            }
             results.push(json!({
                 "id": task.id, "pass": r.pass, "said": r.said, "asked": r.asked, "steps": r.steps, "page": r.page, "questions": r.questions, "timing": r.timing,
                 "later": r.later, "error": r.error, "totalMs": r.total_ms,
             }));
         }
     }
-    times.sort_unstable();
-    let median = times.get(times.len() / 2).map_or_else(|| "-".to_owned(), |ms| format!("{:.1}", *ms as f64 / 1000.0));
-    println!("\n{} of {} passed. Median time of a passed task: {median} s.", times.len(), results.len());
+    println!();
+    for (name, hard) in [("Everyday", false), ("Hard", true)] {
+        let group: Vec<_> = results.iter().filter(|r| r["id"].as_str().is_some_and(|id| id.starts_with("hard-")) == hard).collect();
+        if group.is_empty() {
+            continue;
+        }
+        let mut times: Vec<_> = group.iter().filter(|r| r["pass"] == true).filter_map(|r| r["totalMs"].as_u64()).collect();
+        times.sort_unstable();
+        let median = times.get(times.len() / 2).map_or_else(|| "-".to_owned(), |ms| format!("{:.1}", *ms as f64 / 1000.0));
+        println!("{name}: {} of {} passed. Median time of a passed task: {median} s.", times.len(), group.len());
+    }
     let folder = root().join("tests/eval/results");
     let file = folder.join(format!("{}.json", chrono::Utc::now().format("%Y-%m-%dT%H-%M-%S")));
     let saved = std::fs::create_dir_all(&folder).and_then(|()| std::fs::write(&file, format!("{:#}", Value::from(results))));

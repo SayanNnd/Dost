@@ -9,6 +9,7 @@ use dost_core::{
     agent::{
         computer_tools::{Computer, Item, Window, computer_tools},
         prompt::DESKTOP,
+        run::UNCHANGED,
         tool::{Args, web_address, yes},
     },
     engine::Hands,
@@ -66,6 +67,10 @@ pub trait World {
     }
     /// Shows the item that Dost is about to use. The box has x, y, width and height.
     fn ring(&self, area: Value) -> LocalBoxFuture<'_, ()>;
+    /// Shows where an item is, long enough for the user to read the label.
+    fn point(&self, area: Value, _label: String) -> LocalBoxFuture<'_, ()> {
+        self.ring(area)
+    }
 }
 
 pub struct Desktop<W> {
@@ -167,7 +172,19 @@ impl<W: World> Computer for Desktop<W> {
                 return Ok(after);
             }
             sleep(ms(900)).await;
-            self.view().await
+            let after = self.view().await?;
+            Ok(if after == before { format!("{UNCHANGED}{after}") } else { after })
+        })
+    }
+
+    fn point(&self, item: Value, label: String) -> LocalBoxFuture<'_, Result<String>> {
+        Box::pin(async move {
+            let area = self.driver.call("describe", json!({ "ref": item })).await?["box"].take();
+            if !area.is_object() {
+                return Err(Error::new("Dost does not know where that item is on the screen."));
+            }
+            self.world.point(area, label).await;
+            Ok("The user now sees a frame and a label on the item. Nothing was clicked.".into())
         })
     }
 
