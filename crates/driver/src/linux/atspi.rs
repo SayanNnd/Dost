@@ -5,7 +5,7 @@ use std::{collections::HashMap, time::Duration};
 use zbus::{
     blocking::{Connection, connection::Builder},
     export::serde::Serialize,
-    zvariant::{DynamicDeserialize, DynamicType, OwnedObjectPath, OwnedValue},
+    zvariant::{DynamicDeserialize, DynamicType, OwnedObjectPath, OwnedValue, Value},
 };
 
 use crate::Result;
@@ -36,6 +36,7 @@ pub const SLIDER: u32 = 51;
 pub const SPIN_BUTTON: u32 = 52;
 pub const STATIC: u32 = 116;
 pub const TABLE_CELL: u32 = 56;
+pub const TERMINAL: u32 = 60;
 pub const TEXT: u32 = 61;
 pub const TOGGLE_BUTTON: u32 = 62;
 pub const TREE_ITEM: u32 = 91;
@@ -52,9 +53,12 @@ pub const SHOWING: u32 = 25;
 pub const VISIBLE: u32 = 30;
 
 const LABELLED_BY: u32 = 2;
+const EMBEDS: u32 = 13;
 
 const ACCESSIBLE: &str = "org.a11y.atspi.Accessible";
+const ACTION: &str = "org.a11y.atspi.Action";
 const COMPONENT: &str = "org.a11y.atspi.Component";
+const EDITABLE_TEXT: &str = "org.a11y.atspi.EditableText";
 const TEXT_IFACE: &str = "org.a11y.atspi.Text";
 
 /// An object: the name of its program on the bus, and its path there.
@@ -77,6 +81,10 @@ impl Bus {
         let session = Connection::session().map_err(failed)?;
         let reply = session.call_method(Some("org.a11y.Bus"), "/org/a11y/bus", Some("org.a11y.Bus"), "GetAddress", &()).map_err(failed)?;
         let address: String = reply.body().deserialize().map_err(failed)?;
+        // Browsers, Electron and Qt programs show their contents to screen readers only when this is on, and only when
+        // they start after it. Screen readers such as Orca turn it on too.
+        let on = ("org.a11y.Status", "IsEnabled", Value::from(true));
+        let _ = session.call_method(Some("org.a11y.Bus"), "/org/a11y/bus", Some("org.freedesktop.DBus.Properties"), "Set", &on);
         // A program that hangs must not hang Dost.
         let bus = Builder::address(address.as_str()).and_then(|b| b.method_timeout(Duration::from_secs(3)).build()).map_err(failed)?;
         Ok(Self(bus))
@@ -124,11 +132,19 @@ impl Bus {
         self.get(node, ACCESSIBLE, "Name").unwrap_or_default()
     }
 
+    fn related(&self, node: &Node, relation: u32) -> Vec<Node> {
+        let relations: Vec<(u32, Vec<Node>)> = self.call(node, ACCESSIBLE, "GetRelationSet", &()).unwrap_or_default();
+        relations.into_iter().filter(|(kind, _)| *kind == relation).flat_map(|(_, targets)| targets).collect()
+    }
+
     /// The names of the labels of a field. GTK names a field only through its label.
     pub fn labels(&self, node: &Node) -> String {
-        let relations: Vec<(u32, Vec<Node>)> = self.call(node, ACCESSIBLE, "GetRelationSet", &()).unwrap_or_default();
-        let labels = relations.into_iter().filter(|(kind, _)| *kind == LABELLED_BY).flat_map(|(_, targets)| targets);
-        labels.map(|label| self.name(&label)).collect::<Vec<_>>().join(" ")
+        self.related(node, LABELLED_BY).iter().map(|label| self.name(label)).collect::<Vec<_>>().join(" ")
+    }
+
+    /// What a window shows from another tree: Chromium names its page so.
+    pub fn embedded(&self, node: &Node) -> Vec<Node> {
+        self.related(node, EMBEDS)
     }
 
     /// The facts that a program adds, such as "id" in a web page.
@@ -141,9 +157,42 @@ impl Bus {
         self.call(node, COMPONENT, "GetExtents", &(0_u32,))
     }
 
+    pub fn grab_focus(&self, node: &Node) -> bool {
+        self.call(node, COMPONENT, "GrabFocus", &()).unwrap_or(false)
+    }
+
+    pub fn scroll_to(&self, node: &Node) {
+        let _: zbus::Result<bool> = self.call(node, COMPONENT, "ScrollTo", &(6_u32,)); // Anywhere on the screen.
+    }
+
     pub fn text(&self, node: &Node, limit: i32) -> Option<String> {
         let count: i32 = self.get(node, TEXT_IFACE, "CharacterCount")?;
         self.call(node, TEXT_IFACE, "GetText", &(0_i32, count.min(limit))).ok()
+    }
+
+    /// Writes into a field without keys. False when the program does not take it: Chromium does not.
+    pub fn write(&self, node: &Node, text: &str, replace: bool) -> bool {
+        let interfaces: Vec<String> = self.call(node, ACCESSIBLE, "GetInterfaces", &()).unwrap_or_default();
+        if !interfaces.iter().any(|i| i == EDITABLE_TEXT) {
+            return false;
+        }
+        if replace {
+            return self.call(node, EDITABLE_TEXT, "SetTextContents", &(text,)).unwrap_or(false);
+        }
+        let count = self.get::<i32>(node, TEXT_IFACE, "CharacterCount").unwrap_or(0);
+        let at = self.get::<i32>(node, TEXT_IFACE, "CaretOffset").filter(|at| (0..=count).contains(at)).unwrap_or(count);
+        // The length is in bytes, as ATK counts it.
+        self.call(node, EDITABLE_TEXT, "InsertText", &(at, text, text.len() as i32)).unwrap_or(false)
+    }
+
+    /// The names of the actions, such as "click", "press" or "jump".
+    pub fn actions(&self, node: &Node) -> Vec<String> {
+        let all: Vec<(String, String, String)> = self.call(node, ACTION, "GetActions", &()).unwrap_or_default();
+        all.into_iter().map(|(name, _, _)| name).collect()
+    }
+
+    pub fn act(&self, node: &Node, index: usize) -> zbus::Result<bool> {
+        self.call(node, ACTION, "DoAction", &(index as i32,))
     }
 
     pub fn value(&self, node: &Node) -> Option<f64> {

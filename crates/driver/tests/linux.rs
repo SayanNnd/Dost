@@ -8,8 +8,8 @@ use std::{
 };
 
 use dost_desktop::Driver;
-use dost_testkit::{root, sarvam::View, wait_for};
-use serde_json::json;
+use dost_testkit::{browser::ChromiumWindow, pages::Site, root, sarvam::View, wait_for};
+use serde_json::{Value, json};
 use tokio::task::LocalSet;
 
 fn driver() -> Driver {
@@ -52,6 +52,20 @@ async fn see(driver: &Driver, words: &str) -> View {
     View(text.await)
 }
 
+/// A page in Chromium as a user has it: the browser starts after Dost, which turns on the accessibility switch.
+async fn chromium(driver: &Driver, url: &str) -> ChromiumWindow {
+    driver.call("windows", json!({})).await.unwrap();
+    ChromiumWindow::open(url)
+}
+
+async fn fails(driver: &Driver, name: &str, args: Value) -> String {
+    driver.call(name, args).await.unwrap_err().to_string()
+}
+
+async fn typed(driver: &Driver, view: &View, label: &str, text: &str, replace: bool) {
+    driver.call("type", json!({ "ref": view.item(label), "text": text, "replace": replace })).await.unwrap();
+}
+
 fn line<'a>(view: &'a View, label: &str) -> &'a str {
     view.0.lines().find(|l| l.contains(label)).unwrap_or_else(|| panic!("no line with {label}:\n{}", view.0))
 }
@@ -78,6 +92,113 @@ async fn reads_a_gtk_window() {
             let started = Instant::now();
             driver.call("view", json!({})).await.unwrap();
             println!("One view of a GTK window: {} ms", started.elapsed().as_millis());
+        })
+        .await;
+}
+
+#[tokio::test]
+#[ignore = "it needs a screen, see the command at the top"]
+async fn types_and_clicks_in_a_gtk_window() {
+    LocalSet::new()
+        .run_until(async {
+            let (_desktop, _window, driver) = (Program::desktop(), Program::window(), driver());
+            let view = see(&driver, "Hostel office").await;
+            typed(&driver, &view, "textbox \"Full name\"", "Ravi", false).await;
+            typed(&driver, &view, "textbox \"Full name\"", "Ravi Das", true).await;
+            typed(&driver, &view, "textbox \"Message\"", "नमस्ते दोस्त\nकल 5 बजे मिलते हैं", false).await;
+            assert!(fails(&driver, "type", json!({ "ref": view.item("Portal password"), "text": "hunter2" })).await.contains("never fills these"));
+            assert!(fails(&driver, "type", json!({ "ref": view.item("Enter OTP"), "text": "123456" })).await.contains("never fills these"));
+            driver.call("click", json!({ "ref": view.item("I am a student") })).await.unwrap();
+            driver.call("click", json!({ "ref": view.item("Show the fees") })).await.unwrap();
+            let view = see(&driver, "The fees are Rs 1,240 for one term.").await;
+            assert!(line(&view, "textbox \"Full name\"").contains("value=\"Ravi Das\""));
+            assert!(line(&view, "textbox \"Message\"").contains("value=\"नमस्ते दोस्त कल 5 बजे मिलते हैं\""));
+            assert!(line(&view, "checkbox \"I am a student\"").contains("(on)") && line(&view, "button \"Show the fees\"").contains("(on)"));
+            // A text field takes the pointer, and the keys go where the cursor is.
+            driver.call("click", json!({ "ref": view.item("textbox \"Full name\"") })).await.unwrap();
+            driver.call("press", json!({ "keys": "ctrl+a" })).await.unwrap();
+            driver.call("press", json!({ "keys": "backspace" })).await.unwrap();
+            assert!(line(&see(&driver, "textbox \"Full name\" (empty)").await, "Full name\"").contains("(cursor is here)"));
+            assert!(fails(&driver, "press", json!({ "keys": "win+r" })).await.contains("does not know the key"));
+            assert!(fails(&driver, "click", json!({ "ref": 99999 })).await.contains("Read the screen again"));
+        })
+        .await;
+}
+
+#[tokio::test]
+#[ignore = "it needs a screen, see the command at the top"]
+async fn writes_and_sends_a_mail_in_chromium() {
+    LocalSet::new()
+        .run_until(async {
+            let (_desktop, driver, site) = (Program::desktop(), driver(), Site::serve().await);
+            let _chromium = chromium(&driver, &format!("{}/mail.html", site.url)).await;
+            let page = see(&driver, "Compose").await;
+            assert!(page.has("electricity bill is Rs 1,240"), "{}", page.0);
+            driver.call("click", json!({ "ref": page.item("Compose") })).await.unwrap();
+            let page = see(&driver, "Subject").await;
+            typed(&driver, &page, "textbox \"To", "asha@example.in", false).await;
+            typed(&driver, &page, "textbox \"Subject", "Wrong", false).await;
+            typed(&driver, &page, "textbox \"Subject", "Kal ki meeting", true).await;
+            typed(&driver, &page, "Message body", "नमस्ते आशा", false).await;
+            let started = Instant::now();
+            driver.call("view", json!({})).await.unwrap();
+            println!("One view of a web page: {} ms", started.elapsed().as_millis());
+            let send = page.item("button \"Send\"");
+            let facts = driver.call("describe", json!({ "ref": send })).await.unwrap();
+            assert_eq!((&facts["role"], &facts["name"]), (&json!("button"), &json!("Send")));
+            assert!(facts["box"]["width"].as_i64().unwrap() > 10);
+            driver.call("click", json!({ "ref": send })).await.unwrap();
+            see(&driver, "Message sent to asha@example.in").await;
+            assert_eq!(site.last("sent"), Some(json!({ "to": "asha@example.in", "subject": "Kal ki meeting", "body": "नमस्ते आशा" })));
+        })
+        .await;
+}
+
+#[tokio::test]
+#[ignore = "it needs a screen, see the command at the top"]
+async fn fills_a_form_but_refuses_the_password() {
+    LocalSet::new()
+        .run_until(async {
+            let (_desktop, driver, site) = (Program::desktop(), driver(), Site::serve().await);
+            let _chromium = chromium(&driver, &format!("{}/form.html", site.url)).await;
+            let page = see(&driver, "Portal password").await;
+            assert!(line(&page, "Portal password\"").contains("private field"), "{}", page.0);
+            typed(&driver, &page, "Full name", "Ravi Das", false).await;
+            driver.call("click", json!({ "ref": page.item("I am a student") })).await.unwrap();
+            assert!(fails(&driver, "type", json!({ "ref": page.item("Portal password"), "text": "hunter2" })).await.contains("never fills these"));
+            let expected = json!({ "name": "Ravi Das", "city": "Choose", "student": true, "pw": "" });
+            wait_for("the checked form with an empty password", 5000, async || {
+                let draft = site.last("draft");
+                if draft.as_ref() == Some(&expected) { Ok(Some(())) } else { Err(format!("{draft:?}")) }
+            })
+            .await;
+        })
+        .await;
+}
+
+#[tokio::test]
+#[ignore = "it needs a screen, see the command at the top"]
+async fn never_types_in_a_terminal() {
+    LocalSet::new()
+        .run_until(async {
+            let (_desktop, driver) = (Program::desktop(), driver());
+            // The same terminal under a name that no list has: only the role of its control shows what it is.
+            let sakura = String::from_utf8(Command::new("which").arg("sakura").output().unwrap().stdout).unwrap();
+            let renamed = std::env::temp_dir().join(format!("dost-notes-{}", std::process::id()));
+            std::fs::copy(sakura.trim(), &renamed).expect("sakura, a small terminal");
+            for program in ["sakura", &renamed.display().to_string()] {
+                let _terminal = Program::start(program, &["-x", "sleep 60"]);
+                let app = program.rsplit('/').next().unwrap().to_owned();
+                let window = wait_for("the terminal", 15_000, async || {
+                    let all = driver.call("windows", json!({})).await.map_err(|e| e.to_string())?;
+                    Ok(all.as_array().unwrap().iter().find(|w| w["app"] == app.as_str()).cloned())
+                })
+                .await;
+                driver.call("focus", json!({ "window": window["window"] })).await.unwrap();
+                let refusal = fails(&driver, "press", json!({ "keys": "enter" })).await;
+                assert!(refusal.contains("never types there"), "{app}: {refusal}");
+            }
+            let _ = std::fs::remove_file(renamed);
         })
         .await;
 }

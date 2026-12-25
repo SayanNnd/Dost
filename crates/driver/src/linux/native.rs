@@ -89,6 +89,16 @@ impl X {
         name.or_else(|| self.class_of(window).into_iter().next()).unwrap_or_default()
     }
 
+    /// x, y, width and height on the screen.
+    pub fn area_of(&self, window: Window) -> (i32, i32, i32, i32) {
+        let size = self.conn.get_geometry(window).ok().and_then(|c| c.reply().ok());
+        let place = self.conn.translate_coordinates(window, self.root, 0, 0).ok().and_then(|c| c.reply().ok());
+        match (size, place) {
+            (Some(size), Some(place)) => (place.dst_x.into(), place.dst_y.into(), size.width.into(), size.height.into()),
+            _ => (0, 0, 0, 0),
+        }
+    }
+
     fn states_of(&self, window: Window) -> Vec<u32> {
         self.numbers(window, self.atoms._NET_WM_STATE, AtomEnum::ATOM)
     }

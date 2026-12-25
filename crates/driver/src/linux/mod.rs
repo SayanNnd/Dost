@@ -1,7 +1,7 @@
 //! Reads and uses the programs of a Linux desktop. AT-SPI 2, the interface that screen readers use, reads the
 //! controls. The X server tells which windows there are. Only X11: on Wayland the X server sees only some windows.
 use std::{
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     fmt::Write,
     thread,
     time::{Duration, Instant},
@@ -14,6 +14,7 @@ use atspi::{Bus, Node, States};
 use native::X;
 
 mod atspi;
+mod input;
 mod native;
 
 const MAX_CHARS: usize = 9000;
@@ -25,8 +26,11 @@ const TEXTS: [u32; 7] = [atspi::LABEL, atspi::STATIC, atspi::TEXT, atspi::PARAGR
 
 const WAYLAND: &str =
     "Dost works on Linux only in an X11 session for now. Tell the user to choose an X11 session, such as \"Ubuntu on Xorg\", on the login screen.";
-const UNREADABLE: &str = "Dost cannot read this window: the program does not show its contents to screen readers. Use look_at_screen.";
+const UNREADABLE: &str = "Dost cannot read this window: the program does not show its contents to screen readers. A browser that was open \
+                          before Dost shows them after a restart. Use look_at_screen.";
 const SLOW: &str = "This program does not answer. Wait a moment and try again.";
+/// The actions that do what a click does, the best first. GTK buttons also have "press", which does not let go.
+const CLICKS: [&str; 10] = ["click", "press", "jump", "check", "uncheck", "toggle", "select", "activate", "open", "expand"];
 
 fn gone(error: zbus::Error) -> String {
     if atspi::is_slow(&error) { SLOW.into() } else { "The item is not on the screen any more. Read the screen again.".into() }
@@ -53,6 +57,10 @@ fn has_size(area: Area) -> bool {
 /// Big enough to be a control or a text that the user sees.
 fn big(area: Area) -> bool {
     area.2 >= 2 && area.3 >= 2
+}
+
+fn center(area: Area) -> (i32, i32) {
+    (area.0 + area.2 / 2, area.1 + area.3 / 2)
 }
 
 /// The desktop is reached at the first command, and again after a failure, so that the driver can say what is missing.
@@ -89,7 +97,14 @@ pub struct Desk {
     typed: HashMap<i32, String>,
     next: i32,
     saw_page: bool,
+    /// The pages of the present view, which can be found twice.
+    pages: HashSet<Node>,
+    saw_terminal: bool,
+    /// Windows with a terminal inside, which only the role of a control shows.
+    terminals: HashMap<u32, bool>,
     target: u32,
+    /// The AT-SPI object of the target in the last view.
+    frame: Option<Node>,
     /// The title of the target in the last view. A browser shows the open tab there.
     title: String,
     /// Values that the user filled through Dost, so that no view shows them.
@@ -113,7 +128,11 @@ impl Desk {
             typed: HashMap::new(),
             next: 1,
             saw_page: false,
+            pages: HashSet::new(),
+            saw_terminal: false,
+            terminals: HashMap::new(),
             target: 0,
+            frame: None,
             title: String::new(),
             hidden: Vec::new(),
             until: Instant::now(),
@@ -142,6 +161,26 @@ impl Desk {
             return Ok(());
         }
         takeover::switched()
+    }
+
+    /// Is the user still where the last view was? If not, the next click would land somewhere else.
+    fn same_place(&self) -> Result<()> {
+        let front = self.x.front();
+        if !takeover::is_on() || self.title.is_empty() || !self.is_other(front) {
+            return Ok(());
+        }
+        self.changed_by_user()?;
+        if front != self.target {
+            return Err("Another window came to the front. Read the screen again.".into());
+        }
+        Ok(())
+    }
+
+    fn focus(&self, id: &str) -> Result<Value> {
+        let window = id.trim().parse::<u32>().ok().filter(|w| self.x.windows().contains(w) && self.x.is_usable(*w));
+        let window = window.ok_or("There is no such window. List the windows again.")?;
+        self.x.activate(window)?;
+        Ok(format!("Switched to \"{}\".", self.x.title_of(window)).into())
     }
 
     fn pid_of(&mut self, app: &str) -> Option<u32> {
@@ -222,10 +261,16 @@ impl Desk {
             self.typed.clear();
         }
         let frame = self.frame_of(window).ok_or(UNREADABLE)?;
-        self.saw_page = false;
+        self.frame = Some(frame.clone());
+        (self.saw_page, self.saw_terminal) = (false, false);
+        self.pages.clear();
         self.until = Instant::now() + LIMIT;
         let mut lines = Vec::new();
         self.walk(&frame, &mut lines, "", 0);
+        // Only a whole view can say that there is no terminal.
+        if self.saw_terminal || Instant::now() <= self.until && lines.len() <= MAX_ITEMS {
+            self.terminals.insert(window, self.saw_terminal);
+        }
         if lines.is_empty() && Instant::now() > self.until {
             return Err(SLOW.into());
         }
@@ -250,10 +295,18 @@ impl Desk {
         if kind == atspi::SCROLL_BAR || depth > 0 && !states.has(atspi::VISIBLE) {
             return;
         }
-        let children = self.bus.children(node);
+        if kind == atspi::DOCUMENT_WEB && !self.pages.insert(node.clone()) {
+            return;
+        }
+        let mut children = self.bus.children(node);
+        // Chromium shows a page in a tree of its own, which the window names in a relation. Asking for it wakes it up.
+        if depth == 0 {
+            children.extend(self.bus.embedded(node));
+        }
         if kind == atspi::DOCUMENT_WEB && !children.is_empty() {
             self.saw_page = true;
         }
+        self.saw_terminal |= kind == atspi::TERMINAL;
         let shown = states.has(atspi::SHOWING);
         let mut skip_text = parent_name;
         let name;
@@ -370,13 +423,190 @@ impl Desk {
             "box": has_size(area).then(|| json!({ "x": area.0, "y": area.1, "width": area.2, "height": area.3 })),
         }))
     }
+
+    /// The first object here or below, not deeper than `depth`, that passes the test. Hidden parts are left out.
+    fn search(&self, node: &Node, depth: usize, limit: Instant, test: &dyn Fn(u32, States) -> bool) -> Option<Node> {
+        let (kind, states) = (self.bus.role(node).ok()?, self.bus.states(node));
+        if test(kind, states) {
+            return Some(node.clone());
+        }
+        if depth == 0 || !states.has(atspi::VISIBLE) || Instant::now() > limit {
+            return None;
+        }
+        self.bus.children(node).iter().find_map(|child| self.search(child, depth - 1, limit, test))
+    }
+
+    /// A terminal, by the name of the program or of its window class, or by the role of a control inside.
+    fn refuse_terminals(&mut self) -> Result<()> {
+        let window = self.target;
+        let named = std::iter::once(self.x.app_of(window)).chain(self.x.class_of(window)).any(|name| is_terminal(&name));
+        if named || self.has_terminal(window) {
+            return Err("This is a terminal or a system tool. Dost never types there. Tell the user.".into());
+        }
+        Ok(())
+    }
+
+    /// The last view of the window knows. Before the first view, look for one, but not in a browser and not for long.
+    fn has_terminal(&mut self, window: u32) -> bool {
+        if let Some(found) = self.terminals.get(&window) {
+            return *found;
+        }
+        if is_browser(&self.x.app_of(window)) {
+            return false;
+        }
+        // A program that is not on the bus yet can still be a terminal, so only an answer is kept.
+        let Some(frame) = self.frame_of(window) else { return false };
+        let limit = Instant::now() + Duration::from_secs(3);
+        let found = self.search(&frame, 20, limit, &|kind, _| kind == atspi::TERMINAL).is_some();
+        if found || Instant::now() <= limit {
+            self.terminals.insert(window, found);
+        }
+        found
+    }
+
+    // ---------------------------------------------------------------- acting
+
+    fn click(&self, node: &Node, twice: bool) -> Result<Value> {
+        let kind = self.bus.role(node).map_err(gone)?;
+        let states = self.bus.states(node);
+        if !states.has(atspi::ENABLED) {
+            return Err("The item is disabled.".into());
+        }
+        let name = cut(squash(&self.name_of(node)), 60);
+        self.bus.scroll_to(node);
+        if twice || !self.use_action(node, role_of(kind, states)) {
+            self.x.activate(self.target)?;
+            let area = self.bus.extents(node).map_err(gone)?;
+            if !has_size(area) || !self.bus.states(node).has(atspi::SHOWING) {
+                return Err("The item is outside the visible part of the window. Scroll to it first.".into());
+            }
+            self.x.click(center(area), twice)?;
+        }
+        Ok(format!("{} \"{name}\".", if twice { "Double-clicked" } else { "Clicked" }).into())
+    }
+
+    /// Uses the control without the pointer, so the user's pointer stays where it is. False means: use the pointer.
+    fn use_action(&self, node: &Node, role: Option<&str>) -> bool {
+        // Items take the pointer, as on Windows. A text field has only "activate", and that is Enter.
+        if matches!(role, Some("item" | "textbox")) {
+            return false;
+        }
+        let actions = self.bus.actions(node);
+        let Some(index) = CLICKS.iter().find_map(|click| actions.iter().position(|a| a == click)) else { return false };
+        // A dialog that the action opens can hold the answer back. Three seconds are enough to know that it started.
+        self.bus.act(node, index).unwrap_or_else(|e| atspi::is_slow(&e))
+    }
+
+    fn type_text(&mut self, node: &Node, text: &str, replace: bool, submit: bool) -> Result<Value> {
+        self.refuse_terminals()?;
+        let kind = self.bus.role(node).map_err(gone)?;
+        if kind == atspi::TERMINAL {
+            return Err("This is a terminal or a system tool. Dost never types there. Tell the user.".into());
+        }
+        // An item that cannot be read could be a password field.
+        if kind == atspi::PASSWORD_TEXT || is_secret_name(&self.name_of(node), &self.id_of(node)) {
+            return Err(PRIVATE.into());
+        }
+        self.put_cursor(node)?;
+        if self.focused(node).is_some_and(|f| self.bus.role(&f).is_ok_and(|k| k == atspi::PASSWORD_TEXT)) {
+            return Err("The cursor is in a password field. Dost never fills these.".into());
+        }
+        takeover::allow()?;
+        if !self.bus.write(node, text, replace) {
+            if replace {
+                self.x.combo(&[CTRL], u16::from(b'A'))?;
+            }
+            self.x.text(text)?;
+        }
+        if submit {
+            self.x.tap(ENTER)?;
+        }
+        Ok(format!("Typed the text{}", if submit { " and pressed Enter." } else { "." }).into())
+    }
+
+    fn put_cursor(&self, node: &Node) -> Result<()> {
+        self.x.activate(self.target)?;
+        self.bus.grab_focus(node);
+        if !self.has_focus(node) {
+            let area = self.bus.extents(node).map_err(gone)?;
+            if has_size(area) {
+                self.x.click(center(area), false)?;
+            }
+            // Never type without the cursor in the right place: the text would go somewhere else.
+            if !self.has_focus(node) {
+                let limit = Instant::now() + Duration::from_secs(2);
+                let place = self.frame.as_ref().and_then(|frame| self.search(frame, 30, limit, &|_, s| s.has(atspi::FOCUSED)));
+                let place = place.map(|f| self.name_of(&f)).unwrap_or_default();
+                return Err(format!("Dost could not put the cursor in that field. It is in \"{}\".", cut(squash(&place), 60)));
+            }
+        }
+        Ok(())
+    }
+
+    fn has_focus(&self, node: &Node) -> bool {
+        for _ in 0..6 {
+            if self.focused(node).is_some() {
+                return true;
+            }
+            pause(50);
+        }
+        false
+    }
+
+    /// The object with the cursor: this one, or one inside it such as the field of a GTK dropdown.
+    fn focused(&self, node: &Node) -> Option<Node> {
+        self.search(node, 3, Instant::now() + Duration::from_secs(1), &|_, states| states.has(atspi::FOCUSED))
+    }
+
+    fn press(&mut self, keys: &str) -> Result<Value> {
+        self.find_target()?;
+        self.refuse_terminals()?;
+        let (held, key) = parse_keys(keys)?;
+        self.x.activate(self.target)?;
+        self.x.combo(&held, key)?;
+        Ok(format!("Pressed {keys}.").into())
+    }
+
+    fn scroll(&mut self, direction: &str) -> Result<Value> {
+        let window = self.find_target()?;
+        self.x.activate(window)?;
+        self.x.wheel(center(self.x.area_of(window)), if direction == "up" { 5 } else { -5 })?;
+        Ok(format!("Scrolled {direction}.").into())
+    }
+
+    fn media(&self, action: &str) -> Result<Value> {
+        let (key, times) = match action {
+            "play_pause" => (0xB3, 1),
+            "next" => (0xB0, 1),
+            "previous" => (0xB1, 1),
+            "volume_up" => (0xAF, 5),
+            "volume_down" => (0xAE, 5),
+            "mute" => (0xAD, 1),
+            _ => return Err("Sound actions: play_pause, next, previous, volume_up, volume_down, mute.".into()),
+        };
+        for _ in 0..times {
+            self.x.tap(key)?;
+        }
+        Ok("Done.".into())
+    }
 }
 
 impl Commands for Desk {
     fn run(&mut self, name: &str, args: &Args) -> Result<Value> {
+        if matches!(name, "click" | "type" | "press" | "scroll") {
+            self.same_place()?;
+        }
         match name {
             "view" => self.view(),
             "describe" => self.describe(&self.find(args)?),
+            "click" => self.click(&self.find(args)?, args.yes("double")),
+            "type" => {
+                let done = self.type_text(&self.find(args)?, &args.text("text"), args.yes("replace"), args.yes("submit"))?;
+                self.typed.insert(args.number("ref"), cut(squash(&args.text("text")), 200));
+                Ok(done)
+            }
+            "press" => self.press(&args.text("keys")),
+            "scroll" => self.scroll(&args.text("direction")),
             "windows" => Ok(self
                 .x
                 .windows()
@@ -384,6 +614,8 @@ impl Commands for Desk {
                 .filter(|w| self.is_other(*w))
                 .map(|w| json!({ "window": w.to_string(), "title": self.x.title_of(w), "app": self.x.app_of(w) }))
                 .collect()),
+            "focus" => self.focus(&args.text("window")),
+            "media" => self.media(&args.text("action")),
             _ => Err(format!("There is no command {name}.")),
         }
     }
