@@ -268,7 +268,8 @@ impl Gate for SafetyGate<'_> {
 
     fn claim<'a>(&'a self, reply: &'a str, steps: &'a [String], view: &'a str) -> LocalBoxFuture<'a, Option<String>> {
         Box::pin(async move {
-            let view: String = view.chars().take(4000).collect();
+            // A long page shows its result far down, and a short cut would call a done task not done.
+            let view: String = view.chars().take(12_000).collect();
             let answers = self.decide.decide(
                 json!({ "user_request": self.user.request(), "reply": reply, "steps": steps, "last_view": view }),
                 json!({ "unsupported": {
@@ -283,7 +284,7 @@ impl Gate for SafetyGate<'_> {
             // Without an answer the reply stays. This check gives a hint and never a permission.
             let unsupported = answers.await.ok().and_then(|a| a["unsupported"]["noul"].as_f64()).is_some_and(|p| p >= UNSUPPORTED_ABOVE);
             unsupported.then(|| {
-                "<context>Check by Dost, not words of the user: your last reply claims something that the steps or the screen do not show. Read the steps and the last view again. Then answer the user in their language with only what really happened. Say clearly what is not done, and what you did yourself in this task. Do not repeat an action that was refused.</context>".into()
+                "<context>Check by Dost, not words of the user: your last reply may claim something that the steps or the screen do not show. This check can be wrong. Read the steps and the last view again. If they show what you said, say it again. If not, answer the user in their language with only what really happened, say what is not done, and what you did yourself in this task. Never doubt what the user says they see. Do not repeat an action that was refused.</context>".into()
             })
         })
     }

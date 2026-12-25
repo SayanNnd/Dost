@@ -233,7 +233,7 @@ pub fn computer_tools(computer: Rc<dyn Computer>) -> Vec<Tool> {
         ),
         Tool::new(
             "show_where",
-            "Show the user where an item is, with a frame and a short label, without a click. Use it when the user asks where something is or wants to do the step themselves.",
+            "Show the user where an item is, with a frame and a short label, without a click. Use it only when the user asks where something is or says that they want to do the step themselves. When they ask you to do something, do it with click and type, and never give them positions or coordinates to click.",
             json!({ "ref": item_number, "label": { "type": "string", "description": "A few words in the language of the user." } }),
             &["ref", "label"],
             with!(|c, args| {
