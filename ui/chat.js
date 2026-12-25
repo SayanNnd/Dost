@@ -1,0 +1,241 @@
+// The chat page. The chats stay in the storage of this window, on this computer.
+import { ask, converse, plain, send } from './bridge.js';
+import { greeting } from './greetings.js';
+import { markdown } from './markdown.js';
+import { settings } from './settings.js';
+import { cookie } from './shape.js';
+
+const KEY = 'chats';
+const KEEP = 50;
+const IDEAS = ['Aaj raat dinner mein kya banau?', 'Write a leave mail to my professor', 'Explain UPI AutoPay simply', 'बारिश पर एक छोटी कविता'];
+const $ = (id) => document.getElementById(id);
+const make = (tag, props = {}, ...inside) => {
+  const el = Object.assign(document.createElement(tag), props);
+  el.append(...inside);
+  return el;
+};
+
+function load() {
+  try {
+    return JSON.parse(localStorage.getItem(KEY)) ?? [];
+  } catch {
+    return [];
+  }
+}
+
+/** A chat is { id, title, lines }. A line is { role, content }, and `task` when it was for the computer and not for the chat. */
+export function chat(birds) {
+  const mascot = { state: (name) => birds.forEach((b) => b.state(name)) };
+  let chats = load();
+  let now = { id: crypto.randomUUID(), title: '', lines: [] };
+  let greeted = 0;
+  let busy = null; // The answer that arrives now.
+  const box = $('message');
+  const area = $('talk-area');
+
+  function save() {
+    const last = now.lines.length ? [now] : [];
+    chats = [...last, ...chats.filter((c) => c.id !== now.id)].slice(0, KEEP);
+    localStorage.setItem(KEY, JSON.stringify(chats));
+  }
+
+  // ---------------------------------------------------------------- drawing
+
+  function actions(line) {
+    const copy = make('button', { type: 'button', textContent: 'Copy' });
+    copy.onclick = async () => {
+      await navigator.clipboard.writeText(line.content);
+      copy.textContent = 'Copied';
+      setTimeout(() => { copy.textContent = 'Copy'; }, 1500);
+    };
+    const row = make('div', { className: 'actions' }, copy);
+    if (line === now.lines.at(-1)) {
+      const again = make('button', { type: 'button', textContent: 'Try again' });
+      again.onclick = () => { now.lines.pop(); answer(); };
+      row.append(again);
+    }
+    return row;
+  }
+
+  /** Three dots until the first word, and then one dot that runs after the text. */
+  function wait(el, line) {
+    if (!line.content) {
+      const dots = make('span', { className: 'dots' }, make('i'), make('i'), make('i'));
+      dots.setAttribute('role', 'status');
+      dots.setAttribute('aria-label', 'Thinking');
+      return el.append(dots);
+    }
+    let last = el.lastElementChild;
+    while (last?.lastElementChild && ['UL', 'OL', 'LI', 'PRE'].includes(last.tagName) && !last.lastElementChild.matches('strong, em, a, br')) last = last.lastElementChild;
+    last?.append(make('i', { className: 'tail' }));
+  }
+
+  function draw(line) {
+    const el = make('div', { className: line.error ? 'problem' : line.role });
+    if (line.role === 'user' || line.error || line.task) el.textContent = line.content;
+    else el.append(...markdown(line.content));
+    if (line === busy) wait(el, line);
+    if (line.error && now.lines.at(-1) === line) {
+      const again = make('button', { type: 'button', textContent: 'Try again' });
+      again.onclick = () => { now.lines.pop(); answer(); };
+      el.append(again);
+    } else if (line.role === 'assistant' && !line.task && line !== busy) {
+      el.append(actions(line));
+    }
+    return el;
+  }
+
+  function render() {
+    document.body.classList.toggle('talking', now.lines.length > 0);
+    $('lines').replaceChildren(...now.lines.map(draw));
+    $('lines').setAttribute('aria-busy', String(Boolean(busy)));
+    $('send').setAttribute('aria-label', busy ? 'Stop' : 'Send');
+    $('composer').classList.toggle('busy', Boolean(busy));
+    $('chats').replaceChildren(...chats.map((c) => {
+      const open = make('button', { type: 'button', className: 'open', textContent: c.title });
+      if (c.id === now.id) open.setAttribute('aria-current', 'true');
+      open.onclick = () => { go(c); location.hash = 'chat'; };
+      const remove = make('button', { type: 'button', className: 'remove', textContent: '×' });
+      remove.setAttribute('aria-label', `Delete: ${c.title}`);
+      remove.onclick = () => { chats = chats.filter((x) => x !== c); if (c.id === now.id) go(); else { save(); render(); } };
+      return make('li', {}, open, remove);
+    }));
+    $('forget').hidden = !chats.length;
+  }
+
+  const atEnd = () => area.scrollHeight - area.scrollTop - area.clientHeight < 60;
+  const toEnd = () => { area.scrollTop = area.scrollHeight; };
+
+  function greet() {
+    greeted = Date.now();
+    const { lines, idea } = greeting(new Date(), settings.language);
+    const title = document.querySelector('#empty h1');
+    // The space is for a screen reader and for a search: each line is a block.
+    title.replaceChildren(...lines.flatMap((line, i) => [i ? ' ' : '', make('span', { textContent: line })]));
+    title.style.setProperty('--letters', Math.max(...lines.map((line) => line.length)) + lines.length - 1);
+    $('ideas').replaceChildren(...[idea, ...IDEAS].filter(Boolean).slice(0, 4).map((text) => {
+      const button = make('button', { type: 'button', textContent: text });
+      button.onclick = () => { box.value = text; submit(); };
+      return button;
+    }));
+  }
+
+  function go(to = { id: crypto.randomUUID(), title: '', lines: [] }) {
+    stop();
+    now = to;
+    save();
+    render();
+    if (!now.lines.length) greet();
+    toEnd();
+    box.focus();
+  }
+
+  // ---------------------------------------------------------------- talking
+
+  function stop() {
+    if (!busy) return;
+    send('chat-stop');
+    end(busy);
+  }
+
+  function end(line) {
+    if (busy !== line) return;
+    busy = null;
+    mascot.state('idle');
+    if (!line.content) now.lines = now.lines.filter((l) => l !== line);
+    save();
+    render();
+  }
+
+  async function answer() {
+    const mine = now;
+    const lines = mine.lines.filter((l) => !l.error && !l.task).map(({ role, content }) => ({ role, content }));
+    const line = busy = { role: 'assistant', content: '' };
+    mine.lines.push(line);
+    mascot.state('thinking');
+    render();
+    toEnd();
+    try {
+      await converse(lines, (words) => {
+        // The last pieces can come after the end of the call.
+        if (now !== mine || !mine.lines.includes(line)) return;
+        const follow = atEnd();
+        if (!line.content) mascot.state('speaking');
+        line.content += words;
+        $('lines').children[mine.lines.indexOf(line)]?.replaceWith(draw(line));
+        if (follow) toEnd();
+        if (busy !== line) save();
+      });
+    } catch (error) {
+      if (busy !== line) return;
+      const problem = { role: 'assistant', content: plain(error), error: true };
+      mine.lines.push(problem);
+    }
+    end(line);
+  }
+
+  async function submit() {
+    if (busy) return stop();
+    const text = box.value.trim();
+    if (!text) return;
+    box.value = '';
+    fit();
+    now.title ||= text.slice(0, 60);
+    if (document.querySelector('[name=way]:checked').value === 'do') {
+      now.lines.push({ role: 'user', content: text, task: true }, { role: 'assistant', content: 'On it. Watch the bird at the top of the screen.', task: true });
+      save();
+      render();
+      toEnd();
+      try {
+        await ask('do_task', text);
+      } catch (error) {
+        now.lines.push({ role: 'assistant', content: plain(error), error: true });
+        render();
+      }
+      return;
+    }
+    now.lines = now.lines.filter((l) => !l.error);
+    now.lines.push({ role: 'user', content: text });
+    save();
+    answer();
+  }
+
+  function fit() {
+    box.style.height = 'auto';
+    box.style.height = `${Math.min(box.scrollHeight, 180)}px`;
+  }
+  box.oninput = fit;
+  box.onkeydown = (event) => {
+    if (event.key !== 'Enter' || event.shiftKey || event.isComposing) return;
+    event.preventDefault();
+    if (!busy) submit();
+  };
+  $('composer').onsubmit = (event) => { event.preventDefault(); submit(); };
+  $('new-chat').onclick = () => { go(); location.hash = 'chat'; };
+  $('forget').onclick = () => {
+    if ($('forget').dataset.sure) {
+      chats = [];
+      now = { id: '', title: '', lines: [] };
+      go();
+    }
+    $('forget').dataset.sure = $('forget').dataset.sure ? '' : 'yes';
+    $('forget').textContent = $('forget').dataset.sure ? 'Click again to delete all' : 'Delete all chats';
+  };
+  for (const way of document.querySelectorAll('[name=way]')) {
+    way.onchange = () => {
+      const does = way.value === 'do';
+      $('way-note').textContent = does ? 'Dost does this on your computer and asks before it sends or buys.' : '';
+      box.placeholder = does ? 'Notepad kholo aur shopping list likho' : 'Ask anything, in any language';
+    };
+  }
+  $('seat').prepend(cookie(10, 0.06));
+  render();
+  greet();
+  return {
+    show() {
+      // The hour and the day go on while the window is open.
+      if (!now.lines.length && Date.now() - greeted > 30 * 60_000) greet();
+      box.focus();
+    },
+  };
+}
