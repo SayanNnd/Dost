@@ -126,10 +126,19 @@ How the team collects it:
 3. The form asks: "What do you say or type when you mean yes? When you mean no? When you want a change first? When you did not hear the question?" It asks for three replies each, written as the person speaks.
 4. For spoken replies, the person talks to Dost and we keep the text that Saaras returned. Do not correct it.
 5. The answer of a line is what the person meant. If the border rules above give another answer, leave the line out and write the case down in `docs/MODEL.md`.
-6. Remove each reply that has a name, a number or a private message.
+6. Remove each reply that has a name, a phone or account number, an address or a private message.
 7. Write the lines in the form above, with `"source": "person"`. Do not add generated lines.
 8. Fix the file before the next training run. After that, nobody changes a model or a limit because of a test reply.
 
 A useful size is 300 replies or more from 20 people or more, with 200 or more that are not a yes. With fewer, one false yes changes the rate too much.
 
-Every script reads `data/test.jsonl` when it exists.
+`prepare.py`, `train.py` and `compare.py` read `data/test.jsonl` when it exists, and check that each line says `"source": "person"`. `baseline.py` measures Prism on it with `--set test`.
+
+## Run it again
+
+1. Make and check the sets: `python3 training/prepare.py`.
+2. Measure Prism on a computer with the key, never on the build machine. Load the key for this one command only: `( set -a; . path/to/sarvam.env; set +a; exec python3 training/baseline.py )`. It asks only for the replies that have no line yet in `results/prism.dev.jsonl`. It stops before it passes `--budget` (₹15 for all runs together) and when Sarvam says that the credits are used up. One reply costs about 150 tokens.
+3. Train and compare on the build machine: `T=~/dost/tools training/run.sh`. It needs no key. The first run downloads sarvam-1 (5 GB) and MuRIL (1 GB) from Hugging Face without a sign-in. The weights go to `$T/training-out/`.
+4. Bring `results/` back and run `python3 training/compare.py`. It writes `results/compare.md`.
+
+The packages and their versions are in `requirements.txt`. `train.py --base sarvam-1 --max-steps 10` measures the time of a step before a long run.
