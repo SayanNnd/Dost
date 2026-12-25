@@ -1,36 +1,68 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- The look of ui/look.css: warm paper, ink edges with pixel corners, saffron, and Jersey 10 for titles. values-night has the dark colours.
+     font/jersey_10.ttf is ui/fonts/jersey-10.woff2 as TrueType, under the licence in ui/fonts/OFL.txt. -->
 <resources>
-    <color name="ink">#F6F1E8</color>
-    <color name="soft">#AAA4C4</color>
-    <color name="card">#17162F</color>
-    <color name="raised">#232247</color>
-    <color name="line">#383668</color>
+    <color name="ink">#1B1F3B</color>
+    <color name="soft">#5F5B78</color>
+    <color name="paper">#FFECCB</color>
+    <color name="card">#FFFAF0</color>
+    <color name="raised">#FFF0D2</color>
+    <color name="line">#D9C7A3</color>
+    <color name="edge">#1B1F3B</color>
+    <color name="shade">#381B1F3B</color>
     <color name="saffron">#FF7A1A</color>
-    <color name="leaf">#58CF9A</color>
-    <color name="alarm">#FF8A80</color>
+    <color name="leaf">#2F9560</color>
+    <color name="alarm">#B3261E</color>
 
-    <style name="Dost" parent="android:Theme.Material.NoActionBar">
-        <item name="android:windowBackground">@color/card</item>
+    <style name="Base" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+    </style>
+    <style name="Dost" parent="Base">
+        <item name="android:windowBackground">@color/paper</item>
         <item name="android:colorAccent">@color/saffron</item>
         <item name="android:textColorPrimary">@color/ink</item>
         <item name="android:textColorHint">@color/soft</item>
         <item name="android:textColor">@color/ink</item>
     </style>
-    <style name="Yes">
-        <item name="android:background">@drawable/yes</item>
-        <item name="android:textColor">#0C1F17</item>
-        <item name="android:textStyle">bold</item>
-        <item name="android:textAllCaps">false</item>
-    </style>
+    <!-- A key that stands up from the page. -->
     <style name="No">
         <item name="android:background">@drawable/raised</item>
+        <item name="android:foreground">?android:attr/selectableItemBackground</item>
+        <item name="android:stateListAnimator">@null</item>
         <item name="android:textColor">@color/ink</item>
+        <item name="android:textStyle">bold</item>
         <item name="android:textAllCaps">false</item>
     </style>
+    <style name="Yes" parent="No">
+        <item name="android:background">@drawable/yes</item>
+        <item name="android:textColor">#FFFFFF</item>
+    </style>
+    <style name="Go" parent="No">
+        <item name="android:background">@drawable/go</item>
+        <item name="android:textColor">#1B1F3B</item>
+    </style>
+    <style name="Field">
+        <item name="android:background">@drawable/field</item>
+        <item name="android:paddingStart">12dp</item>
+        <item name="android:paddingEnd">12dp</item>
+    </style>
+    <style name="Box">
+        <item name="android:background">@drawable/panel</item>
+        <item name="android:orientation">vertical</item>
+        <item name="android:paddingStart">19dp</item>
+        <item name="android:paddingTop">19dp</item>
+        <item name="android:paddingEnd">19dp</item>
+        <item name="android:paddingBottom">22dp</item>
+        <item name="android:layout_marginBottom">16dp</item>
+    </style>
     <style name="Title">
-        <item name="android:textSize">18sp</item>
-        <item name="android:textStyle">bold</item>
-        <item name="android:layout_marginTop">24dp</item>
-        <item name="android:layout_marginBottom">6dp</item>
+        <item name="android:fontFamily">@font/jersey_10</item>
+        <item name="android:textSize">26sp</item>
+        <item name="android:layout_marginBottom">10dp</item>
+    </style>
+    <style name="Name">
+        <item name="android:fontFamily">@font/jersey_10</item>
+        <item name="android:textSize">24sp</item>
     </style>
 </resources>

@@ -28,6 +28,8 @@ object Dost {
     /** The names of the two buttons under the question: "Continue" and "Stop" when a step belongs to the user. */
     var buttons: Pair<String, String>? = null; private set
     var later = JSONArray(); private set
+    /** The bird that speaks. It changes with a new engine, as its voice does. */
+    var mascot = "neeli"; private set
     val lines = mutableListOf<Line>()
 
     /** Called after every change. */
@@ -51,7 +53,7 @@ object Dost {
         restart()
     }
 
-    /** A new key, language or voice needs a new engine. */
+    /** A new key, language or bird needs a new engine. */
     fun restart() {
         val old = session
         if (old != 0L) Native.close(old)
@@ -61,6 +63,7 @@ object Dost {
         state = "idle"
         live = ""
         question = null
+        mascot = prefs.mascot ?: mascot
         val now = Native.open(prefs.config().toString().toByteArray())
         session = now
         Thread({ read(now) }, "dost-reader").start()
@@ -79,10 +82,10 @@ object Dost {
     /** From the thread of the microphone. */
     fun audio(pcm: ByteArray) = Native.audio(session, pcm)
 
-    fun sample(voice: String, language: String, apiKey: String) {
+    fun sample(mascot: String, language: String, apiKey: String) {
         speaker.stop()
         // The numbers of these sentences must be higher than those of the engine.
-        send(JSONObject().put("do", "sample").put("voice", voice).put("language", language).put("apiKey", apiKey).put("id", 1_000_000 + ++samples))
+        send(JSONObject().put("do", "sample").put("mascot", mascot).put("language", language).put("apiKey", apiKey).put("id", 1_000_000 + ++samples))
     }
 
     private fun tell(what: String, text: String = "") = send(JSONObject().put("do", what).put("text", text))

@@ -19,7 +19,7 @@ use dost_core::{
     Error, LocalBoxFuture, Result,
     agent::safety::Answer,
     engine::{Emit, Engine, Event},
-    languages::{LANGUAGES, sample, voices},
+    languages::{LANGUAGES, sample},
     later::{Later, Store, Task},
     sarvam::tts::open_speech,
     settings::Settings,
@@ -91,7 +91,7 @@ impl Bridge {
 
 /// What the settings offer.
 pub fn tables() -> Value {
-    json!({ "languages": LANGUAGES, "voices": voices(), "language": Settings::default().language, "voice": Settings::default().voice })
+    json!({ "languages": LANGUAGES, "language": Settings::default().language })
 }
 
 #[derive(Clone)]
@@ -181,7 +181,7 @@ impl Store for FileStore {
 
 async fn say_sample(screen: &Screen, mut settings: Settings, wanted: &Value) -> Result<()> {
     // What the settings screen shows now can be different from what is saved.
-    for (field, name) in [(&mut settings.language, "language"), (&mut settings.voice, "voice"), (&mut settings.api_key, "apiKey")] {
+    for (field, name) in [(&mut settings.language, "language"), (&mut settings.mascot, "mascot"), (&mut settings.api_key, "apiKey")] {
         if let Some(text) = wanted[name].as_str().filter(|t| !t.is_empty()) {
             *field = text.into();
         }

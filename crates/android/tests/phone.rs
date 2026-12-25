@@ -117,7 +117,7 @@ impl Test {
         let mock = Mock::start().await;
         let folder = tempfile::tempdir().unwrap();
         std::fs::write(folder.path().join("later.json"), later.to_string()).unwrap();
-        let config = json!({ "folder": folder.path(), "apiKey": "test-key", "language": "hi-IN", "voice": "simran_enhi_customer", "apiBase": mock.url });
+        let config = json!({ "folder": folder.path(), "apiKey": "test-key", "language": "hi-IN", "mascot": "neeli", "apiBase": mock.url });
         let bridge = Arc::new(Bridge::open(config.to_string().as_bytes()).unwrap());
         let phone = Arc::new(Mutex::new(Practice { app: "mail", ..Practice::default() }));
         let (engine, hands) = (bridge.clone(), phone.clone());

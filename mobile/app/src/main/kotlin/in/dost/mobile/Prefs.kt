@@ -17,13 +17,14 @@ class Prefs(private val context: Context) {
 
     val hasKey get() = apiKey().isNotEmpty()
     val language get() = file.getString("language", null)
-    val voice get() = file.getString("voice", null)
+    /** The bird of ui/birds.js. Its voice changes with the language. */
+    val mascot get() = file.getString("mascot", null)
 
-    fun save(apiKey: String?, language: String, voice: String) {
+    fun save(apiKey: String?, language: String, mascot: String) {
         file.edit().apply {
             if (!apiKey.isNullOrEmpty()) putString("key", lock(apiKey))
             putString("language", language)
-            putString("voice", voice)
+            putString("mascot", mascot)
         }.apply()
     }
 
@@ -34,7 +35,7 @@ class Prefs(private val context: Context) {
         put("folder", context.filesDir.path)
         put("apiKey", apiKey())
         language?.let { put("language", it) }
-        voice?.let { put("voice", it) }
+        mascot?.let { put("mascot", it) }
         if (BuildConfig.DEBUG) file.getString("apiBase", null)?.let { put("apiBase", it) }
     }
 

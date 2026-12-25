@@ -15,7 +15,7 @@ class TestReceiver : BroadcastReceiver() {
         when (intent.getStringExtra("do")) {
             "setup" -> {
                 Dost.prefs.setTestServer(text)
-                Dost.prefs.save("test-key", "hi-IN", "simran_enhi_customer")
+                Dost.prefs.save("test-key", "hi-IN", "neeli")
                 Dost.restart()
             }
             "submit" -> Dost.submit(text)

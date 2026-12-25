@@ -4,11 +4,13 @@ import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
 import android.provider.Settings
+import android.view.LayoutInflater
 import android.view.View
 import android.view.WindowManager
 import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.EditText
+import android.widget.LinearLayout
 import android.widget.Spinner
 import android.widget.TextView
 import org.json.JSONArray
@@ -26,19 +28,19 @@ class SettingsActivity : Activity() {
         val said = findViewById<TextView>(R.id.said)
         if (Dost.prefs.hasKey) key.hint = getString(R.string.key_saved)
         val language = choices(R.id.language, "languages", Dost.prefs.language ?: tables.getString("language"))
-        val voice = choices(R.id.voice, "voices", Dost.prefs.voice ?: tables.getString("voice"))
+        val bird = showBirds(findViewById(R.id.birds), Dost.mascot)
 
         findViewById<Button>(R.id.hear).setOnClickListener {
             said.text = ""
             Dost.onSample = { problem -> said.text = problem.orEmpty() }
-            Dost.sample(voice(), language(), key.text.toString().trim())
+            Dost.sample(bird(), language(), key.text.toString().trim())
         }
         findViewById<Button>(R.id.save).setOnClickListener {
             if (!Dost.prefs.hasKey && key.text.isBlank()) {
                 key.error = getString(R.string.key_text)
                 return@setOnClickListener
             }
-            Dost.prefs.save(key.text.toString().trim(), language(), voice())
+            Dost.prefs.save(key.text.toString().trim(), language(), bird())
             key.text.clear()
             key.hint = getString(R.string.key_saved)
             Dost.restart()
@@ -69,4 +71,22 @@ class SettingsActivity : Activity() {
         list.setSelection(pairs.indexOfFirst { it.getString(0) == chosen }.coerceAtLeast(0))
         return { pairs[list.selectedItemPosition].getString(0) }
     }
+}
+
+/** The five birds of the computer, in cards. Returns a function that gives the id of the chosen one. */
+fun showBirds(list: LinearLayout, chosen: String): () -> String {
+    var id = chosen
+    for ((key, bird) in Birds.all(list.context)) {
+        val card = LayoutInflater.from(list.context).inflate(R.layout.bird, list, false)
+        card.findViewById<BirdView>(R.id.bird).bird = key
+        card.findViewById<TextView>(R.id.name).text = bird.name
+        card.findViewById<TextView>(R.id.about).text = bird.about
+        card.isSelected = key == id
+        card.setOnClickListener {
+            id = key
+            for (i in 0 until list.childCount) list.getChildAt(i).let { it.isSelected = it === card }
+        }
+        list.addView(card)
+    }
+    return { id }
 }

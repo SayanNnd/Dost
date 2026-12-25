@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One bird to choose in the settings. showBirds fills it. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="120dp" android:layout_height="wrap_content" android:layout_marginEnd="8dp" android:background="@drawable/pick" android:clickable="true" android:focusable="true" android:gravity="center_horizontal" android:orientation="vertical" android:paddingStart="7dp" android:paddingTop="10dp" android:paddingEnd="7dp" android:paddingBottom="13dp">
+    <in.dost.mobile.BirdView android:id="@+id/bird" android:layout_width="90dp" android:layout_height="96dp" android:importantForAccessibility="no" />
+    <TextView android:id="@+id/name" style="@style/Name" android:layout_width="wrap_content" android:layout_height="wrap_content" />
+    <TextView android:id="@+id/about" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:textColor="@color/soft" android:textSize="13sp" />
+</LinearLayout>

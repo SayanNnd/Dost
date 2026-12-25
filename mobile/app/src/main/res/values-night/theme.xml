@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The dark colours of ui/look.css. Saffron and leaf stay the same. -->
+<resources>
+    <color name="ink">#F7F0E2</color>
+    <color name="soft">#B3ADC9</color>
+    <color name="paper">#171A35</color>
+    <color name="card">#232748</color>
+    <color name="raised">#2E3360</color>
+    <color name="line">#474C80</color>
+    <color name="edge">#0B0D1F</color>
+    <color name="shade">#73000000</color>
+    <color name="alarm">#FF9088</color>
+
+    <style name="Base" parent="android:Theme.Material.NoActionBar" />
+</resources>

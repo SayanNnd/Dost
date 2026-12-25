@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- .pick of ui/mascots.css: the chosen bird has a saffron edge and a shadow. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_selected="true">
+        <layer-list>
+            <item android:left="6dp" android:top="9dp"><shape><solid android:color="@color/shade" /></shape></item>
+            <item android:left="3dp" android:right="3dp" android:bottom="3dp"><shape><solid android:color="@color/saffron" /></shape></item>
+            <item android:top="3dp" android:bottom="6dp"><shape><solid android:color="@color/saffron" /></shape></item>
+            <item android:left="3dp" android:top="3dp" android:right="3dp" android:bottom="6dp"><shape><solid android:color="@color/card" /></shape></item>
+        </layer-list>
+    </item>
+    <item>
+        <layer-list>
+            <item android:left="3dp" android:right="3dp" android:bottom="3dp"><shape><solid android:color="@color/line" /></shape></item>
+            <item android:top="3dp" android:bottom="6dp"><shape><solid android:color="@color/line" /></shape></item>
+            <item android:left="3dp" android:top="3dp" android:right="3dp" android:bottom="6dp"><shape><solid android:color="@color/raised" /></shape></item>
+        </layer-list>
+    </item>
+</selector>

@@ -3,11 +3,8 @@ package `in`.dost.mobile
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
-import android.graphics.Canvas
-import android.graphics.Paint
 import android.provider.Settings
 import android.text.format.DateUtils
-import android.util.AttributeSet
 import android.view.View
 import android.view.WindowInsets
 import android.view.inputmethod.EditorInfo
@@ -119,7 +116,11 @@ class DostView(context: Context, private val overOthers: Boolean) : LinearLayout
             "asking" -> "Waiting for your answer"
             else -> if (Dost.listening) "Listening" else "Ready"
         }
-        find<FaceView>(R.id.talk).show(Dost.listening, Dost.state)
+        find<BirdView>(R.id.talk).apply {
+            bird = Dost.mascot
+            show(Dost.listening, Dost.state)
+        }
+        find<TextView>(R.id.name).text = Birds.all(context)[Dost.mascot]?.name
         if (!overOthers) {
             find<View>(R.id.welcome).visibility = if (lines.isEmpty()) VISIBLE else GONE
             find<View>(R.id.hands_off).visibility = if (HandsService.now == null) VISIBLE else GONE
@@ -148,37 +149,5 @@ class DostView(context: Context, private val overOthers: Boolean) : LinearLayout
             })
             list.addView(row)
         }
-    }
-}
-
-/** The face: two eyes and a mouth. The mouth follows the voice of the user. */
-class FaceView(context: Context, attributes: AttributeSet?) : View(context, attributes) {
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private var listening = false
-    private var state = "idle"
-
-    fun show(listening: Boolean, state: String) {
-        this.listening = listening
-        this.state = state
-        isSelected = listening
-        invalidate()
-    }
-
-    override fun onDraw(canvas: Canvas) {
-        val unit = minOf(width, height) / 46f
-        fun shape(color: Int, left: Float, top: Float, right: Float, bottom: Float, round: Float) {
-            paint.color = color
-            canvas.drawRoundRect(left * unit, top * unit, right * unit, bottom * unit, round * unit, round * unit, paint)
-        }
-        val now = System.currentTimeMillis()
-        val dark = context.getColor(R.color.card)
-        shape(context.getColor(if (listening) R.color.saffron else R.color.raised), 0f, 0f, 46f, 46f, 23f)
-        shape(0xFFFFFFFF.toInt(), 6f, 6f, 40f, 40f, 17f)
-        val look = if (state == "thinking") 3f * kotlin.math.sin(now / 200.0).toFloat() else 0f
-        shape(dark, 16f + look, 17f, 20f + look, 23f, 2f)
-        shape(dark, 26f + look, 17f, 30f + look, 23f, 2f)
-        val open = if (state == "speaking") 3f + 3f * kotlin.math.sin(now / 90.0).toFloat() else 7f * Dost.mic.level
-        shape(dark, 17f, 27f, 29f, 30f + open, 3f)
-        if (isAttachedToWindow && (listening || state == "thinking" || state == "speaking")) postInvalidateDelayed(50)
     }
 }
