@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dost: say it, and it is done</title>
+<meta name="description" content="A voice agent for Windows that does everyday tasks in your language. Built on Sarvam AI.">
+<style>
+  :root { --ink:#1d1a2b; --soft:#625d78; --paper:#fffaf3; --card:#fff; --line:#eadfce; --saffron:#ff7a1a; --indigo:#2b2a6b; --leaf:#1f8a5b; }
+  * { box-sizing:border-box } body { margin:0; font:17px/1.6 system-ui,"Noto Sans","Nirmala UI",sans-serif; color:var(--ink); background:var(--paper) }
+  main { max-width:1040px; margin:0 auto; padding:0 20px 80px } a { color:inherit }
+  .hero { display:grid; grid-template-columns:1.1fr .9fr; gap:48px; align-items:center; padding:72px 0 56px }
+  h1 { font-size:clamp(38px,6vw,64px); line-height:1.08; margin:0 0 16px; letter-spacing:-.02em; text-wrap:balance }
+  h2 { font-size:28px; margin:56px 0 16px } .lead { font-size:20px; color:var(--soft); margin:0 0 28px }
+  .go { display:inline-block; background:var(--saffron); font-weight:700; padding:13px 20px; border-radius:10px; text-decoration:none }
+  .also { display:inline-block; margin:12px 0 0 18px }
+  .panel { background:#17162f; color:#f6f1e8; border:1px solid #383668; border-radius:14px; padding:18px; display:grid; gap:10px; box-shadow:0 18px 50px -24px rgba(43,42,107,.45) }
+  .you { color:#aaa4c4 }
+  .step { color:#aaa4c4; font-size:14px } .step::before { content:""; display:inline-block; width:8px; height:8px; border-radius:50%; background:var(--leaf); margin-right:10px }
+  .ask { background:#232247; border:2px solid var(--saffron); border-radius:10px; padding:12px; font-weight:600 }
+  .ask span { display:inline-block; margin-top:10px; background:#58cf9a; color:#0c1f17; padding:6px 16px; border-radius:8px }
+  .done { font-size:19px }
+  .three { display:grid; grid-template-columns:repeat(3,1fr); gap:28px } h3 { margin:0 0 4px; font-size:18px } .three p { margin:0; color:var(--soft) }
+  ol { padding-left:22px } li { margin:6px 0 } code { background:#f3e9da; padding:2px 6px; border-radius:5px; font-size:.92em }
+  table { border-collapse:collapse; width:100% } td { border-top:1px solid var(--line); padding:10px 12px 10px 0; vertical-align:top } td:first-child { font-weight:600; white-space:nowrap }
+  footer { color:var(--soft); margin-top:56px; font-size:15px }
+  @media (max-width:780px) { .hero,.three { grid-template-columns:1fr; gap:28px } .hero { padding-top:40px } td:first-child { white-space:normal } }
+</style>
+</head>
+<body>
+<main>
+  <section class="hero">
+    <div>
+      <h1>बोल दो.<br>Ho jayega.</h1>
+      <p class="lead">Dost does your small computer tasks when you say them, in Hindi, Tamil, Bengali, Hinglish or any of 23 languages.</p>
+      <a class="go" href="#install">Download for Windows</a>
+      <a class="also" href="https://github.com/SayanNnd/Dost">See the code</a>
+    </div>
+    <div class="panel" role="img" aria-label="Example: the user asks Dost to mail Asha. Dost writes the mail and asks before it sends.">
+      <div class="you">“Asha ko mail karo ki kal 5 baje milte hain”</div>
+      <div class="step">Clicked "Compose".</div>
+      <div class="step">Typing "asha@example.in"</div>
+      <div class="step">Typing "कल 5 बजे मिलते हैं"</div>
+      <div class="ask">मैं "Send" बटन दबाने वाला हूँ। आगे बढ़ूँ?<br><span>हाँ</span></div>
+      <div class="done">आशा को मेल भेज दिया।</div>
+    </div>
+  </section>
+
+  <section class="three">
+    <div><h3>It does the work</h3><p>Dost opens your programs, clicks, types and fills forms while you watch. Not only in the browser.</p></div>
+    <div><h3>It asks first</h3><p>Before it sends, buys or deletes, it waits for your yes. Passwords and OTPs are yours to type.</p></div>
+    <div><h3>It remembers for you</h3><p>"Kal subah 9 baje bijli ka bill." At 9, Dost offers to do it with you.</p></div>
+  </section>
+
+  <h2 id="install">Install in two minutes</h2>
+  <ol>
+    <li>Get <b>Dost-Setup</b> from <a href="https://github.com/SayanNnd/Dost/releases/latest">Releases</a> and open it. It is not signed yet, so Windows warns you: click More info, then Run anyway.</li>
+    <li>Paste your <a href="https://indus.sarvam.ai/key-management">Sarvam API key</a> and choose your language.</li>
+    <li>Press <code>Ctrl+Shift+Space</code> in any program and talk. Press it again to stop.</li>
+  </ol>
+
+  <h2>No Windows? Use the extension</h2>
+  <p>The Chrome extension does the same work on websites, on Mac, Linux and Chromebook. Get <b>Dost-extension.zip</b> from <a href="https://github.com/SayanNnd/Dost/releases/latest">Releases</a> and follow the <a href="https://github.com/SayanNnd/Dost#try-it">four steps</a>.</p>
+
+  <h2>Built on Sarvam AI</h2>
+  <table>
+    <tr><td>Saaras v4</td><td>Hears you, live, in 23 languages and mixed speech</td></tr>
+    <tr><td>Sarvam 105B</td><td>Plans the task and picks each action</td></tr>
+    <tr><td>Sarvam Prism</td><td>Decides when Dost must ask you, and understands your answer</td></tr>
+    <tr><td>Bulbul v4 Flash</td><td>Gives Dost its voice</td></tr>
+    <tr><td>Mayura</td><td>Asks for permission in your language</td></tr>
+    <tr><td>Token Factory</td><td>Looks at the screen when there is no text to read</td></tr>
+  </table>
+  <footer>Made for the Sarvam Year-End Hackathon 2026. <a href="https://github.com/SayanNnd/Dost/blob/main/docs/PRIVACY.md">What Dost sends and keeps</a></footer>
+</main>
+</body>
+</html>
