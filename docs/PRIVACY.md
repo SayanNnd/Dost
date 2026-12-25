@@ -1,0 +1,64 @@
+# What Dost sends, keeps and refuses
+
+**Sends to Sarvam**
+
+- Your voice, only while the top edge of the screen has an orange wave in front. In the extension, only while the button says Stop.
+- Your requests, and the text of the window in front (in the extension: of the open page) when a task needs it. This can include private text, for example a mail that is open.
+- A picture of the screen, only in the desktop app and only during a task. When a large part of the window in front is a picture, such as a game, a photo, a video or a map, Dost sends a picture of that part each time it reads the window, without asking first. Nothing is sent when the window is a terminal or has a private field, or when the picture is the same as before. The setting for pictures turns this off.
+- The sentences that Dost says.
+- What you write in the chat of the app window, with the earlier messages of the same chat. The chat does not see your screen.
+
+Use Dost only on windows that you are comfortable to share in this way. Sarvam's own terms apply to the data that it receives.
+
+**Looks up on the web** (Windows desktop)
+
+When you ask for a fact, Dost searches the web and reads websites in a window that you do not see. The search words go to DuckDuckGo, or to Bing when DuckDuckGo does not answer, and each website sees a visit from your computer, as with any browser. The text of these pages goes to Sarvam, so it can answer. This window does not use your browser, its cookies or your accounts, and it keeps no cookies. It cannot click, type, download or open an address in your home network. When a site asks for a human, Dost stops there and can show the page in your browser.
+
+**Keeps on your computer**
+
+- Your API key. The desktop app lets Windows encrypt it for your user account. The extension keeps it in Chrome's storage for this extension, and Chrome does not encrypt that.
+- Your settings, your choice of microphone and speaker, and your saved tasks, as plain files in `%APPDATA%\Dost`, or in the same Chrome storage.
+- What you say to the bird is only in memory. It is gone when you quit Dost.
+- The last 50 chats of the app window, as plain text in the storage of that window. Dost does not encrypt them. You can delete one chat or all of them on the chat page.
+- Numbers for the dashboard, for each day, in `%APPDATA%\Dost\usage.json`: requests, tokens, letters and seconds of sound for each model, and how often you asked. No words, sound or pictures. These numbers go nowhere.
+
+**Models that you turn off**
+
+The settings have a switch for each model. A model that is off gets nothing: no sound, no text, no picture, and no sample of a voice. Without the risk check, Dost asks before every action that could matter, and only the Yes button gives permission.
+
+**Sees that you take over** (Windows desktop)
+
+During a task Dost notices that you move the mouse, or that you press a key and change the window. It does not record which key. The task pauses until you say or press "Continue".
+
+**Sign-in**
+
+When a step needs you, such as a sign-in, a code or a CAPTCHA, Dost waits and says what it needs. On a page or window with a private field, Dost does not send values that it did not type itself, such as a name that the browser filled in.
+
+**How your Dost talks**
+
+When you describe how your own Dost talks, these words go to Sarvam 105B with each request. They change the style only. The checks before a risky action do not depend on them. A pat on the bird stays on this computer.
+
+**Refuses**
+
+- To type in password, OTP, PIN and card fields. It does not read what is in fields that it knows are private. A badly made form can hide what a field is for, so stay careful on payment pages.
+- To type in terminals and in the registry editor.
+- To send, buy, delete or submit without your yes. Prism decides what counts as risky, and a model can be wrong, so watch the screen for important work.
+
+**Settings for these refusals**
+
+Each setting starts off. When you turn one on, Dost shows the warning below, and it takes effect only after you confirm. You can turn each setting off independently.
+
+- **Fill private fields** (desktop and Chrome). You type the value in Dost's own window, which names the field, the site or program, and the window. Your click on "Fill this field" is the approval, and it is for that field one time. The value goes straight to the driver or the page. It is not in Sarvam requests, logs, saved files or the conversation, and later views show it as "•••". While such a field shows its value on the desktop, Dost takes no picture of the screen. Warning — A fake form or the wrong field can expose your credentials or payment details. Check the site or app and the field before you approve.
+- **Type in terminals and Registry Editor** (Windows desktop). Dost may enter one command or one registry value at a time. It asks each time and shows the exact text and the window. Other keys in these programs stay refused. Warning — Commands and registry changes can expose files, cause data loss or make Windows unusable. Check the exact command or change and its destination.
+- **Skip per-action prompts for authorized actions** (desktop and Chrome). Dost may send, buy, delete or submit without a second question when your own words in the current task order that action and its target. Prism compares your words with the fields and prices on the screen. If the recipient, cost, destination or scope is unclear, or after you said no in this task, Dost asks. One request is a permission for one action. Saved tasks always ask. A model can be wrong. Warning — A message, charge, deletion or submission can happen without another prompt and may be impossible to undo.
+- **Allow tasks across monitors** (Windows desktop). The model learns which display shows each window, and it can ask for a picture of a display by its number. Without a number it gets the display of the window in front. Each request has a picture of one display and never of all of them, and the same unchanged picture is not sent again for the same question. When this is off, Dost looks at the display where your mouse is, and the model learns nothing about your displays. The switch for pictures still turns off every picture. Warning — Dost can then work on your other displays too. It can send more pictures, which can cost more, and they can show other things from your screens to Sarvam.
+
+Turning a setting off restores its refusal. A stop or a no still cancels any pending action.
+
+**What the extension asks Chrome for**
+
+To read and change websites and to see your tabs, because it works on the page that you have open. Alarms and notifications are for saved tasks. It does nothing on a page until you give it a task.
+
+**Stop it**
+
+Press Ctrl+Shift+Space (extension: Ctrl+Shift+9) at any time. Dost stops listening, talking and working. With "Hold to talk", a short tap does this.
