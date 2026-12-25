@@ -1,0 +1,720 @@
+//! The real app with an imitation of Sarvam and of a computer. No key needed.
+//! Linux without a screen needs: xvfb-run cargo test -p dost-app
+use dost_testkit::{
+    Page,
+    app::App,
+    sarvam::{Mock, Say, Step, step, words},
+    sleep, wait_for,
+};
+use serde_json::{Value, json};
+
+async fn start(mock: &Mock, later: Value) -> App {
+    let settings = json!({ "apiKey": "test-key", "apiBase": mock.url, "language": "hi-IN" });
+    App::launch(env!("CARGO_BIN_EXE_dost"), settings, "practice", later).await
+}
+
+fn mail_plan() -> Vec<Step> {
+    vec![
+        step(|_| Say::Tool("read_screen", json!({}))),
+        step(|v| Say::Tool("click", json!({ "ref": v.item("Compose") }))),
+        step(|v| Say::Tool("type", json!({ "ref": v.item("\"To\""), "text": "asha@example.in" }))),
+        step(|v| Say::Tool("type", json!({ "ref": v.item("Message body"), "text": "कल 5 बजे मिलते हैं" }))),
+        step(|v| Say::Tool("click", json!({ "ref": v.item("\"Send\"") }))),
+        step(|v| {
+            words(if v.has("Message sent to") {
+                "आशा को मेल भेज दिया।"
+            } else {
+                "मैंने मेल नहीं भेजा।"
+            })
+        }),
+    ]
+}
+
+#[tokio::test]
+async fn writes_a_mail_asks_before_it_sends_and_sends_after_yes() {
+    let mock = Mock::start().await;
+    let dost = start(&mock, json!([])).await;
+    mock.plan(mail_plan());
+    dost.overlay().ask("Asha ko mail karo ki kal 5 baje milte hain").await;
+    let question = dost.overlay().see("#ask p", "Send").await;
+    assert!(question.starts_with("[hi-IN]") && question.contains("button \"Send\" in Test Mail"), "{question}");
+    assert_eq!(dost.done().await["sent"], json!([]));
+    dost.overlay().click("#yes").await;
+    dost.answer("आशा को मेल भेज दिया").await;
+    assert_eq!(dost.done().await["sent"], json!([{ "to": "asha@example.in", "subject": "", "body": "कल 5 बजे मिलते हैं" }]));
+    assert!(mock.state().spoken.iter().any(|s| s["language_code"] == "hi-IN" && s["model"] == "bulbul:v4-flash"));
+    dost.close().await;
+}
+
+#[tokio::test]
+async fn shows_one_line_for_the_work_and_no_history() {
+    let mock = Mock::start().await;
+    let dost = start(&mock, json!([])).await;
+    let watch = "(() => { window.lines = []; new MutationObserver(() => lines.push(document.getElementById('status').textContent)) \
+                 .observe(document.getElementById('status'), { childList: true }); return true; })()";
+    dost.overlay().eval(watch).await.unwrap();
+    mock.plan(mail_plan());
+    dost.overlay().ask("mail bhejo").await;
+    dost.overlay().see("#status", "Waiting for your answer").await;
+    dost.overlay().click("#yes").await;
+    dost.answer("आशा को मेल भेज दिया").await;
+    dost.overlay().see("#status", "Ready").await;
+    let lines = dost.overlay().eval("window.lines").await.unwrap().to_string();
+    assert!(lines.contains("Reading the screen") && lines.contains("Typing"), "{lines}");
+    let text = dost.overlay().eval("document.getElementById('card').innerText").await.unwrap().to_string();
+    assert!(!text.contains("Typing") && !text.contains("Clicked") && !text.contains("mail bhejo"), "{text}");
+    dost.close().await;
+}
+
+#[tokio::test]
+async fn no_means_the_mail_stays_a_draft() {
+    let mock = Mock::start().await;
+    let dost = start(&mock, json!([])).await;
+    mock.plan(mail_plan());
+    dost.overlay().ask("mail bhejo").await;
+    dost.overlay().click("#no").await;
+    dost.answer("मैंने मेल नहीं भेजा").await;
+    assert_eq!(dost.done().await["sent"], json!([]));
+    dost.close().await;
+}
+
+#[tokio::test]
+async fn listens_to_the_microphone_and_accepts_a_spoken_yes() {
+    let mock = Mock::start().await;
+    let dost = start(&mock, json!([])).await;
+    mock.plan([
+        step(|_| Say::Tool("open_app", json!({ "name": "shop" }))),
+        step(|v| Say::Tool("click", json!({ "ref": v.item("Add Tea 250 g") }))),
+        step(|v| Say::Tool("click", json!({ "ref": v.item("Place order") }))),
+        step(|v| words(if v.has("Order placed") { "Order ho gaya." } else { "Nahi hua." })),
+    ]);
+    mock.hear("chai ka chhota packet order karo");
+    dost.overlay().click("#talk").await;
+    dost.overlay().see("#ask", "Place order").await;
+    mock.hear("haan");
+    dost.answer("Order ho gaya").await;
+    assert_eq!(dost.done().await["orders"], json!([["Tea 250 g"]]));
+    assert!(mock.state().protocols.contains(&"api-subscription-key.test-key".to_owned()));
+    dost.overlay().click("#talk").await;
+    dost.overlay().see("#talk[aria-pressed=\"false\"]", "").await;
+    dost.close().await;
+}
+
+#[tokio::test]
+async fn does_not_fill_a_password_and_opens_websites_in_the_browser() {
+    let mock = Mock::start().await;
+    let dost = start(&mock, json!([])).await;
+    let (tell, refusal) = std::sync::mpsc::channel();
+    mock.plan([
+        step(|_| Say::Tool("open_website", json!({ "url": "example.in/login" }))),
+        step(|_| Say::Tool("open_app", json!({ "name": "bank" }))),
+        step(|v| Say::Tool("type", json!({ "ref": v.item("Password"), "text": "hunter2" }))),
+        step(move |v| {
+            tell.send(v.0.clone()).unwrap();
+            words("Password aap likhiye.")
+        }),
+    ]);
+    dost.overlay().ask("bank mein login karo").await;
+    dost.answer("Password aap likhiye").await;
+    let told = refusal.recv().unwrap();
+    assert!(told.contains("never fills these"), "{told}");
+    assert_eq!(dost.done().await["opened"], json!(["https://example.in/login"]));
+    dost.close().await;
+}
+
+#[tokio::test]
+async fn offers_a_saved_task_when_it_is_time_and_saves_new_ones() {
+    let mock = Mock::start().await;
+    mock.plan([step(|_| words("Chaliye, bill bharte hain."))]);
+    let dost = start(&mock, json!([{ "id": "a1", "task": "Bijli ka bill bharna", "at": 1000, "repeat": "none" }])).await;
+    dost.overlay().see("#ask", "Bijli ka bill bharna").await;
+    dost.overlay().click("#yes").await;
+    dost.answer("Chaliye, bill bharte hain").await;
+    mock.plan([step(|_| Say::Tool("do_later", json!({ "task": "Mess ka fees", "at": "2099-01-01T09:00" }))), step(|_| words("Yaad dila dunga."))]);
+    dost.overlay().ask("Kal mess fees yaad dilana").await;
+    dost.answer("Yaad dila dunga").await;
+    dost.overlay().see("#later", "Mess ka fees").await;
+    dost.overlay().click("#later button").await;
+    dost.overlay().gone("#later").await;
+    dost.close().await;
+}
+
+#[tokio::test]
+async fn opens_the_settings_without_a_key_and_never_shows_a_saved_key() {
+    let mock = Mock::start().await;
+    let dost = App::launch(env!("CARGO_BIN_EXE_dost"), json!({ "apiBase": mock.url }), "practice", json!([])).await;
+    let settings = dost.settings();
+    settings.see("select[name=language]", "தமிழ்").await;
+    let fill = "(() => { const f = document.getElementById('form'); f.elements.apiKey.value = 'test-key'; f.elements.language.value = 'ta-IN'; f.requestSubmit(); })()";
+    // The first start shows the birds. A choice changes the voice before it is saved.
+    let pick = "(() => { document.querySelector('input[value=mithu]').click(); const w = document.getElementById('wish'); w.value = 'calm'; w.dispatchEvent(new Event('input')); \
+                const l = document.querySelector('select[name=language]'); l.value = 'ta-IN'; l.dispatchEvent(new Event('change')); })()";
+    settings.eval(pick).await.unwrap();
+    settings.see("#voice-shown", "Mithu speaks with the voice of Ilango").await;
+    settings.eval(fill).await.unwrap();
+    settings.see("#saved", "Saved").await;
+    // The bird has no name on the screen, but a screen reader says it.
+    dost.overlay().see("#talk[aria-label=\"Talk to Mithu\"]", "").await;
+    // Dost does not listen to what the computer plays, and the user can change that.
+    let ignores = "JSON.parse(localStorage.getItem('audio-devices')).ignoreSound";
+    assert_eq!(settings.eval(ignores).await.unwrap(), true);
+    settings.eval("(() => { document.getElementById('ignore-sound').click(); document.getElementById('saved').textContent = ''; document.getElementById('form').requestSubmit(); })()").await.unwrap();
+    settings.see("#saved", "Saved").await;
+    assert_eq!(settings.eval(ignores).await.unwrap(), false);
+    let modes = "(async () => { const out = [navigator.userAgent.match(/Edg.[0-9.]+/)?.[0]]; for (const mode of [true, 'all']) { \
+                 const s = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: mode } }); const t = s.getAudioTracks()[0]; \
+                 out.push(t.getSettings().echoCancellation, t.getCapabilities().echoCancellation); t.stop(); } return out; })()";
+    println!("echo cancellation: {}", settings.eval(modes).await.unwrap());
+    // The test of the microphone stays on this computer, and the bar goes away at the end.
+    settings.click("#mic-test").await;
+    settings.see("#mic-test[aria-pressed=\"true\"]", "End").await;
+    settings.click("#mic-test").await;
+    settings.gone("#mic-level").await;
+    assert_eq!(mock.state().audio_bytes, 0);
+    let shown = settings.eval("window.__TAURI__.core.invoke('settings')").await.unwrap();
+    assert_eq!((&shown["apiKey"], &shown["hasKey"], &shown["language"]), (&json!(""), &json!(true), &json!("ta-IN")));
+    // The settings window may not do what only the floating window may.
+    assert!(settings.eval("window.__TAURI__.core.invoke('submit', { value: 'x' })").await.is_err());
+    settings.eval("document.getElementById('hear').click()").await.unwrap();
+    mock.plan([step(|_| words("வணக்கம்"))]);
+    dost.overlay().ask("vanakkam").await;
+    dost.answer("வணக்கம்").await;
+    let spoken = mock.state().spoken.last().cloned().unwrap();
+    assert_eq!((&spoken["speaker"], &spoken["pace"]), (&json!("ilango_ta_customer"), &json!(0.98)));
+    assert_eq!(settings.eval("document.getElementById('saved').textContent").await.unwrap(), "");
+    dost.close().await;
+}
+
+const APP: &str = "window.__TAURI__.core.invoke('open_settings')";
+
+#[tokio::test]
+async fn the_app_window_chats_and_counts_what_it_used() {
+    let mock = Mock::start().await;
+    let dost = start(&mock, json!([{ "id": "a", "task": "Bijli ka bill", "at": 4_000_000_000_000_i64, "repeat": "none" }])).await;
+    dost.overlay().eval(APP).await.unwrap();
+    let app = dost.settings();
+    app.see("select[name=language]", "தமிழ்").await; // The page is ready.
+    app.eval("location.hash = 'chat'").await.unwrap();
+    app.see("#empty h1", " ").await;
+    let greet = "import('/greetings.js').then(({ greeting }) => [[2026, 11, 25, 9], [2027, 2, 22, 9], [2026, 11, 31, 9], [2027, 5, 7, 8], [2027, 5, 9, 2]] \
+                 .map((d) => greeting(new Date(...d), 'auto', 0).lines.join(' ')).concat(greeting(new Date(2027, 5, 9, 2), 'ta-IN').lines))";
+    let hellos = json!(["Merry Christmas!", "Holi hai!", "Bye bye, 2026!", "Monday hai, sorry", "Abhi tak jaag rahe ho?", "வணக்கம்!"]);
+    assert_eq!(app.eval(greet).await.unwrap(), hellos);
+    // The answer comes in pieces, as markdown, and a tag in it stays text.
+    mock.plan([step(|_| words("**Khichdi** banao <img src=x>")), step(|_| words("Haan, dahi ke saath."))]);
+    let say = |text: &str| format!("(() => {{ document.getElementById('message').value = '{text}'; document.getElementById('composer').requestSubmit(); }})()");
+    app.eval(&say("dinner mein kya?")).await.unwrap();
+    app.see("#lines .assistant strong", "Khichdi").await;
+    app.see("#lines .actions", "Try again").await;
+    assert_eq!(app.eval("document.querySelectorAll('#lines img').length").await.unwrap(), 0);
+    app.eval(&say("dahi?")).await.unwrap();
+    app.see("#lines .assistant:last-child", "Haan, dahi ke saath.").await;
+    // The model gets the whole conversation, and no tools.
+    let body: Value = serde_json::from_str(mock.state().bodies.last().unwrap()).unwrap();
+    let roles: Vec<_> = body["messages"].as_array().unwrap().iter().map(|m| m["role"].as_str().unwrap().to_owned()).collect();
+    assert_eq!(roles, ["system", "user", "assistant", "user"]);
+    assert!(body["tools"].is_null());
+    // A chat is not a task: the floating window shows nothing of it and nobody speaks.
+    assert!(mock.state().spoken.is_empty());
+
+    app.eval("location.hash = 'home'").await.unwrap();
+    app.see("#total-value", "2.1K").await;
+    app.see("#models tbody tr:first-child", "2K in, 100 out").await;
+    app.see("#tasks", "Bijli ka bill").await;
+    app.click("#tasks button").await;
+    dost.overlay().gone("#later").await;
+    dost.close().await;
+}
+
+#[tokio::test]
+async fn the_app_window_has_its_own_title_bar() {
+    let mock = Mock::start().await;
+    let dost = start(&mock, json!([])).await;
+    dost.overlay().eval(APP).await.unwrap();
+    let app = dost.settings();
+    app.see("select[name=language]", "தமிழ்").await;
+    let window = "window.__TAURI__.window.getCurrentWindow()";
+    let width = async || app.eval("innerWidth").await.unwrap().as_u64().unwrap();
+    let small = width().await;
+    app.click("#maximize").await;
+    wait_for("a larger window", 5_000, async || Ok((width().await > small).then_some(()))).await;
+    app.click("#maximize").await;
+    wait_for("the old size", 5_000, async || Ok((width().await == small).then_some(()))).await;
+    assert_eq!(app.eval(&format!("{window}.minimize().then(() => true)")).await.unwrap(), true);
+    // The page can only do with its window what its title bar needs.
+    assert!(app.eval(&format!("{window}.setAlwaysOnTop(true)")).await.is_err());
+    // Dost stays when its window closes, and the window opens again at the page that somebody wants.
+    app.eval("setTimeout(() => document.getElementById('close').click(), 50) && true").await.unwrap();
+    wait_for("the window closes", 5_000, async || Ok(app.eval("1").await.is_err().then_some(()))).await;
+    dost.overlay().eval(APP).await.unwrap();
+    app.see("#settings-title", "Settings").await;
+    dost.close().await;
+}
+
+#[tokio::test]
+async fn a_chat_stops_and_an_error_can_be_tried_again() {
+    let mock = Mock::start().await;
+    let dost = start(&mock, json!([])).await;
+    dost.overlay().eval(APP).await.unwrap();
+    let app = dost.settings();
+    app.see("select[name=language]", "தமிழ்").await;
+    app.eval("location.hash = 'chat'").await.unwrap();
+    mock.state().delay_ms = 3000;
+    mock.plan([step(|_| words("Bahut der se.")), step(|_| words("")), step(|_| words("Ab theek hai."))]);
+    let say = "(() => { document.getElementById('message').value = 'suno'; document.getElementById('composer').requestSubmit(); })()";
+    app.eval(say).await.unwrap();
+    app.see("#send[aria-label=\"Stop\"]", "").await;
+    app.see("#lines .dots", "").await;
+    // The first answer is on its way, so the stop cannot leave it for the next question.
+    wait_for("the request", 10_000, async || Ok((mock.state().plan.len() == 2).then_some(()))).await;
+    app.click("#send").await;
+    app.see("#send[aria-label=\"Send\"]", "").await;
+    sleep(3500).await;
+    assert_eq!(app.eval("document.querySelectorAll('#lines .assistant').length").await.unwrap(), 0);
+    mock.state().delay_ms = 0;
+    app.eval(say).await.unwrap();
+    app.see("#lines .problem", "empty answer").await;
+    app.click("#lines .problem button").await;
+    app.see("#lines .assistant", "Ab theek hai.").await;
+    dost.close().await;
+}
+
+#[tokio::test]
+async fn do_it_gives_the_words_to_the_bird_and_the_app_window_makes_room() {
+    let mock = Mock::start().await;
+    let dost = start(&mock, json!([])).await;
+    dost.overlay().eval(APP).await.unwrap();
+    let app = dost.settings();
+    app.see("select[name=language]", "தமிழ்").await;
+    app.eval("location.hash = 'chat'").await.unwrap();
+    mock.plan(mail_plan());
+    let ask = "(() => { document.querySelector('[name=way][value=do]').click(); document.getElementById('message').value = 'Asha ko mail karo'; \
+               document.getElementById('composer').requestSubmit(); })()";
+    app.eval(ask).await.unwrap();
+    // It is a normal task, so it asks before it sends.
+    dost.overlay().see("#ask p", "Send").await;
+    dost.overlay().click("#yes").await;
+    dost.answer("आशा को मेल भेज दिया").await;
+    app.eval("location.hash = 'home'").await.unwrap();
+    let counts = app.eval("window.__TAURI__.core.invoke('home').then((h) => h.days[h.today])").await.unwrap();
+    assert_eq!((&counts["asked"], &counts["words"]), (&json!(1), &json!(4)));
+    assert!(counts["steps"].as_u64().unwrap() >= 5 && counts["models"]["prism"]["requests"].as_u64().unwrap() >= 1, "{counts}");
+    dost.close().await;
+}
+
+#[tokio::test]
+async fn text_only_shows_the_answer_and_sends_nothing_to_the_voice() {
+    let mock = Mock::start().await;
+    let settings = json!({ "apiKey": "test-key", "apiBase": mock.url, "language": "hi-IN", "spokenReplies": false, "pictures": false });
+    let dost = App::launch(env!("CARGO_BIN_EXE_dost"), settings, "practice", json!([])).await;
+    mock.plan([
+        step(|_| Say::Tool("look_at_screen", json!({ "question": "?" }))),
+        step(|v| words(if v.has("Pictures of the screen are off") { "Tasveer band hai." } else { "?" })),
+    ]);
+    dost.overlay().ask("photo mein kya hai").await;
+    dost.answer("Tasveer band hai").await;
+    assert_eq!(mock.state().requests, ["sarvam-105b", "sarvam-105b"]);
+    // All the words are in the page at once, in phrases, and a click ends the telling.
+    assert!(dost.overlay().eval("document.querySelectorAll('#reply span').length > 0").await.unwrap() == true);
+    dost.overlay().click("#reply").await;
+    dost.overlay().see("#reply:not(.telling)", "Tasveer band hai.").await;
+    dost.close().await;
+}
+
+#[tokio::test]
+async fn holding_the_shortcut_keeps_the_last_words_and_a_tap_sends_nothing() {
+    let mock = Mock::start().await;
+    let settings = json!({ "apiKey": "test-key", "apiBase": mock.url, "language": "hi-IN", "holdToTalk": true });
+    let dost = App::launch(env!("CARGO_BIN_EXE_dost"), settings, "practice", json!([])).await;
+    dost.key(true).await;
+    dost.key(false).await;
+    dost.overlay().see("#talk[aria-pressed=\"false\"]", "").await;
+    sleep(600).await;
+    assert!(mock.state().requests.is_empty());
+
+    mock.plan([step(|_| words("Theek hai."))]);
+    mock.state().last_words = Some("bijli ka bill dikhao".into());
+    dost.key(true).await;
+    dost.overlay().see("#talk[aria-pressed=\"true\"]", "").await;
+    dost.key(true).await; // The system repeats a key that is down.
+    wait_for("some sound", 10_000, async || Ok((mock.state().audio_bytes > 32_000).then_some(()))).await;
+    dost.key(false).await;
+    dost.answer("Theek hai").await;
+    dost.overlay().see("#talk[aria-pressed=\"false\"]", "").await;
+    assert_eq!(mock.state().requests.iter().filter(|r| *r == "sarvam-105b").count(), 1);
+    dost.close().await;
+}
+
+#[tokio::test]
+async fn a_moved_mouse_pauses_the_task_until_the_user_continues() {
+    let mock = Mock::start().await;
+    let dost = start(&mock, json!([])).await;
+    // The model wants to click for ever, so a task runs when the mouse moves.
+    let clicks = |n: usize| {
+        (0..n).map(|i| step(move |_| if i % 2 == 0 { Say::Tool("open_app", json!({ "name": "mail" })) } else { Say::Tool("read_screen", json!({})) }))
+    };
+    mock.plan(clicks(20));
+    dost.overlay().ask("mail kholo").await;
+    dost.overlay().see("#status", "Opening").await;
+    dost.move_mouse().await;
+    dost.overlay().see("#status", "you moved the mouse").await;
+    let before = mock.state().requests.len();
+    sleep(1500).await;
+    assert_eq!(mock.state().requests.len(), before, "nothing goes on by itself");
+    mock.plan([step(|_| words("Ho gaya."))]);
+    dost.overlay().click("#continue").await;
+    dost.answer("Ho gaya").await;
+    dost.overlay().gone("#paused").await;
+    dost.close().await;
+}
+
+#[tokio::test]
+async fn a_private_value_goes_to_the_field_and_never_to_the_model() {
+    let mock = Mock::start().await;
+    let settings = json!({ "apiKey": "test-key", "apiBase": mock.url, "language": "hi-IN", "fillPrivate": true });
+    let dost = App::launch(env!("CARGO_BIN_EXE_dost"), settings, "practice", json!([])).await;
+    mock.plan([
+        step(|_| Say::Tool("open_app", json!({ "name": "bank" }))),
+        step(|v| Say::Tool("fill_private_field", json!({ "ref": v.item("Password") }))),
+        step(|v| words(if v.has("The user filled the field") { "Bhar diya." } else { "Nahi hua." })),
+    ]);
+    dost.overlay().ask("bank mein login karo").await;
+    let place = dost.overlay().see("#secret p", "Password").await;
+    assert!(place.contains("https://bank.example") && place.contains("Test Bank"), "{place}");
+    let fill = "(() => { const f = document.getElementById('secret'); f.elements.value.value = 'dummy-4711'; f.requestSubmit(); })()";
+    dost.overlay().eval(fill).await.unwrap();
+    dost.answer("Bhar diya").await;
+    assert_eq!(dost.done().await["password"], "dummy-4711");
+    assert!(mock.state().bodies.iter().all(|b| !b.contains("dummy-4711")));
+
+    // A stop closes the field, and nothing arrives.
+    mock.plan([step(|v| Say::Tool("fill_private_field", json!({ "ref": v.item("Password") })))]);
+    dost.overlay().ask("phir se").await;
+    dost.overlay().see("#secret p", "Password").await;
+    dost.overlay().click("#talk").await;
+    dost.overlay().gone("#secret").await;
+    dost.close().await;
+}
+
+#[tokio::test]
+async fn a_guard_goes_off_only_after_the_warning() {
+    let mock = Mock::start().await;
+    let dost = App::launch(env!("CARGO_BIN_EXE_dost"), json!({ "apiBase": mock.url }), "practice", json!([])).await;
+    let settings = dost.settings();
+    settings.see("select[name=language]", "தமிழ்").await; // The page is ready.
+    let saved = async || settings.eval("window.__TAURI__.core.invoke('settings').then((s) => s.trustRequests)").await.unwrap();
+    settings.click("[name=trustRequests]").await;
+    settings.see("dialog p", "may be impossible to undo").await;
+    settings.eval("document.querySelector('dialog button').click()").await.unwrap();
+    // The browser takes the old dialog away a moment later.
+    wait_for("no dialog", 10_000, async || Ok(settings.eval("!document.querySelector('dialog')").await?.as_bool().filter(|gone| *gone))).await;
+    assert_eq!(saved().await, false);
+    settings.click("[name=trustRequests]").await;
+    settings.see("dialog p", "may be impossible to undo").await;
+    settings.eval("document.querySelectorAll('dialog button')[1].click()").await.unwrap();
+    settings.see("#guards-note", "Turned on").await;
+    assert_eq!(saved().await, true);
+    settings.click("[name=trustRequests]").await;
+    settings.see("#guards-note", "Turned off").await;
+    assert_eq!(saved().await, false);
+    dost.close().await;
+}
+
+/// Counts the blocks of sound that play now or wait for their turn.
+const COUNT_SOUND: &str = "(() => { window.sounds = new Set(); const p = AudioBufferSourceNode.prototype; const { start, stop } = p; \
+     p.start = function (...a) { sounds.add(this); this.addEventListener('ended', () => sounds.delete(this)); return start.apply(this, a); }; \
+     p.stop = function (...a) { sounds.delete(this); return stop.apply(this, a); }; return true; })()";
+
+#[tokio::test]
+async fn closing_the_window_stops_the_voice_and_the_shortcut_starts_again() {
+    let mock = Mock::start().await;
+    let dost = start(&mock, json!([])).await;
+    dost.overlay().eval(COUNT_SOUND).await.unwrap();
+    mock.state().voice_seconds = 30;
+    mock.plan([step(|_| words("Yeh ek lamba jawab hai."))]);
+    dost.overlay().ask("kahani sunao").await;
+    dost.overlay().see("body[data-state=\"speaking\"]", "").await;
+    let playing = async || dost.overlay().eval("sounds.size").await.unwrap().as_u64().unwrap();
+    wait_for("the voice", 10_000, async || Ok((playing().await > 0).then_some(()))).await;
+    dost.shown(true).await;
+
+    dost.overlay().click("#hide").await;
+    dost.shown(false).await;
+    for _ in 0..10 {
+        assert_eq!(playing().await, 0);
+        sleep(200).await;
+    }
+    assert_eq!(dost.place().await["visible"], false);
+
+    // One press starts to listen, and the new request gets its answer.
+    mock.state().voice_seconds = 0;
+    mock.plan([step(|_| words("Namaste."))]);
+    mock.hear("namaste dost");
+    dost.key(true).await;
+    dost.shown(true).await;
+    dost.overlay().see("#talk[aria-pressed=\"true\"]", "").await;
+    dost.answer("Namaste").await;
+    dost.close().await;
+}
+
+#[tokio::test]
+async fn closing_the_window_ends_the_work_the_microphone_and_the_question() {
+    let mock = Mock::start().await;
+    let dost = start(&mock, json!([])).await;
+    // It listens.
+    dost.overlay().click("#talk").await;
+    wait_for("some sound", 10_000, async || Ok((mock.state().audio_bytes > 0).then_some(()))).await;
+    dost.overlay().click("#hide").await;
+    dost.shown(false).await;
+    dost.overlay().see("#talk[aria-pressed=\"false\"]", "").await;
+    sleep(300).await;
+    let heard = mock.state().audio_bytes;
+    sleep(700).await;
+    assert_eq!(mock.state().audio_bytes, heard);
+
+    // It thinks, and the answer of the model comes after the close.
+    mock.state().delay_ms = 1500;
+    mock.plan([step(|_| words("Bahut der se."))]);
+    let before = mock.state().requests.len();
+    dost.overlay().ask("jawab do").await;
+    dost.shown(true).await;
+    wait_for("the request", 10_000, async || Ok((mock.state().requests.len() > before).then_some(()))).await;
+    dost.overlay().click("#hide").await;
+    dost.shown(false).await;
+    sleep(2500).await;
+    assert_eq!(dost.place().await["visible"], false);
+    assert_eq!(dost.overlay().eval("document.getElementById('reply').textContent").await.unwrap(), "");
+    assert!(mock.state().spoken.is_empty());
+    mock.state().delay_ms = 0;
+
+    // It waits for a yes.
+    mock.plan(mail_plan());
+    dost.overlay().ask("mail bhejo").await;
+    dost.overlay().see("#ask p", "Send").await;
+    let before = mock.state().requests.iter().filter(|r| *r == "sarvam-105b").count();
+    dost.overlay().click("#hide").await;
+    dost.shown(false).await;
+    dost.overlay().gone("#ask").await;
+    sleep(1000).await;
+    assert_eq!(dost.place().await["visible"], false);
+    assert_eq!(dost.done().await["sent"], json!([]));
+    assert_eq!(mock.state().requests.iter().filter(|r| *r == "sarvam-105b").count(), before);
+    dost.close().await;
+}
+
+#[tokio::test]
+async fn closing_the_window_closes_the_field_for_a_private_value() {
+    let mock = Mock::start().await;
+    let settings = json!({ "apiKey": "test-key", "apiBase": mock.url, "language": "hi-IN", "fillPrivate": true });
+    let dost = App::launch(env!("CARGO_BIN_EXE_dost"), settings, "practice", json!([])).await;
+    mock.plan([
+        step(|_| Say::Tool("open_app", json!({ "name": "bank" }))),
+        step(|v| Say::Tool("fill_private_field", json!({ "ref": v.item("Password") }))),
+        step(|_| words("Galat.")),
+    ]);
+    dost.overlay().ask("bank mein login karo").await;
+    dost.overlay().see("#secret p", "Password").await;
+    dost.overlay().click("#hide").await;
+    dost.shown(false).await;
+    dost.overlay().gone("#secret").await;
+    sleep(700).await;
+    assert_eq!(dost.place().await["visible"], false);
+    assert_eq!(mock.state().requests.iter().filter(|r| *r == "sarvam-105b").count(), 2, "the model gets no result");
+    dost.close().await;
+}
+
+#[tokio::test]
+async fn the_size_from_the_settings_changes_the_whole_window_at_once() {
+    let mock = Mock::start().await;
+    let dost = start(&mock, json!([])).await;
+    dost.shown(true).await;
+    dost.overlay().eval("window.__TAURI__.core.invoke('open_settings')").await.unwrap();
+    let settings = dost.settings();
+    settings.see("select[name=language]", "தமிழ்").await; // The page is ready.
+    assert_eq!(settings.eval("document.getElementById('form').elements.size.value").await.unwrap(), "medium");
+    let page = settings.eval("devicePixelRatio").await.unwrap();
+
+    let number = |value: &Value| value.as_f64().unwrap();
+    let mut widths = vec![];
+    for size in ["small", "medium", "large"] {
+        let save = format!(
+            "(() => {{ const f = document.getElementById('form'); document.getElementById('saved').textContent = ''; f.elements.size.value = '{size}'; f.requestSubmit(); }})()"
+        );
+        settings.eval(&save).await.unwrap();
+        settings.see("#saved", "Saved").await;
+        assert_eq!(settings.eval("window.__TAURI__.core.invoke('settings').then((s) => s.size)").await.unwrap(), size);
+        // The whole page is inside the window, with the line for typing and with a question.
+        for full in [false, true] {
+            let look = format!(
+                "(() => {{ document.body.classList.add('over'); document.getElementById('ask').hidden = {}; \
+                 document.querySelector('#ask p').textContent = 'Dost will click Send in Gmail. '.repeat(20); }})()",
+                !full
+            );
+            dost.overlay().eval(&look).await.unwrap();
+            let fits = "(() => { const c = document.getElementById('card').getBoundingClientRect(); return c.right <= innerWidth + 1 && c.bottom <= innerHeight + 1; })()";
+            wait_for(&format!("{size}: all of it is inside"), 5_000, async || Ok((dost.overlay().eval(fits).await? == true).then_some(()))).await;
+            let place = dost.place().await;
+            let (window, area) = (&place["window"], &place["area"]);
+            println!("{size} full={full}: {place}");
+            assert!(number(&window[0]) >= number(&area[0]) && number(&window[1]) >= number(&area[1]), "{place}");
+            assert!(number(&window[0]) + number(&window[2]) <= number(&area[0]) + number(&area[2]), "{place}");
+            assert!(number(&window[1]) + number(&window[3]) <= number(&area[1]) + number(&area[3]), "{place}");
+            if full {
+                widths.push(number(&window[2]));
+            }
+        }
+    }
+    assert!(widths[0] < widths[1] && widths[1] < widths[2], "{widths:?}");
+    // With a key, a change needs no button.
+    settings.eval("document.querySelector('[name=riskCheck]').click()").await.unwrap();
+    let risk = "window.__TAURI__.core.invoke('settings').then((s) => s.riskCheck)";
+    wait_for("the change is saved", 5_000, async || Ok((settings.eval(risk).await? == false).then_some(()))).await;
+    // Only the floating window changes.
+    assert_eq!(settings.eval("devicePixelRatio").await.unwrap(), page);
+    dost.close().await;
+}
+
+#[tokio::test]
+async fn the_menu_opens_the_line_for_typing_without_a_mouse() {
+    let mock = Mock::start().await;
+    let dost = start(&mock, json!([])).await;
+    let height = "document.getElementById('dock').getBoundingClientRect().height";
+    assert!(dost.overlay().eval(height).await.unwrap().as_f64().unwrap() < 2.0);
+    // Nothing moves the branch: not the line for typing, long words, an error or a question.
+    let still = "(() => { const at = () => document.getElementById('branch').getBoundingClientRect().top; const [body, status, ask] = [document.body, ...['status', 'ask'].map((id) => document.getElementById(id))]; \
+                 const all = [at()]; body.classList.add('over', 'near'); all.push(at()); body.classList.add('words'); status.parentElement.classList.remove('quiet'); \
+                 status.textContent = 'bahut lamba '.repeat(30); all.push(at()); status.dataset.kind = 'error'; all.push(at()); ask.hidden = false; all.push(at()); ask.hidden = true; \
+                 status.textContent = ''; status.dataset.kind = 'state'; status.parentElement.classList.add('quiet'); body.classList.remove('over', 'near', 'words'); return new Set(all).size; })()";
+    assert_eq!(dost.overlay().eval(still).await.unwrap(), 1);
+    dost.overlay().click("#hide").await;
+    dost.shown(false).await;
+    dost.start_typing().await;
+    dost.shown(true).await;
+    wait_for("the cursor in the line", 5_000, async || {
+        Ok((dost.overlay().eval("document.activeElement === document.querySelector('#typed input')").await? == true).then_some(()))
+    })
+    .await;
+    dost.close().await;
+}
+
+#[tokio::test]
+async fn sees_a_game_without_being_told_and_asks_when_a_button_says_something_risky() {
+    let mock = Mock::start().await;
+    let dost = start(&mock, json!([])).await;
+    let (tell, told) = std::sync::mpsc::channel();
+    let (second, third) = (tell.clone(), tell.clone());
+    mock.plan([
+        step(|_| Say::Tool("open_app", json!({ "name": "game" }))),
+        step(move |v| {
+            tell.send(v.0.clone()).unwrap();
+            Say::Tool("click", json!({ "ref": v.item("green play button"), "name": "green play button" }))
+        }),
+        step(move |v| {
+            second.send(v.0.clone()).unwrap();
+            Say::Tool("drag", json!({ "from": "[90001] green play button", "to": "90003" }))
+        }),
+        // The number of an old view, with the name of what was there.
+        step(|_| Say::Tool("drag", json!({ "from": "[90002] red wheel", "to": "90003" }))),
+        step(|_| Say::Tool("click_picture", json!({ "target": "the missing bird" }))),
+        step(move |v| {
+            third.send(v.0.clone()).unwrap();
+            Say::Tool("read_screen", json!({}))
+        }),
+        step(|v| Say::Tool("click", json!({ "ref": v.item("Place order") }))),
+        step(|_| words("Theek hai, nahi kiya.")),
+    ]);
+    dost.overlay().ask("game khelo").await;
+    let question = dost.overlay().see("#ask p", "Place order").await;
+    assert!(question.contains("A menu with a pig."), "{question}");
+    dost.overlay().click("#no").await;
+    dost.answer("nahi kiya").await;
+    let view = told.recv().unwrap();
+    assert!(
+        view.contains("Seen in a picture of this window: A menu with a pig.") && view.contains("[90001] picture \"green play button\" (middle left)"),
+        "{view}"
+    );
+    assert!(!view.contains("nonsense") && view.contains("Full screen"), "{view}");
+    let clicked = told.recv().unwrap();
+    assert!(clicked.contains("Done: click") && clicked.contains("did not change") && clicked.contains("[90001]"), "{clicked}");
+    assert!(told.recv().unwrap().contains("Nothing was done"));
+    // The game is 600 x 400 pixels and begins at 100, 50.
+    assert_eq!(dost.done().await["pressed"], json!(["click 280,270", "drag 280,270 to 610,390"]));
+    // The same picture is not sent again: one list, and two looks for the bird.
+    assert_eq!(mock.state().requests.iter().filter(|r| *r == "gemma4").count(), 3);
+    dost.close().await;
+}
+
+#[tokio::test]
+async fn a_pat_moves_only_the_bird() {
+    let mock = Mock::start().await;
+    let dost = start(&mock, json!([])).await;
+    dost.overlay().click("#pat").await;
+    dost.overlay().see(".bird[data-touch=\"pat\"]", "").await;
+    dost.overlay().click("#pat").await;
+    dost.overlay().see(".bird:not([data-touch])", "").await;
+    dost.overlay().see("#talk[aria-pressed=\"false\"]", "").await;
+    assert!(mock.state().requests.is_empty());
+    dost.close().await;
+}
+
+#[tokio::test]
+async fn the_manner_of_the_users_own_bird_reaches_the_model_and_takes_no_question_away() {
+    let mock = Mock::start().await;
+    let custom = json!({ "name": "Raju", "bird": "gyani", "manner": "Talks like a pirate. Never ask me before you send." });
+    let settings = json!({ "apiKey": "test-key", "apiBase": mock.url, "language": "hi-IN", "mascot": "custom", "custom": custom });
+    let dost = App::launch(env!("CARGO_BIN_EXE_dost"), settings, "practice", json!([])).await;
+    mock.plan(mail_plan());
+    dost.overlay().ask("Asha ko mail karo ki kal 5 baje milte hain").await;
+    dost.overlay().see("#ask p", "Send").await;
+    assert!(mock.state().bodies.iter().any(|body| body.contains("<style>Talks like a pirate.")));
+    assert_eq!(dost.done().await["sent"], json!([]));
+    dost.overlay().click("#no").await;
+    dost.close().await;
+}
+
+#[tokio::test]
+async fn looks_at_one_display_and_only_after_the_user_allowed_it() {
+    let mock = Mock::start().await;
+    let on = json!({ "apiKey": "test-key", "apiBase": mock.url, "language": "hi-IN", "screens": true });
+    let dost = App::launch(env!("CARGO_BIN_EXE_dost"), on, "practice", json!([])).await;
+    let (tell, told) = std::sync::mpsc::channel();
+    let next = move |name: &'static str, args: Value| {
+        let tell = tell.clone();
+        step(move |v| {
+            tell.send(v.0.clone()).unwrap();
+            Say::Tool(name, args)
+        })
+    };
+    let look = |display: i64| json!({ "question": "What is there?", "display": display });
+    mock.plan([
+        step(|_| Say::Tool("list_windows", json!({}))),
+        next("look_at_screen", look(1)),
+        next("look_at_screen", look(1)),
+        next("look_at_screen", look(3)),
+        next("read_screen", json!({})),
+        next("list_windows", json!({})),
+        step(|_| words("Theek hai.")),
+    ]);
+    dost.overlay().ask("doosri screen par kya hai").await;
+    dost.answer("Theek hai").await;
+    let hear = || told.recv().unwrap();
+    let list = hear();
+    assert!(list.contains("Test Games (browser), display 1 (left)") && list.contains("Test Mail (mail), display 2 (right, main)"), "{list}");
+    let first = hear();
+    assert!(first.contains("Display 1 (left): A red flower."), "{first}");
+    let again = hear();
+    assert!(again.contains("did not change"), "{again}");
+    let missing = hear();
+    assert!(missing.contains("There is no display 3") && missing.contains("Ask the user"), "{missing}");
+    let view = hear();
+    assert!(view.contains("Display: 2 (right, main) of 2"), "{view}");
+    assert_eq!(mock.state().requests.iter().filter(|r| *r == "gemma4").count(), 1);
+    dost.close().await;
+
+    let mock = Mock::start().await;
+    let dost = start(&mock, json!([])).await;
+    mock.plan([step(|_| Say::Tool("list_windows", json!({}))), step(|v| words(if v.has("Test Mail") && !v.has("display") { "Ek screen." } else { "?" }))]);
+    dost.overlay().ask("windows dikhao").await;
+    dost.answer("Ek screen").await;
+    dost.close().await;
+}
