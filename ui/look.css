@@ -1,0 +1,44 @@
+/* The look of Dost: ink edges with pixel corners, warm paper, and the colour of the bird. Every page uses this file. */
+@font-face { font-family: "Jersey 10"; src: url("fonts/jersey-10.woff2") format("woff2"); }
+:root {
+  --ink: #1b1f3b; --soft: #5f5b78; --paper: #ffeccb; --card: #fffaf0; --raised: #fff0d2; --line: #d9c7a3; --edge: #1b1f3b; --shade: rgba(27, 31, 59, .22);
+  --saffron: #ff7a1a; --leaf: #2f9560; --alarm: #b3261e; --accent: #5fae7b; --on-accent: #141414;
+  --words: system-ui, "Segoe UI", "Nirmala UI", "Noto Sans", sans-serif; --title: "Jersey 10", var(--words);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-light]) {
+    --ink: #f1f1ef; --soft: #a3a3a0; --paper: #141414; --card: #1f1f1f; --raised: #2b2b2a; --line: #444442; --edge: #000; --shade: rgba(0, 0, 0, .45); --alarm: #ff9088;
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; font: 15px/1.5 var(--words); color: var(--ink); }
+button, input, select { font: inherit; color: inherit; border-radius: 0; }
+button { cursor: pointer; }
+a { color: inherit; }
+:focus-visible { outline: 3px solid var(--saffron); outline-offset: 2px; }
+canvas { image-rendering: pixelated; }
+
+/* Four shadows make an edge with pixel corners. The last one is the shadow on the ground. */
+.box { --px: 3px; margin: var(--px); background: var(--card); box-shadow: 0 calc(-1 * var(--px)) var(--edge), 0 var(--px) var(--edge), calc(-1 * var(--px)) 0 var(--edge), var(--px) 0 var(--edge), var(--px) calc(2 * var(--px)) 0 var(--shade); }
+
+/* A button that goes down when you press it. */
+.key {
+  --face: var(--raised); --words-on: var(--ink); border: 0; margin: 2px; padding: 7px 14px 9px; min-width: 0; font-weight: 600; background: var(--face); color: var(--words-on); overflow-wrap: anywhere;
+  box-shadow: inset 0 -3px rgba(27, 31, 59, .22), inset 0 2px rgba(255, 255, 255, .35), 0 -2px var(--edge), 0 2px var(--edge), -2px 0 var(--edge), 2px 0 var(--edge);
+}
+.key:hover { filter: brightness(1.06); }
+.key:active { padding: 9px 14px 7px; box-shadow: inset 0 3px rgba(27, 31, 59, .28), 0 -2px var(--edge), 0 2px var(--edge), -2px 0 var(--edge), 2px 0 var(--edge); }
+.key:disabled { opacity: .5; cursor: default; }
+.key.go { --face: var(--saffron); --words-on: #1b1f3b; }
+.key.yes { --face: var(--leaf); --words-on: #fff; }
+
+/* A place for text. */
+.field {
+  border: 0; margin: 2px; padding: 8px 10px; min-width: 0; background: var(--raised); outline-offset: 3px;
+  box-shadow: inset 0 3px rgba(27, 31, 59, .12), 0 -2px var(--edge), 0 2px var(--edge), -2px 0 var(--edge), 2px 0 var(--edge);
+}
+.field::placeholder { color: var(--soft); opacity: 1; }
+select.field option { background: var(--card); color: var(--ink); }
+.two { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 10px; }
