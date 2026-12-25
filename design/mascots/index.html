@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dost: mascot sheet</title>
+<link rel="stylesheet" href="../../ui/look.css">
+<style>
+  body { background: var(--paper); padding: 28px 24px 80px; }
+  body.dark { --ink: #f7f0e2; --soft: #b3adc9; --paper: #171a35; --card: #232748; --raised: #2e3360; --line: #474c80; --edge: #0b0d1f; }
+  header { max-width: 1320px; margin: 0 auto 22px; display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: baseline; }
+  h1 { font: 400 44px/1 var(--title); margin: 0; }
+  header p { margin: 0; color: var(--soft); max-width: 70ch; }
+  header nav { margin-left: auto; display: flex; gap: 6px; }
+  main { max-width: 1320px; margin: 0 auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 22px; }
+  h2 { grid-column: 1 / -1; font: 400 30px/1 var(--title); margin: 18px 0 -6px; }
+  .card { padding: 14px 14px 12px; display: grid; gap: 10px; }
+  .card h3 { font: 400 30px/1 var(--title); margin: 0; display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+  .card h3 small { font: 12px/1.2 var(--words); color: var(--soft); }
+  .card p { margin: 0; color: var(--soft); font-size: 14px; }
+  .big { display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: end; }
+  .big canvas { width: 240px; max-width: 100%; }
+  .sizes { display: grid; gap: 8px; justify-items: center; }
+  .sizes canvas:nth-child(1) { width: 30px; } .sizes canvas:nth-child(2) { width: 60px; } .sizes canvas:nth-child(3) { width: 90px; }
+  .states { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; }
+  .states figure { margin: 0; text-align: center; font-size: 10px; color: var(--soft); }
+  .states canvas { width: 100%; background: var(--raised); }
+  .swatches { display: flex; gap: 4px; }
+  .swatches i { width: 18px; height: 18px; box-shadow: 0 0 0 2px var(--edge); }
+  .missing { grid-column: 1 / -1; color: var(--soft); font-size: 13px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Dost mascot sheet</h1>
+  <p>Every bird here is drawn by the painter of the app (<code>ui/bird.js</code>), so a bird that looks right on this page works in Dost as it is.
+     Each card shows it large, at three small sizes, and in six states.</p>
+  <nav><button class="key" id="theme">Dark</button></nav>
+</header>
+<main id="sheet"></main>
+<script type="module">
+// ?only=group-a shows one group. ?ids=neeli,chiku shows these birds. ?dark=1 starts dark.
+import { bird } from '../../ui/bird.js';
+import { BIRDS } from '../../ui/birds.js';
+
+const ask = new URLSearchParams(location.search);
+const GROUPS = ['group-a', 'group-b', 'group-c', 'group-d'];
+const sheet = document.getElementById('sheet');
+const add = (tag, parent, text = '', className = '') => { const e = document.createElement(tag); e.textContent = text; if (className) e.className = className; parent.append(e); return e; };
+
+function card(id, look) {
+  const box = add('section', sheet, '', 'card box');
+  const title = add('h3', box, look.name);
+  add('small', title, id);
+  add('p', box, look.about ?? '');
+  const big = add('div', box, '', 'big');
+  bird(add('canvas', big), { id });
+  const sizes = add('div', big, '', 'sizes');
+  for (let i = 0; i < 3; i++) bird(add('canvas', sizes), { id, branch: false });
+  const states = add('div', box, '', 'states');
+  // Each state at its clearest moment: a wide beak for speaking, a high crest for listening.
+  const shown = [['idle'], ['speaking', { voice: () => 1 }], ['thinking'], ['asking'], ['listening', {}, (b) => { b.open(true); b.level(0.9); }], ['paused']];
+  for (const [name, options = {}, then] of shown) {
+    const figure = add('figure', states);
+    const drawn = bird(add('canvas', figure), { id, branch: false, ...options });
+    if (then) then(drawn); else drawn.state(name);
+    add('figcaption', figure, name);
+  }
+  const swatches = add('div', box, '', 'swatches');
+  for (const [part, color] of Object.entries(look.colors)) { const dot = add('i', swatches); dot.style.background = color; dot.title = `${part} ${color}`; }
+}
+
+const only = ask.get('only');
+const ids = ask.get('ids')?.split(',');
+const wanted = (id) => !ids || ids.includes(id);
+
+if (!only || only === 'app') {
+  add('h2', sheet, 'In the app today');
+  for (const [id, look] of Object.entries({ ...BIRDS })) if (wanted(id)) card(id, look);
+}
+for (const group of GROUPS) {
+  if (only && only !== group) continue;
+  let birds;
+  try { birds = (await import(`./sprites/${group}.js`)).default; } catch (error) {
+    if (!String(error).includes('Failed to fetch')) add('p', sheet, `${group}: ${error}`, 'missing'); // A group that is not there yet is not an error.
+    continue;
+  }
+  add('h2', sheet, `${group}: ${Object.keys(birds).length} birds`);
+  Object.assign(BIRDS, birds); // The painter finds a bird by its name in this list.
+  for (const [id, look] of Object.entries(birds)) if (wanted(id)) card(id, look);
+}
+const theme = document.getElementById('theme');
+theme.onclick = () => { theme.textContent = document.body.classList.toggle('dark') ? 'Light' : 'Dark'; };
+if (ask.get('dark')) theme.click();
+</script>
+</body>
+</html>
