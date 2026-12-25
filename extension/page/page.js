@@ -264,6 +264,8 @@
       const state = control.type === 'checkbox' || control.type === 'radio' ? control.checked : control.getAttribute('aria-checked');
       if (state === true || state === 'true') return `Clicked "${nameOf(el)}". It is now on. Save the change if the page has a Save button.`;
       if (state === false || state === 'false') return `Clicked "${nameOf(el)}". It is now off. Save the change if the page has a Save button.`;
+      // A download leaves the page as it was, and the model then clicked again and again.
+      if (el.hasAttribute('download') || /^download\b/i.test(nameOf(el))) return `Clicked "${nameOf(el)}". If a download starts, the browser saves it, and the page does not show it. Do not click it again.`;
       return `Clicked "${nameOf(el)}".`;
     },
     async type({ ref, text, submit }) {
