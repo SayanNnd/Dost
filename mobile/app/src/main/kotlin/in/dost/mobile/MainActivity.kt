@@ -5,6 +5,7 @@ import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 
 class MainActivity : Activity() {
@@ -56,7 +57,8 @@ object Talk {
         val starts = !Dost.busy
         if (starts) {
             if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-                val ask = arrayOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.POST_NOTIFICATIONS)
+                // Before Android 13 the notification with the stop button needs no permission.
+                val ask = if (Build.VERSION.SDK_INT >= 33) arrayOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.POST_NOTIFICATIONS) else arrayOf(Manifest.permission.RECORD_AUDIO)
                 return if (context is Activity) context.requestPermissions(ask, 1) else open(context, Intent(context, MainActivity::class.java).setAction(MainActivity.TALK))
             }
             // Android allows the microphone only to a service that started while the user was in the app.

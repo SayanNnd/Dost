@@ -19,6 +19,7 @@
         android:name=".DostApp"
         android:allowBackup="false"
         android:dataExtractionRules="@xml/no_backup"
+        android:fullBackupContent="false"
         android:icon="@mipmap/icon"
         android:label="@string/app"
         android:theme="@style/Dost">

@@ -2,6 +2,7 @@ package `in`.dost.mobile
 
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
+import android.annotation.SuppressLint
 import android.graphics.Bitmap
 import android.graphics.Path
 import android.graphics.PixelFormat
@@ -227,6 +228,7 @@ class HandsService : AccessibilityService() {
     )
 
     /** An orange frame around the item that Dost is about to use, so the user can see it coming. */
+    @SuppressLint("RtlHardcoded") // The place on the screen counts from the left, also in Urdu.
     private fun ring(area: Rect) {
         if (area.isEmpty) return
         val edge = (4 * resources.displayMetrics.density).toInt()

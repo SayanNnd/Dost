@@ -23,6 +23,6 @@
             <TextView android:id="@+id/status" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="@color/soft" android:textSize="13sp" />
             <EditText android:id="@+id/typed" android:layout_width="match_parent" android:layout_height="48dp" android:background="@null" android:hint="@string/type_here" android:imeOptions="actionSend" android:importantForAutofill="no" android:inputType="textCapSentences" />
         </LinearLayout>
-        <ImageButton android:id="@+id/corner" style="@android:style/Widget.Material.ImageButton" android:layout_width="48dp" android:layout_height="48dp" android:background="?android:attr/selectableItemBackgroundBorderless" />
+        <ImageButton android:id="@+id/corner" style="@android:style/Widget.Material.ImageButton" android:layout_width="48dp" android:layout_height="48dp" android:background="?android:attr/selectableItemBackgroundBorderless" android:contentDescription="@string/settings" />
     </LinearLayout>
 </merge>
