@@ -1,0 +1,42 @@
+//! What differs between a computer and a browser: timers and background tasks.
+use std::time::Duration;
+
+pub use imp::{sleep, spawn};
+
+/// Milliseconds since 1970.
+pub fn now_ms() -> i64 {
+    chrono::Utc::now().timestamp_millis()
+}
+
+pub fn ms(n: u64) -> Duration {
+    Duration::from_millis(n)
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+mod imp {
+    pub use tokio::time::sleep;
+
+    /// Runs a task on this thread. Needs a tokio `LocalSet`.
+    pub fn spawn(task: impl Future<Output = ()> + 'static) {
+        tokio::task::spawn_local(task);
+    }
+
+    /// Milliseconds on a clock that never jumps.
+    pub fn clock() -> f64 {
+        use std::{sync::OnceLock, time::Instant};
+        static START: OnceLock<Instant> = OnceLock::new();
+        START.get_or_init(Instant::now).elapsed().as_secs_f64() * 1000.0
+    }
+}
+
+#[cfg(target_arch = "wasm32")]
+mod imp {
+    pub use gloo_timers::future::sleep;
+    pub use wasm_bindgen_futures::spawn_local as spawn;
+
+    pub fn clock() -> f64 {
+        js_sys::Date::now()
+    }
+}
+
+pub use imp::clock;
