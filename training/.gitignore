@@ -1,0 +1,3 @@
+# Weights, adapters and logs stay out of git. results/ has the small files that we publish.
+out/
+__pycache__/
