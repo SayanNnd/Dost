@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width">
+  <title>Dost settings</title>
+  <link rel="stylesheet" href="../../ui/look.css">
+  <link rel="stylesheet" href="../../ui/mascots.css">
+</head>
+<body>
+  <main>
+    <h1>Set up Dost</h1>
+    <form id="form">
+      <section id="mascots" class="box">
+        <h2>1. Choose your Dost</h2>
+      </section>
+      <section class="box">
+        <h2>2. Sarvam API key</h2>
+        <p>Create a key on <a href="https://indus.sarvam.ai/key-management" target="_blank" rel="noreferrer">Indus</a> and paste it here. It stays on this computer and goes only to Sarvam.</p>
+        <label>API key <input class="field" name="apiKey" type="password" autocomplete="off" required></label>
+      </section>
+      <section class="box">
+        <h2>3. Microphone</h2>
+        <p>Chrome asks one time. Dost listens only while the button in the panel shows Stop.</p>
+        <button id="mic" class="key" type="button">Allow microphone</button> <span id="mic-state" role="status"></span>
+      </section>
+      <section class="box">
+        <h2>4. Language and voice</h2>
+        <label>You speak <select class="field" name="language"></select></label>
+        <div id="voice"></div>
+      </section>
+      <section class="box">
+        <h2>5. AI models</h2>
+        <p>Dost uses these models of Sarvam. A model that is off gets nothing from Dost.</p>
+        <label class="check"><input name="tasks" type="checkbox"> <span>Tasks, with Sarvam 105B<small>Off: Dost does no tasks until you turn it on again.</small></span></label>
+        <label class="check"><input name="speechInput" type="checkbox"> <span>Speech input, with Saaras v4<small>Off: the microphone stays closed and you type.</small></span></label>
+        <label class="check"><input name="spokenReplies" type="checkbox"> <span>Spoken replies, with Bulbul v4 Flash<small>Off: you read what Dost says.</small></span></label>
+        <label class="check"><input name="translation" type="checkbox"> <span>Questions in your language, with Mayura and Sarvam Translate<small>Off: Dost asks for permission in English.</small></span></label>
+        <label class="check"><input name="riskCheck" type="checkbox"> <span>Risk check, with Sarvam Prism<small>Off: Dost asks before every click that could matter, and only the Yes button gives permission.</small></span></label>
+      </section>
+      <p><button class="key go" type="submit">Save</button> <span id="saved" role="status"></span></p>
+    </form>
+    <section id="guards" class="box">
+      <h2>Privacy guardrails</h2>
+      <p>Dost refuses these things. Each switch turns one refusal off.</p>
+      <label class="check"><input name="fillPrivate" type="checkbox"> <span><b>Fill private fields</b><small>Dost may fill a password, OTP, PIN or card field after you type the value here on this computer and approve the field.</small></span></label>
+      <label class="check"><input name="trustRequests" type="checkbox"> <span><b>Skip per-action prompts for authorized actions</b><small>Dost may send, buy, delete or submit without a second question when your request names the action and its target.</small></span></label>
+      <p id="guards-note" role="status"></p>
+    </section>
+  </main>
+  <script type="module" src="setup.js"></script>
+</body>
+</html>

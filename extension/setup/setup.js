@@ -1,0 +1,73 @@
+import { micState } from '../../ui/audio/mic.js';
+import { Speaker } from '../../ui/audio/speaker.js';
+import { guards } from '../../ui/guards.js';
+import { mascots } from '../../ui/mascots.js';
+import init, { sample, tables, voice } from '../wasm/dost.js';
+
+const form = document.getElementById('form');
+const say = (id, text) => { document.getElementById(id).textContent = text; };
+const switches = [...form.querySelectorAll('input[type=checkbox]')];
+const values = () => ({
+  ...Object.fromEntries([...new FormData(form)].map(([k, v]) => [k, v.trim()])),
+  ...Object.fromEntries(switches.map((box) => [box.name, box.checked])),
+});
+
+await init();
+const { defaults, languages, voices } = tables();
+form.elements.language.replaceChildren(...languages.map(([code, name]) => new Option(name, code)));
+
+// Settings live in chrome.storage.local on this computer. They are never synced or sent anywhere
+// except the API key, which goes only to Sarvam.
+const settings = { ...defaults, ...(await chrome.storage.local.get(['apiKey', ...Object.keys(defaults)])) };
+for (const [key, value] of Object.entries(settings)) {
+  const field = form.elements[key];
+  if (field?.type === 'checkbox') field.checked = value;
+  else if (field) field.value = value;
+}
+
+guards(settings, (change) => chrome.storage.local.set(change));
+
+const showMic = async () => say('mic-state', { granted: 'Allowed.', denied: 'Blocked. Allow it in the site settings of this page.' }[await micState()] || '');
+await showMic();
+
+document.getElementById('mic').onclick = async () => {
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    stream.getTracks().forEach((track) => track.stop());
+  } catch (error) {
+    if (error.name === 'NotFoundError') return say('mic-state', 'No microphone found.');
+  }
+  await showMic();
+};
+
+const speaker = new Speaker();
+let count = 0;
+/** Ends when the voice does. */
+async function hear(choice) {
+  say('saved', '');
+  try {
+    speaker.stop();
+    const id = ++count;
+    const start = Date.now();
+    let length = 0;
+    await sample({ ...settings, ...values(), ...choice }, (block) => {
+      length += block.length / 24;
+      speaker.play({ id, block });
+    });
+    await new Promise((done) => { setTimeout(done, start + length - Date.now()); });
+  } catch (error) {
+    say('saved', error.message);
+  }
+}
+const picker = mascots({ ...settings, voices }, { language: () => form.elements.language.value, resolve: async (choice) => voice({ ...settings, ...choice }), hear, voice: () => speaker.level });
+// A sample of the voice is a request to Bulbul too.
+const showHear = () => picker.update(form.elements.spokenReplies.checked);
+form.elements.spokenReplies.addEventListener('change', showHear);
+form.elements.language.addEventListener('change', showHear);
+showHear();
+
+form.onsubmit = async (event) => {
+  event.preventDefault();
+  await chrome.storage.local.set({ ...values(), ...picker.choice() });
+  say('saved', 'Saved. Click the Dost icon in the toolbar, or press Ctrl+Shift+9.');
+};

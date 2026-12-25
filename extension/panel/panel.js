@@ -1,0 +1,183 @@
+// The side panel: it draws what the engine says and sends back what the user does.
+import { micState, openMic } from '../../ui/audio/mic.js';
+import { Speaker } from '../../ui/audio/speaker.js';
+import { bird, tint } from '../../ui/bird.js';
+import { inPage } from '../page/inject.js';
+import init, { Dost } from '../wasm/dost.js';
+
+const $ = (id) => document.getElementById(id);
+const [settings] = await Promise.all([chrome.storage.local.get(null), init()]);
+const speaker = new Speaker();
+const mascot = bird(document.querySelector('.bird'), { branch: false, voice: () => speaker.level });
+const look = mascot.wear({ id: settings.mascot, custom: settings.custom });
+tint(document.documentElement, look);
+$('name').textContent = look.name;
+
+const STATUS = { idle: 'Ready', listening: 'Listening', thinking: 'Working on it', speaking: 'Speaking', asking: 'Waiting for your answer' };
+const STEP = {
+  read_page: () => 'Reading the page',
+  open_url: (a) => `Opening ${a.url}`,
+  click: () => 'Clicking',
+  type: (a) => `Typing "${a.text}"`,
+  choose: (a) => `Choosing "${a.option}"`,
+  scroll: (a) => `Scrolling ${a.direction}`,
+  go_back: () => 'Going back',
+  list_tabs: () => 'Looking at your tabs',
+  switch_tab: () => 'Switching tab',
+  wait_for_user: () => 'Continuing',
+  fill_private_field: () => 'Filling a private field',
+  do_later: (a) => `Saving for later: ${a.task}`,
+  list_later: () => 'Looking at saved tasks',
+  cancel_later: () => 'Removing a saved task',
+};
+
+let listening = false;
+let busy = false;
+let lastStep = null;
+let mic = null;
+
+function add(className, text) {
+  $('welcome')?.remove();
+  const el = document.createElement('div');
+  el.className = className;
+  el.textContent = text;
+  $('log').append(el);
+  el.scrollIntoView({ block: 'end' });
+  return el;
+}
+
+function level(value) {
+  mascot.level(Math.min(1, value * 8));
+}
+
+async function hear(on) {
+  if (!on) {
+    mic?.close();
+    mic = null;
+    return level(0);
+  }
+  try {
+    const opened = await openMic((pcm, loud) => { engine.audio(new Uint8Array(pcm)); level(loud); });
+    if (listening && !mic) mic = opened;
+    else opened.close();
+  } catch (error) {
+    engine.stopListening();
+    show.error(error.name === 'NotFoundError' ? 'No microphone found.' : 'Dost cannot use the microphone. Allow it in the settings.');
+  }
+}
+
+const show = {
+  state(name) {
+    busy = name !== 'idle';
+    if (name !== 'thinking') closeSecret(); // A stop closes the field too.
+    document.body.dataset.state = name;
+    mascot.state(name);
+    $('status').textContent = STATUS[name === 'idle' && listening ? 'listening' : name];
+  },
+  listening(on) {
+    if (on === listening) return;
+    listening = on;
+    $('talk').setAttribute('aria-pressed', String(on));
+    mascot.open(on);
+    $('talk-label').textContent = on ? 'Stop' : 'Talk';
+    show.state(document.body.dataset.state);
+    hear(on);
+  },
+  live(text) { $('live').textContent = text; },
+  user: (text) => add('said user', text),
+  dost: (text) => add('said dost', text),
+  error: (message) => add('error', message),
+  step({ name, args, state, text }) {
+    if (state === 'running' || state === 'refused') {
+      const words = STEP[name]?.(args) || name;
+      lastStep = add('step', state === 'refused' ? `Not done: ${words}` : words);
+    }
+    if (!lastStep) return;
+    lastStep.dataset.state = state;
+    if (state === 'done' && name === 'click') lastStep.textContent = text;
+  },
+  timing([name, ms]) { console.info(`Dost timing: ${name} ${ms} ms`); },
+  buttons([yes, no]) {
+    $('yes').textContent = yes;
+    $('no').textContent = no;
+  },
+  ask(sentence) {
+    $('ask').hidden = !sentence;
+    if (sentence) $('ask').querySelector('p').textContent = sentence;
+  },
+  later(tasks) {
+    $('later').hidden = !tasks.length;
+    $('later').querySelector('ul').replaceChildren(...tasks.map((t) => {
+      const li = document.createElement('li');
+      const text = document.createElement('span');
+      const when = new Date(t.at).toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+      text.textContent = `${when}${t.repeat === 'none' ? '' : ` (${t.repeat})`}: ${t.task}`;
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.className = 'quiet';
+      remove.textContent = 'Remove';
+      remove.onclick = () => engine.removeLater(t.id).catch((e) => show.error(e.message));
+      li.append(text, remove);
+      return li;
+    }));
+  },
+  voice: (part) => speaker.play(part),
+};
+
+// A private value goes from this form to the field on the page. The engine, the model and the history never get it.
+let closeSecret = () => {};
+function askSecret({ name, origin, title }) {
+  const form = $('secret');
+  form.querySelector('p').textContent = `Type the value for ${name || 'a private field'} on ${origin} (${title})`;
+  form.hidden = false;
+  form.elements.value.focus();
+  return new Promise((resolve) => {
+    closeSecret = (value = null) => {
+      closeSecret = () => {};
+      form.reset();
+      form.hidden = true;
+      resolve(value);
+    };
+    form.onsubmit = (event) => {
+      event.preventDefault();
+      if (form.elements.value.value) closeSecret(form.elements.value.value);
+    };
+    $('secret-no').onclick = () => closeSecret();
+  });
+}
+
+async function hands(tabId, name, args) {
+  if (name !== 'fillPrivate') return inPage(tabId, name, args);
+  const field = await inPage(tabId, 'secret', args);
+  if (!field) return { ok: false, text: 'This is not a private field. Use type.' };
+  const value = await askSecret(field);
+  if (value === null) return { ok: false, text: 'The user did not fill this field. Do not ask for it again.' };
+  return inPage(tabId, 'fillSecret', [...args, value, field.origin]);
+}
+
+const engine = new Dost(settings, (type, payload) => show[type]?.(payload), hands);
+
+const hears = settings.speechInput !== false;
+const canTalk = async () => Boolean(settings.apiKey) && hears && (await micState()) === 'granted';
+// While Dost works, the button is Stop, and that needs no microphone.
+const talk = async () => (busy || (settings.apiKey && !hears) || (await canTalk()) ? engine.talk() : chrome.runtime.openOptionsPage());
+const type = (text) => (settings.apiKey ? engine.submit(text) : chrome.runtime.openOptionsPage());
+
+$('talk').onclick = talk;
+$('yes').onclick = () => engine.press('yes');
+$('no').onclick = () => engine.press('no');
+$('settings').onclick = () => chrome.runtime.openOptionsPage();
+$('typed').onsubmit = (event) => {
+  event.preventDefault();
+  const text = event.target.text.value.trim();
+  event.target.reset();
+  if (text) type(text);
+};
+$('examples').onclick = ({ target }) => target.closest('button') && type(target.closest('button').textContent);
+
+chrome.runtime.onMessage.addListener(({ type: kind }) => { if (kind === 'talk') talk(); });
+// New settings need a fresh start. It also ends the work and the voice that still use the old ones.
+chrome.storage.onChanged.addListener((changes) => { if (Object.keys(changes).some((key) => key !== 'later')) location.reload(); });
+
+await engine.start();
+if (await canTalk()) engine.listen();

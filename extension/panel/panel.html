@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width">
+  <title>Dost</title>
+  <link rel="stylesheet" href="../../ui/look.css">
+  <link rel="stylesheet" href="panel.css">
+</head>
+<body data-state="idle">
+  <header>
+    <strong id="name">Dost</strong>
+    <span id="status" role="status">Ready</span>
+    <button id="settings" class="quiet" type="button">Settings</button>
+  </header>
+
+  <main id="log" aria-live="polite">
+    <section id="welcome">
+      <h1>बोलो, क्या करना है?</h1>
+      <p>Press the button and talk. Any Indian language, or a mix.</p>
+      <ul id="examples">
+        <li><button class="key" type="button">YouTube पे लो-फाई गाने चला दो</button></li>
+        <li><button class="key" type="button">Is page ka summary do, do line mein</button></li>
+        <li><button class="key" type="button">நாளைக்கு காலை 9 மணிக்கு மின் கட்டணம் கட்ட நினைவூட்டு</button></li>
+      </ul>
+    </section>
+  </main>
+
+  <section id="later" hidden>
+    <h2>For later</h2>
+    <ul></ul>
+  </section>
+
+  <section id="ask" class="box" hidden>
+    <p></p>
+    <div class="two">
+      <button id="yes" class="key yes" type="button">Yes, do it</button>
+      <button id="no" class="key" type="button">No</button>
+    </div>
+  </section>
+
+  <form id="secret" class="box" autocomplete="off" hidden>
+    <p></p>
+    <input class="field" name="value" type="password" autocomplete="off" aria-label="Private value">
+    <div class="two">
+      <button class="key go" type="submit">Fill this field</button>
+      <button id="secret-no" class="key" type="button">Cancel</button>
+    </div>
+    <small>Only this field gets it. Dost does not send it to Sarvam and does not keep it.</small>
+  </form>
+
+  <footer>
+    <p id="live"></p>
+    <button id="talk" class="key go" type="button" aria-pressed="false">
+      <canvas class="bird" aria-hidden="true"></canvas>
+      <span id="talk-label">Talk</span>
+    </button>
+    <form id="typed">
+      <input class="field" name="text" autocomplete="off" placeholder="Or type here" aria-label="Type a request">
+    </form>
+  </footer>
+  <script type="module" src="panel.js"></script>
+</body>
+</html>
