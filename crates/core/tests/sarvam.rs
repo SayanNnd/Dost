@@ -1,0 +1,172 @@
+use std::{cell::RefCell, rc::Rc};
+
+use dost_core::{
+    Error,
+    languages::speech_language,
+    sarvam::{
+        chat, decide,
+        http::{Reply, post_with},
+        look,
+        stt::{self, Conversation, Heard, protocol, stt_url},
+        translate,
+        tts::{self, PcmBlocks, speakable},
+    },
+    settings::Settings,
+};
+use futures_util::{StreamExt, stream};
+use serde_json::json;
+
+fn settings() -> Settings {
+    Settings { api_key: "k".into(), ..Settings::default() }
+}
+
+#[tokio::test]
+async fn http_retries_when_sarvam_is_busy_and_respects_retry_after() {
+    let mut answers = vec![Reply::new(200, r#"{"ok":1}"#), Reply::new(503, "{}"), Reply::new(429, "{}").after(2.0)];
+    let mut waits = vec![];
+    let reply = post_with(&settings(), async || Ok(answers.pop().unwrap()), async |time| waits.push(time.as_millis())).await.unwrap();
+    assert_eq!(reply.json::<serde_json::Value>().await.unwrap()["ok"], 1);
+    assert_eq!(waits, [2000, 800]);
+}
+
+#[tokio::test]
+async fn http_does_not_retry_when_credits_are_finished_and_says_so_plainly() {
+    let mut calls = 0;
+    let send = async || {
+        calls += 1;
+        Ok(Reply::new(402, r#"{"error":{"message":"raw","request_id":"r1"}}"#))
+    };
+    let Err(Error::Sarvam { status, message, request_id }) = post_with(&settings(), send, async |_| {}).await else { panic!("it must fail") };
+    assert_eq!((status, request_id.as_deref()), (402, Some("r1")));
+    assert!(message.contains("no credits"));
+    assert_eq!(calls, 1);
+}
+
+#[tokio::test]
+async fn http_asks_for_a_key_before_it_sends_anything() {
+    let error = post_with(&Settings::default(), async || panic!("it must not send"), async |_| {}).await.err().unwrap();
+    assert!(error.to_string().contains("API key"));
+}
+
+type End = tokio::sync::oneshot::Receiver<dost_core::Result<()>>;
+
+fn listen() -> (Conversation, End, Rc<RefCell<Vec<Heard>>>) {
+    let heard = Rc::new(RefCell::new(vec![]));
+    let log = heard.clone();
+    let (conversation, opened) = Conversation::new(Rc::new(move |h| log.borrow_mut().push(h)));
+    (conversation, opened, heard)
+}
+
+#[tokio::test]
+async fn stt_the_key_is_in_the_subprotocol_and_not_in_the_address() {
+    assert_eq!(stt_url(&settings()).unwrap().scheme(), "wss");
+    let secret = Settings { api_key: "secret".into(), ..settings() };
+    assert!(!stt_url(&secret).unwrap().as_str().contains("secret"));
+    assert_eq!(protocol(&settings()), "api-subscription-key.k");
+
+    let (mut conversation, opened, heard) = listen();
+    conversation.message(r#"{"event":"session.begin","request_id":"r"}"#);
+    opened.await.unwrap().unwrap();
+    conversation.message(r#"{"event":"transcript.final","text":" गाना चलाओ ","language":"hi-IN"}"#);
+    conversation.message(r#"{"event":"transcript.final","text":"  "}"#);
+    assert_eq!(*heard.borrow(), [Heard::Final { text: "गाना चलाओ".into(), language: Some("hi-IN".into()) }]);
+}
+
+#[tokio::test]
+async fn stt_a_refused_key_is_reported_as_an_error() {
+    let (mut conversation, opened, heard) = listen();
+    conversation.message(r#"{"event":"error","is_fatal":true,"message":"bad key"}"#);
+    conversation.closed(1003, "");
+    assert_eq!(opened.await.unwrap(), Err(Error::new("bad key")));
+    assert!(heard.borrow().is_empty());
+}
+
+#[tokio::test]
+async fn tts_samples_survive_chunks_that_split_them() {
+    let chunks = [vec![1, 0, 2], vec![0], vec![3, 0, 4, 0]].map(Ok);
+    let mut blocks = PcmBlocks::new(stream::iter(chunks).boxed_local());
+    let mut out = vec![];
+    while let Some(block) = blocks.next().await.unwrap() {
+        out.extend(block.as_chunks::<2>().0.iter().map(|b| i16::from_le_bytes(*b)));
+    }
+    assert_eq!(out, [1, 2, 3, 4]);
+}
+
+#[test]
+fn tts_text_is_cleaned_before_it_is_read_out() {
+    assert_eq!(speakable("**Done.** See [the page](https://a.in/b)\n- one https://x.in"), "Done. See the page one");
+}
+
+#[test]
+fn languages_the_script_picks_the_voice_language() {
+    assert_eq!(speech_language("வணக்கம் bro", "hi-IN"), Some("ta-IN"));
+    assert_eq!(speech_language("नमस्कार", "mr-IN"), Some("mr-IN"));
+    assert_eq!(speech_language("Ho gaya", "hi-IN"), Some("en-IN"));
+    assert_eq!(speech_language("شکریہ", "hi-IN"), None);
+}
+
+#[tokio::test]
+async fn a_model_that_is_off_gets_no_request() {
+    // Nothing answers at this address, so a request would give another error.
+    let on = Settings { api_base: "http://127.0.0.1:9".into(), ..settings() };
+    let off = Settings { speech_input: false, spoken_replies: false, pictures: false, translation: false, risk_check: false, tasks: false, ..on };
+    let signal = Default::default();
+    let request = chat::ChatRequest { messages: vec![], tools: &json!([]), signal: &signal };
+    let errors = [
+        chat::chat(&off, request, "").await.err(),
+        decide::decide(&off, json!({}), json!({})).await.err(),
+        look::look(&off, "", "").await.err(),
+        translate::translate(&off, "Yes?", "hi-IN").await.err(),
+        tts::open_speech(&off, "ok", "hi-IN").await.err(),
+        stt::open_stt(&off, Rc::new(|_| {})).await.err(),
+    ];
+    for error in errors {
+        let error = error.unwrap().to_string();
+        assert!(error.contains("off in Dost settings"), "{error}");
+    }
+}
+
+#[test]
+fn a_list_of_things_keeps_only_the_ones_with_a_name_and_a_place() {
+    let answer = r#"```json
+{"shows": " A menu. ", "things": [{"name": "green\n PLAY button", "box_2d": [400, 354, 500, 416]}, {"name": "", "box_2d": [1, 2, 3, 4]}, {"name": "pig", "box_2d": null}]}
+```"#;
+    let (shows, things) = look::read_list(answer).unwrap();
+    assert_eq!((shows.as_str(), things.len(), things[0].words.as_str(), things[0].left), ("A menu.", 1, "green PLAY button", 0.354));
+    assert!(look::read_list("{\"shows\": \"A menu").is_none() && look::read_list("I see a pig.").is_none());
+}
+
+#[test]
+fn a_place_in_a_picture_is_read_and_nonsense_is_not_a_place() {
+    let spot = look::read_spot("```json\n{\"box_2d\": [400, 354, 500, 416], \"words\": \" PLAY \"}\n```").unwrap();
+    assert_eq!((spot.left, spot.top, spot.right, spot.bottom, spot.words.as_str()), (0.354, 0.4, 0.416, 0.5, "PLAY"));
+    for bad in ["{\"box_2d\": null}", "It is not there.", "}{", "{\"box_2d\": [1, 2, 3]}", "{\"box_2d\": [500, 0, 400, 10]}", "{\"box_2d\": [0, 0, 10, 4000]}"]
+    {
+        assert_eq!(look::read_spot(bad), None, "{bad}");
+    }
+}
+
+#[test]
+fn a_stream_can_break_anywhere() {
+    use dost_core::sarvam::chat::Pieces;
+    let all = "data: {\"choices\":[{\"delta\":{\"reasoning_content\":\"hm\"}}]}\n\ndata: {\"choices\":[{\"delta\":{\"content\":\"नमस्ते \"}}]}\n\n\
+               data: {\"choices\":[{\"delta\":{\"content\":\"dost\"}}]}\n\ndata: {\"choices\":[],\"usage\":{\"prompt_tokens\":18}}\n\ndata: [DONE]\n\n";
+    for size in [1, 2, 7, 1000] {
+        let mut pieces = Pieces::default();
+        let words: String = all.as_bytes().chunks(size).map(|chunk| pieces.read(chunk).unwrap()).collect();
+        assert_eq!((words.as_str(), &pieces.usage["prompt_tokens"]), ("नमस्ते dost", &serde_json::json!(18)), "{size}");
+    }
+    assert!(Pieces::default().read(b"data: {\"error\":{\"message\":\"busy\"}}\n").is_err());
+}
+
+#[test]
+fn a_long_chat_loses_its_oldest_part_and_starts_with_the_user() {
+    use dost_core::sarvam::chat::{Line, newest};
+    let line = |role: &str, letters: usize| Line { role: role.into(), content: "a".repeat(letters) };
+    let short = [line("user", 5), line("assistant", 5), line("user", 5)];
+    assert_eq!(newest(&short).len(), 3);
+    let long = [line("user", 50_000), line("assistant", 20_000), line("user", 5), line("assistant", 5), line("user", 5)];
+    assert_eq!(newest(&long).len(), 3);
+    assert_eq!(newest(&[line("user", 5), line("assistant", 5), line("user", 90_000)]).len(), 1);
+    assert!(newest(&[]).is_empty());
+}
