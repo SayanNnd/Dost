@@ -1,0 +1,285 @@
+//! Settings and saved tasks: two small JSON files in the user's app folder. Windows encrypts the API key for this user.
+use std::{
+    cell::{Cell, RefCell},
+    collections::BTreeMap,
+    io,
+    path::{Path, PathBuf},
+};
+
+use base64::{Engine, prelude::BASE64_STANDARD};
+use dost_core::{
+    Error, LocalBoxFuture, Result,
+    later::{Store, Task},
+    settings::Settings,
+    usage::{Count, Day},
+};
+use serde_json::{Map, Value, json};
+
+/// Encrypts the API key.
+pub trait Vault {
+    fn lock(&self, text: &str) -> Option<Vec<u8>>;
+    fn open(&self, bytes: &[u8]) -> Option<String>;
+}
+
+async fn read(file: &Path) -> Option<Value> {
+    serde_json::from_slice(&tokio::fs::read(file).await.ok()?).ok()
+}
+
+/// Writes a new file and then swaps it in, so a crash cannot leave half a file.
+async fn write(file: &Path, value: &Value) -> Result<()> {
+    let new = file.with_extension("json.new");
+    let text = serde_json::to_vec_pretty(value)?;
+    let work = async {
+        let mut options = tokio::fs::OpenOptions::new();
+        options.write(true).create(true).truncate(true);
+        #[cfg(unix)]
+        options.mode(0o600);
+        let mut out = options.open(&new).await?;
+        tokio::io::AsyncWriteExt::write_all(&mut out, &text).await?;
+        out.sync_all().await?;
+        drop(out);
+        tokio::fs::rename(&new, file).await
+    };
+    work.await.map_err(|e: io::Error| Error::new(format!("Dost could not save the file: {e}")))
+}
+
+/// What the settings window can change. Everything else stays as it is in the file.
+const CHANGES: [&str; 17] = [
+    "language",
+    "mascot",
+    "sounds",
+    "custom",
+    "size",
+    "startWithComputer",
+    "speechInput",
+    "spokenReplies",
+    "pictures",
+    "translation",
+    "riskCheck",
+    "tasks",
+    "holdToTalk",
+    "fillPrivate",
+    "useTerminals",
+    "trustRequests",
+    "screens",
+];
+
+pub struct SettingsStore {
+    file: PathBuf,
+    vault: Option<Box<dyn Vault>>,
+}
+
+impl SettingsStore {
+    /// Without a vault the key stays plain text: in tests, and on systems where Dost is only for development.
+    pub fn new(folder: &Path, vault: Option<Box<dyn Vault>>) -> Self {
+        Self { file: folder.join("settings.json"), vault }
+    }
+
+    pub async fn load(&self) -> Settings {
+        let mut saved = match read(&self.file).await {
+            Some(Value::Object(saved)) => saved,
+            _ => Map::new(),
+        };
+        let key = saved.remove("key").and_then(|k| k.as_str().map(str::to_owned)).unwrap_or_default();
+        // Without an answer from the vault, the file came from another user or computer. Then ask for the key again.
+        let api_key = match &self.vault {
+            Some(vault) => BASE64_STANDARD.decode(key).ok().and_then(|k| vault.open(&k)).unwrap_or_default(),
+            None => key,
+        };
+        let settings: Settings = serde_json::from_value(Value::Object(saved)).unwrap_or_default();
+        Settings { api_key, ..settings }
+    }
+
+    pub async fn save(&self, change: &Value) -> Result<Settings> {
+        let old = self.load().await;
+        let mut next = serde_json::to_value(&old)?;
+        for key in CHANGES {
+            if let Some(value) = change.get(key) {
+                next[key] = value.clone();
+            }
+        }
+        let mut next = Settings { api_key: old.api_key, ..serde_json::from_value(next)? };
+        if let Some(key) = change["apiKey"].as_str().filter(|k| !k.is_empty()) {
+            next.api_key = key.to_owned();
+        }
+        let key = match &self.vault {
+            _ if next.api_key.is_empty() => String::new(),
+            Some(vault) => BASE64_STANDARD.encode(vault.lock(&next.api_key).ok_or_else(|| Error::new("Windows could not encrypt the API key."))?),
+            None => next.api_key.clone(),
+        };
+        let mut file = serde_json::to_value(Settings { api_key: String::new(), ..next.clone() })?;
+        file["key"] = json!(key);
+        write(&self.file, &file).await?;
+        Ok(next)
+    }
+}
+
+pub struct ListStore(PathBuf);
+
+impl ListStore {
+    pub fn new(folder: &Path, name: &str) -> Self {
+        Self(folder.join(format!("{name}.json")))
+    }
+}
+
+impl Store for ListStore {
+    fn load(&self) -> LocalBoxFuture<'_, Result<Vec<Task>>> {
+        Box::pin(async { Ok(read(&self.0).await.and_then(|list| serde_json::from_value(list).ok()).unwrap_or_default()) })
+    }
+
+    fn save(&self, list: Vec<Task>) -> LocalBoxFuture<'_, Result<()>> {
+        Box::pin(async move { write(&self.0, &serde_json::to_value(list)?).await })
+    }
+}
+
+/// The numbers for the dashboard, for each day. Only counts, never words.
+pub struct UsageStore {
+    file: PathBuf,
+    days: RefCell<BTreeMap<String, Day>>,
+    changed: Cell<bool>,
+}
+
+/// A little more than a year.
+const DAYS: usize = 400;
+
+impl UsageStore {
+    pub async fn load(folder: &Path) -> Self {
+        let file = folder.join("usage.json");
+        let days = read(&file).await.and_then(|days| serde_json::from_value(days).ok()).unwrap_or_default();
+        Self { file, days: RefCell::new(days), changed: Cell::new(false) }
+    }
+
+    /// `day` is a date such as 2026-12-25.
+    pub fn change(&self, day: &str, change: impl FnOnce(&mut Day)) {
+        let mut days = self.days.borrow_mut();
+        change(days.entry(day.to_owned()).or_default());
+        while days.len() > DAYS {
+            days.pop_first();
+        }
+        self.changed.set(true);
+    }
+
+    pub fn count(&self, day: &str, model: &str, count: &Count) {
+        self.change(day, |day| day.models.entry(model.to_owned()).or_default().add(count));
+    }
+
+    /// Each day with its price in rupees, for each model.
+    pub fn show(&self) -> Value {
+        let days = self.days.borrow();
+        let shown = days.iter().map(|(date, day)| {
+            let mut all = json!(day);
+            for (model, count) in &day.models {
+                all["models"][model]["rupees"] = count.rupees(model).into();
+            }
+            (date.clone(), all)
+        });
+        Value::Object(shown.collect())
+    }
+
+    /// Writes the file when something changed. After a problem it tries again the next time.
+    pub async fn save(&self) {
+        if !self.changed.replace(false) {
+            return;
+        }
+        let days = json!(*self.days.borrow());
+        if let Err(error) = write(&self.file, &days).await {
+            self.changed.set(true);
+            eprintln!("{error}");
+        }
+    }
+}
+
+/// The encryption of the operating system, when it has one that Dost uses.
+pub fn system_vault() -> Option<Box<dyn Vault>> {
+    #[cfg(windows)]
+    return Some(Box::new(dpapi::Dpapi));
+    #[cfg(not(windows))]
+    None
+}
+
+#[cfg(windows)]
+mod dpapi {
+    use windows::{
+        Win32::{
+            Foundation::{HLOCAL, LocalFree},
+            Security::Cryptography::{CRYPT_INTEGER_BLOB, CRYPTPROTECT_UI_FORBIDDEN, CryptProtectData, CryptUnprotectData},
+        },
+        core::PCWSTR,
+    };
+
+    use super::Vault;
+
+    /// Only this user on this computer can read what it locks.
+    pub struct Dpapi;
+
+    fn blob(bytes: &[u8]) -> CRYPT_INTEGER_BLOB {
+        CRYPT_INTEGER_BLOB { cbData: bytes.len() as u32, pbData: bytes.as_ptr().cast_mut() }
+    }
+
+    fn take(out: CRYPT_INTEGER_BLOB) -> Vec<u8> {
+        // SAFETY: Windows filled `out`, and Dost has to free it.
+        unsafe {
+            let bytes = std::slice::from_raw_parts(out.pbData, out.cbData as usize).to_vec();
+            LocalFree(Some(HLOCAL(out.pbData.cast())));
+            bytes
+        }
+    }
+
+    impl Vault for Dpapi {
+        fn lock(&self, text: &str) -> Option<Vec<u8>> {
+            let mut out = CRYPT_INTEGER_BLOB::default();
+            unsafe { CryptProtectData(&blob(text.as_bytes()), PCWSTR::null(), None, None, None, CRYPTPROTECT_UI_FORBIDDEN, &mut out) }.ok()?;
+            Some(take(out))
+        }
+
+        fn open(&self, bytes: &[u8]) -> Option<String> {
+            let mut out = CRYPT_INTEGER_BLOB::default();
+            unsafe { CryptUnprotectData(&blob(bytes), None, None, None, None, CRYPTPROTECT_UI_FORBIDDEN, &mut out) }.ok()?;
+            String::from_utf8(take(out)).ok()
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn the_size_stays_after_a_restart_and_an_old_profile_gets_medium() {
+        let place = tempfile::tempdir().unwrap();
+        let folder = place.path();
+        std::fs::write(folder.join("settings.json"), r#"{ "language": "ta-IN", "mascot": "mithu" }"#).unwrap();
+        let old = SettingsStore::new(folder, None).load().await;
+        assert_eq!((old.size.as_str(), old.mascot.as_str()), ("medium", "mithu"));
+        SettingsStore::new(folder, None).save(&json!({ "size": "large" })).await.unwrap();
+        let new = SettingsStore::new(folder, None).load().await;
+        assert_eq!((new.size.as_str(), new.language.as_str()), ("large", "ta-IN"));
+    }
+
+    #[tokio::test]
+    async fn every_switch_of_the_settings_stays_after_a_restart() {
+        let place = tempfile::tempdir().unwrap();
+        let all = serde_json::to_value(Settings::default()).unwrap();
+        // The voice is from before the birds, and only a developer changes the address and the model.
+        for (key, value) in all.as_object().unwrap().iter().filter(|(_, value)| value.is_boolean()) {
+            let other = !value.as_bool().unwrap();
+            SettingsStore::new(place.path(), None).save(&json!({ key: other })).await.unwrap();
+            let saved = serde_json::to_value(SettingsStore::new(place.path(), None).load().await).unwrap();
+            assert_eq!(saved[key], other, "{key}");
+        }
+    }
+
+    #[tokio::test]
+    async fn the_numbers_of_a_day_add_up_and_stay_after_a_restart() {
+        let place = tempfile::tempdir().unwrap();
+        let store = UsageStore::load(place.path()).await;
+        let count = Count { requests: 1, input: 1_000_000, ..Count::default() };
+        store.count("2026-12-25", "chat", &count);
+        store.count("2026-12-25", "chat", &count);
+        store.change("2026-12-26", |day| day.asked += 1);
+        store.save().await;
+        let shown = UsageStore::load(place.path()).await.show();
+        assert_eq!((&shown["2026-12-25"]["models"]["chat"]["requests"], &shown["2026-12-26"]["asked"]), (&json!(2), &json!(1)));
+        assert_eq!(shown["2026-12-25"]["models"]["chat"]["rupees"], 20.0);
+    }
+}
