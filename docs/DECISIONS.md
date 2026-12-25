@@ -1,0 +1,154 @@
+# Decisions
+
+Why Dost is built this way. For judges, new team members and AI agents that work on this code.
+
+Each decision has a number that never changes. To add one, copy the template at the end and take the next number. If a decision changes, write a new one and mark the old one "Replaced by D-..".
+
+**Proof** names the file or test that shows the decision in the code.
+
+| # | Decision | Module |
+|---|---|---|
+| [D-01](#d-01-one-core-several-front-ends) | One core, several front ends | All |
+| [D-02](#d-02-no-server) | No server | All |
+| [D-03](#d-03-read-text-not-pictures) | Read text, not pictures | Hands |
+| [D-04](#d-04-electron-with-a-small-native-driver) | Electron with a small native driver | App |
+| [D-05](#d-05-the-code-asks-for-permission-not-the-model) | The code asks for permission, not the model | Safety |
+| [D-06](#d-06-prism-for-risk-with-a-limit-in-code) | Prism for risk, with a limit in code | Safety |
+| [D-07](#d-07-some-rules-do-not-use-a-model) | Some rules do not use a model | Safety |
+| [D-08](#d-08-one-action-at-a-time) | One action at a time | Agent |
+| [D-09](#d-09-speech-text-speech-in-separate-steps) | Speech, text, speech in separate steps | Voice |
+| [D-10](#d-10-a-saved-task-asks-before-it-starts) | A saved task asks before it starts | Later |
+| [D-11](#d-11-tests-use-real-programs-and-an-imitation-of-sarvam) | Tests use real programs and an imitation of Sarvam | Tests |
+| [D-12](#d-12-plain-javascript-with-no-build-step) | Plain JavaScript with no build step | All |
+| [D-13](#d-13-fine-tune-one-small-job-not-the-planner) | Fine-tune one small job, not the planner | Model |
+| [D-14](#d-14-rust-and-tauri) | Rust and Tauri | All |
+
+## D-01: One core, several front ends
+
+- **Decision:** `crates/core` holds everything that is not about one system. A front end gives it `hands`: a system prompt, tools, and what the tools need.
+- **Other choice:** a separate program for each system.
+- **Price:** `crates/core` can use only what every web view has. Native features need an adapter.
+- **Gain:** a fix in the safety gate reaches the app and the extension at the same time. The phone starts with a working agent.
+- **Proof:** `crates/core/src/engine.rs`, `crates/core/tests/core.rs`.
+
+## D-02: No server
+
+- **Decision:** the app talks to Sarvam directly, with the user's own key.
+- **Other choice:** our own server with one key for everybody.
+- **Price:** each user must create a key. This is the hardest step of the setup.
+- **Gain:** we never see a voice, a screen or a key. There is nothing to host and nothing to leak.
+- **Proof:** `crates/core/src/sarvam/http.rs`, `docs/PRIVACY.md`.
+
+## D-03: Read text, not pictures
+
+- **Decision:** Dost reads the window through UI Automation, the interface of screen readers, and gives the model short numbered text. The model answers with a number.
+- **Other choice:** send a screenshot for each step and let the model answer with a position.
+- **Price:** some programs, mostly games and old ones, describe nothing. The driver finds the part of a window that no text and no item covers. When that part is large and not plain, Gemma 4 looks at it one time and lists its things with their places. They go in the view with numbers, like all other items, so the model does not have to decide when to look. `click_picture` and `look_at_screen` are for what is not in the list.
+- **Why not only a hint to look:** the page of a game has buttons of its own, so it seemed to have text. With only a hint, the model often did not look, and each click needed up to three more pictures.
+- **Gain:** Sarvam 105B reads only text, so this makes it possible to use it at all. The text is small, and a number cannot miss a button by ten pixels. Private fields can be left out before anything is sent.
+- **Proof:** `crates/driver/src/windows/mod.rs`, `extension/page/page.js`.
+
+## D-04: Electron with a small native driver
+
+**Replaced by [D-14](#d-14-rust-and-tauri).** The first version, before this repo, was built that way.
+
+- **Decision:** the window is Electron. A separate C# program reads and uses other programs. They exchange JSON lines.
+- **Other choices:** all in C#, or Tauri with Rust.
+- **Price:** the installer is about 120 MB.
+- **Gain:** the microphone, echo cancellation and the shared core come with Chromium. If the driver hangs, the app stops it and starts a new one. Every Windows has the compiler for the driver, so there is nothing else to install.
+- **Proof:** `app/driver.js`, `driver/windows/build.mjs`.
+
+## D-05: The code asks for permission, not the model
+
+- **Decision:** the question "I am about to click Send" is made from facts on the screen. The planner does not write it.
+- **Other choice:** tell the model in the prompt to ask first.
+- **Price:** the questions sound a little stiff.
+- **Gain:** a model that is wrong, or that was tricked by a web page, cannot describe a dangerous click as a harmless one.
+- **Proof:** `crates/core/src/agent/safety.rs`, test `no_means_the_mail_stays_a_draft`.
+
+## D-06: Prism for risk, with a limit in code
+
+- **Decision:** Prism gives a probability. Above 0.35, Dost asks. A spoken "yes" needs 0.75. An error means "ask".
+- **Other choices:** a list of dangerous words, or a question to the 105B model.
+- **Price:** one more request before an action that could be risky. The limits are our first choice and are not yet tuned with real data.
+- **Gain:** a word list fails in 23 languages. A number lets us choose how careful Dost is, and measure it.
+- **Proof:** `crates/core/src/agent/safety.rs`, `crates/core/tests/safety.rs`.
+
+## D-07: Some rules do not use a model
+
+- **Decision:** the driver refuses to type in password, OTP and card fields, and in terminals. This is code.
+- **Other choice:** let the model decide.
+- **Price:** Dost cannot log in for you, even if you want it to.
+- **Limit:** a badly made form can hide what a field is for.
+- **Gain:** no sentence on a screen can talk Dost out of these rules.
+- **Proof:** `crates/driver/tests/windows.rs`, tests `fills_a_form_but_refuses_the_password` and `never_types_in_a_terminal`.
+
+## D-08: One action at a time
+
+- **Decision:** the model picks one action, sees the new screen, then picks the next. Only the newest screen stays in the history.
+- **Other choice:** make a complete plan first, or several actions in one answer.
+- **Price:** more requests for long tasks.
+- **Gain:** screens change in ways that a plan cannot know. The user can interrupt between any two actions.
+- **Proof:** `crates/core/src/agent/run.rs`, `crates/core/tests/agent.rs`.
+
+## D-09: Speech, text, speech in separate steps
+
+- **Decision:** Saaras hears, 105B thinks, Bulbul speaks.
+- **Other choice:** one model that goes from sound to sound.
+- **Price:** each step adds time. Both ends stream to make this smaller.
+- **Gain:** the user sees the words, the gate can check the text, and each part can be tested and replaced alone.
+- **Proof:** `crates/core/src/engine.rs`, `crates/core/src/sarvam/`.
+
+## D-10: A saved task asks before it starts
+
+- **Decision:** at the saved time, Dost offers to do the task and waits for a yes.
+- **Other choice:** do it alone in the background.
+- **Price:** nothing happens while you are away.
+- **Gain:** nobody finds out later that Dost used the wrong window or sent the wrong mail.
+- **Proof:** `crates/core/src/agent/session.rs`, test `a_saved_task_starts_only_after_a_yes`.
+
+## D-11: Tests use real programs and an imitation of Sarvam
+
+- **Decision:** GitHub tests the app on a real Windows computer with Notepad and Edge. Sarvam is an imitation with fixed answers. A separate evaluation uses the real models.
+- **Other choice:** call the real API in every test.
+- **Price:** green tests do not prove that the real models choose well. Only `cargo run -p dost-eval` measures that.
+- **Gain:** the tests cost nothing, need no key and give the same result each time.
+- **Proof:** `crates/testkit/src/sarvam.rs`, `crates/eval/src/main.rs`.
+
+## D-12: Plain JavaScript with no build step
+
+**Replaced by [D-14](#d-14-rust-and-tauri).** The first version, before this repo, was built that way.
+
+- **Decision:** no TypeScript, no bundler and no UI framework. The installed app has no npm packages in it, only Electron.
+- **Other choice:** React with TypeScript.
+- **Price:** no type checks. The tests must find these mistakes.
+- **Gain:** the same files run in Electron, in Chrome and in the tests. There is less code from other people inside a program that can control a computer.
+- **Proof:** `package.json` has only `devDependencies`.
+
+## D-13: Fine-tune one small job, not the planner
+
+- **Decision:** we train a small model only to read a reply as yes, no, change or unclear. Prism stays until our numbers are at least as safe.
+- **Other choice:** fine-tune the model that plans.
+- **Price:** the result may never enter the app.
+- **Gain:** a narrow job can be measured honestly in five days.
+- **Proof:** [MODEL.md](MODEL.md). The result is open.
+
+## D-14: Rust and Tauri
+
+- **Decision:** the core, the app, the driver and the tests are Rust. The window is Tauri. The extension runs the same core as WebAssembly. The driver is still a process of its own, but it is the same program file. Replaces D-04 and D-12.
+- **Other choice:** stay with Electron, C# and JavaScript.
+- **Price:** there is a build step. The app uses the web view of the system and not its own Chromium. Pages, microphone and speaker are still JavaScript, because a browser runs nothing else there.
+- **Gain:** the program is about 10 MB and one file. The compiler finds mistakes that only tests could find before.
+- **Proof:** `Cargo.toml`, `crates/app`, `crates/extension`.
+
+## Template
+
+```
+## D-NN: Short name
+
+- **Decision:**
+- **Other choice:**
+- **Price:**
+- **Gain:**
+- **Proof:** file or test
+```
