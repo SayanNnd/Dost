@@ -12,13 +12,15 @@ use dost_testkit::{
 use serde_json::{Value, json};
 use tempfile::TempDir;
 
-/// A phone with a mail app, a bank and a terminal.
+/// A phone with a mail app, a bank, a shop and a terminal.
 #[derive(Default)]
 struct Practice {
     app: &'static str,
     writing: bool,
     fields: [String; 2],
     sent: Vec<Value>,
+    /// What the buttons of the shop did.
+    done: Vec<&'static str>,
     typed: Vec<String>,
     opened: Vec<String>,
     shown: Vec<Value>,
@@ -43,7 +45,11 @@ impl Practice {
             "bank" => vec![
                 field(6, "Customer ID", ""),
                 json!({ "ref": 7, "class": "android.widget.EditText", "editable": true, "password": true, "hint": "Password" }),
+                field(9, "Enter OTP", ""),
+                field(10, "Card number", ""),
             ],
+            "shop" => vec![button(11, "Pay ₹500"), button(12, "Delete account")],
+            "browser" => vec![json!({ "ref": 13, "class": "android.widget.TextView", "text": "Sign in" })],
             "com.termux" => vec![field(8, "", "$ ")],
             _ => vec![],
         }
@@ -62,6 +68,8 @@ impl Practice {
                         self.writing = false;
                         self.sent.push(json!({ "to": self.fields[0], "body": self.fields[1] }));
                     }
+                    Some(11) => self.done.push("paid"),
+                    Some(12) => self.done.push("deleted"),
                     _ => {}
                 }
                 Ok("Done.".into())
@@ -76,15 +84,19 @@ impl Practice {
                 }
                 Ok("Done.".into())
             }
-            "apps" => Ok(
-                json!([{ "name": "Test Mail", "package": "mail" }, { "name": "Test Bank", "package": "bank" }, { "name": "Termux", "package": "com.termux" }]),
-            ),
+            "apps" => Ok(json!([
+                { "name": "Test Mail", "package": "mail" },
+                { "name": "Test Bank", "package": "bank" },
+                { "name": "Test Shop", "package": "shop" },
+                { "name": "Termux", "package": "com.termux" },
+            ])),
             "launch" => {
-                self.app = ["mail", "bank", "com.termux"].into_iter().find(|a| args["package"] == *a).unwrap();
+                self.app = ["mail", "bank", "shop", "com.termux"].into_iter().find(|a| args["package"] == *a).unwrap();
                 Ok("Done.".into())
             }
             "url" => {
                 self.opened.push(args["url"].as_str().unwrap().into());
+                self.app = "browser";
                 Ok("Done.".into())
             }
             "picture" => Ok("data:image/jpeg;base64,AAAA".into()),
@@ -226,27 +238,32 @@ async fn hears_a_request_and_a_spoken_yes() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn does_not_fill_a_password_or_type_in_a_terminal() {
+async fn does_not_fill_a_password_an_otp_or_a_card_or_type_in_a_terminal() {
     let t = Test::start(json!([])).await;
     let (tell, answers) = std::sync::mpsc::channel();
-    let tell_too = tell.clone();
+    // A step that reports what the model saw of the step before.
+    let then = |say: Say| {
+        let tell = tell.clone();
+        step(move |v| {
+            tell.send(v.0.clone()).unwrap();
+            say
+        })
+    };
     t.mock.plan([
         step(|_| Say::Tool("open_website", json!({ "url": "example.in/login" }))),
         step(|_| Say::Tool("open_app", json!({ "name": "test bank" }))),
         step(|v| Say::Tool("type", json!({ "ref": v.item("Password"), "text": "hunter2" }))),
-        step(move |v| {
-            tell.send(v.0.clone()).unwrap();
-            Say::Tool("open_app", json!({ "name": "termux" }))
-        }),
+        then(Say::Tool("type", json!({ "ref": 9, "text": "123456" }))),
+        then(Say::Tool("type", json!({ "ref": 10, "text": "4111 1111 1111 1111" }))),
+        then(Say::Tool("open_app", json!({ "name": "termux" }))),
         step(|v| Say::Tool("type", json!({ "ref": v.item("textbox"), "text": "rm -rf ~" }))),
-        step(move |v| {
-            tell_too.send(v.0.clone()).unwrap();
-            words("Password aap likhiye.")
-        }),
+        then(words("Password aap likhiye.")),
     ]);
     t.tell("submit", "bank mein login karo");
     t.see("dost", "Password aap likhiye").await;
-    assert!(answers.recv().unwrap().contains("never fills these"));
+    for field in ["password", "OTP", "card"] {
+        assert!(answers.recv().unwrap().contains("never fills these"), "{field}");
+    }
     assert!(answers.recv().unwrap().contains("never types there"));
     let phone = t.phone.lock().unwrap();
     assert_eq!((phone.typed.len(), &phone.opened), (0, &vec!["https://example.in/login".to_owned()]));
@@ -269,6 +286,26 @@ async fn a_tap_with_the_name_of_another_item_does_nothing() {
     let answer = answers.recv().unwrap();
     assert!(answer.contains("Nothing was clicked") && answer.contains("\"Compose\""), "{answer}");
     assert!(!t.phone.lock().unwrap().writing);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_payment_and_a_deletion_ask_first_also_when_prism_fails() {
+    let t = Test::start(json!([])).await;
+    t.mock.state().prism_down = true;
+    t.mock.plan([
+        step(|_| Say::Tool("open_app", json!({ "name": "test shop" }))),
+        step(|v| Say::Tool("click", json!({ "ref": v.item("Pay"), "name": "Pay ₹500" }))),
+        step(|_| Say::Tool("click", json!({ "ref": 12, "name": "Delete account" }))),
+        step(|v| words(if v.has("said no") { "Account delete nahi kiya." } else { "Ho gaya." })),
+    ]);
+    t.tell("submit", "500 rupaye bhar do aur account delete karo");
+    t.see("ask", "Pay ₹500").await;
+    assert!(t.phone.lock().unwrap().done.is_empty());
+    t.tell("press", "yes");
+    t.see("ask", "Delete account").await;
+    t.tell("press", "no");
+    t.see("dost", "Account delete nahi kiya").await;
+    assert_eq!(t.phone.lock().unwrap().done, ["paid"]);
 }
 
 #[tokio::test(flavor = "multi_thread")]

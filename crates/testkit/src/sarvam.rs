@@ -75,6 +75,8 @@ pub struct State {
     pub bodies: Vec<String>,
     pub protocols: Vec<String>,
     pub audio_bytes: usize,
+    /// Prism answers every question with an error.
+    pub prism_down: bool,
     calls: usize,
 }
 
@@ -185,6 +187,7 @@ fn answer(request: &Request, state: &mut State) -> Response {
             }
             reply(200, &json!({ "choices": [{ "index": 0, "finish_reason": finish, "message": message }], "usage": usage }))
         }
+        "/v2/systemone" if state.prism_down => reply(500, &json!({ "error": { "message": "Prism is down" } })),
         "/v2/systemone" if body["questions"]["commits"].is_object() => {
             let risky = RISKY.is_match(body["state"]["next_action"].as_str().unwrap_or_default());
             reply(200, &json!({ "answers": { "commits": { "type": "noul", "noul": if risky { 0.97 } else { 0.04 } } } }))
