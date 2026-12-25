@@ -15,8 +15,15 @@ android {
     }
     buildFeatures { buildConfig = true }
     sourceSets["main"].jniLibs.srcDir("build/rust")
+    testOptions.unitTests.isIncludeAndroidResources = true
     buildTypes {
         // A preview that people install by hand. A release in a store needs a key of the team.
         release { signingConfig = signingConfigs["debug"] }
     }
+}
+
+dependencies {
+    // Tests on the computer with the classes of Android, for the rules that the Kotlin side keeps.
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.robolectric:robolectric:4.18.1")
 }
