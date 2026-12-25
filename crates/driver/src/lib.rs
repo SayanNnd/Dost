@@ -13,6 +13,8 @@ use std::{
 
 use serde_json::{Map, Value, json};
 
+#[cfg(target_os = "linux")]
+mod linux;
 pub mod practice;
 pub mod rules;
 pub mod space;
@@ -66,6 +68,8 @@ pub fn main(args: &[String]) -> bool {
         Some("--practice-driver") => serve(&mut practice::Practice::default(), |_| {}),
         #[cfg(windows)]
         Some("--driver") => serve(&mut windows::Desk::new(args.get(1).and_then(|pid| pid.parse().ok()).unwrap_or(0)), windows::watch),
+        #[cfg(target_os = "linux")]
+        Some("--driver") => serve(&mut linux::Lazy::new(args.get(1).and_then(|pid| pid.parse().ok()).unwrap_or(0)), |_| {}),
         _ => return false,
     }
     true
