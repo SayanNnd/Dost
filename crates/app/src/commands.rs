@@ -1,0 +1,169 @@
+//! Messages from the windows. build.rs and capabilities/ say which window may send which.
+use dost_core::sarvam::chat::Line;
+use serde_json::{Value, json};
+use tauri::{
+    AppHandle, State, Wry,
+    ipc::{Channel, Invoke, InvokeBody, InvokeResponseBody, Request, Response},
+};
+use tokio::sync::oneshot;
+
+use crate::{
+    dost::{Ask, Mail},
+    testing, windows,
+};
+
+pub fn handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
+    tauri::generate_handler![
+        connect,
+        talk,
+        audio,
+        mic_failed,
+        submit,
+        press,
+        secret,
+        remove_later,
+        open_settings,
+        hide,
+        size,
+        glow,
+        typing,
+        settings,
+        save_settings,
+        voice,
+        sample,
+        home,
+        chat,
+        chat_stop,
+        do_task,
+        test_result
+    ]
+}
+
+#[tauri::command]
+fn connect(mail: State<Mail>, channel: Channel<InvokeResponseBody>) {
+    mail.send(Ask::Connect(channel));
+}
+
+#[tauri::command]
+fn talk(mail: State<Mail>) {
+    mail.send(Ask::Talk);
+}
+
+#[tauri::command]
+fn audio(mail: State<Mail>, request: Request) {
+    if let InvokeBody::Raw(pcm) = request.body() {
+        mail.send(Ask::Audio(pcm.clone()));
+    }
+}
+
+#[tauri::command]
+fn mic_failed(mail: State<Mail>, value: String) {
+    mail.send(Ask::MicFailed(value));
+}
+
+#[tauri::command]
+fn submit(mail: State<Mail>, value: String) {
+    mail.send(Ask::Submit(value));
+}
+
+#[tauri::command]
+fn press(mail: State<Mail>, value: String) {
+    mail.send(Ask::Press(value));
+}
+
+/// A private value for one field. It goes to the driver and nowhere else.
+#[tauri::command]
+fn secret(mail: State<Mail>, value: Option<String>) {
+    mail.send(Ask::Secret(value));
+}
+
+#[tauri::command]
+fn remove_later(mail: State<Mail>, value: String) {
+    mail.send(Ask::RemoveLater(value));
+}
+
+#[tauri::command]
+fn hide(mail: State<Mail>) {
+    mail.send(Ask::Hide);
+}
+
+// Windows can hang when a command makes a window on the main thread. An async command runs on another one.
+#[tauri::command]
+async fn open_settings(app: AppHandle) {
+    windows::open_app(&app, "settings");
+}
+
+#[tauri::command]
+fn size(app: AppHandle, value: (f64, f64)) {
+    windows::place_overlay(&app, value);
+}
+
+/// The light on the top edge of the screen. Async, because the first call makes a window.
+#[tauri::command]
+async fn glow(app: AppHandle, value: bool) {
+    windows::glow(&app, value);
+}
+
+/// The floating window can take the cursor only while the user types a request in it.
+#[tauri::command]
+fn typing(app: AppHandle, value: bool) {
+    windows::let_type(&app, value);
+}
+
+async fn answer<T>(mail: State<'_, Mail>, ask: impl FnOnce(oneshot::Sender<T>) -> Ask) -> Result<T, String> {
+    let (reply, answer) = oneshot::channel();
+    mail.send(ask(reply));
+    answer.await.map_err(|_| "Dost is closing.".into())
+}
+
+#[tauri::command]
+async fn settings(mail: State<'_, Mail>) -> Result<Value, String> {
+    answer(mail, Ask::Settings).await
+}
+
+#[tauri::command]
+async fn save_settings(mail: State<'_, Mail>, value: Value) -> Result<(), String> {
+    answer(mail, |reply| Ask::Save(value, reply)).await?
+}
+
+/// The voice that these choices give, before the user saves them.
+#[tauri::command]
+async fn voice(mail: State<'_, Mail>, value: Value) -> Result<Value, String> {
+    answer(mail, |reply| Ask::Voice(value, reply)).await
+}
+
+#[tauri::command]
+async fn sample(mail: State<'_, Mail>, value: Value) -> Result<Response, String> {
+    answer(mail, |reply| Ask::Sample(value, reply)).await?.map(Response::new)
+}
+
+/// The numbers and the saved tasks for the first page of the app window.
+#[tauri::command]
+async fn home(mail: State<'_, Mail>) -> Result<Value, String> {
+    answer(mail, Ask::Home).await?
+}
+
+/// A conversation in the app window. The words of the answer go through the channel while they arrive.
+#[tauri::command]
+async fn chat(mail: State<'_, Mail>, value: Vec<Line>, channel: Channel<String>) -> Result<(), String> {
+    answer(mail, |reply| Ask::Chat(value, channel, reply)).await?
+}
+
+#[tauri::command]
+fn chat_stop(mail: State<Mail>) {
+    mail.send(Ask::ChatStop);
+}
+
+/// A task from the app window. The window goes away first: Dost works in the window in front, and that must not be its own.
+#[tauri::command]
+async fn do_task(app: AppHandle, mail: State<'_, Mail>, value: String) -> Result<(), String> {
+    windows::step_aside(&app);
+    tokio::time::sleep(std::time::Duration::from_millis(400)).await;
+    mail.send(Ask::Submit(value));
+    Ok(())
+}
+
+#[tauri::command]
+fn test_result(id: u64, ok: bool, value: Value) {
+    testing::answer(&json!({ "id": id, "ok": ok, (if ok { "result" } else { "error" }): value }));
+}

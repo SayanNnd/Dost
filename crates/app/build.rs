@@ -1,0 +1,30 @@
+const COMMANDS: &[&str] = &[
+    "connect",
+    "talk",
+    "audio",
+    "mic_failed",
+    "submit",
+    "press",
+    "secret",
+    "remove_later",
+    "open_settings",
+    "hide",
+    "size",
+    "glow",
+    "typing",
+    "settings",
+    "save_settings",
+    "voice",
+    "sample",
+    "home",
+    "chat",
+    "chat_stop",
+    "do_task",
+    "test_result",
+];
+
+fn main() {
+    // Without this list every page could call every command.
+    let app = tauri_build::AppManifest::new().commands(COMMANDS);
+    tauri_build::try_build(tauri_build::Attributes::new().app_manifest(app)).expect("tauri.conf.json is valid");
+}

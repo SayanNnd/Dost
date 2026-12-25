@@ -1,0 +1,9 @@
+{
+  "identifier": "overlay",
+  "description": "What the floating window may ask of the app.",
+  "windows": ["overlay"],
+  "permissions": [
+    "allow-connect", "allow-talk", "allow-audio", "allow-mic-failed", "allow-submit", "allow-press", "allow-secret", "allow-remove-later",
+    "allow-open-settings", "allow-hide", "allow-size", "allow-glow", "allow-typing", "allow-test-result"
+  ]
+}

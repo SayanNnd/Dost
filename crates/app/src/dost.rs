@@ -1,0 +1,647 @@
+//! The engine on its own thread. The windows, the hotkey and the tray send it mail and never wait for it.
+use std::{
+    cell::{Cell, RefCell},
+    path::PathBuf,
+    rc::Rc,
+    time::Duration,
+};
+
+use dost_core::{
+    Error, LocalBoxFuture, Result, Signal,
+    agent::{prompt::conversation, run::StepState, safety::Answer},
+    engine::{Emit, Engine, Event},
+    languages::{LANGUAGES, sample, voices},
+    later::{Later, Store, local},
+    rt,
+    sarvam::{
+        chat::{Line, converse},
+        look::look,
+        tts::open_speech,
+    },
+    settings::{Model, Settings},
+    usage,
+};
+use dost_desktop::{
+    Desktop, Driver, World,
+    pictures::{Seen, Sight},
+    store::{ListStore, SettingsStore, UsageStore, system_vault},
+};
+use serde_json::{Value, json};
+use tauri::{
+    AppHandle, Manager,
+    ipc::{Channel, InvokeResponseBody},
+};
+use tauri_plugin_autostart::ManagerExt;
+use tauri_plugin_notification::NotificationExt;
+use tauri_plugin_opener::OpenerExt;
+use tokio::{
+    sync::{mpsc, oneshot},
+    task::{LocalSet, spawn_local},
+};
+
+use crate::{
+    HOTKEY,
+    eyes::{self, Shot},
+    reader, screen,
+    testing::{self, Test},
+    windows,
+};
+
+const HIDE_AFTER: Duration = Duration::from_secs(20);
+/// How often the numbers for the dashboard go to the disk.
+const SAVE_USAGE: Duration = Duration::from_secs(5);
+
+fn today() -> String {
+    local(rt::now_ms()).format("%Y-%m-%d").to_string()
+}
+
+pub enum Ask {
+    /// The floating window is ready to show things.
+    Connect(Channel<InvokeResponseBody>),
+    Talk,
+    /// The shortcut goes down (true) or up.
+    Key(bool),
+    Audio(Vec<u8>),
+    MicFailed(String),
+    Submit(String),
+    Press(String),
+    /// The user filled the local field for a private value, or closed it.
+    Secret(Option<String>),
+    RemoveLater(String),
+    /// The user closed the floating window: stop everything and go away.
+    Hide,
+    /// The user wants to type and has no mouse.
+    Type,
+    Settings(oneshot::Sender<Value>),
+    Save(Value, oneshot::Sender<Result<(), String>>),
+    Voice(Value, oneshot::Sender<Value>),
+    Sample(Value, oneshot::Sender<Result<Vec<u8>, String>>),
+    /// The app window wants its first page.
+    Home(oneshot::Sender<Result<Value, String>>),
+    Chat(Vec<Line>, Channel<String>, oneshot::Sender<Result<(), String>>),
+    ChatStop,
+    /// Only in tests: a command for the driver.
+    Drive(u64, String),
+}
+
+/// The way to the engine, from any thread.
+pub struct Mail(mpsc::UnboundedSender<Ask>);
+
+impl Mail {
+    pub fn new(sender: mpsc::UnboundedSender<Ask>) -> Self {
+        Self(sender)
+    }
+
+    pub fn send(&self, ask: Ask) {
+        let _ = self.0.send(ask);
+    }
+}
+
+pub fn start(app: AppHandle, inbox: mpsc::UnboundedReceiver<Ask>, test: Option<Test>, hotkey_failed: bool) {
+    std::thread::Builder::new()
+        .name("engine".into())
+        .spawn(move || {
+            let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().expect("a runtime");
+            LocalSet::new().block_on(&runtime, run(app, inbox, test, hotkey_failed));
+        })
+        .expect("a thread");
+}
+
+struct Dost {
+    app: AppHandle,
+    folder: PathBuf,
+    /// Settings that a test wants, whatever the file says.
+    fixed: Value,
+    testing: bool,
+    store: SettingsStore,
+    settings: RefCell<Settings>,
+    driver: Rc<Driver>,
+    usage: Rc<UsageStore>,
+    /// Stops the answer in the chat window.
+    chatting: RefCell<Signal>,
+    /// The key for the cache of Sarvam: the same for all requests of one chat window.
+    chat_id: String,
+    engine: RefCell<Option<Rc<Engine>>>,
+    screen: RefCell<Option<Channel<InvokeResponseBody>>>,
+    hiding: RefCell<Signal>,
+    /// The user closed the window. What still arrives from the old work does not open it again.
+    closed: Cell<bool>,
+    /// The tool that waits for a private value.
+    secret: RefCell<Option<oneshot::Sender<Option<String>>>>,
+    /// How long the user needs to read what is on the screen now.
+    reading: Cell<Duration>,
+}
+
+fn make_driver() -> Driver {
+    let program = std::env::current_exe().unwrap_or_default();
+    if cfg!(windows) && std::env::var("DOST_DRIVER").as_deref() != Ok("practice") {
+        Driver::new(program, &["--driver", &std::process::id().to_string()])
+    } else {
+        // No driver for this system yet: a small imitation of a computer, for work on the rest of Dost.
+        Driver::new(program, &["--practice-driver"])
+    }
+}
+
+async fn run(app: AppHandle, mut inbox: mpsc::UnboundedReceiver<Ask>, test: Option<Test>, hotkey_failed: bool) {
+    let testing = test.is_some();
+    let (folder, fixed) = test.map_or_else(|| (dirs::config_dir().unwrap_or_default().join("Dost"), json!({})), |t| (t.folder, t.settings));
+    let _ = tokio::fs::create_dir_all(&folder).await;
+    let store = SettingsStore::new(&folder, if testing { None } else { system_vault() });
+    let settings = RefCell::new(fix(store.load().await, &fixed));
+    let counts = Rc::new(UsageStore::load(&folder).await);
+    let counter = counts.clone();
+    usage::listen(move |model, count| counter.count(&today(), model, &count));
+    let saver = counts.clone();
+    spawn_local(async move {
+        loop {
+            tokio::time::sleep(SAVE_USAGE).await;
+            saver.save().await;
+        }
+    });
+    let dost = Rc::new(Dost {
+        app,
+        folder,
+        fixed,
+        testing,
+        store,
+        settings,
+        driver: Rc::new(make_driver()),
+        usage: counts,
+        chatting: RefCell::default(),
+        chat_id: format!("chat-{}", rt::now_ms()),
+        engine: RefCell::default(),
+        screen: RefCell::default(),
+        hiding: RefCell::default(),
+        closed: Cell::default(),
+        reading: Cell::new(HIDE_AFTER),
+        secret: RefCell::default(),
+    });
+
+    let paused = Rc::downgrade(&dost);
+    dost.driver.on_takeover(move |what| {
+        let Some(engine) = paused.upgrade().and_then(|dost| dost.engine.borrow().clone()) else { return };
+        let why = if what == "mouse" { "Paused: you moved the mouse" } else { "Paused: you changed the window" };
+        spawn_local(async move { engine.pause(why).await });
+    });
+
+    let mut first = true;
+    while let Some(ask) = inbox.recv().await {
+        let connected = matches!(ask, Ask::Connect(_));
+        dost.clone().handle(ask);
+        if connected && std::mem::take(&mut first) {
+            if hotkey_failed {
+                dost.show(&Event::Error(format!("Another program uses {HOTKEY}. Use the tray icon.")));
+            }
+            dost.start_engine().await;
+            if dost.has_key() {
+                dost.show_overlay();
+                dost.hide_soon();
+                dost.renew_start();
+                // The user opened Dost. When the computer did, only the bird says hello. A test opens the window itself.
+                if !testing && !std::env::args().any(|arg| arg == crate::QUIET) {
+                    windows::open_app(&dost.app, "home");
+                }
+            } else {
+                windows::open_app(&dost.app, "settings");
+            }
+        }
+    }
+}
+
+fn fix(settings: Settings, fixed: &Value) -> Settings {
+    let Ok(mut all) = serde_json::to_value(&settings) else { return settings };
+    if let (Some(all), Some(fixed)) = (all.as_object_mut(), fixed.as_object()) {
+        all.extend(fixed.clone());
+    }
+    serde_json::from_value(all).unwrap_or(settings)
+}
+
+fn text(value: &Value, key: &str) -> String {
+    value[key].as_str().unwrap_or_default().to_owned()
+}
+
+impl Dost {
+    fn has_key(&self) -> bool {
+        !self.settings.borrow().api_key.is_empty()
+    }
+
+    /// Never waits, because the next mail can be the user who stops the work of this one.
+    fn handle(self: Rc<Self>, ask: Ask) {
+        let ask = match ask {
+            Ask::Key(down) if self.settings.borrow().hold_to_talk && self.has_key() => {
+                if let Some(engine) = self.engine.borrow().clone() {
+                    if down {
+                        self.open_overlay();
+                    }
+                    spawn_local(async move { if down { engine.hold().await } else { engine.release().await } });
+                }
+                return;
+            }
+            Ask::Key(true) => Ask::Talk,
+            Ask::Key(false) => return,
+            ask => ask,
+        };
+        let engine = self.engine.borrow().clone();
+        match (ask, engine) {
+            (Ask::Connect(channel), _) => {
+                self.screen.replace(Some(channel));
+                self.show_mascot();
+                windows::resize_overlay(&self.app, &self.settings.borrow().size);
+            }
+            (Ask::Audio(pcm), Some(engine)) => engine.audio(pcm),
+            (Ask::Talk | Ask::Submit(_) | Ask::Type, _) if !self.has_key() => windows::open_app(&self.app, "settings"),
+            (Ask::Talk, Some(engine)) => {
+                // After a close the old work can need a moment to end. This press begins something new.
+                let fresh = self.closed.get();
+                self.open_overlay();
+                spawn_local(async move {
+                    if fresh {
+                        engine.stop().await;
+                    }
+                    engine.talk().await
+                });
+            }
+            (Ask::Type, _) => {
+                self.open_overlay();
+                self.hide_soon();
+                windows::let_type(&self.app, true);
+                self.tell_overlay(&json!({ "type": "type", "payload": null }));
+            }
+            (Ask::Submit(text), Some(engine)) => {
+                self.closed.set(false);
+                spawn_local(async move { engine.submit(&text).await });
+            }
+            (Ask::MicFailed(message), Some(engine)) => {
+                engine.stop_listening();
+                self.emit(Event::Error(message));
+            }
+            (Ask::Secret(value), _) => {
+                if let Some(reply) = self.secret.take() {
+                    let _ = reply.send(value);
+                }
+            }
+            (Ask::Press(answer), Some(engine)) => engine.press(Answer::parse(&answer)),
+            (Ask::RemoveLater(id), Some(engine)) => {
+                spawn_local(async move {
+                    if let Err(error) = engine.remove_later(&id).await {
+                        self.emit(Event::Error(error.to_string()));
+                    }
+                });
+            }
+            (Ask::Hide, engine) => {
+                self.closed.set(true);
+                self.hiding.borrow().cancel();
+                windows::hide_overlay(&self.app);
+                windows::let_type(&self.app, false);
+                if let Some(reply) = self.secret.take() {
+                    let _ = reply.send(None);
+                }
+                if let Some(engine) = engine {
+                    engine.stop_listening();
+                    spawn_local(async move { engine.stop().await });
+                }
+            }
+            // The key itself never goes back to a window. The page only learns if there is one.
+            (Ask::Settings(reply), _) => {
+                let mut settings = json!(Settings { api_key: String::new(), ..self.settings.borrow().clone() });
+                settings["apiKey"] = "".into();
+                settings["hasKey"] = self.has_key().into();
+                settings["hotkey"] = HOTKEY.into();
+                settings["windows"] = cfg!(windows).into();
+                settings["languages"] = json!(LANGUAGES);
+                settings["voices"] = json!(voices());
+                let _ = reply.send(settings);
+            }
+            (Ask::Save(change, reply), _) => {
+                spawn_local(async move { reply.send(self.save(&change).await.map_err(|e| e.to_string())) });
+            }
+            (Ask::Voice(wanted, reply), _) => {
+                let _ = reply.send(self.with(&wanted).voice_shown());
+            }
+            (Ask::Sample(wanted, reply), _) => {
+                spawn_local(async move { reply.send(self.sample(&wanted).await.map_err(|e| e.to_string())) });
+            }
+            (Ask::Home(reply), _) => {
+                spawn_local(async move { reply.send(self.home().await.map_err(|e| e.to_string())) });
+            }
+            (Ask::Chat(lines, channel, reply), _) => {
+                let stop = Signal::new();
+                self.chatting.replace(stop.clone()).cancel();
+                spawn_local(async move {
+                    let settings = self.settings.borrow().clone();
+                    let system = conversation(&settings, local(rt::now_ms()));
+                    let show = |words| {
+                        let _ = channel.send(words);
+                    };
+                    let result = match converse(&settings, &system, &lines, &stop, &self.chat_id, show).await {
+                        Err(Error::Aborted) => Ok(()), // The words that are there stay.
+                        result => result.map_err(|e| e.to_string()),
+                    };
+                    reply.send(result)
+                });
+            }
+            (Ask::ChatStop, _) => self.chatting.borrow().cancel(),
+            (Ask::Drive(id, name), _) => {
+                spawn_local(async move {
+                    testing::answer(&match self.driver.call(&name, json!({})).await {
+                        Ok(result) => json!({ "id": id, "ok": true, "result": result }),
+                        Err(error) => json!({ "id": id, "ok": false, "error": error.to_string() }),
+                    });
+                });
+            }
+            (Ask::Key(_), _) | (_, None) => {} // Dost still starts.
+        }
+    }
+
+    async fn start_engine(self: &Rc<Self>) {
+        let old = self.engine.borrow_mut().take();
+        if let Some(old) = old {
+            old.close().await;
+        }
+        let dost = self.clone();
+        let emit: Emit = Rc::new(move |event| dost.emit(event));
+        let hands = Desktop::new(self.driver.clone(), Computer(self.clone())).hands(&self.settings.borrow());
+        let later = Rc::new(Later::new(ListStore::new(&self.folder, "later")));
+        let engine = Engine::new(self.settings.borrow().clone(), hands, later, emit);
+        self.engine.replace(Some(engine.clone()));
+        engine.start().await;
+    }
+
+    async fn save(self: &Rc<Self>, change: &Value) -> Result<()> {
+        let saved = self.store.save(change).await?;
+        let start_with_computer = saved.start_with_computer;
+        let old_size = self.settings.borrow().size.clone();
+        self.settings.replace(fix(saved, &self.fixed));
+        // Only the installed program starts with the computer, not a build that somebody works on.
+        if !tauri::is_dev() && !self.testing {
+            let start = self.app.autolaunch();
+            let _ = if start_with_computer { start.enable() } else { start.disable() };
+        }
+        self.show_mascot();
+        let size = self.settings.borrow().size.clone();
+        windows::resize_overlay(&self.app, &size);
+        self.start_engine().await;
+        if size != old_size && self.has_key() {
+            // The user sees the new size at once.
+            self.open_overlay();
+            self.hide_soon();
+        }
+        Ok(())
+    }
+
+    /// The entry that starts Dost with the computer can be from a version that did not say so.
+    fn renew_start(&self) {
+        let start = self.app.autolaunch();
+        if !tauri::is_dev() && !self.testing && start.is_enabled().unwrap_or(false) {
+            let _ = start.enable();
+        }
+    }
+
+    async fn home(&self) -> Result<Value> {
+        let tasks = ListStore::new(&self.folder, "later").load().await?;
+        Ok(json!({ "today": today(), "days": self.usage.show(), "tasks": tasks, "pricesFrom": usage::PRICES_FROM }))
+    }
+
+    /// Counts for the dashboard what the user asked and what Dost did, without the words.
+    fn note(&self, event: &Event) {
+        match event {
+            Event::User(text) => self.usage.change(&today(), |day| {
+                day.asked += 1;
+                day.words += text.split_whitespace().count() as u64;
+            }),
+            Event::Step(step) if step.state == StepState::Done => self.usage.change(&today(), |day| day.steps += 1),
+            _ => {}
+        }
+    }
+
+    /// The settings with choices that the user has not saved yet.
+    fn with(&self, wanted: &Value) -> Settings {
+        let mut choices = json!({});
+        for key in ["language", "mascot", "sounds", "custom"] {
+            if let Some(choice) = wanted.get(key) {
+                choices[key] = choice.clone();
+            }
+        }
+        fix(self.settings.borrow().clone(), &choices)
+    }
+
+    fn show_mascot(&self) {
+        let look = json!({ "id": self.settings.borrow().mascot, "custom": self.settings.borrow().custom });
+        self.tell_overlay(&json!({ "type": "mascot", "payload": look }));
+    }
+
+    async fn sample(&self, wanted: &Value) -> Result<Vec<u8>> {
+        let spoken_replies = wanted["spokenReplies"] == true;
+        let mut settings = Settings { spoken_replies, ..self.with(wanted) };
+        let key = text(wanted, "apiKey");
+        if !key.is_empty() {
+            settings.api_key = key;
+        }
+        let (words, hint) = sample(&settings.language).ok_or_else(|| Error::new("Sarvam has no voice for this language yet."))?;
+        let mut speech = open_speech(&settings, words, hint).await?;
+        let mut pcm = Vec::new();
+        while let Some(block) = speech.next().await? {
+            pcm.extend(block);
+        }
+        Ok(pcm)
+    }
+
+    // ---------------------------------------------------------------- the floating window
+
+    fn show(&self, event: &Event) {
+        let body = match event {
+            Event::Voice { id, block } => {
+                let mut bytes = Vec::with_capacity(block.len() + 4);
+                bytes.extend(id.to_le_bytes());
+                bytes.extend(block);
+                InvokeResponseBody::Raw(bytes)
+            }
+            Event::Hush => InvokeResponseBody::Json(r#"{"type":"voice","payload":{"stop":true}}"#.into()),
+            event => match serde_json::to_string(event) {
+                Ok(json) => InvokeResponseBody::Json(json),
+                Err(_) => return,
+            },
+        };
+        if let Some(screen) = &*self.screen.borrow() {
+            let _ = screen.send(body);
+        }
+    }
+
+    fn tell_overlay(&self, message: &Value) {
+        if let Some(screen) = &*self.screen.borrow() {
+            let _ = screen.send(InvokeResponseBody::Json(message.to_string()));
+        }
+    }
+
+    fn emit(self: &Rc<Self>, event: Event) {
+        self.show(&event);
+        self.note(&event);
+        // Dost uses the mouse and the keyboard only in the state "thinking". New words end what still runs.
+        match &event {
+            Event::State(state) => self.driver.watch(*state == "thinking"),
+            Event::User(_) => self.driver.watch(false),
+            _ => {}
+        }
+        match &event {
+            // Slow readers need about a second for ten letters.
+            Event::Dost(text) | Event::Error(text) => self.reading.set(HIDE_AFTER.max(Duration::from_millis(100 * text.chars().count() as u64))),
+            Event::User(_) => self.reading.set(HIDE_AFTER),
+            _ => {}
+        }
+        match event {
+            Event::Due(task) => {
+                self.open_overlay();
+                let _ = self.app.notification().builder().title("Dost: it is time").body(task).silent().show();
+            }
+            Event::State("idle") | Event::Listening(false) => self.hide_soon(),
+            Event::State(_) | Event::Listening(true) | Event::User(_) | Event::Ask(Some(_)) | Event::Dost(_) | Event::Error(_) => self.show_overlay(),
+            _ => {}
+        }
+    }
+
+    /// For what the user starts, and for a saved task whose time has come.
+    fn open_overlay(&self) {
+        self.closed.set(false);
+        self.show_overlay();
+    }
+
+    fn show_overlay(&self) {
+        if self.closed.get() {
+            return;
+        }
+        self.hiding.borrow().cancel();
+        windows::show_overlay(&self.app);
+    }
+
+    fn hide_soon(self: &Rc<Self>) {
+        let stop = Signal::new();
+        self.hiding.replace(stop.clone()).cancel();
+        let dost = self.clone();
+        let reading = self.reading.get();
+        spawn_local(async move {
+            tokio::select! {
+                () = stop.cancelled() => return,
+                () = tokio::time::sleep(reading) => {}
+            }
+            let listening = dost.engine.borrow().as_ref().is_some_and(|e| e.listening());
+            if !listening && !windows::is_typing(&dost.app) {
+                windows::hide_overlay(&dost.app);
+            }
+        });
+    }
+}
+
+/// What the app does for the agent.
+struct Computer(Rc<Dost>);
+
+impl Computer {
+    /// A test gets an empty picture and not the screen of the person who runs it.
+    async fn window(&self, area: &Value) -> Result<Shot> {
+        let area = eyes::numbers(area);
+        if self.0.testing {
+            let picture = image::RgbImage::from_fn(area[2] as u32, area[3] as u32, |x, _| image::Rgb([(x % 256) as u8; 3]));
+            return Ok(Shot { picture, left: area[0], top: area[1] });
+        }
+        screen::window(&self.0.app, area).await
+    }
+}
+
+impl World for Computer {
+    fn open_external(&self, url: url::Url) -> LocalBoxFuture<'_, Result<()>> {
+        Box::pin(async move {
+            if self.0.testing {
+                return self.0.driver.call("website", json!({ "url": url.as_str() })).await.map(drop);
+            }
+            self.0.app.opener().open_url(url, None::<&str>).map_err(|e| Error::new(e.to_string()))
+        })
+    }
+
+    fn open_folder(&self, name: String) -> LocalBoxFuture<'_, Result<()>> {
+        Box::pin(async move {
+            let path = self.0.app.path();
+            let folder = match name.as_str() {
+                "home" => path.home_dir(),
+                "desktop" => path.desktop_dir(),
+                "documents" => path.document_dir(),
+                "downloads" => path.download_dir(),
+                "pictures" => path.picture_dir(),
+                "music" => path.audio_dir(),
+                _ => path.video_dir(),
+            };
+            let folder = folder.map_err(|e| Error::new(e.to_string()))?;
+            self.0.app.opener().open_path(folder.to_string_lossy(), None::<&str>).map_err(|e| Error::new(e.to_string()))
+        })
+    }
+
+    fn look(&self, question: String) -> LocalBoxFuture<'_, Result<String>> {
+        Box::pin(async move {
+            let settings = self.0.settings.borrow().clone();
+            settings.need(Model::Gemma)?;
+            let picture = screen::picture(&self.0.app).await?;
+            look(&settings, &picture, &question).await
+        })
+    }
+
+    fn look_at(&self, area: Value, question: String) -> LocalBoxFuture<'_, Result<String>> {
+        Box::pin(async move {
+            let settings = self.0.settings.borrow().clone();
+            settings.need(Model::Gemma)?;
+            look(&settings, &screen::for_model(self.window(&area).await?.picture.into())?, &question).await
+        })
+    }
+
+    fn scene(&self, area: Value, known: Vec<u8>) -> LocalBoxFuture<'_, Result<Seen>> {
+        Box::pin(async move {
+            let settings = self.0.settings.borrow().clone();
+            settings.need(Model::Gemma)?;
+            eyes::scene(&settings, self.window(&area).await?, &known).await
+        })
+    }
+
+    fn find(&self, area: Value, targets: Vec<String>) -> LocalBoxFuture<'_, Result<Sight>> {
+        Box::pin(async move {
+            let settings = self.0.settings.borrow().clone();
+            settings.need(Model::Gemma)?;
+            eyes::find(&settings, self.window(&area).await?, &targets).await
+        })
+    }
+
+    fn glance(&self, area: Value) -> LocalBoxFuture<'_, Result<Vec<u8>>> {
+        Box::pin(async move { Ok(eyes::tiny(&self.window(&area).await?.picture)) })
+    }
+
+    fn let_through(&self, on: bool) {
+        windows::let_through(&self.0.app, on);
+    }
+
+    fn reads_web(&self) -> bool {
+        !self.0.testing
+    }
+
+    fn read_web(&self, url: url::Url) -> LocalBoxFuture<'_, Result<Value>> {
+        Box::pin(async move { reader::read(&self.0.app, url).await.map_err(Error::new) })
+    }
+
+    fn ask_secret(&self, place: String) -> LocalBoxFuture<'_, Result<Option<String>>> {
+        Box::pin(async move {
+            /// Closes the field also when a stop drops this work.
+            struct Close<'a>(&'a Dost);
+            impl Drop for Close<'_> {
+                fn drop(&mut self) {
+                    self.0.secret.take();
+                    self.0.tell_overlay(&json!({ "type": "secret", "payload": null }));
+                }
+            }
+            let (reply, answer) = oneshot::channel();
+            self.0.secret.replace(Some(reply));
+            let _close = Close(&self.0);
+            self.0.show_overlay();
+            self.0.tell_overlay(&json!({ "type": "secret", "payload": place }));
+            Ok(answer.await.ok().flatten().filter(|value| !value.is_empty()))
+        })
+    }
+
+    fn ring(&self, area: Value) -> LocalBoxFuture<'_, ()> {
+        Box::pin(async move { windows::show_ring(&self.0.app, &area).await })
+    }
+}

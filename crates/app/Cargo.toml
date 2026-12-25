@@ -1,0 +1,48 @@
+[package]
+name = "dost-app"
+description = "Say it in your language. Dost does it on your computer."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "dost"
+path = "src/main.rs"
+
+[features]
+# The Tauri command line turns this on for a release.
+custom-protocol = ["tauri/custom-protocol"]
+
+[build-dependencies]
+tauri-build = "2.8"
+
+[dependencies]
+base64.workspace = true
+dirs = "7"
+dost-core.workspace = true
+dost-desktop.workspace = true
+dost-driver.workspace = true
+image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
+serde.workspace = true
+serde_json.workspace = true
+tauri = { version = "2.13", features = ["image-png", "tray-icon"] }
+tauri-plugin-autostart = "2.7"
+tauri-plugin-global-shortcut = "2.4"
+tauri-plugin-notification = "2.8"
+tauri-plugin-opener = "2.7"
+tauri-plugin-single-instance = "2.5"
+tokio = { workspace = true, features = ["rt", "time"] }
+url.workspace = true
+xcap = "0.11"
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+webkit2gtk = "3.1"
+
+[dev-dependencies]
+dost-testkit.workspace = true
+tokio = { workspace = true, features = ["macros", "rt", "time"] }
