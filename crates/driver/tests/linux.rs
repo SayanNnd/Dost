@@ -3,12 +3,14 @@
 //! xvfb-run -a -s "-screen 0 1280x800x24" dbus-run-session -- cargo test -p dost-driver --test linux -- --ignored --test-threads=1
 #![cfg(target_os = "linux")]
 use std::{
+    cell::RefCell,
     process::{Child, Command, Stdio},
+    rc::Rc,
     time::Instant,
 };
 
 use dost_desktop::Driver;
-use dost_testkit::{browser::ChromiumWindow, pages::Site, root, sarvam::View, wait_for};
+use dost_testkit::{browser::ChromiumWindow, pages::Site, root, sarvam::View, sleep, wait_for};
 use serde_json::{Value, json};
 use tokio::task::LocalSet;
 
@@ -286,6 +288,55 @@ async fn opens_a_program_by_its_name_in_the_menu() {
             assert!(fails(&driver, "open", json!({ "name": "zzz no such app" })).await.contains("no program named"));
             assert_eq!(driver.call("open", json!({ "name": "hostel window" })).await.unwrap(), json!("Opened Hostel Window."));
             assert!(see(&driver, "Hostel office").await.has("Window: Test Window"));
+        })
+        .await;
+}
+
+/// The user's hand, with xdotool, which gives input as a program does.
+fn user(args: &[&str]) {
+    assert!(Command::new("xdotool").args(args).status().expect("xdotool").success());
+}
+
+#[tokio::test]
+#[ignore = "it needs a screen, see the command at the top"]
+async fn pauses_when_the_user_takes_the_mouse_or_the_keyboard() {
+    LocalSet::new()
+        .run_until(async {
+            let (_desktop, _window, driver) = (Program::desktop(), Program::window(), driver());
+            let taken = Rc::new(RefCell::new(Vec::new()));
+            let heard = taken.clone();
+            driver.on_takeover(move |what| heard.borrow_mut().push(what.to_owned()));
+            let view = see(&driver, "Hostel office").await;
+            driver.watch(true);
+            sleep(1500).await; // The hand is still on the mouse just after a click on Continue.
+            // The pointer and the keys of Dost do not count.
+            driver.call("click", json!({ "ref": view.item("textbox \"Full name\"") })).await.unwrap();
+            driver.call("press", json!({ "keys": "end" })).await.unwrap();
+            sleep(500).await;
+            assert!(taken.borrow().is_empty(), "{:?}", taken.borrow());
+            // A hand that moves the mouse does.
+            for _ in 0..6 {
+                user(&["mousemove_relative", "--", "8", "6"]);
+                sleep(50).await;
+            }
+            wait_for("the pause", 5000, async || Ok((*taken.borrow() == ["mouse"]).then_some(()))).await;
+            assert!(fails(&driver, "click", json!({ "ref": view.item("I am a student") })).await.contains("took over"));
+            // After Continue, Dost reads the screen again before it acts.
+            driver.watch(false);
+            driver.watch(true);
+            assert!(fails(&driver, "click", json!({ "ref": view.item("I am a student") })).await.contains("Read the screen again first"));
+            see(&driver, "Hostel office").await;
+            // A key alone changes nothing. A key and then another window in front is the user's own work.
+            user(&["key", "shift"]);
+            let _second = Program::window();
+            wait_for("the second window in front", 9000, async || {
+                let all = driver.call("windows", json!({})).await.map_err(|e| e.to_string())?;
+                Ok((all.as_array().unwrap().len() == 2).then_some(()))
+            })
+            .await;
+            sleep(500).await;
+            assert!(fails(&driver, "click", json!({ "ref": view.item("I am a student") })).await.contains("took over"));
+            assert_eq!(*taken.borrow(), ["mouse", "window"]);
         })
         .await;
 }

@@ -69,7 +69,7 @@ pub fn main(args: &[String]) -> bool {
         #[cfg(windows)]
         Some("--driver") => serve(&mut windows::Desk::new(args.get(1).and_then(|pid| pid.parse().ok()).unwrap_or(0)), windows::watch),
         #[cfg(target_os = "linux")]
-        Some("--driver") => serve(&mut linux::Lazy::new(args.get(1).and_then(|pid| pid.parse().ok()).unwrap_or(0)), |_| {}),
+        Some("--driver") => serve(&mut linux::Lazy::new(args.get(1).and_then(|pid| pid.parse().ok()).unwrap_or(0)), linux::watch),
         _ => return false,
     }
     true

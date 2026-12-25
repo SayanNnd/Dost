@@ -12,7 +12,7 @@ use x11rb::{
     wrapper::ConnectionExt as _,
 };
 
-use super::{native::X, pause};
+use super::{hook, native::X, pause};
 use crate::{Result, takeover};
 
 const SHIFT: u32 = 0xffe1;
@@ -117,6 +117,7 @@ impl X {
     /// Everything that Dost presses goes through here. Keys and buttons go down and up in one call, so nothing stays down.
     fn send(&self, events: &[(u8, u8)]) -> Result<()> {
         takeover::allow()?;
+        hook::mine();
         for &(kind, detail) in events {
             self.conn.xtest_fake_input(kind, detail, CURRENT_TIME, NONE, 0, 0, 0).map_err(broken)?;
         }
@@ -170,6 +171,7 @@ impl X {
     /// Moves the pointer as input, like a mouse.
     fn go(&self, (x, y): (i32, i32)) -> Result<()> {
         takeover::allow()?;
+        hook::mine();
         takeover::moved();
         self.conn.xtest_fake_input(MOTION_NOTIFY_EVENT, 0, CURRENT_TIME, self.root, x as i16, y as i16, 0).map_err(broken)?;
         self.conn.sync().map_err(broken)?;

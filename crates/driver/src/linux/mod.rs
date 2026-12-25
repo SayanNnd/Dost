@@ -16,7 +16,10 @@ use crate::{Args, Commands, Result, rules::*, takeover};
 use atspi::{Bus, Node, States};
 use native::X;
 
+pub use hook::set as watch;
+
 mod atspi;
+mod hook;
 mod input;
 mod native;
 
