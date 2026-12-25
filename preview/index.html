@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width">
+  <title>Dost preview</title>
+  <style>
+    body { margin: 0; height: 100vh; display: flex; flex-direction: column; font: 14px/1.4 system-ui, sans-serif; background: #6d7f8c; }
+    nav { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px; background: #fff; color: #222; }
+    nav a { padding: 4px 10px; border: 1px solid #bbb; border-radius: 6px; color: inherit; text-decoration: none; }
+    nav a[aria-current] { background: #222; color: #fff; }
+    #scenes { border-top: 1px solid #ddd; }
+    main { flex: 1; min-height: 0; display: grid; justify-content: center; align-content: start; padding: 16px; overflow: auto; }
+    iframe { border: 0; max-width: 100%; }
+    iframe.solid { height: calc(100vh - 140px); background: #fff; }
+  </style>
+</head>
+<body>
+  <nav id="pages" aria-label="Pages"></nav>
+  <nav id="scenes" aria-label="Scenes"></nav>
+  <main></main>
+  <script>
+    // Name: title, address, width, has scenes, follows the light or dark choice.
+    const PAGES = {
+      overlay: ['Floating window', '/ui/overlay.html', 440, true, false],
+      app: ['App window', '/ui/app.html', 1120, true, true],
+      panel: ['Extension panel', '/extension/panel/panel.html', 380, true, true],
+      setup: ['Extension settings', '/extension/setup/setup.html', 700, false, true],
+    };
+    const SCENES = ['ready', 'listening', 'working', 'question', 'private', 'paused', 'reply', 'long reply', 'error', 'saved tasks', 'whole task'];
+
+    const link = (text, hash, current) => {
+      const a = document.createElement('a');
+      a.textContent = text;
+      a.href = `#${hash}`;
+      if (current) a.setAttribute('aria-current', 'true');
+      // A second click plays the scene again.
+      a.onclick = () => { if (location.hash === a.getAttribute('href')) draw(); };
+      return a;
+    };
+
+    function draw() {
+      let [page, scene = 'ready', look = 'light'] = decodeURIComponent(location.hash.slice(1)).split('/');
+      if (!PAGES[page]) page = 'overlay';
+      const [, address, width, scenes, looks] = PAGES[page];
+      document.getElementById('pages').replaceChildren(
+        ...Object.entries(PAGES).map(([name, [title]]) => link(title, `${name}/${PAGES[name][3] ? scene : 'ready'}/${look}`, name === page)),
+        ...(looks ? ['light', 'dark'].map((l) => link(l, `${page}/${scene}/${l}`, l === look)) : []),
+      );
+      document.getElementById('scenes').hidden = !scenes;
+      // The extension has no "paused" state in its panel.
+      const all = page === 'app' ? ['home', 'chat', 'settings'] : scenes ? SCENES.filter((s) => page === 'overlay' || s !== 'paused') : [];
+      document.getElementById('scenes').replaceChildren(...all.map((s) => link(s, `${page}/${encodeURIComponent(s)}/${look}`, s === scene)));
+      const frame = document.createElement('iframe');
+      frame.title = PAGES[page][0];
+      frame.allow = 'microphone';
+      frame.width = width;
+      if (page !== 'overlay') frame.className = 'solid';
+      if (looks) frame.style.colorScheme = look;
+      frame.src = page === 'app' ? `${address}#${scene}` : `${address}?scene=${encodeURIComponent(scene)}`;
+      document.querySelector('main').replaceChildren(frame);
+    }
+    addEventListener('hashchange', draw);
+    draw();
+  </script>
+</body>
+</html>

@@ -1,0 +1,177 @@
+// Imitates the engine, Tauri and Chrome for one page. It runs before the scripts of the page.
+// Add a scene here to see a new state: each entry is [milliseconds to wait, event, payload].
+(() => {
+  const REQUEST = 'Asha ko mail karo ki kal 5 baje milte hain';
+  const QUESTION = 'Dost will click "Send" in Gmail.\nTo: asha@example.com\nMessage: Kal 5 baje milte hain.\nक्या मैं यह मेल भेज दूँ?';
+  const TASKS = [
+    { id: 'a', at: Date.now() + 86400000, repeat: 'none', task: 'Pay the electricity bill' },
+    { id: 'b', at: Date.now() + 172800000, repeat: 'daily', task: 'दवाई लेने की याद दिलाओ' },
+  ];
+  /** Sound with the rhythm of speech: words, loud and soft, and a pause. */
+  const babble = () => Int16Array.from({ length: 24000 * 4 }, (_, i) => {
+    const t = i / 24000;
+    const word = Math.max(0, Math.sin(t * 13)) * (0.35 + 0.65 * Math.abs(Math.sin(t * 2.1))) * (t % 1.7 < 1.35 ? 1 : 0);
+    return Math.sin(2 * Math.PI * 190 * t) * word * 7000;
+  });
+  const step = (name, args, state = 'running', text = '') => ({ name, args, state, text });
+  const asking = [[0, 'buttons', ['Yes, do it', 'No']], [0, 'ask', QUESTION], [0, 'state', 'asking']];
+  const SCENES = {
+    ready: [],
+    listening: [[0, 'listening', true], [300, 'live', 'Asha ko mail karo ki kal']],
+    'long words': [[0, 'listening', true], [300, 'live', 'Asha ko mail karo ki kal shaam ko paanch baje library ke saamne milte hain aur project ki report bhi saath mein le aana, warna sir bahut gussa ho jayenge']],
+    one: [[0, 'listening', true], [300, 'live', 'Gaana chalao']],
+    working: [[0, 'user', REQUEST], [0, 'state', 'thinking'], [0, 'step', step('type', { text: 'Kal 5 baje milte hain' })]],
+    question: [[0, 'user', REQUEST], [0, 'state', 'thinking'], ...asking],
+    private: [[0, 'state', 'thinking'], [0, 'secret', 'Password in Example Bank']],
+    paused: [[0, 'paused', 'You are using the mouse'], [0, 'state', 'paused']],
+    speaking: [[0, 'user', REQUEST], [0, 'dost', 'मेल भेज दिया।'], [0, 'state', 'speaking'], [0, 'voice', { id: 1, block: babble() }]],
+    reply: [[0, 'user', REQUEST], [0, 'dost', 'मेल भेज दिया। आशा को कल 5 बजे का समय मिल गया है।'], [0, 'state', 'idle']],
+    'long reply': [[0, 'user', 'Is page ka summary do'], [0, 'dost', Array(12).fill('यह एक लंबा जवाब है, ताकि आप देख सकें कि पन्ना कैसे चलता है। It mixes scripts too.').join(' ')]],
+    error: [[0, 'error', 'Sarvam did not accept the API key. Check it in the settings.']],
+    'saved tasks': [[0, 'later', TASKS]],
+    'whole task': [
+      [300, 'listening', true], [500, 'live', 'Asha ko mail'], [500, 'live', REQUEST], [600, 'listening', false], [0, 'live', ''],
+      [0, 'user', REQUEST], [0, 'state', 'thinking'], [900, 'step', step('scroll', { direction: 'down' })],
+      [900, 'step', step('type', { text: 'Kal 5 baje milte hain' })], [900, 'step', step('type', { text: 'Kal 5 baje milte hain' }, 'done')], [400, ...asking[0].slice(1)], ...asking.slice(1),
+    ],
+  };
+  const DONE = [[0, 'ask', null], [0, 'state', 'thinking'], [600, 'step', step('click', {})], [600, 'step', step('click', {}, 'done', 'Clicked "Send"')],
+    [500, 'state', 'speaking'], [0, 'dost', 'हो गया।'], [1200, 'state', 'idle']];
+  const STOPPED = [[0, 'ask', null], [0, 'state', 'idle'], [0, 'dost', 'ठीक है, मैंने नहीं किया।']];
+
+  const desktop = location.pathname.startsWith('/ui/');
+  const defaults = {
+    language: 'auto', voice: 'simran_enhi_customer', mascot: 'bulbul', sounds: {},
+    custom: { name: 'Mera Dost', bird: 'neeli', head: '#e0457b', wing: '#2a9d8f', chest: '#ffe08a', beak: '#ff7a1a', manner: '' },
+    size: 'medium', tasks: true, speechInput: true, spokenReplies: true, pictures: true, translation: true,
+    riskCheck: true, startWithComputer: true, holdToTalk: false, fillPrivate: false, useTerminals: false, trustRequests: false, screens: false,
+  };
+
+  // ---------------------------------------------------------------- the engine
+
+  let emit = () => {};
+  let askSecret = async () => {};
+  let running = 0;
+  let listening = false;
+  let tasks = [];
+
+  async function play(events) {
+    const mine = ++running;
+    for (const [wait, type, payload] of events) {
+      if (wait) await new Promise((done) => { setTimeout(done, wait); });
+      if (mine !== running) return;
+      if (type === 'listening') listening = payload;
+      if (type === 'later') tasks = payload;
+      // The extension asks for a private value itself, so there the engine only asks its hands.
+      if (type === 'secret' && !desktop) askSecret();
+      else emit(type, payload);
+    }
+  }
+
+  function start(show, secret) {
+    emit = show;
+    askSecret = secret ?? askSecret;
+    play(SCENES[new URLSearchParams(location.search).get('scene')] ?? []);
+  }
+
+  function answer(name, value) {
+    if (name !== 'audio' && !['size', 'glow'].includes(name)) console.info('Page to app:', name, name === 'secret' ? '(private)' : value ?? '');
+    const on = {
+      talk: () => play(document.body.dataset.state !== 'idle' ? STOPPED.slice(0, 2) : [[0, 'listening', !listening], [0, 'live', '']]),
+      quiet: () => play([[0, 'listening', false]]),
+      submit: () => play([[0, 'user', value], [0, 'state', 'thinking'], [700, 'step', step('scroll', { direction: 'down' })], [700, 'state', 'idle'], [0, 'dost', `Preview: you typed "${value}".`]]),
+      press: () => play(value === 'yes' ? DONE : STOPPED),
+      secret: () => play([[0, 'secret', null], ...(value === null ? STOPPED : DONE)]),
+      'mic-failed': () => play([[0, 'listening', false], [0, 'error', value]]),
+      'remove-later': () => play([[0, 'later', tasks.filter((t) => t.id !== value)]]),
+      size: () => { if (window.frameElement) window.frameElement.style.height = `${value[1]}px`; },
+      'open-settings': () => parent.location.assign('/#app/settings'),
+    };
+    on[name]?.();
+  }
+
+  const tables = () => fetch('/preview/tables.json').then((r) => r.json());
+  /** One second of a soft note, in place of the voice of Bulbul. */
+  const tone = () => Int16Array.from({ length: 24000 }, (_, i) => Math.sin((2 * Math.PI * 440 * i) / 24000) * Math.sin((Math.PI * i) / 24000) * 8000);
+  /** The real choice of a voice is in Rust: crates/core/src/mascots.rs. */
+  const voice = ({ language, sounds, mascot }) => (language === 'ur-IN'
+    ? { speaks: false, note: 'Sarvam has no voice for this language yet. Dost answers in text.' }
+    : { speaks: true, name: sounds[mascot]?.speaker.split('_')[0] || 'Preview', note: '' });
+  window.preview = { start, answer, tables, tone, voice, defaults };
+
+  // ---------------------------------------------------------------- Tauri and Chrome
+
+  const KEY = desktop ? 'preview-desktop' : 'preview-extension';
+  const saved = () => JSON.parse(localStorage.getItem(KEY) ?? '{}');
+  // The preview needs no key, so it does not keep one that somebody types.
+  const save = ({ apiKey, ...change }) => localStorage.setItem(KEY, JSON.stringify({ ...saved(), ...change, ...(apiKey && { hasKey: true }) }));
+
+  let stopped = false;
+  /** Numbers that look real, for the dashboard. `?usage=none` shows the first day. */
+  function usage() {
+    if (new URLSearchParams(location.search).get('usage') === 'none') return {};
+    return Object.fromEntries(Array.from({ length: 24 }, (_, i) => {
+      const n = i % 6 === 4 ? 0 : 0.25 + 0.75 * Math.abs(Math.sin(i * 1.9 + 1));
+      const count = (o) => ({ requests: 0, input: 0, cached: 0, output: 0, letters: 0, ms: 0, rupees: 0, ...o });
+      const all = {
+        chat: count({ requests: Math.round(60 * n), input: Math.round(210000 * n), output: Math.round(9000 * n), rupees: 2.3 * n }),
+        gemma: count({ requests: Math.round(9 * n), input: Math.round(12000 * n), output: Math.round(2500 * n), rupees: 0.64 * n }),
+        prism: count({ requests: Math.round(14 * n), input: Math.round(6000 * n), rupees: 0.02 * n }),
+        saaras: count({ requests: Math.round(11 * n), ms: Math.round(240000 * n), rupees: 1.96 * n }),
+        bulbul: count({ requests: Math.round(16 * n), letters: Math.round(1300 * n), rupees: 2.6 * n }),
+      };
+      const date = new Date(Date.now() - i * 86400000).toISOString().slice(0, 10);
+      return [date, { models: n ? all : {}, asked: Math.round(12 * n), words: Math.round(130 * n), steps: Math.round(41 * n) }];
+    }));
+  }
+
+  if (desktop) {
+    const calls = {
+      connect: ({ channel }) => {
+        const { mascot, custom } = { ...defaults, ...saved() };
+        channel.onmessage({ type: 'mascot', payload: { id: new URLSearchParams(location.search).get('bird') ?? mascot, custom } });
+        start((type, payload) => channel.onmessage({ type, payload }));
+      },
+      settings: async () => ({ ...defaults, hasKey: false, hotkey: 'Control+Shift+Space', windows: true, ...saved(), ...(await tables()) }),
+      save_settings: ({ value }) => save(value),
+      voice: ({ value }) => voice(value),
+      sample: () => tone().buffer,
+      home: () => ({ today: new Date().toISOString().slice(0, 10), days: usage(), tasks: TASKS, pricesFrom: '25 December 2026' }),
+      chat: async ({ channel }) => {
+        const words = new URLSearchParams(location.search).get('answer') ?? 'Try **khichdi**. It takes 25 minutes and one cooker:\n\n1. Wash 1 cup rice and half a cup moong dal.\n2. Fry jeera, haldi and *hing* in ghee.\n3. Add 4 cups water and `salt`, then three whistles.\n\nEat it with dahi and papad. Aur kuch hai ghar mein?';
+        for (const word of words.match(/\S+\s*/g)) {
+          await new Promise((done) => { setTimeout(done, 25); });
+          if (stopped) break;
+          channel.onmessage(word);
+        }
+        stopped = false;
+      },
+      chat_stop: () => { stopped = true; },
+      do_task: () => {},
+    };
+    const button = (name) => async () => console.info('Window:', name);
+    window.__TAURI__ = {
+      window: { getCurrentWindow: () => ({ minimize: button('minimize'), toggleMaximize: button('maximize'), close: button('close') }) },
+      core: {
+        Channel: class {},
+        invoke: async (name, args) => (calls[name] ? calls[name](args) : answer(name.replaceAll('_', '-'), args?.value)),
+      },
+    };
+  } else {
+    window.chrome = Object.assign(window.chrome ?? {}, {
+      storage: {
+        local: { get: async () => ({ mascot: defaults.mascot, ...saved(), apiKey: 'preview' }), set: async (change) => save(change) },
+        onChanged: { addListener: (call) => addEventListener('storage', ({ key }) => { if (key === KEY) call({ settings: {} }); }) },
+      },
+      runtime: { openOptionsPage: () => parent.location.assign('/#setup'), onMessage: { addListener() {} } },
+      scripting: {
+        executeScript: async ({ args }) => {
+          if (args?.[0] === 'fillSecret') play(DONE);
+          return [{ result: args?.[0] === 'secret' ? { name: 'Password', origin: 'https://bank.example', title: 'Example Bank' } : { ok: true, text: '' } }];
+        },
+      },
+    });
+  }
+
+  new EventSource('/changes').onmessage = () => location.reload();
+})();
