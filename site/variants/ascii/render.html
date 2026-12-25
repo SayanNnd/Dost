@@ -1,0 +1,35 @@
+<!doctype html>
+<!--
+  The bird in cubes with no characters, on a dark ground. Pictures of this page go into the Devault ASCII generator
+  (https://devault.design/ascii-art-generator/app/), and the results are in media/. The landing page does not use it.
+    ?t=0.25           a quarter of a turn (0 is the still picture)
+    ?ground=000000    the colour behind the bird
+  A script can call pose(share) for each picture of a film.
+  Outside: https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.min.js
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<title>Dost: the bird without characters</title>
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.min.js" } }</script>
+<style>html, body { margin: 0; height: 100%; overflow: hidden; } canvas { display: block; width: 100vw; height: 100vh; }</style>
+</head>
+<body>
+<canvas></canvas>
+<script type="module">
+  import * as THREE from 'three';
+  import { stage } from './scene.js';
+
+  const ask = new URLSearchParams(location.search);
+  const renderer = new THREE.WebGLRenderer({ canvas: document.querySelector('canvas'), antialias: true, preserveDrawingBuffer: true });
+  renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
+  renderer.setClearColor(`#${ask.get('ground') ?? '0c0e1c'}`);
+  renderer.setSize(innerWidth, innerHeight, false);
+  const { world, camera, pose, frame } = stage(ask.get('bird') ?? 'neeli');
+  frame(innerWidth / innerHeight);
+  window.pose = (share) => { pose(share); renderer.render(world, camera); };
+  window.pose(Number(ask.get('t') ?? 0));
+</script>
+</body>
+</html>

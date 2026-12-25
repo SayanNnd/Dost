@@ -1,0 +1,13 @@
+<!doctype html>
+<!-- A page for work only: it shows the ramp of glyphs.js. It is deleted before the page ships. -->
+<html lang="en"><head><meta charset="utf-8"><title>lab</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500&family=Anek+Devanagari:wght@500&family=Anek+Bangla:wght@500&family=Anek+Tamil:wght@500&family=Anek+Gurmukhi:wght@500&display=swap">
+<style>body{margin:0;background:#0c0e1c;color:#ffeccb;font:13px/1.5 "Geist Mono",monospace;padding:16px} canvas{image-rendering:pixelated;display:block;margin:8px 0 16px;border:1px solid #333} pre{margin:0;white-space:pre-wrap}</style>
+</head><body><pre id="out"></pre>
+<script type="module">
+import { glyphs, scripts } from './glyphs.js';
+const here = await scripts();
+const art = glyphs([9, 18], here);
+for (const c of [art.narrow, art.wide]) { c.style.width = `${c.width * 3}px`; document.body.append(c); }
+document.getElementById('out').textContent = art.levels.map((l, i) => `${i}  narrow: ${l.map((g) => `${g.char} ${g.ink.toFixed(3)}`).join('  ')}\n   wide:   ${art.wides[i].map((g) => `${g.char} ${g.ink.toFixed(3)}`).join('  ')}`).join('\n');
+</script></body></html>
