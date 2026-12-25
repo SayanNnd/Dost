@@ -279,6 +279,12 @@ async fn opens_the_settings_without_a_key_and_never_shows_a_saved_key() {
     settings.eval("location.hash = 'settings/talk'").await.unwrap();
     settings.click("#mic-test").await;
     settings.see("#mic-test[aria-pressed=\"true\"]", "End").await;
+    // WebKitGTK gives the microphone only to a window that Dost opens for it. Its devices have names only after it opened.
+    #[cfg(target_os = "linux")]
+    wait_for("a microphone with a name", 10_000, async || {
+        Ok((settings.eval("document.querySelector('select[name=mic]').options.length > 1").await? == true).then_some(()))
+    })
+    .await;
     settings.click("#mic-test").await;
     settings.gone("#mic-level").await;
     assert_eq!(mock.state().audio_bytes, 0);
