@@ -51,7 +51,8 @@ async fn buttons_go_to_the_gate_ordinary_links_and_fields_do_not() {
 #[tokio::test]
 async fn enter_and_delete_go_to_the_gate_moving_around_does_not() {
     let press = |keys| facts(Fake::new("button", ""), "press_key", json!({ "keys": keys }));
-    for keys in ["enter", "Delete", "alt+f4", "ctrl+enter", "ctrl+w"] {
+    // Space presses the button that has the focus, such as Send after a tab.
+    for keys in ["enter", "space", "Delete", "alt+f4", "ctrl+enter", "ctrl+w"] {
         assert!(press(keys).await.is_some(), "{keys}");
     }
     for keys in ["tab", "Escape", "ctrl + s", "down"] {

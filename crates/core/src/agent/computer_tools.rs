@@ -128,7 +128,6 @@ fn is_safe_key(keys: &str) -> bool {
             | "end"
             | "pageup"
             | "pagedown"
-            | "space"
             | "f5"
             | "ctrl+shift+t"
             | "capslock"
