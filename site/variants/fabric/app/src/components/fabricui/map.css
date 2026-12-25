@@ -1,0 +1,136 @@
+.fmap:where(.fui-map, .fui-map *) {
+  --map-bg: #212121;          /* the printed side */
+  --map-ink: #e8e8e8;         /* what's printed on it: relief dots, places, the walk, the pin */
+  --map-ink-rgb: 232 232 232;
+  --map-relief: #e6e6e6;      /* the land's dithered relief */
+  --map-back: #272727;        /* the sheet's back (the key and notes, seen as it unfolds) */
+  --map-cover: #2e2e2e;       /* the cover panel */
+  --map-cover-ink: #d8d8d8;
+  --map-thread-a: rgb(255 255 255 / 0.022);   /* the weave's threads, across … */
+  --map-thread-b: rgb(0 0 0 / 0.05);          /* … and down */
+  --map-edge: inset 0 1px 0 rgb(255 255 255 / 0.06), inset 0 0 0 1px rgb(255 255 255 / 0.025), inset 0 -14px 22px -18px rgb(0 0 0 / 0.6);
+  --map-pin-shadow: rgb(0 0 0 / 0.6);
+  position: relative;
+  /* Dost: the engine sets the size of the sheet */
+  width: var(--map-w, 600px);
+  height: var(--map-h, 400px);
+  flex: none;
+}
+
+/* ---------- the live map ---------- */
+.fmap__body:where(.fui-map, .fui-map *) {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: 14px;
+  /* a soft, thick cloth: its edge catches the light along the top and falls away at the bottom */
+  box-shadow: var(--map-edge);
+  /* printed on cloth: very faint threads both ways (the same weave as the cloth's other side) */
+  background:
+    repeating-linear-gradient(0deg, var(--map-thread-a) 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(90deg, transparent 0 1px, var(--map-thread-b) 1px 2px, transparent 2px 3px),
+    var(--map-bg);
+  overflow: hidden;
+}
+.fmap[data-open]:where(.fui-map, .fui-map *) { cursor: grab; }
+.fmap[data-held]:where(.fui-map, .fui-map *) { cursor: grabbing; }
+.fmap:not([data-ready]) .fmap__body:where(.fui-map, .fui-map *),
+.fmap[data-cloth] .fmap__body:where(.fui-map, .fui-map *) { opacity: 0; pointer-events: none; }
+.fmap__cloth:where(.fui-map, .fui-map *) { top: 0; clip-path: none; }
+.fmap__inner:where(.fui-map, .fui-map *) { position: absolute; inset: 0; }
+.fmap__terrain:where(.fui-map, .fui-map *) { position: absolute; inset: 0; width: 100%; height: 100%; }
+.fmap__trail:where(.fui-map, .fui-map *) { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.fmap__trail path:where(.fui-map, .fui-map *) { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.fmap__trail .bridge-halo:where(.fui-map, .fui-map *) { stroke: var(--map-bg); stroke-width: 6; }
+.fmap__trail .bridge:where(.fui-map, .fui-map *) { stroke: rgb(var(--map-ink-rgb) / 0.75); stroke-width: 2.2; stroke-linecap: butt; }
+.fmap__trail .halo:where(.fui-map, .fui-map *) { stroke: var(--map-bg); stroke-width: 7; }               /* printed maps knock the ground out under a line */
+.fmap__trail .line:where(.fui-map, .fui-map *) { stroke: rgb(var(--map-ink-rgb) / 0.92); stroke-width: 1.6; stroke-dasharray: 4 3.5; }   /* dashes: the relief is dots */
+
+.fmap__title:where(.fui-map, .fui-map *) { position: absolute; left: 22px; bottom: 50px;   /* over the Pacific */ display: flex; flex-direction: column; gap: 1px; text-shadow: 0 0 3px var(--map-bg), 0 0 6px var(--map-bg); }
+.fmap__name:where(.fui-map, .fui-map *) { font-size: 15px; line-height: 20px; font-weight: 500; color: var(--fabric-text); }
+.fmap__kind:where(.fui-map, .fui-map *) { font-size: 11.5px; line-height: 16px; color: var(--fabric-text-dim); }
+.fmap__north:where(.fui-map, .fui-map *) { position: absolute; right: 20px; top: 18px; width: 22px; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 10.5px; line-height: 12px; color: var(--fabric-text-dim); }
+.fmap__north svg:where(.fui-map, .fui-map *) { width: 12px; height: 18px; }
+.fmap__scale:where(.fui-map, .fui-map *) { position: absolute; left: 22px; bottom: 18px; display: flex; flex-direction: column; gap: 4px; font-size: 10.5px; line-height: 12px; color: var(--fabric-text-dim); }
+/* (the colour is set on its own, not inside the border shorthand next to border-top:
+   a var() in a shorthand that's also partly overridden is read back empty, so the
+   picture the cloth is drawn from had no line while the map moved) */
+.fmap__scale i:where(.fui-map, .fui-map *) { display: block; width: 52px;   /* 2 km */ height: 4px; color: rgb(var(--fabric-text-rgb) / 0.35); border: 1px solid currentColor; border-top: 0; }
+.fmap__scale span:where(.fui-map, .fui-map *) { display: flex; justify-content: space-between; width: 62px; margin-left: -3px; }
+
+/* places: a dot and a name */
+.fmap__place:where(.fui-map, .fui-map *) {
+  position: absolute; left: 0; top: 0;
+  display: flex; align-items: center; gap: 6px;
+  transform: translate(-3.5px, -50%);
+  white-space: nowrap; font-size: 11.5px; line-height: 14px; font-weight: 500; color: rgb(var(--map-ink-rgb) / 0.86);
+  /* a halo of the paper round each name, so it reads over the relief */
+  text-shadow: 0 0 2px var(--map-bg), 0 0 2px var(--map-bg), 0 0 4px var(--map-bg), 0 0 6px var(--map-bg);
+  pointer-events: none;
+}
+.fmap__place:where(.fui-map, .fui-map *)::before { content: ""; width: 7px; height: 7px; flex: none; border-radius: 50%; background: var(--map-ink); box-shadow: 0 0 0 2px var(--map-bg); }
+.fmap__place[data-side="left"]:where(.fui-map, .fui-map *) { flex-direction: row-reverse; transform: translate(calc(-100% + 3.5px), -50%); }
+.fmap__place[data-kind="water"]:where(.fui-map, .fui-map *)::before { background: transparent; box-shadow: inset 0 0 0 1.5px var(--map-ink), 0 0 0 2px var(--map-bg); }
+
+/* ---------- the pin (goo) ---------- */
+.fmap__pin:where(.fui-map, .fui-map *) { position: absolute; left: 0; top: 0; z-index: 2; width: 0; height: 0; }
+.fmap__pin-shadow:where(.fui-map, .fui-map *) {
+  position: absolute;
+  left: -7px;
+  top: -3px;
+  width: 14px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--map-pin-shadow);
+  filter: blur(1.2px);
+}
+.fmap__drop:where(.fui-map, .fui-map *) {
+  all: unset;
+  position: absolute;
+  left: -12px;
+  top: -32px;
+  width: 24px;
+  height: 32px;
+  transform-origin: 12px 32px;   /* its tip: it stretches and lands from there */
+  cursor: grab;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.fmap__drop:where(.fui-map, .fui-map *)::before { content: ""; position: absolute; inset: -8px -10px; }   /* a finger-sized grab */
+.fmap__drop svg:where(.fui-map, .fui-map *) { display: block; width: 24px; height: 32px; overflow: visible; }
+.fmap__drop:focus-visible:where(.fui-map, .fui-map *) { outline: none; }
+.fmap__drop:focus-visible svg path:first-child:where(.fui-map, .fui-map *) { stroke: var(--fabric-page); stroke-width: 1.5; }
+.fmap__drop:focus-visible:where(.fui-map, .fui-map *)::after { content: ""; position: absolute; inset: -4px -4px 2px; border-radius: 12px 12px 14px 14px; box-shadow: var(--fabric-ring); }
+.fmap[data-dragging] .fmap__drop:where(.fui-map, .fui-map *) { cursor: grabbing; }
+
+/* ---------- the folded packet: what you click to open it ---------- */
+.fmap__packet:where(.fui-map, .fui-map *) {
+  all: unset;
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 3;
+  border-radius: 12px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.fmap__packet:focus-visible:where(.fui-map, .fui-map *) { box-shadow: var(--fabric-ring); }
+.fmap:not([data-folded]) .fmap__packet:where(.fui-map, .fui-map *) { display: none; }
+
+/* ---------- a place's card (pops out of the pin as cloth) ---------- */
+.fmap-card:where(.fui-map, .fui-map *) { position: absolute; left: 0; top: 0; z-index: 5; width: 232px; }
+.fmap-card:not([data-visible]):where(.fui-map, .fui-map *) { pointer-events: none; }
+.fmap-card > .cloth:where(.fui-map, .fui-map *) { top: 0; clip-path: none; }
+.fmap-card__body:where(.fui-map, .fui-map *) {
+  padding: 12px 14px 13px;
+  border-radius: 16px;
+  background: var(--fabric-card);
+  box-shadow: var(--fabric-edge);
+  visibility: hidden;
+}
+.fmap-card[data-visible] .fmap-card__body:where(.fui-map, .fui-map *) { visibility: visible; }
+.fmap-card[data-cloth] .fmap-card__body:where(.fui-map, .fui-map *) { opacity: 0; }
+.fmap-card__name:where(.fui-map, .fui-map *) { font-size: 14px; line-height: 19px; font-weight: 500; color: var(--fabric-text); }
+.fmap-card__meta:where(.fui-map, .fui-map *) { margin-top: 1px; font-size: 12px; line-height: 16px; color: var(--fabric-text-dim); font-variant-numeric: tabular-nums; }
+.fmap-card__note:where(.fui-map, .fui-map *) { margin: 7px 0 0; font-size: 12.5px; line-height: 18px; color: var(--fabric-text-mid); }
+

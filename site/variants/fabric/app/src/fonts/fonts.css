@@ -1,0 +1,16 @@
+/* Made by scripts/fonts.mjs. Do not edit by hand. */
+@font-face { font-family: "Anek Devanagari"; src: url("./anek-devanagari.woff2") format("woff2"); font-weight: 400 700; font-display: swap; unicode-range: U+0900-097F; }
+@font-face { font-family: "Anek Devanagari Display"; src: url("./anek-devanagari-display.woff2") format("woff2"); font-weight: 800; font-display: swap; }
+@font-face { font-family: "Anek Bangla"; src: url("./anek-bangla.woff2") format("woff2"); font-weight: 400 700; font-display: swap; unicode-range: U+0980-09FF; }
+@font-face { font-family: "Anek Gurmukhi"; src: url("./anek-gurmukhi.woff2") format("woff2"); font-weight: 400 700; font-display: swap; unicode-range: U+0A00-0A7F; }
+@font-face { font-family: "Anek Gujarati"; src: url("./anek-gujarati.woff2") format("woff2"); font-weight: 400 700; font-display: swap; unicode-range: U+0A80-0AFF; }
+@font-face { font-family: "Anek Odia"; src: url("./anek-odia.woff2") format("woff2"); font-weight: 400 700; font-display: swap; unicode-range: U+0B00-0B7F; }
+@font-face { font-family: "Anek Tamil"; src: url("./anek-tamil.woff2") format("woff2"); font-weight: 400 700; font-display: swap; unicode-range: U+0B80-0BFF; }
+@font-face { font-family: "Anek Telugu"; src: url("./anek-telugu.woff2") format("woff2"); font-weight: 400 700; font-display: swap; unicode-range: U+0C00-0C7F; }
+@font-face { font-family: "Anek Kannada"; src: url("./anek-kannada.woff2") format("woff2"); font-weight: 400 700; font-display: swap; unicode-range: U+0C80-0CFF; }
+@font-face { font-family: "Anek Malayalam"; src: url("./anek-malayalam.woff2") format("woff2"); font-weight: 400 700; font-display: swap; unicode-range: U+0D00-0D7F; }
+@font-face { font-family: "Noto Naskh Arabic"; src: url("./noto-naskh-arabic.woff2") format("woff2"); font-weight: 400 700; font-display: swap; unicode-range: U+0600-06FF, U+0750-077F; }
+@font-face { font-family: "Noto Sans Ol Chiki"; src: url("./noto-sans-ol-chiki.woff2") format("woff2"); font-weight: 400 700; font-display: swap; unicode-range: U+1C50-1C7F; }
+@font-face { font-family: "Noto Sans Meetei Mayek"; src: url("./noto-sans-meetei-mayek.woff2") format("woff2"); font-weight: 400 700; font-display: swap; unicode-range: U+ABC0-ABFF, U+AAE0-AAFF; }
+@font-face { font-family: "Geist"; src: url("./geist.woff2") format("woff2"); font-weight: 100 900; font-display: swap; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Jersey 10"; src: url("../../../../_shared/fonts/jersey-10.woff2") format("woff2"); font-display: swap; }

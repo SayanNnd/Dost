@@ -1,0 +1,10 @@
+.drape:where(.fui-drape, .fui-drape *) {
+  display: inline-block;
+  flex: none;
+  vertical-align: middle;
+  color: var(--fabric-text);
+}
+.drape > canvas:where(.fui-drape, .fui-drape *) { display: block; }
+
+/* light: a soft grey ink rather than black */
+[data-theme="light"] .drape:where(.fui-drape, .fui-drape *) { color: #737373; }   /* a step under the moon's: its dots are sparser and smaller, so this reads the same */

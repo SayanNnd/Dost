@@ -1,0 +1,221 @@
+/* The look of Dost on Fabric Kit: ink edges with pixel corners, warm paper, saffron, and cloth in the colour of the bird.
+   Rules here do not name html or body where a cloth must copy them: the kit redraws its pieces in a picture without those. */
+
+/* ---------- Colours: night is the kit's default, day comes with data-theme="light" ---------- */
+:root, [data-theme="dark"] {
+  --ink: #f7f0e2; --soft: #b3adc9; --paper: #171a35; --card: #232748; --raised: #2e3360; --line: #474c80; --edge: #0b0d1f;
+  --shade: rgb(0 0 0 / 0.45); --alarm: #ff9088; --leaf: #57c08a; --yes: #27804f; --on-yes: #fffaf0;
+  --saffron: #ff7a1a; --on-saffron: #1b1f3b; --cream: #fffaf0; --focus: #f7f0e2; --sun: #f7f0e2; --sun-dots: #8a8fc4;
+
+  --fabric-page: var(--paper); --fabric-surface: var(--card); --fabric-panel: var(--card); --fabric-card: var(--card);
+  --fabric-raised: var(--raised); --fabric-raised-hi: #3a4078; --fabric-raised-press: #444b8a; --fabric-preview: var(--card);
+  --fabric-text: var(--ink); --fabric-text-rgb: 247 240 226; --fabric-text-mid: var(--soft); --fabric-text-dim: var(--soft);
+  --fabric-text-faint: rgb(247 240 226 / 0.3); --fabric-icon: var(--soft); --fabric-icon-bg: 35;
+  --fabric-danger: var(--alarm); --fabric-danger-rgb: 255 144 136; --fabric-on-danger: #1b1f3b;
+  --fabric-success: var(--leaf); --fabric-success-rgb: 87 192 138;
+  --fabric-line: var(--line); --fabric-line-hi: #6a70a8; --fabric-neutral: #8c8fb5; --fabric-muted: #5b6094;
+  --fabric-edge: inset 0 0 0 2px var(--edge); --fabric-panel-edge: inset 0 0 0 2px var(--edge); --fabric-hairline: var(--line);
+  --fabric-primary-hover: #ffffff; --fabric-knob: var(--ink);
+  --fabric-check-edge: inset 0 0 0 2px var(--line); --fabric-check-round: transparent; --fabric-check-round-edge: inset 0 0 0 2px var(--line);
+  --fabric-check-hover: inset 0 0 0 2px var(--soft); --fabric-check-round-hover: inset 0 0 0 2px var(--soft);
+  --fabric-selected: var(--ink); --fabric-on-selected: #171a35; --fabric-scrim: rgb(11 13 31 / 0.6);
+  --fabric-slide-edge: inset 0 0 0 2px var(--edge); --fabric-zone-focus: inset 0 0 0 2px var(--soft);
+  --fabric-tint: rgb(255 255 255 / 0.06); --fabric-cloth: 46 51 96; --fabric-shimmer: rgb(255 255 255 / 0.14);
+  --fabric-ring: 0 0 0 3px var(--focus); --fabric-focus: 3px solid var(--focus); --fabric-focus-color: var(--focus);
+  /* Pixel corners: no round edge anywhere. */
+  --fabric-radius: 0px; --fabric-cell-radius: 0px; --fabric-radius-sm: 0px; --fabric-roundness: 0; --fabric-tuck: 0px;
+}
+[data-theme="light"] {
+  --ink: #1b1f3b; --soft: #5f5b78; --paper: #ffeccb; --card: #fffaf0; --raised: #fff0d2; --line: #d9c7a3; --edge: #1b1f3b;
+  --shade: rgb(27 31 59 / 0.22); --alarm: #b3261e; --leaf: #23774b; --focus: #1b1f3b; --sun: #ff7a1a; --sun-dots: #ffe3b8;
+
+  --fabric-raised: #f8e1b6; --fabric-raised-hi: #f1d5a0; --fabric-raised-press: #e9c98c; --fabric-preview: var(--raised);
+  --fabric-text-rgb: 27 31 59; --fabric-text-faint: rgb(27 31 59 / 0.3); --fabric-icon-bg: 255;
+  --fabric-danger-rgb: 179 38 30; --fabric-on-danger: #fffaf0; --fabric-success-rgb: 35 119 75;
+  --fabric-line-hi: #b7a37c; --fabric-neutral: #8d8470; --fabric-muted: #cbb98f;
+  --fabric-primary-hover: #2a2f55; --fabric-knob: var(--card); --fabric-check-round: var(--card);
+  --fabric-on-selected: #fffaf0; --fabric-scrim: rgb(255 236 203 / 0.78);
+  --fabric-tint: rgb(27 31 59 / 0.05); --fabric-cloth: 233 214 176; --fabric-shimmer: rgb(27 31 59 / 0.09);
+}
+
+/* ---------- Type ---------- */
+:root {
+  --words: "Geist", "Anek Devanagari", "Anek Bangla", "Anek Tamil", "Anek Telugu", "Anek Kannada", "Anek Malayalam", "Anek Gujarati",
+    "Anek Gurmukhi", "Anek Odia", "Noto Naskh Arabic", "Noto Sans Ol Chiki", "Noto Sans Meetei Mayek", system-ui, sans-serif;
+  --title: "Jersey 10", var(--words);
+  /* A box with its four corner pixels cut away: three pixels, and two for small things. */
+  --notch: polygon(0 3px, 3px 3px, 3px 0, calc(100% - 3px) 0, calc(100% - 3px) 3px, 100% 3px, 100% calc(100% - 3px), calc(100% - 3px) calc(100% - 3px), calc(100% - 3px) 100%, 3px 100%, 3px calc(100% - 3px), 0 calc(100% - 3px));
+  --notch-2: polygon(0 2px, 2px 2px, 2px 0, calc(100% - 2px) 0, calc(100% - 2px) 2px, 100% 2px, 100% calc(100% - 2px), calc(100% - 2px) calc(100% - 2px), calc(100% - 2px) 100%, 2px 100%, 2px calc(100% - 2px), 0 calc(100% - 2px));
+  --gutter: clamp(20px, 5vw, 72px);
+}
+
+html { background: var(--paper); color: var(--ink); font-family: var(--words); font-size: 17px; line-height: 1.55; -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
+body { margin: 0; min-width: 320px; overflow-x: clip; -webkit-font-smoothing: antialiased; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+
+.page { font-family: var(--words); color: var(--ink); }
+/* Rules that change a piece of the kit start with .dost.page: two classes win over the kit's own theme rules in any load order. */
+.page :focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+.page a { color: inherit; text-decoration-thickness: 2px; text-underline-offset: 3px; }
+.page canvas.bird { image-rendering: pixelated; display: block; }
+.title { font-family: var(--title); font-weight: 400; line-height: 0.92; letter-spacing: 0.005em; text-wrap: balance; margin: 0; }
+.lead { font-size: clamp(1.15rem, 1.6vw, 1.35rem); line-height: 1.45; margin: 0; text-wrap: pretty; }
+.soft { color: var(--soft); }
+.hint { font-size: 0.86rem; line-height: 1.45; color: var(--soft); margin: 0; }
+.wrap { max-width: 1280px; margin-inline: auto; padding-inline: var(--gutter); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+kbd { font-family: var(--title); font-size: 1.2em; line-height: 1; padding: 1px 7px 2px; background: var(--card); color: var(--ink); box-shadow: inset 0 0 0 2px var(--edge), inset 0 -4px 0 var(--shade); clip-path: var(--notch-2); white-space: nowrap; }
+
+/* A card with the edge of the app: ink, three pixels, the corners cut. */
+.box { background: var(--card); color: var(--ink); box-shadow: inset 0 0 0 3px var(--edge); clip-path: var(--notch); }
+
+/* A key that goes down when you press it: the button of the app, on the kit's button. */
+.fui-btn.key {
+  --h: 52px; --face: var(--raised); --on: var(--ink); height: auto; min-height: var(--h); padding: 10px 22px 14px; font-size: 1rem; font-weight: 600; line-height: 1.2;
+  background: var(--face); color: var(--on); border-radius: 0; white-space: normal; text-align: center; text-decoration: none;
+  box-shadow: inset 0 0 0 3px var(--edge), inset 0 -8px 0 rgb(27 31 59 / 0.2), inset 0 6px 0 rgb(255 255 255 / 0.28); clip-path: var(--notch);
+}
+.fui-btn.key:active { transform: none; padding: 13px 22px 11px; box-shadow: inset 0 0 0 3px var(--edge), inset 0 6px 0 rgb(27 31 59 / 0.26); }
+.fui-btn.key:focus-visible { outline: none; box-shadow: inset 0 0 0 3px var(--edge), inset 0 0 0 6px var(--focus-in, var(--cream)), inset 0 0 0 9px var(--edge); }
+.fui-btn.key.go { --face: var(--saffron); --on: var(--on-saffron); }
+.fui-btn.key.yes { --face: var(--yes); --on: var(--on-yes); }
+.fui-btn.key.small { --h: 40px; padding: 6px 14px 10px; font-size: 0.9rem; }
+.fui-btn.key.small:active { padding: 9px 14px 7px; }
+@media (hover: hover) and (pointer: fine) { .fui-btn.key:hover { background: color-mix(in srgb, var(--face) 88%, white); } }
+
+/* ---------- Top ---------- */
+.top { display: flex; align-items: center; gap: 22px; padding-block: 18px; position: relative; z-index: 6; }
+.top__name { font-family: var(--title); font-size: 2.3rem; line-height: 1; text-decoration: none; display: flex; align-items: baseline; gap: 10px; margin-right: auto; }
+.top__name small { font-family: "Anek Devanagari", var(--words); font-size: 1rem; font-weight: 500; color: var(--soft); }
+.top__link { font-weight: 500; font-size: 0.95rem; }
+/* The cord hangs from the top edge of the page. */
+.top__cord { align-self: flex-start; margin-top: -18px; margin-bottom: -120px; }
+.dost.page .pcd { --pcd-cord: var(--ink); --pcd-twist: rgb(255 236 203 / 0.45); --pcd-bead-hi: #ffb066; --pcd-bead: var(--saffron); --pcd-bead-lo: #c2570c; --pcd-collar: var(--ink); --pcd-mount: var(--ink); --pcd-mount-edge: transparent; }
+.dost.page .pcd-pull { border-radius: 0; box-shadow: inset 0 0 0 2px var(--edge); }
+.dost.page .pcd-mount { border-radius: 0; }
+@media (max-width: 560px) { .top { gap: 14px; } .top__link--far { display: none; } }
+
+/* ---------- Hero ---------- */
+.hero { display: grid; gap: 20px; padding-block: clamp(4px, 2vh, 28px) clamp(56px, 9vh, 110px); }
+.hero h1 { font-size: clamp(4.4rem, 10.4vw, 11rem); }
+.hero h1 span { display: inline-block; }
+.hero h1 [lang="hi"] { font-family: "Anek Devanagari Display", "Anek Devanagari", var(--words); font-weight: 800; font-size: 0.64em; line-height: 1.1; letter-spacing: -0.01em; margin-right: 0.12em; }
+.hero__say { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 32px; }
+.hero__go { display: flex; flex-wrap: wrap; gap: 12px; }
+.hero__notes { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px 48px; }
+.hero__notes .hint { flex: 1 1 300px; max-width: 58ch; }
+.hero h1 [lang="hi-Latn"] { word-spacing: -0.14em; }
+
+/* The stage is a strip of cloth in the colour of the bird, cut with pinking shears. On it, from left to right: you, Dost, your screen. */
+.stage { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 24px; padding: 44px clamp(24px, 4vw, 56px); min-height: 430px; margin-top: 8px; isolation: isolate; --focus-in: var(--cream); }
+.stage > * { position: relative; }
+.stage > .stage__cloth, .stage__cloth > .grad { position: absolute; inset: 0; }
+.stage > .stage__cloth { z-index: -1; }
+.stage__cloth { --tooth: 14px; mask: conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) top / var(--tooth) 51% repeat-x, conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / var(--tooth) 51% repeat-x; }
+.stage__cloth > .grad { --tooth: 14px; background: var(--grad-ground); mask: conic-gradient(from 45deg at left, #0000, #000 1deg 89deg, #0000 90deg) left / 51% var(--tooth) repeat-y, conic-gradient(from -135deg at right, #0000, #000 1deg 89deg, #0000 90deg) right / 51% var(--tooth) repeat-y; }
+/* The wave of the app: it shows at the top edge while the microphone is open. */
+.stage > .stage__wave { position: absolute; inset: 18px 22px auto; height: 8px; opacity: 0; transition: opacity 200ms; background: var(--saffron); mask: radial-gradient(7px 6px at 50% 100%, #000 96%, #0000) 0 0 / 28px 100%, radial-gradient(7px 6px at 50% 0, #000 96%, #0000) 14px 0 / 28px 100%; }
+.stage[data-step="listening"] > .stage__wave { opacity: 1; }
+@media (prefers-reduced-motion: no-preference) { .stage[data-step="listening"] > .stage__wave { animation: wave 600ms linear infinite; } }
+@keyframes wave { to { mask-position: 28px 0, 42px 0; } }
+
+/* You: the words that Dost hears, and the key to hold. */
+.you { display: grid; gap: 18px; justify-items: start; }
+.heard { margin: 0; padding: 14px 18px 16px; font-size: clamp(1.1rem, 1.6vw, 1.32rem); font-weight: 500; line-height: 1.3; max-width: 17em; text-wrap: balance; }
+.heard span { color: var(--soft); transition: color 120ms; }
+.heard span[data-on] { color: var(--ink); text-decoration: underline 3px var(--saffron); text-underline-offset: 5px; }
+.fui-btn.key.talk { min-width: 210px; touch-action: none; user-select: none; -webkit-user-select: none; }
+
+/* Dost: the bird in front of its sun. At night the sun is a moon. */
+.perch { display: grid; place-items: center; }
+.perch > * { grid-area: 1 / 1; }
+.perch::before { content: ""; grid-area: 1 / 1; width: 236px; aspect-ratio: 1; border-radius: 50%; background: var(--sun); }
+.dost.page .perch .orb { color: var(--sun-dots); }
+.perch canvas.bird { width: 240px; height: auto; margin-top: 88px; }
+
+/* Your screen: a small mail window that Dost works in, and the steps that it tells. */
+.screen { display: grid; gap: 10px; justify-self: end; width: min(100%, 330px); }
+.mail { padding: 10px 14px 14px; font-size: 0.82rem; line-height: 1.35; display: grid; gap: 6px; }
+.mail p { margin: 0; }
+.mail__bar { display: flex; justify-content: space-between; align-items: center; font-family: var(--title); font-size: 1.35rem; line-height: 1; padding-bottom: 6px; border-bottom: 2px solid var(--line); }
+.mail__new, .mail__send { font-family: var(--words); font-size: 0.74rem; font-weight: 600; padding: 3px 8px; box-shadow: inset 0 0 0 2px var(--line); color: var(--soft); }
+.mail__new[data-on] { background: var(--ink); color: var(--card); box-shadow: none; }
+.mail__row { display: flex; gap: 8px; min-height: 1.35em; color: var(--soft); }
+.mail__row b { color: var(--ink); font-weight: 500; overflow-wrap: anywhere; }
+.mail__text { min-height: 2.7em; font-size: 0.95rem; }
+.mail__send { justify-self: end; transition: background-color 150ms, color 150ms; }
+.mail__send[data-on] { background: var(--saffron); color: var(--on-saffron); box-shadow: inset 0 0 0 2px var(--edge); }
+.mail__send[data-sent] { background: var(--yes); color: var(--on-yes); box-shadow: inset 0 0 0 2px var(--edge); }
+.steps { position: relative; min-height: 72px; }
+.dost.page .steps .toasts { position: relative; inset: auto; margin: 0; width: 100%; }
+.dost.page .toast__card { clip-path: var(--notch); }
+.dost.page .toast__card--agent :is(.toast__title, .toast__desc) { white-space: normal; }
+.dost.page .steps .toast__title { font-weight: 600; font-size: 0.95rem; line-height: 1.3; }
+.dost.page .steps .toast__desc { font-size: 0.8rem; }
+.dost.page .steps .toast__actions .fui-btn { --h: 36px; padding: 0 14px; font-size: 0.95rem; font-weight: 600; box-shadow: inset 0 0 0 2px var(--edge); }
+.dost.page .steps .toast__actions .fui-btn--primary { background: var(--saffron); color: var(--on-saffron); }
+.dost.page .steps .toast__actions .fui-btn--ghost { background: var(--card); color: var(--ink); }
+
+@media (max-width: 900px) {
+  .stage { grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 28px; padding-block: 40px; }
+  .perch { order: -1; }
+  .you { justify-items: center; text-align: center; }
+  .screen { justify-self: center; }
+}
+
+/* ---------- Sections ---------- */
+main > section { padding-block: clamp(56px, 9vh, 120px); }
+main > section.hero { padding-top: clamp(4px, 2vh, 28px); }
+h2.title { font-size: clamp(2.9rem, 6vw, 5.2rem); }
+/* A line that the team says. It stands before a section like a remark from a friend. */
+.said { margin: 0 0 14px; font-size: 1rem; font-weight: 500; color: var(--soft); max-width: 34ch; }
+.said::before { content: "\201C"; }
+.said::after { content: "\201D"; }
+
+/* ---------- The town ---------- */
+.town { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: clamp(28px, 4vw, 64px); align-items: center; }
+.town__words { display: grid; gap: 18px; justify-items: start; }
+.stops { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.dost.page .stop { --h: 36px; padding: 0 12px; font-size: 0.88rem; font-weight: 500; background: var(--card); color: var(--ink); box-shadow: inset 0 0 0 2px var(--edge); clip-path: var(--notch-2); }
+.dost.page .stop[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.say { min-height: 7.5em; display: grid; gap: 6px; align-content: start; }
+.say__line { margin: 0; font-size: clamp(1.25rem, 2vw, 1.6rem); font-weight: 500; line-height: 1.3; text-wrap: balance; }
+.say__line::before { content: "\201C"; }
+.say__line::after { content: "\201D"; }
+.town__table { display: grid; gap: 18px; justify-items: center; }
+.town__sheet { width: 600px; height: 400px; }
+.town__foot { display: flex; gap: 20px; align-items: center; justify-content: space-between; width: 100%; max-width: 600px; }
+.town__foot .hint { max-width: 44ch; }
+
+/* The sheet: cloth in the dye of the bird, printed in cream, with a hem. The trail is a running stitch in saffron. */
+.dost.page .fmap {
+  --map-bg: var(--cloth); --map-back: var(--cloth-deep); --map-cover: var(--cloth-lift); --map-cover-ink: #fff3dc;
+  --map-ink: #fff3dc; --map-ink-rgb: 255 243 220; --map-relief: #fff3dc; --map-text: #fff3dc; --map-text-mid: #e9dfc9;
+  --map-accent: var(--saffron); --map-pin-edge: #1b1f3b; --map-thread-a: rgb(255 255 255 / 0.05); --map-thread-b: rgb(0 0 0 / 0.14);
+  --map-edge: inset 0 0 0 2px rgb(11 13 31 / 0.5); --map-pin-shadow: rgb(11 13 31 / 0.6);
+}
+.dost.page .fmap__body { border-radius: 0; }
+.dost.page .fmap__inner::after { content: ""; position: absolute; inset: 7px; border: 2px dashed rgb(var(--map-ink-rgb) / 0.4); pointer-events: none; }
+.dost.page .fmap__name { font-family: var(--title); font-size: 28px; line-height: 26px; font-weight: 400; color: var(--map-ink); }
+.dost.page :is(.fmap__kind, .fmap__north, .fmap__scale) { color: var(--map-text-mid); }
+.dost.page .fmap__scale i { color: var(--map-text-mid); }
+.dost.page .fmap__place { font-size: 12.5px; font-weight: 600; color: var(--map-ink); }
+.dost.page .fmap__place::before { border-radius: 0; }
+.dost.page .fmap__trail .line { stroke: var(--saffron); stroke-width: 2.6; stroke-dasharray: 7 6; stroke-linecap: butt; }
+.dost.page .fmap__trail .halo { stroke-width: 8; }
+.dost.page .fmap__packet { border-radius: 0; }
+.dost.page .fmap-card { width: 252px; }
+.dost.page .fmap-card__body { border-radius: 0; padding: 12px 15px 14px; box-shadow: inset 0 0 0 3px var(--edge); clip-path: var(--notch); }
+.dost.page .fmap-card__name { font-family: var(--title); font-size: 26px; line-height: 1; font-weight: 400; }
+.dost.page .fmap-card__meta { margin-top: 4px; font-size: 12.5px; color: var(--soft); }
+.dost.page .fmap-card__note { margin-top: 8px; font-size: 15px; line-height: 1.35; font-weight: 500; color: var(--ink); }
+
+@media (max-width: 1180px) {
+  .town { grid-template-columns: minmax(0, 1fr); }
+  .town__table { justify-items: start; }
+}
+@media (max-width: 720px) {
+  .town__sheet { width: 320px; height: 500px; }
+  .town__table { justify-items: center; }
+  .town__foot { flex-direction: column; align-items: flex-start; }
+}

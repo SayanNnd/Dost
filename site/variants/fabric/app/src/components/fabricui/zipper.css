@@ -1,0 +1,73 @@
+.zip:where(.fui-zipper, .fui-zipper *) {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  border-radius: var(--fabric-radius);
+  background: var(--fabric-card);
+  box-shadow: var(--fabric-edge);
+  isolation: isolate;
+  --fabric-cloth: 44 43 42;
+  --zip-tooth: #d6d6d6;
+  --zip-tooth-lo: #7a7a7a;
+  --zip-tape: rgb(0 0 0 / 0.3);
+  --zip-stitch: rgb(255 255 255 / 0.18);
+  --zip-metal-hi: #f4f4f4;
+  --zip-metal-lo: #8c8c8c;
+  --zip-metal-edge: rgb(0 0 0 / 0.5);
+  --zip-shade: rgb(0 0 0 / 0.7);
+}
+:where([data-theme="light"]) .zip:where(.fui-zipper, .fui-zipper *) {
+  --fabric-cloth: 192 192 191;
+  --zip-tooth: #f6f6f6;
+  --zip-tooth-lo: #8c8c8c;
+  --zip-tape: rgb(0 0 0 / 0.13);
+  --zip-stitch: rgb(0 0 0 / 0.2);
+  --zip-metal-hi: #ffffff;
+  --zip-metal-lo: #9c9c9c;
+  --zip-metal-edge: rgb(0 0 0 / 0.32);
+  --zip-shade: rgb(0 0 0 / 0.38);
+}
+
+/* what's inside: it rises the last little way as the flaps go */
+.zip__content:where(.fui-zipper, .fui-zipper *) {
+  position: relative;
+  transform: scale(calc(0.965 + 0.035 * var(--zip-open, 0)));
+  transform-origin: 50% 50%;
+}
+
+.zip__canvas:where(.fui-zipper, .fui-zipper *) { position: absolute; left: 0; top: 0; pointer-events: none; }
+.zip[data-open] .zip__canvas:where(.fui-zipper, .fui-zipper *) { visibility: hidden; }
+
+/* the flaps before the cloth is drawn (and if it can't be): plain halves of the same colour */
+.zip__flap:where(.fui-zipper, .fui-zipper *) {
+  position: absolute;
+  inset: 0;
+  background: rgb(var(--fabric-cloth));
+  clip-path: inset(0 50% 0 0);
+  pointer-events: none;
+}
+.zip__flap + .zip__flap:where(.fui-zipper, .fui-zipper *) { clip-path: inset(0 0 0 50%); }
+.zip[data-ready] .zip__flap:where(.fui-zipper, .fui-zipper *),
+.zip[data-open] .zip__flap:where(.fui-zipper, .fui-zipper *) { display: none; }
+
+/* the grab area: it follows the pull around */
+.zip__pull:where(.fui-zipper, .fui-zipper *) {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 48px;
+  height: 60px;
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  background: transparent;
+  cursor: grab;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+  z-index: 3;
+}
+.zip[data-dragging] .zip__pull:where(.fui-zipper, .fui-zipper *),
+.zip[data-dragging]:where(.fui-zipper, .fui-zipper *) { cursor: grabbing; }
+.zip__pull:where(.fui-zipper, .fui-zipper *):focus-visible { outline: var(--fabric-focus); outline-offset: -6px; }
+.zip[data-away] .zip__pull:where(.fui-zipper, .fui-zipper *),
+.zip[data-open] .zip__pull:where(.fui-zipper, .fui-zipper *) { visibility: hidden; }

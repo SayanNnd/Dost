@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Dost: say it in your language, and it does it on your computer</title>
+    <meta name="description" content="Dost is a voice agent for your computer, built on Sarvam AI. Press one key, say a task in your own language, and watch Dost do it. It asks before anything you cannot undo." />
+    <meta property="og:title" content="Dost. बोल दो. Ho jayega." />
+    <meta property="og:description" content="Say it in your language. Dost does it on your computer. Free and open source, built on Sarvam AI." />
+    <meta property="og:type" content="website" />
+    <meta name="theme-color" content="#ffeccb" />
+    <link rel="icon" type="image/svg+xml" href="./assets/dost-Ckruwg_0.svg" />
+    <script>
+      // Before the first paint: the choice of the last visit, or the setting of the computer.
+      try {
+        var saved = localStorage.getItem('dost-theme')
+        document.documentElement.dataset.theme = saved || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+      } catch (e) {}
+    </script>
+    <script type="module" crossorigin src="./assets/index-DJSsLdj-.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-CQ-q24iE.css">
+  </head>
+  <body>
+    <div id="root"></div>
+    <noscript>Dost is a voice agent for your computer, built on Sarvam AI. This page needs JavaScript. The code and the downloads are at https://github.com/SayanNnd/Dost</noscript>
+  </body>
+</html>
