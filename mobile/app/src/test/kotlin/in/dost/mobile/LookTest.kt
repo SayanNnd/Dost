@@ -35,9 +35,9 @@ class LookTest {
 
     @Test
     fun draws_a_bird_on_its_branch() {
-        val view = BirdView(context, null).apply { layout(0, 0, 300, 320) }
+        val view = BirdView(context, null).apply { bird = "neeli"; layout(0, 0, 300, 320) }
         val picture = Bitmap.createBitmap(300, 320, Bitmap.Config.ARGB_8888).also { view.draw(Canvas(it)) }
-        // One pixel of the bird is a square of 10 here. The body and the branch never move.
+        // These are the colours of Neeli. One pixel of the bird is a square of 10 here. The body and the branch never move.
         assertEquals(Color.parseColor("#2b62b8"), picture.getPixel(135, 145))
         assertEquals(Color.parseColor("#1b1f3b"), picture.getPixel(85, 145))
         assertEquals(Color.parseColor("#4fae5a"), picture.getPixel(225, 225))
