@@ -110,11 +110,12 @@ class DostView(context: Context, private val overOthers: Boolean) : LinearLayout
             text = Dost.live
             visibility = if (Dost.live.isEmpty()) GONE else VISIBLE
         }
-        find<TextView>(R.id.status).text = when (Dost.state) {
+        // The open microphone comes first, also while Dost asks something.
+        find<TextView>(R.id.status).text = if (Dost.listening) "Listening" else when (Dost.state) {
             "thinking" -> "Working on it"
             "speaking" -> "Speaking"
             "asking" -> "Waiting for your answer"
-            else -> if (Dost.listening) "Listening" else "Ready"
+            else -> "Ready"
         }
         find<BirdView>(R.id.talk).apply {
             bird = Dost.mascot

@@ -45,6 +45,20 @@ class LookTest {
     }
 
     @Test
+    fun an_open_microphone_puts_the_bird_on_an_orange_square() {
+        val view = BirdView(context, null).apply {
+            setBackgroundResource(R.drawable.listening)
+            layout(0, 0, 150, 160)
+        }
+        fun picture() = Bitmap.createBitmap(150, 160, Bitmap.Config.ARGB_8888).also { view.draw(Canvas(it)) }
+        assertEquals(Color.TRANSPARENT, picture().getPixel(10, 2))
+        view.isSelected = true // As show() does while the microphone is open.
+        val open = picture()
+        assertEquals(context.getColor(R.color.saffron), open.getPixel(10, 2))
+        assertEquals(Color.TRANSPARENT, open.getPixel(1, 1))
+    }
+
+    @Test
     fun pictures_of_the_screens() = pictures("light")
 
     @Test

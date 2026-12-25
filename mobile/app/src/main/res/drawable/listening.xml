@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- While the microphone is open, the bird sits on an orange square without corners. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_selected="true">
+        <layer-list>
+            <item android:left="3dp" android:right="3dp"><shape><solid android:color="@color/saffron" /></shape></item>
+            <item android:top="3dp" android:bottom="3dp"><shape><solid android:color="@color/saffron" /></shape></item>
+        </layer-list>
+    </item>
+</selector>

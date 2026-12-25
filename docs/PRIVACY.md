@@ -5,6 +5,7 @@
 - Your voice, only while the top edge of the screen has an orange wave in front. In the extension, only while the button says Stop.
 - Your requests, and the text of the window in front (in the extension: of the open page) when a task needs it. This can include private text, for example a mail that is open.
 - A picture of the screen, only in the desktop app and only during a task. When a large part of the window in front is a picture, such as a game, a photo, a video or a map, Dost sends a picture of that part each time it reads the window, without asking first. Nothing is sent when the window is a terminal or has a private field, or when the picture is the same as before. The setting for pictures turns this off.
+- On Android (preview), a picture of the screen only when a task needs to see something that has no text. Dost then shows "Looking at a picture of the screen".
 - The sentences that Dost says.
 - What you write in the chat of the app window, with the earlier messages of the same chat. The chat does not see your screen.
 
@@ -21,6 +22,12 @@ When you ask for a fact, Dost searches the web and reads websites in a window th
 - What you say to the bird is only in memory. It is gone when you quit Dost.
 - The last 50 chats of the app window, as plain text in the storage of that window. Dost does not encrypt them. You can delete one chat or all of them on the chat page.
 - Numbers for the dashboard, for each day, in `%APPDATA%\Dost\usage.json`: requests, tokens, letters and seconds of sound for each model, and how often you asked. No words, sound or pictures. These numbers go nowhere.
+
+**On Android (preview)**
+
+- The key is encrypted with a key in the secure hardware of the phone. Dost is not in the backups of the phone.
+- Dost uses the Accessibility service of Android to read the app in front and to tap in it. It does this only while it works on a task that you gave it. You can turn it off in the settings of the phone.
+- The microphone is on only while the square behind the bird is orange. A notification with a stop button shows that Dost is with you.
 
 **Models that you turn off**
 

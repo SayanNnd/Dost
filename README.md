@@ -79,6 +79,6 @@ cargo run -p dost-app
 
 Read more: [spec](docs/SPEC.md), [how it works](docs/ARCHITECTURE.md), [why we built it this way](docs/DECISIONS.md), [privacy](docs/PRIVACY.md).
 
-Preview: [the Android app](docs/MOBILE.md). In work: [a small fine-tuned model](docs/MODEL.md).
+Preview: [the Android app](docs/MOBILE.md), which builds and passes its tests, not yet tried on a phone here. In work: [a small fine-tuned model](docs/MODEL.md).
 
 MIT license.
