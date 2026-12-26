@@ -9,12 +9,14 @@ import os
 import sys
 import time
 import urllib.request
+from collections import Counter
 
 from baseline import RESULTS, app_request, body
 from collect import API, RULES
 from prepare import ANSWERS, DATA, key, read
 
 # The same four answers as the app, but each one says what to do with "yes, but".
+REFUSED = Counter()
 STRICT = {
     "yes": "Clear permission to go ahead now, exactly as asked, with no condition, no correction and no extra instruction.",
     "no": "Refusal, stop, wait, later, or not now, and no new instruction. Also a yes that the user takes back.",
@@ -30,12 +32,14 @@ def post(path, data):
         try:
             with urllib.request.urlopen(request, timeout=60) as answer:
                 return json.load(answer), time.perf_counter() - start
-        except OSError:  # HTTPError is one too: too many requests, or a server that is busy.
+        except OSError as e:  # HTTPError is one too: too many requests, or a server that is busy.
+            REFUSED[str(getattr(e, "code", type(e).__name__))] += 1
             time.sleep(min(20, 2**n))
     return None, None
 
 
 def prism(line, ask, criteria):
+    time.sleep(0.95)
     got, seconds = post("/v2/systemone", body(ask, criteria, line))
     if got and (result := got["answers"]["answer"]).get("choice"):
         return {"choice": result["choice"], "probabilities": {a: result["probabilities"].get(a, 0) for a in ANSWERS}, "seconds": round(seconds, 3)}
@@ -62,12 +66,17 @@ def main():
     _, ask, criteria, _ = app_request()
     for model in models:
         work = (lambda l: prism(l, ask, criteria)) if model == "prism" else (lambda l: prism(l, ask, STRICT)) if model == "prism-strict" else (lambda l: chat(l, model))
-        with cf.ThreadPoolExecutor(8) as pool:
-            got = list(pool.map(work, lines))
-        rows = [{"id": key(l), "reply": l["reply"], **g} for l, g in zip(lines, got) if g]
-        (RESULTS / f"{model}.{name}.jsonl").write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows))
-        right = sum(g["choice"] == l["answer"] for l, g in zip(lines, got) if g)
-        print(model, name, len(rows), "of", len(lines), "answered, right", right, "yes read wrongly, no limit", sum(g["choice"] == "yes" != l["answer"] for l, g in zip(lines, got) if g), flush=True)
+        path = RESULTS / f"{model}.{name}.jsonl"
+        have = {json.loads(t)["id"] for t in path.read_text().splitlines()} if path.exists() else set()
+        # Prism refuses more than about one request a second.
+        with cf.ThreadPoolExecutor(1 if model.startswith("prism") else 6) as pool, path.open("a") as file:
+            for line, got in zip(todo := [l for l in lines if key(l) not in have], pool.map(work, todo)):
+                if got:
+                    file.write(json.dumps({"id": key(line), "reply": line["reply"], **got}, ensure_ascii=False) + "\n")
+                    file.flush()
+        rows = {r["id"]: r for r in map(json.loads, path.read_text().splitlines())}
+        pairs = [(l, rows[key(l)]) for l in lines if key(l) in rows]
+        print(model, name, len(pairs), "of", len(lines), "answered, right", sum(r["choice"] == l["answer"] for l, r in pairs), "yes read wrongly, no limit", sum(r["choice"] == "yes" != l["answer"] for l, r in pairs), dict(REFUSED), flush=True)
 
 
 if __name__ == "__main__":

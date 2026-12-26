@@ -94,6 +94,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--base", choices=BASES, required=True)
     parser.add_argument("--out", type=Path, help="folder for the weights (default: training/out/<base>)")
+    parser.add_argument("--data", default="train", choices=["train", "train2"], help="train2: the replies of collect.py, with hold2 and the two benchmarks")
+    parser.add_argument("--epochs", type=int, help="instead of the number in BASES")
+    parser.add_argument("--rank", type=int, default=LORA["r"], help="rank of LoRA")
     parser.add_argument("--threads", type=int, default=16)
     parser.add_argument("--max-steps", type=int, default=0, help="stop after this many steps, to measure the time (0: all)")
     args = parser.parse_args()
@@ -101,18 +104,23 @@ def main():
     torch.set_num_threads(args.threads)
     torch.manual_seed(SEED)
     rng = random.Random(SEED)
-    base, out = BASES[args.base], args.out or HERE / "out" / args.base
+    second = args.data == "train2"
+    name = args.base + ("-v2" if second else "")
+    LORA.update(r=args.rank, lora_alpha=2 * args.rank)
+    base, out = BASES[args.base] | ({"epochs": args.epochs} if args.epochs else {}), args.out or HERE / "out" / name
     out.mkdir(parents=True, exist_ok=True)
     RESULTS.mkdir(exist_ok=True)
     say = lambda text: print(time.strftime("%H:%M:%S"), text, flush=True)
 
-    train, sets = read(DATA / "train.jsonl"), {"hold": read(DATA / "hold.jsonl"), "dev": read(DATA / "dev.jsonl")}
+    train = read(DATA / f"{args.data}.jsonl")
+    sets = {part: read(DATA / f"{part}.jsonl") for part in (["hold2", "dev", "bench", "bench-spoken"] if second else ["hold", "dev"])}
+    hold = "hold2" if second else "hold"
     if (DATA / "test.jsonl").exists():
         sets["test"] = read(DATA / "test.jsonl", source="person")
     model, logits, save = (sarvam_1 if args.base == "sarvam-1" else muril)(base)
     say(f"{args.base}: {len(train)} training replies, {sum(p.numel() for p in model.parameters() if p.requires_grad):,} trainable parameters")
 
-    if args.base == "sarvam-1" and not args.max_steps:
+    if args.base == "sarvam-1" and not second and not args.max_steps:
         for part, lines in sets.items():
             probabilities = predict(model, logits, lines)
             write("sarvam-1-before", part, lines, probabilities)
@@ -139,13 +147,13 @@ def main():
                 say(f"epoch {epoch + 1} step {step}/{steps} loss {statistics.mean(losses[-20:]):.4f} {(time.time() - start) / step:.2f} s a step")
             if step == args.max_steps:
                 return say(f"stopped after {step} steps: a full run of {steps} steps takes about {steps * (time.time() - start) / step / 60:.0f} minutes")
-        say(f"epoch {epoch + 1}: hold accuracy {accuracy(sets['hold'], predict(model, logits, sets['hold'])):.3f}")
+        say(f"epoch {epoch + 1}: hold accuracy {accuracy(sets[hold], predict(model, logits, sets[hold])):.3f}")
+        save(out)  # A stop in a long run then loses one epoch at most.
     seconds = time.time() - start
-    save(out)
 
     for part, lines in sets.items():
         probabilities = predict(model, logits, lines)
-        write(args.base, part, lines, probabilities)
+        write(name, part, lines, probabilities)
         say(f"{part}: accuracy {accuracy(lines, probabilities):.3f}")
 
     # Time for one reply: one at a time, as the app would ask, after three to warm up.
@@ -164,7 +172,7 @@ def main():
              "where": f"the build machine: {args.threads} threads of a {os.cpu_count()}-core {platform.machine()} server processor, shared, no GPU",
              "torch": torch.__version__, "lora": LORA if args.base == "sarvam-1" else None,
              "weights": {f.name: f.stat().st_size for f in out.iterdir() if f.suffix == ".safetensors"}}
-    (RESULTS / f"{args.base}.json").write_text(json.dumps(facts, indent=1) + "\n")
+    (RESULTS / f"{name}.json").write_text(json.dumps(facts, indent=1) + "\n")
     say(json.dumps(facts))
 
 
