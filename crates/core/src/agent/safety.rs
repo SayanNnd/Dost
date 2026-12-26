@@ -29,6 +29,10 @@ const WORKED_ABOVE: f64 = 0.8;
 
 pub trait Decide {
     fn decide(&self, state: Value, questions: Value) -> LocalBoxFuture<'_, Result<Value>>;
+    /// The answer of a model on this computer, if the user chose one and it answers in time. None: ask `decide`.
+    fn read_here<'a>(&'a self, _question: &'a str, _reply: &'a str) -> LocalBoxFuture<'a, Option<Answer>> {
+        Box::pin(async { None })
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -169,6 +173,9 @@ async fn is_authorized(decide: &dyn Decide, request: &str, facts: &Facts, view: 
 
 /// Reads a spoken reply in any language as yes, no or a change of plan.
 pub async fn read_reply(decide: &dyn Decide, question: &str, reply: &str) -> Result<Answer> {
+    if let Some(answer) = decide.read_here(question, reply).await {
+        return Ok(answer);
+    }
     let ask = "The assistant asked the user for permission. What does the reply mean? The reply can be in any Indian language or in English.";
     read(decide, question, reply, ask, "Clear permission to go ahead, exactly as asked.").await
 }

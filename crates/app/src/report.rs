@@ -118,7 +118,7 @@ impl Report {
         let on = json!({
             "language": settings.language, "reasoning": settings.reasoning, "planning": settings.planning, "memory": settings.memory, "pictures": settings.pictures,
             "riskCheck": settings.risk_check, "speechInput": settings.speech_input, "spokenReplies": settings.spoken_replies, "screens": settings.screens,
-            "backgroundLookup": settings.background_lookup,
+            "backgroundLookup": settings.background_lookup, "replyReader": settings.reply_reader,
         });
         format!(
             "Dost {} on {} {}\nDisplays: {}\nSettings: {on}\n\n{}",

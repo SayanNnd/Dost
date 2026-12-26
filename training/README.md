@@ -142,3 +142,14 @@ A useful size is 300 replies or more from 20 people or more, with 200 or more th
 4. Bring `results/` back and run `python3 training/compare.py`. It writes `results/compare.md`.
 
 The packages and their versions are in `requirements.txt`. `train.py --base sarvam-1 --max-steps 10` measures the time of a step before a long run.
+
+## Try a model in Dost
+
+This is a test. No test set of real replies exists yet, and a model can read a no as a yes. Use it only for actions that you can undo.
+
+1. Install the packages of `training/requirements.txt`.
+2. Get the weights, or make them with `run.sh`. They are not in git. `sarvam-1` needs none. `sarvam-1-lora` needs `sarvam-1/adapter.safetensors`, and `muril` needs `muril/classifier.safetensors`.
+3. Run `python training/serve.py sarvam-1-lora --weights <folder>` and wait for "ready". The first start downloads the base model. For `sarvam-1` this is about 5 GB.
+4. In Dost, open Settings, then Models, and choose the same model under "Who reads your yes or no".
+
+If the program does not run, has an error or needs more than 2 seconds, Prism reads the reply. The limits for a yes are in `crates/core/src/sarvam/local.rs`. They come from the first training runs: change them when you train again.

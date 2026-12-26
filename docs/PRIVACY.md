@@ -8,6 +8,7 @@
 - The sentences that Dost says.
 - Your name, if you gave one in the welcome tour or in the settings, with each request. You can leave it empty.
 - For a long task, your request a second time, to a planner: also Sarvam 105B, without tools. When the work stalls, it also gets the last steps and the text of the window. The setting "Multi-agent planning" turns this off.
+- Your reply when Dost asks for permission, with the question: Sarvam Prism reads it. If you choose a test model under "Who reads your yes or no", they go to that model on your computer, and to Prism only when the model does not answer.
 - What you write in the chat of the app window, with the earlier messages of the same chat. The chat does not see your screen.
 
 Use Dost only on windows that you are comfortable to share in this way. Sarvam's own terms apply to the data that it receives.

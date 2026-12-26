@@ -1,0 +1,67 @@
+//! The reply readers from `training/`, on this computer. They are a test: Sarvam Prism is the default, and it answers when they do not.
+use std::time::Duration;
+
+use serde_json::{Value, json};
+
+use super::http::client;
+use crate::{
+    agent::safety::Answer,
+    rt,
+    settings::{Model, Settings},
+};
+
+/// `training/serve.py` listens here, for this computer only.
+const ADDRESS: &str = "http://127.0.0.1:8425/read";
+/// The user waits for this answer, and Prism can still come after it.
+const LIMIT: Duration = Duration::from_secs(2);
+/// The least probability for a yes, from the hold-out replies: see `training/results/compare.md`. A new training run needs new numbers.
+const YES_ABOVE: [(&str, f64); 3] = [("sarvam-1", 0.99), ("sarvam-1-lora", 0.5), ("muril", 0.3)];
+
+/// The answer of the model that the user chose. None means that Prism must read the reply.
+pub async fn read_reply(settings: &Settings, question: &str, reply: &str) -> Option<Answer> {
+    let (model, yes_above) = YES_ABOVE.into_iter().find(|(name, _)| *name == settings.reply_reader)?;
+    // Without the risk check, only the buttons give permission.
+    if !settings.allows(Model::Prism) {
+        return None;
+    }
+    let body = serde_json::to_vec(&json!({ "model": model, "question": question, "reply": reply })).ok()?;
+    // No API key here: this request does not go to Sarvam.
+    let work = async {
+        let response = client().post(ADDRESS).header("content-type", "application/json").body(body).send().await.ok()?;
+        if !response.status().is_success() {
+            return None;
+        }
+        serde_json::from_slice::<Value>(&response.bytes().await.ok()?).ok()
+    };
+    choose(&rt::within(LIMIT, work).await??, model, yes_above)
+}
+
+/// The most likely answer, but a yes below the limit is unclear. An answer from another model, or without all four numbers, does not count.
+fn choose(answer: &Value, model: &str, yes_above: f64) -> Option<Answer> {
+    if answer["model"] != model {
+        return None;
+    }
+    let mut best = (Answer::Unclear, -1.0);
+    for (name, kind) in [("yes", Answer::Yes), ("no", Answer::No), ("change", Answer::Change), ("unclear", Answer::Unclear)] {
+        let p = answer["probabilities"][name].as_f64().filter(|p| (0.0..=1.0).contains(p))?;
+        if p > best.1 {
+            best = (kind, p);
+        }
+    }
+    Some(if best.0 == Answer::Yes && best.1 < yes_above { Answer::Unclear } else { best.0 })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_yes_needs_the_limit_of_its_model() {
+        let answer = |yes: f64| json!({ "model": "muril", "probabilities": { "yes": yes, "no": 0.2, "change": 0.1, "unclear": 0.1 } });
+        assert_eq!(choose(&answer(0.6), "muril", 0.3), Some(Answer::Yes));
+        assert_eq!(choose(&answer(0.6), "muril", 0.7), Some(Answer::Unclear));
+        assert_eq!(choose(&answer(0.1), "muril", 0.3), Some(Answer::No));
+        assert_eq!(choose(&answer(0.6), "sarvam-1", 0.3), None);
+        assert_eq!(choose(&json!({ "model": "muril", "probabilities": { "yes": 1.0 } }), "muril", 0.3), None);
+    }
+}

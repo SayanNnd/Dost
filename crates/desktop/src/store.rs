@@ -45,8 +45,9 @@ async fn write(file: &Path, value: &Value) -> Result<()> {
 }
 
 /// What the settings window can change. Everything else stays as it is in the file.
-const CHANGES: [&str; 22] = [
+const CHANGES: [&str; 23] = [
     "reasoning",
+    "replyReader",
     "planning",
     "memory",
     "language",

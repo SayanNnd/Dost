@@ -93,7 +93,7 @@ The tests need a page that is not on the internet, and Dost refuses 127.0.0.1. S
 1. A tool says what it is about to do, as facts from the screen: `click the button "Send" in Inbox - Gmail`. The language model does not write this sentence.
 2. Prism gives the probability that the action is hard to undo. Above 0.35, Dost asks. When text fields on the screen are empty, the same request asks if one of them must have content. If so, the language model gets a hint one time and can fill it before the user is asked.
 3. The question is translated, spoken and shown with two buttons.
-4. A spoken reply goes to Prism: yes, no, change or unclear. "Yes" needs 0.75 or more.
+4. A spoken reply goes to Prism: yes, no, change or unclear. "Yes" needs 0.75 or more. For a test, the settings can give this one job to a model on this computer (`sarvam/local.rs` and `training/serve.py`). It gets no API key, and Prism reads the reply when it does not answer in 2 seconds.
 5. An error at any point means "ask the user" or "do not do it".
 
 Two checks need no model. A click also carries the name of the item, and a name that does not belong to the number stops the click. A risky action that this task did already goes back to the language model one time, so an order does not go out two times by mistake.

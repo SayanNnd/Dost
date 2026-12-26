@@ -1,6 +1,6 @@
 # The fine-tuned model
 
-**Status:** first results, on generated replies only. The code is in `training/`. Dost does not use a trained model: Sarvam Prism does the job.
+**Status:** first results, on generated replies only. The code is in `training/`. Sarvam Prism does the job in Dost. For a test, "Who reads your yes or no" in the settings can choose one of the three models below.
 
 ## The question
 
@@ -99,9 +99,9 @@ Accuracy by language and script is in `compare.md`. Hindi and English have 184 a
 ### When it may enter the app
 
 1. False yes rate on the test set not higher than Prism's: **not met**. The test set does not exist.
-2. Fall back to Prism on an error or a slow answer: **not built**.
-3. An option that is off by default: **not built**.
+2. Fall back to Prism on an error or a slow answer: **built, not tested** (`crates/core/src/sarvam/local.rs`).
+3. An option that is off by default: **built, not tested** ("Who reads your yes or no", with Prism as the default).
 
-Thus no trained model goes into the app, and Dost keeps Prism. The licence of sarvam-1 also keeps its adapter out of the MIT-licensed app.
+Thus Dost keeps Prism, and the three models are only for tests. The app does not contain them: `training/serve.py` runs them beside it. The licence of sarvam-1 also keeps its adapter out of the MIT-licensed app.
 
 Next: collect the test set as `training/README.md` tells, let speakers check the seeds, then run `baseline.py --set test`, `run.sh` and `compare.py`.

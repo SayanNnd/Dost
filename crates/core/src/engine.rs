@@ -29,6 +29,7 @@ use crate::{
     sarvam::{
         chat::{ChatReply, ChatRequest, chat},
         decide::decide,
+        local,
         stt::{Heard, Stt, open_stt},
         translate::translate,
         tts::{SAMPLE_RATE, open_speech, speakable},
@@ -536,6 +537,10 @@ impl Chat for Link {
 impl Decide for Link {
     fn decide(&self, state: Value, questions: Value) -> LocalBoxFuture<'_, Result<Value>> {
         Box::pin(decide(&self.settings, state, questions))
+    }
+
+    fn read_here<'a>(&'a self, question: &'a str, reply: &'a str) -> LocalBoxFuture<'a, Option<Answer>> {
+        Box::pin(local::read_reply(&self.settings, question, reply))
     }
 }
 
