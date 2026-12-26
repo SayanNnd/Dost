@@ -1,0 +1,24 @@
+/* The scripts of India, with only the letters that this page shows. Made from the Noto fonts (OFL). */
+@font-face { font-family: Scripts; src: url("fonts/sans-devanagari.woff2"); font-weight: 400 700; unicode-range: U+900-97F, U+200C-200D; font-display: block; }
+@font-face { font-family: Scripts; src: url("fonts/sans-bengali.woff2"); font-weight: 400 700; unicode-range: U+980-9FF, U+200C-200D; font-display: block; }
+@font-face { font-family: Titles; src: url("fonts/title-bengali.woff2"); unicode-range: U+980-9FF, U+200C-200D; font-display: block; }
+@font-face { font-family: Scripts; src: url("fonts/sans-gurmukhi.woff2"); font-weight: 400 700; unicode-range: U+A00-A7F, U+200C-200D; font-display: block; }
+@font-face { font-family: Titles; src: url("fonts/title-gurmukhi.woff2"); unicode-range: U+A00-A7F, U+200C-200D; font-display: block; }
+@font-face { font-family: Scripts; src: url("fonts/sans-gujarati.woff2"); font-weight: 400 700; unicode-range: U+A80-AFF, U+200C-200D; font-display: block; }
+@font-face { font-family: Titles; src: url("fonts/title-gujarati.woff2"); unicode-range: U+A80-AFF, U+200C-200D; font-display: block; }
+@font-face { font-family: Scripts; src: url("fonts/sans-oriya.woff2"); font-weight: 400 700; unicode-range: U+B00-B7F, U+200C-200D; font-display: block; }
+@font-face { font-family: Titles; src: url("fonts/title-oriya.woff2"); unicode-range: U+B00-B7F, U+200C-200D; font-display: block; }
+@font-face { font-family: Scripts; src: url("fonts/sans-tamil.woff2"); font-weight: 400 700; unicode-range: U+B80-BFF, U+200C-200D; font-display: block; }
+@font-face { font-family: Titles; src: url("fonts/title-tamil.woff2"); unicode-range: U+B80-BFF, U+200C-200D; font-display: block; }
+@font-face { font-family: Scripts; src: url("fonts/sans-telugu.woff2"); font-weight: 400 700; unicode-range: U+C00-C7F, U+200C-200D; font-display: block; }
+@font-face { font-family: Titles; src: url("fonts/title-telugu.woff2"); unicode-range: U+C00-C7F, U+200C-200D; font-display: block; }
+@font-face { font-family: Scripts; src: url("fonts/sans-kannada.woff2"); font-weight: 400 700; unicode-range: U+C80-CFF, U+200C-200D; font-display: block; }
+@font-face { font-family: Titles; src: url("fonts/title-kannada.woff2"); unicode-range: U+C80-CFF, U+200C-200D; font-display: block; }
+@font-face { font-family: Scripts; src: url("fonts/sans-malayalam.woff2"); font-weight: 400 700; unicode-range: U+D00-D7F, U+200C-200D; font-display: block; }
+@font-face { font-family: Titles; src: url("fonts/title-malayalam.woff2"); unicode-range: U+D00-D7F, U+200C-200D; font-display: block; }
+@font-face { font-family: Scripts; src: url("fonts/sans-arabic.woff2"); font-weight: 400 700; unicode-range: U+600-6FF, U+200C-200D; font-display: block; }
+@font-face { font-family: Titles; src: url("fonts/title-arabic.woff2"); unicode-range: U+600-6FF, U+200C-200D; font-display: block; }
+@font-face { font-family: Scripts; src: url("fonts/sans-ol-chiki.woff2"); font-weight: 400 700; unicode-range: U+1C50-1C7F, U+200C-200D; font-display: block; }
+@font-face { font-family: Titles; src: url("fonts/title-ol-chiki.woff2"); unicode-range: U+1C50-1C7F, U+200C-200D; font-display: block; }
+@font-face { font-family: Scripts; src: url("fonts/sans-meetei-mayek.woff2"); font-weight: 400 700; unicode-range: U+ABC0-ABFF, U+200C-200D; font-display: block; }
+@font-face { font-family: Titles; src: url("fonts/title-meetei-mayek.woff2"); unicode-range: U+ABC0-ABFF, U+200C-200D; font-display: block; }

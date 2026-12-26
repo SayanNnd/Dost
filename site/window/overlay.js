@@ -1,0 +1,256 @@
+// Draws what the engine says and sends back what the user does. It also owns the microphone and the speaker.
+import { chosen, find, onChange } from './audio/devices.js';
+import { openMic } from './audio/mic.js';
+import { Speaker } from './audio/speaker.js';
+import { bird, tint } from './bird.js';
+import { connect, send } from './bridge.js';
+import { petting } from './petting.js';
+import { branch, glow } from './scene.js';
+import { telling } from './telling.js';
+
+const $ = (id) => document.getElementById(id);
+const speaker = new Speaker();
+// The beak follows the voice. A written answer has none, so the beak moves as if it had.
+let writing = false;
+const mascot = bird(document.querySelector('.bird'), { branch: false, voice: () => (writing ? 0.5 + 0.5 * Math.sin(performance.now() / 70) : speaker.level) });
+petting($('pat'), mascot.touch);
+const answer = telling($('reply'), (on) => {
+  writing = on;
+  mascot.state(on ? 'speaking' : now.state);
+});
+branch($('branch'));
+const light = glow((on) => send('glow', on), () => speaker.level);
+const route = async () => speaker.route(await find('audiooutput', chosen().speaker));
+onChange(route);
+route();
+
+const STATUS = { idle: 'Ready', listening: 'Listening', thinking: 'Working on it', speaking: 'Speaking', asking: 'Waiting for your answer', paused: 'Paused' };
+const STEP = {
+  read_screen: () => 'Reading the screen',
+  open_app: (a) => `Opening ${a.name}`,
+  look_up: () => 'Looking it up',
+  read_website: (a) => `Reading ${a.url.replace(/^https?:\/\/(www\.)?/, '').split('/')[0]}`,
+  open_website: (a) => `Opening ${a.url}`,
+  open_folder: (a) => `Opening ${a.name}`,
+  click: () => 'Clicking',
+  type: (a) => `Typing "${a.text}"`,
+  press_key: (a) => `Pressing ${a.keys}`,
+  scroll: (a) => `Scrolling ${a.direction}`,
+  list_windows: () => 'Looking at your windows',
+  switch_window: () => 'Switching window',
+  look_at_screen: () => 'Looking at a picture of the screen',
+  click_picture: (a) => `Clicking ${a.target}`,
+  drag: () => 'Dragging',
+  media: (a) => `Sound: ${a.action.replace('_', ' ')}`,
+  wait_for_user: () => 'Continuing',
+  fill_private_field: () => 'Filling a private field',
+  enter_command: () => 'Entering the command',
+  do_later: (a) => `Saving for later: ${a.task}`,
+  list_later: () => 'Looking at saved tasks',
+  cancel_later: () => 'Removing a saved task',
+};
+
+let listening = false;
+let mic = null;
+// What the one line shows: the words of the user, an error, the present action, or the state.
+const now = { state: 'idle', step: '', live: '', error: '', paused: '' };
+
+function draw() {
+  const state = (now.state === 'paused' && now.paused) || STATUS[now.state === 'idle' && listening ? 'listening' : now.state];
+  const kind = ['live', 'error', 'step'].find((k) => now[k]) || 'state';
+  $('status').dataset.kind = kind;
+  document.body.classList.toggle('words', kind === 'live'); // They take the place of the line for typing.
+  // The bird and the light show the plain states. Only news needs words.
+  $('caption').classList.toggle('quiet', kind === 'state' && now.state !== 'paused');
+  $('status').textContent = kind === 'state' ? state : now[kind];
+  $('status').scrollTop = kind === 'live' ? $('status').scrollHeight : 0;
+  // A screen reader hears the big changes and not every click.
+  const phase = now.error || state;
+  if ($('phase').textContent !== phase) $('phase').textContent = phase;
+}
+
+// The user hears the answer, so its words stay out of sight. They come when there is no voice: it is off, the language
+// has none, or it failed. A screen reader always has them.
+let silent = false;
+function reply(text) {
+  $('reply').hidden = !text;
+  answer.write(text);
+  $('reply').classList.add('heard');
+  silent = Boolean(text);
+}
+
+function read() {
+  silent = false;
+  $('reply').classList.remove('heard');
+  answer.begin();
+}
+
+function level(value) {
+  mascot.level(Math.min(1, value * 8));
+  light.level(value);
+}
+
+async function hear(on) {
+  if (!on) {
+    mic?.close();
+    mic = null;
+    return level(0);
+  }
+  try {
+    const opened = await openMic((pcm, loud) => { send('audio', new Uint8Array(pcm)); level(loud); }, await find('audioinput', chosen().mic), chosen().ignoreSound);
+    if (listening && !mic) mic = opened;
+    else opened.close();
+  } catch (error) {
+    send('mic-failed', error.name === 'NotFoundError' ? 'No microphone found.' : 'Dost cannot use the microphone. Allow it in the Windows privacy settings.');
+  }
+}
+
+const show = {
+  mascot(choice) {
+    const look = mascot.wear(choice);
+    tint(document.documentElement, look);
+    light.colors(look.colors);
+    $('talk').setAttribute('aria-label', `Talk to ${look.name}`);
+    $('pat').setAttribute('aria-label', `Pat ${look.name}`);
+  },
+  state(name) {
+    document.body.dataset.state = now.state = name;
+    answer.finish();
+    mascot.state(name);
+    light.state(name);
+    if (name === 'thinking') now.error = '';
+    else now.step = '';
+    if (name === 'idle' && silent) read(); // Dost finished without a voice.
+    $('paused').hidden = name !== 'paused';
+    draw();
+  },
+  listening(on) {
+    if (on === listening) return;
+    listening = on;
+    if (on) now.error = '';
+    if (on) answer.finish();
+    $('talk').setAttribute('aria-pressed', String(on));
+    mascot.open(on);
+    light.open(on);
+    draw();
+    hear(on);
+  },
+  live(text) {
+    now.live = text;
+    draw();
+  },
+  user() {
+    if (!$('ask').hidden) return; // A spoken yes or no is not a new request.
+    now.error = '';
+    reply('');
+    draw();
+  },
+  dost: reply,
+  error(message) {
+    now.error = message;
+    draw();
+  },
+  step({ name, args, state, text }) {
+    const words = STEP[name]?.(args) || name;
+    now.step = { refused: `Not done: ${words}`, failed: `Did not work: ${words}`, done: name === 'click' ? text : words }[state] || words;
+    draw();
+  },
+  /** A field for a private value. The value goes to the app and never comes back here. */
+  secret(place) {
+    $('secret').reset();
+    $('secret').hidden = !place;
+    if (place) $('secret').querySelector('p').textContent = `Type the value for ${place}`;
+    else send('typing', false);
+  },
+  paused(why) { now.paused = why; },
+  /** The user chose to type and has no mouse. */
+  type() { input.focus(); },
+  timing([name, ms]) {
+    console.info(`Dost timing: ${name} ${ms} ms`);
+  },
+  buttons([yes, no]) {
+    $('yes').textContent = yes;
+    $('no').textContent = no;
+  },
+  ask(sentence) {
+    $('ask').hidden = !sentence;
+    if (sentence) answer.finish();
+    if (sentence) $('ask').querySelector('p').textContent = sentence;
+  },
+  later(tasks) {
+    $('later').hidden = !tasks.length;
+    $('later').querySelector('ul').replaceChildren(...tasks.map((t) => {
+      const li = document.createElement('li');
+      const text = document.createElement('span');
+      const when = new Date(t.at).toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+      text.textContent = `${when}${t.repeat === 'none' ? '' : ` (${t.repeat})`}: ${t.task}`;
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.textContent = 'Remove';
+      remove.onclick = () => send('remove-later', t.id);
+      li.append(text, remove);
+      return li;
+    }));
+  },
+  voice(part) {
+    if (part.block) {
+      silent = false;
+      $('reply').classList.add('heard');
+    }
+    speaker.play(part);
+  },
+};
+connect((type, payload) => show[type]?.(payload));
+
+$('talk').onclick = () => send('talk');
+$('yes').onclick = () => send('press', 'yes');
+$('no').onclick = () => send('press', 'no');
+const secret = $('secret').elements.value;
+secret.onpointerdown = () => send('typing', true);
+$('secret').onsubmit = (event) => {
+  event.preventDefault();
+  const { value } = secret;
+  if (value) send('secret', value);
+};
+$('secret-no').onclick = () => send('secret', null);
+$('continue').onclick = () => send('press', 'yes');
+$('end').onclick = () => send('press', 'no');
+$('settings').onclick = () => send('open-settings');
+// The app stops all work. The voice stops here already, and the next time starts with a clean branch.
+$('hide').onclick = () => {
+  speaker.stop();
+  now.error = now.live = '';
+  reply('');
+  draw();
+  leave();
+  send('hide');
+};
+
+// The window normally cannot take the cursor. It may do so only while the user types a request here.
+const input = $('typed').elements.text;
+input.onpointerdown = () => send('typing', true);
+input.onblur = () => send('typing', false);
+$('typed').onsubmit = (event) => {
+  event.preventDefault();
+  const text = input.value.trim();
+  event.target.reset();
+  input.blur();
+  if (text) send('submit', text);
+};
+
+input.onkeydown = ({ key }) => { if (key === 'Escape') input.blur(); };
+
+// The line for typing shows while the mouse is on Dost. The saved tasks show when it rests there, not when it only passes.
+let near;
+$('card').onmouseenter = () => {
+  document.body.classList.add('over');
+  near = setTimeout(() => document.body.classList.add('near'), 350);
+};
+function leave() {
+  clearTimeout(near);
+  document.body.classList.remove('over', 'near');
+}
+$('card').onmouseleave = leave;
+
+// The window is only as big as what it shows, so it does not cover the programs behind it.
+new ResizeObserver(() => send('size', [$('card').offsetWidth + 16, $('card').offsetHeight + 6])).observe($('card'));
