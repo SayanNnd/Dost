@@ -41,10 +41,10 @@
 
   const desktop = location.pathname.startsWith('/ui/');
   const defaults = {
-    language: 'auto', voice: 'simran_enhi_customer', mascot: 'bulbul', sounds: {},
+    userName: '', language: 'auto', voice: 'simran_enhi_customer', mascot: 'bulbul', sounds: {},
     custom: { name: 'Mera Dost', bird: 'neeli', head: '#e0457b', wing: '#2a9d8f', chest: '#ffe08a', beak: '#ff7a1a', manner: '' },
     size: 'medium', tasks: true, speechInput: true, spokenReplies: true, pictures: true, translation: true,
-    riskCheck: true, startWithComputer: true, holdToTalk: false, fillPrivate: false, useTerminals: false, trustRequests: false, screens: false,
+    riskCheck: true, startWithComputer: true, holdToTalk: false, reasoning: 'low', planning: true, memory: true, fillPrivate: false, useTerminals: false, trustRequests: false, screens: false, backgroundLookup: true,
   };
 
   // ---------------------------------------------------------------- the engine
@@ -97,7 +97,18 @@
   const voice = ({ language, sounds, mascot }) => (language === 'ur-IN'
     ? { speaks: false, note: 'Sarvam has no voice for this language yet. Dost answers in text.' }
     : { speaks: true, name: sounds[mascot]?.speaker.split('_')[0] || 'Preview', note: '' });
-  window.preview = { start, answer, tables, tone, voice, defaults };
+  let memories = [
+    { id: 'a', kind: 'preference', text: 'Use the Brave browser', scope: '', source: 'hamesha Brave use karo', at: 0, fails: 0 },
+    { id: 'b', kind: 'correction', text: 'Use the work account', scope: 'mail to the office', source: 'nahi, office wale account se', at: 0, fails: 0 },
+    { id: 'c', kind: 'workflow', text: 'open_app Spotify; click "Search"; type the text and press Enter; click "Play"', scope: 'Gaana chalao', source: '', at: 0, fails: 2 },
+  ];
+  const memory = (change) => {
+    if (change?.clear) memories = [];
+    if (change?.remove) memories = memories.filter((m) => m.id !== change.remove);
+    if (change?.edit) memories = memories.map((m) => (m.id === change.edit ? { ...m, text: change.text, fails: 0 } : m));
+    return memories;
+  };
+  window.preview = { start, answer, tables, tone, voice, memory, defaults };
 
   // ---------------------------------------------------------------- Tauri and Chrome
 
@@ -134,6 +145,8 @@
       },
       settings: async () => ({ ...defaults, hasKey: false, hotkey: 'Control+Shift+Space', windows: true, ...saved(), ...(await tables()) }),
       save_settings: ({ value }) => save(value),
+      memory: ({ value }) => memory(value),
+      report: async () => 'Dost, in the preview\n12:00:00 a request',
       voice: ({ value }) => voice(value),
       sample: () => tone().buffer,
       home: () => ({ today: new Date().toISOString().slice(0, 10), days: usage(), tasks: TASKS, pricesFrom: '25 December 2026' }),

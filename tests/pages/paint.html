@@ -1,0 +1,25 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Test Paint</title>
+<style>body{font:16px system-ui;margin:16px}canvas{border:2px solid #888;display:block;margin-top:12px;background:#fff}</style>
+<button id="brush">Brush</button> <button id="erase">Erase all</button>
+<canvas id="canvas" role="img" aria-label="Canvas" width="700" height="380"></canvas>
+<p id="note" role="status">0 lines</p>
+<script>
+  const canvas = document.getElementById('canvas');
+  const pen = canvas.getContext('2d');
+  pen.lineWidth = 4;
+  let line = null;
+  let lines = 0;
+  const at = (e) => [Math.round(e.offsetX), Math.round(e.offsetY)];
+  canvas.onmousedown = (e) => { line = [at(e)]; };
+  canvas.onmousemove = (e) => {
+    if (!line) return;
+    pen.beginPath(); pen.moveTo(...line.at(-1)); line.push(at(e)); pen.lineTo(...line.at(-1)); pen.stroke();
+  };
+  addEventListener('mouseup', () => {
+    if (!line) return;
+    fetch('/state', { method: 'POST', body: JSON.stringify({ painted: line }) });
+    document.getElementById('note').textContent = `${++lines} lines`;
+    line = null;
+  });
+  document.getElementById('erase').onclick = () => { pen.clearRect(0, 0, canvas.width, canvas.height); fetch('/state', { method: 'POST', body: JSON.stringify({ erased: true }) }); };
+</script></html>

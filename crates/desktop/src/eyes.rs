@@ -4,15 +4,18 @@ use dost_core::{
     Error, Result,
     sarvam::look::{Spot, list, locate},
     settings::Settings,
+    timing::{LOOK, part},
 };
-use dost_desktop::pictures::{Found, Scene, Seen, Sight, differs};
 use image::{
     DynamicImage, GrayImage, RgbImage,
     imageops::{self, FilterType},
 };
 use serde_json::{Value, json};
 
-use crate::screen::data_url;
+use crate::{
+    pictures::{Found, Scene, Seen, Sight, differs},
+    shots::data_url,
+};
 
 const SMALL: u32 = 480;
 /// To list all things, also faint ones, takes a little more.
@@ -156,7 +159,7 @@ pub async fn scene(settings: &Settings, shot: Shot, known: &[u8]) -> Result<Seen
     if !differs(known, &small) {
         return Ok(Seen::Same);
     }
-    let (shows, spots) = list(settings, &copy(&shot.picture, LIST)?).await?;
+    let (shows, spots) = part(LOOK, list(settings, &copy(&shot.picture, LIST)?)).await?;
     let all = (0, 0, shot.picture.width(), shot.picture.height());
     let things = spots.into_iter().map(|spot| on_screen(&shot, pixels(&spot, all), spot.words)).collect();
     Ok(Seen::New(Scene { shows, things, small }))
@@ -169,7 +172,7 @@ pub async fn find(settings: &Settings, shot: Shot, targets: &[String]) -> Result
     let small = copy(&shot.picture, SMALL)?;
     let mut found = Vec::new();
     for target in targets {
-        found.push(find_one(settings, &shot, &small, target).await?);
+        found.push(part(LOOK, find_one(settings, &shot, &small, target)).await?);
     }
     Ok(Sight { found })
 }

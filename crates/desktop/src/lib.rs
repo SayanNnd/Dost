@@ -1,8 +1,14 @@
 pub mod computer;
 pub mod displays;
+pub mod draw;
 pub mod driver;
+#[cfg(feature = "eyes")]
+pub mod eyes;
+pub mod glide;
 mod guarded;
 pub mod pictures;
+#[cfg(feature = "eyes")]
+pub mod shots;
 pub mod store;
 pub mod web;
 

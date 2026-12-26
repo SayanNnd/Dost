@@ -6,20 +6,33 @@
 - Your requests, and the text of the window in front (in the extension: of the open page) when a task needs it. This can include private text, for example a mail that is open.
 - A picture of the screen, only in the desktop app and only during a task. When a large part of the window in front is a picture, such as a game, a photo, a video or a map, Dost sends a picture of that part each time it reads the window, without asking first. Nothing is sent when the window is a terminal or has a private field, or when the picture is the same as before. The setting for pictures turns this off.
 - The sentences that Dost says.
+- Your name, if you gave one in the welcome tour or in the settings, with each request. You can leave it empty.
+- For a long task, your request a second time, to a planner: also Sarvam 105B, without tools. When the work stalls, it also gets the last steps and the text of the window. The setting "Multi-agent planning" turns this off.
 - What you write in the chat of the app window, with the earlier messages of the same chat. The chat does not see your screen.
 
 Use Dost only on windows that you are comfortable to share in this way. Sarvam's own terms apply to the data that it receives.
 
 **Looks up on the web** (Windows desktop)
 
-When you ask for a fact, Dost searches the web and reads websites in a window that you do not see. The search words go to DuckDuckGo, or to Bing when DuckDuckGo does not answer, and each website sees a visit from your computer, as with any browser. The text of these pages goes to Sarvam, so it can answer. This window does not use your browser, its cookies or your accounts, and it keeps no cookies. It cannot click, type, download or open an address in your home network. When a site asks for a human, Dost stops there and can show the page in your browser.
+When you ask for a fact, Dost searches the web and reads websites in a window that you do not see. The search words go to DuckDuckGo, or to Bing when DuckDuckGo does not answer, and each website sees a visit from your computer, as with any browser. The text of these pages goes to Sarvam, so it can answer. This window does not use your browser, its cookies or your accounts, and it keeps no cookies. It cannot click, type, download or open an address in your home network. When a site asks for a human, Dost stops there and can show the page in your browser. You can turn this off with "Look things up in the background" in the settings: then a search opens in your browser.
+
+**Looks up on the web** (Chrome extension)
+
+An extension cannot open a hidden window. Dost opens the search or the website in a muted tab behind the page that you look at, reads the text and closes the tab. You can see this tab in the tab bar for a moment, at most about 10 seconds. The page in front does not change. The search words and the text go to the same places as on the desktop. But this tab is part of your Chrome:
+
+- Websites see your cookies, and a site where you are signed in can show your own page. That text then goes to Sarvam.
+- The visit is in the history of Chrome.
+- A link to a file can start a download, as in any tab.
+
+Dost cannot click or type in this tab, and it does not read an address on your computer or in your home network, also after a redirect.
 
 **Keeps on your computer**
 
 - Your API key. The desktop app lets Windows encrypt it for your user account. The extension keeps it in Chrome's storage for this extension, and Chrome does not encrypt that.
-- Your settings, your choice of microphone and speaker, and your saved tasks, as plain files in `%APPDATA%\Dost`, or in the same Chrome storage.
+- Your settings, your name, your choice of microphone and speaker, and your saved tasks, as plain files in `%APPDATA%\Dost`, or in the same Chrome storage.
 - What you say to the bird is only in memory. It is gone when you quit Dost.
 - The last 50 chats of the app window, as plain text in the storage of that window. Dost does not encrypt them. You can delete one chat or all of them on the chat page.
+- What Dost remembers, unless you turn off "Memory" in the settings: your preferences, your corrections with the request in which you said them, and the names of the steps of tasks that worked, with the request. It is a plain file, `%APPDATA%\Dost\memory.json`, or a list in Chrome's storage. It never has the text that Dost typed, and Dost refuses to remember passwords, codes, keys and long numbers. You can read, change and delete each entry, also when the setting is off. While the setting is on, your preferences and corrections and at most one way go to Sarvam with each request.
 - Numbers for the dashboard, for each day, in `%APPDATA%\Dost\usage.json`: requests, tokens, letters and seconds of sound for each model, and how often you asked. No words, sound or pictures. These numbers go nowhere.
 
 **Models that you turn off**
@@ -28,7 +41,7 @@ The settings have a switch for each model. A model that is off gets nothing: no 
 
 **Sees that you take over** (Windows desktop)
 
-During a task Dost notices that you move the mouse, or that you press a key and change the window. It does not record which key. The task pauses until you say or press "Continue".
+During a task Dost notices that you click, or that you press a key and change the window. You can move the mouse. It does not record which key. The task pauses until you say or press "Continue".
 
 **Sign-in**
 
@@ -57,8 +70,12 @@ Turning a setting off restores its refusal. A stop or a no still cancels any pen
 
 **What the extension asks Chrome for**
 
-To read and change websites and to see your tabs, because it works on the page that you have open. Alarms and notifications are for saved tasks. It does nothing on a page until you give it a task.
+To read and change websites and to see your tabs, because it works on the page that you have open and reads websites in a tab behind it. Alarms and notifications are for saved tasks. It does nothing on a page until you give it a task. Looking things up needs no other permission.
 
 **Stop it**
 
 Press Ctrl+Shift+Space (extension: Ctrl+Shift+9) at any time. Dost stops listening, talking and working. With "Hold to talk", a short tap does this.
+
+## The problem report
+
+The settings can show a report for the person who helps you. It has the names of the steps, how long they took, the kinds of errors, the sizes and scales of your displays, and which switches are on. It has none of your words, nothing from your screen, no sound and no key. Dost keeps it only until you quit, and sends it nowhere: you copy it yourself.

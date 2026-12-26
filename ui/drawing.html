@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Dost</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
+    svg { display: block; width: 100vw; height: 100vh; }
+    svg * { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+    .line { stroke-dasharray: 1; animation: draw .55s ease-out backwards; }
+    text { font: 600 1px "Segoe UI", "Nirmala UI", sans-serif; animation: come .25s ease-out backwards; }
+    @keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+    @keyframes come { from { opacity: 0; } }
+    @media (prefers-reduced-motion: reduce) { .line, text { animation: none; } }
+  </style>
+</head>
+<body>
+  <svg aria-hidden="true"></svg>
+  <script src="plumage.js"></script>
+  <script src="drawing.js"></script>
+</body>
+</html>

@@ -10,9 +10,11 @@ Small computer tasks pile up: a bill, a form, a mail to the hostel office. Each 
 
 Dost is a desktop app for Windows. Press one key in any program, say the task in your own language, and Dost does it on your computer while you watch. It tells you the result in the same language.
 
+The first start shows a welcome tour with the birds. It asks for a name, a language, the Sarvam key (and tests it with one spoken sentence), a bird, and how the keys work. Each step saves its answer, and the tour can be skipped and taken again from the settings.
+
 The app window has three pages. Home shows what Dost did, what it used and an estimate of the cost. Chat is a normal conversation with Sarvam 105B, and "Do it" gives the same words to the bird as a task. Settings has everything else.
 
-There is also a browser extension. It does the same work on websites, on Mac, Linux and Chromebook too.
+There is also a browser extension. It does the same work on websites, on Mac, Linux and Chromebook too. When it looks up a fact, a tab is visible behind the page in front for a moment, and then it closes.
 
 > "Asha ko mail karo ki kal 5 baje milte hain."
 > Dost opens the mail, writes it, and asks in Hindi: "I am about to click Send. Should I go ahead?"
@@ -43,10 +45,12 @@ The commands for the tests are in [ARCHITECTURE.md](ARCHITECTURE.md#tests).
 | 9 | Never fill in a password, OTP or card number, and never type in a terminal | Driver tests on Windows |
 | 10 | Ignore instructions that are written on the screen | Evaluation task `injection` |
 | 11 | Do the same on websites in Chrome, on every system | Extension tests |
+| 11a | Look up a fact in the extension without changing the page in front, and close the tab again, also after a stop | Tests `reads_a_website_in_a_tab_behind_the_page_in_front`, `a_stop_or_a_closed_panel_closes_the_background_tab`, `reads_nothing_on_this_computer_in_the_background` |
 | 12 | Save a task for later and offer to do it when the time comes | Test `offers_a_saved_task_when_it_is_time_and_saves_new_ones` |
 | 13 | Pause at once when the user takes the mouse, and continue only when the user says so | Tests in `takeover.rs`, `a_moved_mouse_pauses_the_task_until_the_user_continues` |
 | 14 | Work without a voice, without a microphone, and without each optional model | Tests `text_only_shows_the_answer_and_sends_nothing_to_the_voice`, `a_model_that_is_off_gets_no_request` |
 | 15 | Show measured usage, and say that the cost is an estimate | Test `the_app_window_chats_and_counts_what_it_used`, tests in `usage.rs` |
+| 16 | Look facts up without the browser or the accounts of the user, and name the website | Test `reads_a_website_out_of_sight_and_still_asks_before_it_sends`, tests in `crates/desktop/tests/computer.rs` |
 
 ## Why each Sarvam product is there
 

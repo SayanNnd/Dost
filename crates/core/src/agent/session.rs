@@ -12,12 +12,17 @@ use tokio::sync::oneshot;
 use unicode_properties::{GeneralCategoryGroup as Group, UnicodeGeneralCategory};
 
 use super::{
+    planner::{PLAN, Planner},
     prompt::user_message,
-    run::{Agent, Chat, Message, Step, StepState, close_open_calls, trim},
-    safety::{Answer, Confirm, Decide, Reply, SafetyGate, read_reply, read_step_reply},
+    run::{Agent, Chat, Message, Step, StepState, Trail, close_open_calls, trim},
+    safety::{Answer, Confirm, Decide, Reply, SafetyGate, did_work, read_reply, read_step_reply},
     tool::Tool,
 };
-use crate::{Error, LocalBoxFuture, Result, Signal, settings::Model};
+use crate::{
+    Error, LocalBoxFuture, Result, Signal,
+    memory::{Kind, Memo, Memory, advice},
+    settings::{Habits, Model},
+};
 
 const ECHO_TAIL_MS: f64 = 1500.0;
 
@@ -97,6 +102,17 @@ pub trait Deps: Chat + Decide {
     fn trusts_requests(&self) -> bool {
         false
     }
+    /// True when a planner works beside the agent: "Multi-agent planning" in the settings.
+    fn plans(&self) -> bool {
+        false
+    }
+    /// None when the user turned the memory off.
+    fn memory(&self) -> Option<Rc<Memory>> {
+        None
+    }
+    fn habits(&self) -> Habits {
+        Habits::default()
+    }
     /// Milliseconds on any clock.
     fn clock(&self) -> f64 {
         crate::rt::clock()
@@ -144,6 +160,24 @@ impl Inner {
         self.spent.clear();
         self.no_trust = false;
     }
+}
+
+/// Keeps the way of a task that worked, and counts when a known way did not. It never disturbs the user.
+async fn learn(memory: &Memory, decide: &dyn Decide, request: &str, known: &[Memo], trail: &Trail, answer: &str) {
+    // An answer without an action teaches nothing, and after a no from the user nobody knows.
+    if trail.steps.is_empty() && !(trail.stuck && known.iter().any(|m| m.kind == Kind::Workflow)) {
+        return;
+    }
+    let worked = if trail.stuck {
+        Some(false)
+    } else if let Some(worked) = trail.worked {
+        worked
+    } else if trail.ended {
+        did_work(decide, request, &trail.steps, answer, &trail.view).await
+    } else {
+        None
+    };
+    let _ = memory.learn(request, known, &trail.steps, worked, crate::rt::now_ms()).await;
 }
 
 pub struct Session {
@@ -285,7 +319,8 @@ impl Session {
     }
 
     /// Starts a conversation about a saved task. Dost asks first and begins only after a yes.
-    pub async fn offer(&self, task: &str) {
+    /// `settled` runs when the user has answered or stopped the question, and before the work. Until then the task stays saved.
+    pub async fn offer(&self, task: &str, settled: impl Future<Output = ()>) {
         let stops = self.stops.get();
         loop {
             let run = self.s.borrow().run.clone();
@@ -299,6 +334,7 @@ impl Session {
         }
         let (run, finish) = self.begin();
         let reply = self.confirm(&format!("It is time for this task: {task}. Should I start?"), "", false, &run.abort).await;
+        settled.await;
         drop(finish);
         if run.abort.is_cancelled() {
             return;
@@ -379,14 +415,26 @@ impl Session {
         };
         self.state(State::Thinking);
         let place = self.deps.place().await;
+        let request = self.s.borrow().request.clone();
+        let memory = self.deps.memory();
+        // Without its memory, Dost still does the task.
+        let known = match &memory {
+            Some(memory) => memory.recall(&request).await.unwrap_or_default(),
+            None => Vec::new(),
+        };
         let mut messages = mem::take(&mut self.s.borrow_mut().messages);
         close_open_calls(&mut messages);
+        messages.retain(|m| !matches!(m, Message::Aside(_)));
         trim(&mut messages);
         messages.push(Message::User(user_message(text, chrono::Local::now(), &place)));
+        let remembered = if known.is_empty() { String::new() } else { advice(&known) };
+        if !remembered.is_empty() {
+            messages.push(Message::Aside(remembered.clone()));
+        }
 
         let user = User { session: self, signal };
         let on_step = |step: Step| {
-            if step.state == StepState::Running {
+            if step.state == StepState::Running && step.name != PLAN {
                 mark("first action");
             }
             self.deps.show(Show::Step(step));
@@ -394,7 +442,19 @@ impl Session {
         let chat: &dyn Chat = &*self.deps;
         let decide = &Stoppable { deps: &*self.deps, signal };
         let gate = SafetyGate::new(decide, &user);
-        let agent = Agent { tools: &self.tools, chat, gate: Some(&gate), on_step: &on_step, signal };
+        let planner = self.deps.plans().then(|| Planner { chat, decide, tools: &self.tools, signal, request: request.clone(), place, memory: remembered });
+        let trail = RefCell::new(Trail::default());
+        let agent = Agent {
+            tools: &self.tools,
+            chat,
+            gate: Some(&gate),
+            on_step: &on_step,
+            signal,
+            planner: planner.as_ref(),
+            habits: self.deps.habits(),
+            trail: &trail,
+            check: self.deps.allows(Model::Prism).then_some((decide as &dyn Decide, request.as_str())),
+        };
         let answer = agent.run(&mut messages).await;
         self.s.borrow_mut().messages = messages;
 
@@ -402,7 +462,13 @@ impl Session {
             Ok(answer) => {
                 self.s.borrow_mut().end_task();
                 self.deps.show(Show::Dost(answer.clone()));
-                self.say(&answer, &|| mark("first sound")).await;
+                let learn = async {
+                    if let Some(memory) = &memory {
+                        learn(memory, decide, &request, &known, &trail.take(), &answer).await;
+                    }
+                };
+                let heard = || mark("first sound");
+                tokio::join!(self.say(&answer, &heard), learn);
                 if !signal.is_cancelled() {
                     self.state(State::Idle);
                 }

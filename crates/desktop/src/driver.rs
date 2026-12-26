@@ -115,7 +115,7 @@ impl Driver {
             let stopped = select! {
                 () = read => false,
                 () = write => true,
-                _ = killed.recv() => false,
+                Some(()) = killed.recv() => false, // None only means that nobody needs the driver any more, and then it ends by itself.
             };
             drop(stdin); // The driver ends when its input ends.
             if !stopped || timeout(Duration::from_secs(2), child.wait()).await.is_err() {

@@ -44,8 +44,11 @@ pub struct Outgoing<'a> {
 
 pub struct ChatRequest<'a> {
     pub messages: Vec<Outgoing<'a>>,
+    /// Null for a request without tools.
     pub tools: &'a Value,
     pub signal: &'a Signal,
+    /// The last step did not work, so the model thinks longer.
+    pub stuck: bool,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -65,10 +68,14 @@ pub struct ChatReply {
 struct Request<'a> {
     model: &'a str,
     messages: &'a [Outgoing<'a>],
+    #[serde(skip_serializing_if = "Value::is_null")]
     tools: &'a Value,
-    tool_choice: &'a str,
-    parallel_tool_calls: bool,
-    reasoning_effort: &'a str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    tool_choice: Option<&'a str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    parallel_tool_calls: Option<bool>,
+    /// Sarvam takes no value as its own level, and null as no thinking, so this always goes.
+    reasoning_effort: Option<&'a str>,
     temperature: f64,
     max_tokens: u32,
 }
@@ -83,15 +90,17 @@ struct Response {
 
 pub async fn chat(settings: &Settings, request: ChatRequest<'_>, session: &str) -> Result<ChatReply> {
     settings.need(Model::Chat)?;
+    let has_tools = !request.tools.is_null();
     let body = Request {
         model: &settings.chat_model,
         messages: &request.messages,
         tools: request.tools,
-        tool_choice: "auto",
-        parallel_tool_calls: false,
-        reasoning_effort: "low",
+        tool_choice: has_tools.then_some("auto"),
+        parallel_tool_calls: has_tools.then_some(false),
+        reasoning_effort: settings.effort(request.stuck),
         temperature: 0.2,
-        max_tokens: 2048,
+        // The thinking counts too, so a longer one needs room.
+        max_tokens: 4096,
     };
     let reply = post(settings, "/v2/chat/completions", &body, Some(request.signal), Some(session)).await?;
     let response: Response = crate::until(request.signal, reply.json()).await?;
@@ -159,7 +168,7 @@ pub async fn converse(settings: &Settings, system: &str, lines: &[Line], signal:
     let body = json!({
         "model": settings.chat_model,
         "messages": messages,
-        "reasoning_effort": "low",
+        "reasoning_effort": settings.effort(false),
         "temperature": 0.5,
         "max_tokens": 4096,
         "stream": true,

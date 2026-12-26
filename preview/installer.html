@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>The pictures of the installer</title>
+  <!-- `node crates/app/installer/draw.mjs` takes a picture of each part with an id. The places and sizes are the same in installer/look.nsh. -->
+  <style>
+    @font-face { font-family: Rozha; src: url("/ui/fonts/rozha-latin.woff2"); unicode-range: U+0-24F, U+2000-206F; }
+    @font-face { font-family: Rozha; src: url("/ui/fonts/rozha-devanagari.woff2"); unicode-range: U+900-97F, U+200C-200D; }
+    @font-face { font-family: Inter; src: url("/ui/fonts/inter.woff2"); font-weight: 100 900; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #777; color: #141414; font: 16px/1.45 Inter, "Noto Sans", sans-serif; --title: Rozha, "Noto Serif Bengali", "Noto Serif Tamil", "Noto Serif Telugu", "Noto Serif Gujarati", "Noto Serif Kannada", "Noto Serif Malayalam", serif; }
+    body > * { margin-bottom: 20px; }
+    canvas { image-rendering: pixelated; }
+    p, h1 { margin: 0; }
+    h1 { font: 400 56px/1 var(--title); letter-spacing: -.012em; }
+    #hello, #install, #done, #bye, #gone { position: relative; width: 720px; height: 480px; overflow: hidden; background: var(--wash); }
+    #hello p, #done p { position: absolute; left: 0; right: 0; top: 162px; text-align: center; font-size: 17px; }
+    #hellos { width: 720px; }
+    #hellos div { height: 120px; display: grid; place-items: center; background: var(--wash); font: 700 72px/1.3 var(--title); letter-spacing: -.012em; white-space: nowrap; padding-top: 10px; }
+    #hellos div:nth-child(-n+2) { font-size: 92px; font-weight: 400; font-synthesis: none; }
+    .flock { display: grid; grid-template-columns: repeat(6, 112px); width: 672px; }
+    .nest { position: relative; width: 112px; height: 140px; background: var(--wash); }
+    .nest svg { position: absolute; left: 3px; top: 26px; width: 106px; height: 106px; }
+    .nest:nth-child(even) svg { top: 32px; }
+    .nest path { fill: color-mix(in oklab, var(--own) 72%, #fff); }
+    .nest canvas { position: absolute; left: 21px; top: 44px; width: 70px; translate: var(--middle); }
+    .nest:nth-child(even) canvas { top: 50px; }
+    .up .nest canvas { margin-top: -18px; }
+    .up .nest svg { rotate: 14deg; }
+    .button { display: grid; place-items: center; background: var(--wash); }
+    .button span { display: grid; place-items: center; width: calc(100% - 12px); height: calc(100% - 12px); border-radius: 40px; background: #141414; color: var(--wash); font: 400 22px/1 var(--title); padding-bottom: 2px; }
+    .button.soft span { background: none; border: 2px solid; color: #141414; font: 600 14px/1 Inter; padding: 0; }
+    .big { width: 252px; height: 64px; }
+    .small { width: 96px; height: 40px; }
+    .side { position: absolute; left: 30px; top: 100px; width: 280px; height: 280px; }
+    .side svg { width: 100%; height: 100%; }
+    .side path { fill: color-mix(in oklab, #141414 14%, var(--wash)); }
+    .side canvas { position: absolute; inset: 0; margin: auto; width: 180px; translate: var(--middle); }
+    .says { position: absolute; left: 182px; top: 74px; padding: 10px 18px; border-radius: 24px 24px 24px 4px; background: #141414; color: var(--wash); font: 400 19px/1.2 var(--title); }
+    .words { position: absolute; left: 340px; right: 30px; }
+    .words p { margin-top: 12px; font-size: 15px; }
+  </style>
+</head>
+<body>
+  <div id="hello" style="--wash: #5fae7b"><p>I am Dost. Tell me what you need, in your own language,<br>and I do it on your computer.</p></div>
+  <div id="hellos" style="--wash: #5fae7b"></div>
+  <div id="birds" class="flock" style="--wash: #5fae7b"></div>
+  <div id="go" class="button big" style="--wash: #5fae7b"><span>Chalo, install</span></div>
+  <div id="update" class="button big" style="--wash: #5fae7b"><span>Get the new me</span></div>
+  <div id="change" class="button soft small" style="--wash: #5fae7b"><span>Change</span></div>
+
+  <div id="install" style="--wash: #f08fa8"><div class="side" data-bird="bulbul" data-state="thinking"></div><div class="says">Ek second…</div>
+    <div class="words" style="top: 128px"><h1>Moving<br>in</h1><p>I unpack my things. You can get some chai.</p></div></div>
+
+  <div id="done" style="--wash: #ff7fae"><h1 style="padding: 46px 0 0; font-size: 92px; text-align: center">Ho gaya!</h1><p>I live on your computer now. Start me, and we begin.</p></div>
+  <div id="happy" class="flock" style="--wash: #ff7fae"></div>
+  <div id="start" class="button big" style="--wash: #ff7fae"><span>Start Dost</span></div>
+  <div id="later" class="button soft small" style="--wash: #ff7fae"><span>Later</span></div>
+
+  <div id="bye" style="--wash: #f5e6d0"><div class="side" data-bird="gyani" data-state="paused"></div><div class="says">Pakka?</div>
+    <div class="words" style="top: 112px"><h1>Going<br>already?</h1><p>This removes Dost from your computer. Your own files stay.</p></div></div>
+  <div id="remove" class="button big" style="--wash: #f5e6d0"><span>Remove Dost</span></div>
+  <div id="stay" class="button soft small" style="--wash: #f5e6d0"><span>Stay</span></div>
+  <div id="close" class="button soft small" style="--wash: #f5e6d0"><span>Close</span></div>
+  <div id="gone" style="--wash: #f5e6d0"><div class="side" data-bird="gyani" data-state="paused"></div><div class="says">Phir milenge!</div>
+    <div class="words" style="top: 128px"><h1>Bye bye,<br>dost</h1><p>I pack my things.</p></div></div>
+
+  <script type="module">
+    import { bird } from '/ui/bird.js';
+    import { BIRDS } from '/ui/birds.js';
+    import { HELLO } from '/ui/greetings.js';
+    import { cookie } from '/ui/shape.js';
+
+    const make = (tag, props = {}, ...inside) => {
+      const el = Object.assign(document.createElement(tag), props);
+      el.append(...inside);
+      return el;
+    };
+    document.getElementById('hellos').append(...['Namaste!', 'नमस्ते!', HELLO.bn, HELLO.ta, HELLO.te, HELLO.gu, HELLO.kn, HELLO.ml].map((word) => make('div', { textContent: word })));
+    function nest(id, i, touch) {
+      const canvas = make('canvas');
+      const el = make('div', { className: 'nest' }, cookie(6 + i, 0.09 - i * 0.007), canvas);
+      el.style.setProperty('--own', (BIRDS[id].pages ?? [BIRDS[id].colors.head])[0]);
+      const live = bird(canvas, { id, branch: false });
+      if (touch) live.touch(touch);
+      return el;
+    }
+    // The first line is at rest, and the second one is in the air.
+    for (const [name, touch] of [['birds'], ['happy', 'pet']]) {
+      const flock = document.getElementById(name);
+      flock.append(...Object.keys(BIRDS).map((id, i) => nest(id, i, touch)));
+      flock.append(...Object.keys(BIRDS).map((id, i) => make('div', { className: 'up', style: 'display: contents' }, nest(id, i, touch ?? 'pat'))));
+    }
+    // `nth-child` does not count inside `.up`.
+    document.querySelectorAll('.up .nest').forEach((el, i) => { if (i % 2) { el.querySelector('svg').style.top = '32px'; el.querySelector('canvas').style.top = '50px'; } });
+    for (const side of document.querySelectorAll('.side')) {
+      const canvas = make('canvas');
+      side.append(cookie(12, 0.06), canvas);
+      bird(canvas, { id: side.dataset.bird, branch: false }).state(side.dataset.state);
+    }
+    await document.fonts.ready;
+    document.body.dataset.ready = 'yes';
+  </script>
+</body>
+</html>

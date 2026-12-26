@@ -1,6 +1,6 @@
 // Draws what the engine says and sends back what the user does. It also owns the microphone and the speaker.
 import { chosen, find, onChange } from './audio/devices.js';
-import { openMic } from './audio/mic.js';
+import { openMic, micProblem } from './audio/mic.js';
 import { Speaker } from './audio/speaker.js';
 import { bird, tint } from './bird.js';
 import { connect, send } from './bridge.js';
@@ -25,14 +25,16 @@ onChange(route);
 route();
 
 const STATUS = { idle: 'Ready', listening: 'Listening', thinking: 'Working on it', speaking: 'Speaking', asking: 'Waiting for your answer', paused: 'Paused' };
+const siteOf = (url) => url.replace(/^https?:\/\/(www\.)?/i, '').split('/')[0];
 const STEP = {
   read_screen: () => 'Reading the screen',
   open_app: (a) => `Opening ${a.name}`,
   look_up: () => 'Looking it up',
-  read_website: (a) => `Reading ${a.url.replace(/^https?:\/\/(www\.)?/, '').split('/')[0]}`,
+  read_website: (a) => `Reading ${siteOf(a.url)}`,
   open_website: (a) => `Opening ${a.url}`,
   open_folder: (a) => `Opening ${a.name}`,
-  click: () => 'Clicking',
+  click: (a) => (a.button === 'right' ? 'Right-clicking' : 'Clicking'),
+  mouse: (a) => (a.button ? `Pressing the ${a.button} mouse button` : 'Moving the mouse'),
   type: (a) => `Typing "${a.text}"`,
   press_key: (a) => `Pressing ${a.keys}`,
   scroll: (a) => `Scrolling ${a.direction}`,
@@ -41,13 +43,20 @@ const STEP = {
   look_at_screen: () => 'Looking at a picture of the screen',
   click_picture: (a) => `Clicking ${a.target}`,
   drag: () => 'Dragging',
+  paint: () => 'Drawing',
+  draw: (a) => (a.clear ? 'Removing the drawing' : 'Drawing on your screen'),
   media: (a) => `Sound: ${a.action.replace('_', ' ')}`,
   wait_for_user: () => 'Continuing',
+  note: () => 'Making a note',
+  checklist: () => 'Checking the list',
+  plan: (a) => (a.again ? 'Planning another way' : 'Planning the steps'),
   fill_private_field: () => 'Filling a private field',
   enter_command: () => 'Entering the command',
   do_later: (a) => `Saving for later: ${a.task}`,
   list_later: () => 'Looking at saved tasks',
   cancel_later: () => 'Removing a saved task',
+  remember: () => 'Remembering it',
+  forget: () => 'Forgetting it',
 };
 
 let listening = false;
@@ -67,6 +76,18 @@ function draw() {
   // A screen reader hears the big changes and not every click.
   const phase = now.error || state;
   if ($('phase').textContent !== phase) $('phase').textContent = phase;
+}
+
+// The website behind the answer, for the button that opens it in the browser of the user.
+let source = null;
+function sourceOf(name, args) {
+  if (name === 'read_website') return { url: /^https?:/i.test(args.url) ? args.url : `https://${args.url}`, label: `Open ${siteOf(args.url)}` };
+  // A website that Dost read says more than the search that found it.
+  return name === 'look_up' && !source ? { url: `https://duckduckgo.com/?${new URLSearchParams({ q: args.query })}`, label: 'Open the search' } : source;
+}
+function showSource(on) {
+  $('source').hidden = !(on && source);
+  if (source) $('source').textContent = source.label;
 }
 
 // The user hears the answer, so its words stay out of sight. They come when there is no voice: it is off, the language
@@ -101,7 +122,7 @@ async function hear(on) {
     if (listening && !mic) mic = opened;
     else opened.close();
   } catch (error) {
-    send('mic-failed', error.name === 'NotFoundError' ? 'No microphone found.' : 'Dost cannot use the microphone. Allow it in the Windows privacy settings.');
+    send('mic-failed', micProblem(error));
   }
 }
 
@@ -109,6 +130,7 @@ const show = {
   mascot(choice) {
     const look = mascot.wear(choice);
     tint(document.documentElement, look);
+    localStorage.setItem('plumage', document.documentElement.style.getPropertyValue('--accent')); // For plumage.js.
     light.colors(look.colors);
     $('talk').setAttribute('aria-label', `Talk to ${look.name}`);
     $('pat').setAttribute('aria-label', `Pat ${look.name}`);
@@ -143,14 +165,20 @@ const show = {
     if (!$('ask').hidden) return; // A spoken yes or no is not a new request.
     now.error = '';
     reply('');
+    source = null;
+    showSource(false);
     draw();
   },
-  dost: reply,
+  dost(text) {
+    reply(text);
+    showSource(Boolean(text));
+  },
   error(message) {
     now.error = message;
     draw();
   },
   step({ name, args, state, text }) {
+    if (state === 'done') source = sourceOf(name, args);
     const words = STEP[name]?.(args) || name;
     now.step = { refused: `Not done: ${words}`, failed: `Did not work: ${words}`, done: name === 'click' ? text : words }[state] || words;
     draw();
@@ -215,12 +243,14 @@ $('secret').onsubmit = (event) => {
 $('secret-no').onclick = () => send('secret', null);
 $('continue').onclick = () => send('press', 'yes');
 $('end').onclick = () => send('press', 'no');
+$('source').onclick = () => send('open-source', source.url);
 $('settings').onclick = () => send('open-settings');
 // The app stops all work. The voice stops here already, and the next time starts with a clean branch.
 $('hide').onclick = () => {
   speaker.stop();
   now.error = now.live = '';
   reply('');
+  showSource(false);
   draw();
   leave();
   send('hide');

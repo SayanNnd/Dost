@@ -72,6 +72,35 @@ pub fn area_of(window: HWND) -> RECT {
     area
 }
 
+pub fn pointer() -> (i32, i32) {
+    let mut at = POINT::default();
+    let _ = unsafe { GetCursorPos(&mut at) };
+    (at.x, at.y)
+}
+
+/// A game that turns its camera with the mouse hides it.
+pub fn pointer_shows() -> bool {
+    let mut info = CURSORINFO { cbSize: size_of::<CURSORINFO>() as u32, ..Default::default() };
+    unsafe { GetCursorInfo(&mut info) }.is_err() || info.flags.0 & CURSOR_SHOWING.0 != 0
+}
+
+/// Open menus are windows of their own, in front of the window of their program.
+pub fn menus(window: HWND) -> Vec<HWND> {
+    let is_menu = |w: &HWND| unsafe {
+        let area = area_of(*w);
+        let mut cloaked = 0_i32;
+        let _ = DwmGetWindowAttribute(*w, DWMWA_CLOAKED, (&raw mut cloaked).cast(), size_of::<i32>() as u32);
+        IsWindowVisible(*w).as_bool()
+            && cloaked == 0
+            && pid_of(*w) == pid_of(window)
+            && GetWindowLongW(*w, GWL_STYLE) as u32 & WS_CAPTION.0 != WS_CAPTION.0
+            && area.right - area.left >= 40
+            && area.bottom - area.top >= 20
+            && class_of(*w) != "tooltips_class32"
+    };
+    windows().into_iter().take_while(|w| *w != window).filter(is_menu).take(4).collect()
+}
+
 /// The window that gets a click at this place.
 pub fn window_at((x, y): (i32, i32)) -> HWND {
     unsafe { GetAncestor(WindowFromPoint(POINT { x, y }), GA_ROOT) }

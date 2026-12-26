@@ -12,6 +12,7 @@ use dost_core::{
     engine::{Emit, Engine, Event},
     languages::{LANGUAGES, sample, voices},
     later::{Later, Store, local},
+    memory::Memory,
     rt,
     sarvam::{
         chat::{Line, converse},
@@ -19,12 +20,17 @@ use dost_core::{
         tts::open_speech,
     },
     settings::{Model, Settings},
+    timing::{PICTURE, part},
     usage,
 };
 use dost_desktop::{
     Desktop, Driver, World,
+    draw::Drawing,
+    eyes::{self, Shot},
     pictures::{Seen, Sight},
-    store::{ListStore, SettingsStore, UsageStore, system_vault},
+    shots,
+    store::{ListStore, MemoStore, SettingsStore, UsageStore, system_vault},
+    web::is_public,
 };
 use serde_json::{Value, json};
 use tauri::{
@@ -40,9 +46,9 @@ use tokio::{
 };
 
 use crate::{
-    HOTKEY,
-    eyes::{self, Shot},
-    reader, screen,
+    HOTKEY, reader,
+    report::Report,
+    screen,
     testing::{self, Test},
     windows,
 };
@@ -68,14 +74,20 @@ pub enum Ask {
     /// The user filled the local field for a private value, or closed it.
     Secret(Option<String>),
     RemoveLater(String),
+    /// The user wants to see the website behind an answer.
+    OpenSource(String),
     /// The user closed the floating window: stop everything and go away.
     Hide,
     /// The user wants to type and has no mouse.
     Type,
     Settings(oneshot::Sender<Value>),
     Save(Value, oneshot::Sender<Result<(), String>>),
+    /// Reads or changes what Dost remembers.
+    Memory(Value, oneshot::Sender<Result<Value, String>>),
     Voice(Value, oneshot::Sender<Value>),
     Sample(Value, oneshot::Sender<Result<Vec<u8>, String>>),
+    /// The report about problems, for the user to copy.
+    Report(oneshot::Sender<String>),
     /// The app window wants its first page.
     Home(oneshot::Sender<Result<Value, String>>),
     Chat(Vec<Line>, Channel<String>, oneshot::Sender<Result<(), String>>),
@@ -117,6 +129,8 @@ struct Dost {
     settings: RefCell<Settings>,
     driver: Rc<Driver>,
     usage: Rc<UsageStore>,
+    /// One for the engine and the settings, so their changes cannot mix.
+    memory: Rc<Memory>,
     /// Stops the answer in the chat window.
     chatting: RefCell<Signal>,
     /// The key for the cache of Sarvam: the same for all requests of one chat window.
@@ -124,6 +138,9 @@ struct Dost {
     engine: RefCell<Option<Rc<Engine>>>,
     screen: RefCell<Option<Channel<InvokeResponseBody>>>,
     hiding: RefCell<Signal>,
+    report: RefCell<Report>,
+    /// Ends the wait after which a drawing goes away.
+    drawing: RefCell<Signal>,
     /// The user closed the window. What still arrives from the old work does not open it again.
     closed: Cell<bool>,
     /// The tool that waits for a private value.
@@ -160,6 +177,7 @@ async fn run(app: AppHandle, mut inbox: mpsc::UnboundedReceiver<Ask>, test: Opti
     });
     let dost = Rc::new(Dost {
         app,
+        memory: Rc::new(Memory::new(MemoStore::new(&folder))),
         folder,
         fixed,
         testing,
@@ -172,6 +190,8 @@ async fn run(app: AppHandle, mut inbox: mpsc::UnboundedReceiver<Ask>, test: Opti
         engine: RefCell::default(),
         screen: RefCell::default(),
         hiding: RefCell::default(),
+        report: RefCell::default(),
+        drawing: RefCell::default(),
         closed: Cell::default(),
         reading: Cell::new(HIDE_AFTER),
         secret: RefCell::default(),
@@ -180,7 +200,7 @@ async fn run(app: AppHandle, mut inbox: mpsc::UnboundedReceiver<Ask>, test: Opti
     let paused = Rc::downgrade(&dost);
     dost.driver.on_takeover(move |what| {
         let Some(engine) = paused.upgrade().and_then(|dost| dost.engine.borrow().clone()) else { return };
-        let why = if what == "mouse" { "Paused: you moved the mouse" } else { "Paused: you changed the window" };
+        let why = if what == "mouse" { "Paused: you clicked" } else { "Paused: you changed the window" };
         spawn_local(async move { engine.pause(why).await });
     });
 
@@ -202,7 +222,7 @@ async fn run(app: AppHandle, mut inbox: mpsc::UnboundedReceiver<Ask>, test: Opti
                     windows::open_app(&dost.app, "home");
                 }
             } else {
-                windows::open_app(&dost.app, "settings");
+                windows::open_app(&dost.app, "welcome");
             }
         }
     }
@@ -249,7 +269,7 @@ impl Dost {
                 windows::resize_overlay(&self.app, &self.settings.borrow().size);
             }
             (Ask::Audio(pcm), Some(engine)) => engine.audio(pcm),
-            (Ask::Talk | Ask::Submit(_) | Ask::Type, _) if !self.has_key() => windows::open_app(&self.app, "settings"),
+            (Ask::Talk | Ask::Submit(_) | Ask::Type, _) if !self.has_key() => windows::open_app(&self.app, "welcome"),
             (Ask::Talk, Some(engine)) => {
                 // After a close the old work can need a moment to end. This press begins something new.
                 let fresh = self.closed.get();
@@ -281,6 +301,14 @@ impl Dost {
                 }
             }
             (Ask::Press(answer), Some(engine)) => engine.press(Answer::parse(&answer)),
+            (Ask::OpenSource(address), _) => {
+                let Some(url) = url::Url::parse(&address).ok().filter(is_public) else { return };
+                spawn_local(async move {
+                    if let Err(error) = Computer(self.clone()).open_external(url).await {
+                        self.emit(Event::Error(error.to_string()));
+                    }
+                });
+            }
             (Ask::RemoveLater(id), Some(engine)) => {
                 spawn_local(async move {
                     if let Err(error) = engine.remove_later(&id).await {
@@ -292,6 +320,8 @@ impl Dost {
                 self.closed.set(true);
                 self.hiding.borrow().cancel();
                 windows::hide_overlay(&self.app);
+                self.drawing.borrow().cancel();
+                windows::hide_drawing(&self.app);
                 windows::let_type(&self.app, false);
                 if let Some(reply) = self.secret.take() {
                     let _ = reply.send(None);
@@ -315,11 +345,17 @@ impl Dost {
             (Ask::Save(change, reply), _) => {
                 spawn_local(async move { reply.send(self.save(&change).await.map_err(|e| e.to_string())) });
             }
+            (Ask::Memory(change, reply), _) => {
+                spawn_local(async move { reply.send(self.memory.change(&change).await.map(|list| json!(list)).map_err(|e| e.to_string())) });
+            }
             (Ask::Voice(wanted, reply), _) => {
                 let _ = reply.send(self.with(&wanted).voice_shown());
             }
             (Ask::Sample(wanted, reply), _) => {
                 spawn_local(async move { reply.send(self.sample(&wanted).await.map_err(|e| e.to_string())) });
+            }
+            (Ask::Report(reply), _) => {
+                let _ = reply.send(self.report.borrow().text(&self.app, &self.settings.borrow()));
             }
             (Ask::Home(reply), _) => {
                 spawn_local(async move { reply.send(self.home().await.map_err(|e| e.to_string())) });
@@ -362,7 +398,7 @@ impl Dost {
         let emit: Emit = Rc::new(move |event| dost.emit(event));
         let hands = Desktop::new(self.driver.clone(), Computer(self.clone())).hands(&self.settings.borrow());
         let later = Rc::new(Later::new(ListStore::new(&self.folder, "later")));
-        let engine = Engine::new(self.settings.borrow().clone(), hands, later, emit);
+        let engine = Engine::new(self.settings.borrow().clone(), hands, later, self.memory.clone(), emit);
         self.engine.replace(Some(engine.clone()));
         engine.start().await;
     }
@@ -476,11 +512,16 @@ impl Dost {
     fn emit(self: &Rc<Self>, event: Event) {
         self.show(&event);
         self.note(&event);
+        self.report.borrow_mut().add(&event);
         // Dost uses the mouse and the keyboard only in the state "thinking". New words end what still runs.
         match &event {
             Event::State(state) => self.driver.watch(*state == "thinking"),
             Event::User(_) => self.driver.watch(false),
             _ => {}
+        }
+        // Its own cursor is there only while it works. A stop already dropped the move, so nothing shows it again.
+        if matches!(&event, Event::User(_)) || matches!(&event, Event::State(state) if *state != "thinking") {
+            windows::hide_cursor(&self.app);
         }
         match &event {
             // Slow readers need about a second for ten letters.
@@ -586,7 +627,7 @@ impl World for Computer {
         Box::pin(async move {
             let settings = self.0.settings.borrow().clone();
             settings.need(Model::Gemma)?;
-            look(&settings, &screen::for_model(self.window(&area).await?.picture.into())?, &question).await
+            look(&settings, &shots::for_model(self.window(&area).await?.picture.into())?, &question).await
         })
     }
 
@@ -594,7 +635,7 @@ impl World for Computer {
         Box::pin(async move {
             let settings = self.0.settings.borrow().clone();
             settings.need(Model::Gemma)?;
-            eyes::scene(&settings, self.window(&area).await?, &known).await
+            eyes::scene(&settings, part(PICTURE, self.window(&area)).await?, &known).await
         })
     }
 
@@ -602,7 +643,7 @@ impl World for Computer {
         Box::pin(async move {
             let settings = self.0.settings.borrow().clone();
             settings.need(Model::Gemma)?;
-            eyes::find(&settings, self.window(&area).await?, &targets).await
+            eyes::find(&settings, part(PICTURE, self.window(&area)).await?, &targets).await
         })
     }
 
@@ -615,7 +656,7 @@ impl World for Computer {
     }
 
     fn reads_web(&self) -> bool {
-        !self.0.testing
+        !self.0.testing || testing::web().is_some()
     }
 
     fn read_web(&self, url: url::Url) -> LocalBoxFuture<'_, Result<Value>> {
@@ -641,7 +682,37 @@ impl World for Computer {
         })
     }
 
-    fn ring(&self, area: Value) -> LocalBoxFuture<'_, ()> {
-        Box::pin(async move { windows::show_ring(&self.0.app, &area).await })
+    fn ring(&self, area: Value, tip: (i32, i32)) -> LocalBoxFuture<'_, ()> {
+        Box::pin(async move { windows::point_at(&self.0.app, &area, tip).await })
+    }
+
+    fn draw(&self, drawing: Option<Drawing>) -> LocalBoxFuture<'_, Result<()>> {
+        Box::pin(async move {
+            self.0.drawing.replace(Signal::new()).cancel();
+            let Some(drawing) = drawing else {
+                windows::hide_drawing(&self.0.app);
+                return Ok(());
+            };
+            let end = self.0.drawing.borrow().clone();
+            let (app, time) = (self.0.app.clone(), Duration::from_secs(drawing.seconds));
+            if !windows::draw(&app, &drawing).await {
+                return Err(Error::new("Dost could not open the window for the drawing."));
+            }
+            spawn_local(async move {
+                tokio::select! {
+                    () = end.cancelled() => {}
+                    () = tokio::time::sleep(time) => windows::hide_drawing(&app),
+                }
+            });
+            Ok(())
+        })
+    }
+
+    fn follow(&self) -> LocalBoxFuture<'_, ()> {
+        Box::pin(windows::follow(&self.0.app))
+    }
+
+    fn landed(&self) {
+        windows::pulse(&self.0.app);
     }
 }

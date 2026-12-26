@@ -3,7 +3,7 @@
   "description": "What the app window may ask of the app. It draws its own title bar, so it moves and closes itself.",
   "windows": ["app"],
   "permissions": [
-    "allow-settings", "allow-save-settings", "allow-voice", "allow-sample", "allow-home", "allow-chat", "allow-chat-stop", "allow-do-task",
+    "allow-settings", "allow-save-settings", "allow-memory", "allow-voice", "allow-sample", "allow-home", "allow-report", "allow-chat", "allow-chat-stop", "allow-do-task",
     "allow-remove-later", "allow-test-result",
     "core:window:allow-start-dragging", "core:window:allow-internal-toggle-maximize", "core:window:allow-toggle-maximize",
     "core:window:allow-minimize", "core:window:allow-close"

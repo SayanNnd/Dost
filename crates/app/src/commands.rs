@@ -22,6 +22,7 @@ pub fn handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
         press,
         secret,
         remove_later,
+        open_source,
         open_settings,
         hide,
         size,
@@ -29,9 +30,11 @@ pub fn handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
         typing,
         settings,
         save_settings,
+        memory,
         voice,
         sample,
         home,
+        report,
         chat,
         chat_stop,
         do_task,
@@ -82,6 +85,12 @@ fn remove_later(mail: State<Mail>, value: String) {
     mail.send(Ask::RemoveLater(value));
 }
 
+/// The user wants to see where an answer came from.
+#[tauri::command]
+fn open_source(mail: State<Mail>, value: String) {
+    mail.send(Ask::OpenSource(value));
+}
+
 #[tauri::command]
 fn hide(mail: State<Mail>) {
     mail.send(Ask::Hide);
@@ -127,6 +136,12 @@ async fn save_settings(mail: State<'_, Mail>, value: Value) -> Result<(), String
 }
 
 /// The voice that these choices give, before the user saves them.
+/// Null reads the list of what Dost remembers.
+#[tauri::command]
+async fn memory(mail: State<'_, Mail>, value: Value) -> Result<Value, String> {
+    answer(mail, |reply| Ask::Memory(value, reply)).await?
+}
+
 #[tauri::command]
 async fn voice(mail: State<'_, Mail>, value: Value) -> Result<Value, String> {
     answer(mail, |reply| Ask::Voice(value, reply)).await
@@ -141,6 +156,12 @@ async fn sample(mail: State<'_, Mail>, value: Value) -> Result<Response, String>
 #[tauri::command]
 async fn home(mail: State<'_, Mail>) -> Result<Value, String> {
     answer(mail, Ask::Home).await?
+}
+
+/// The report about problems, without words of the user.
+#[tauri::command]
+async fn report(mail: State<'_, Mail>) -> Result<String, String> {
+    answer(mail, Ask::Report).await
 }
 
 /// A conversation in the app window. The words of the answer go through the channel while they arrive.

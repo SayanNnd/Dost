@@ -7,7 +7,7 @@ const WARNING = {
   trustRequests: 'A message, charge, deletion or submission can happen without another prompt and may be impossible to undo.',
 };
 
-function confirm(title, warning) {
+export function confirm(title, warning, yes = 'Turn it on') {
   const dialog = document.createElement('dialog');
   const add = (tag, text, parent = dialog) => {
     const el = document.createElement(tag);
@@ -20,7 +20,7 @@ function confirm(title, warning) {
   add('p', `Warning: ${warning}`);
   const buttons = add('div', '');
   const cancel = add('button', 'Cancel', buttons);
-  const accept = add('button', 'Turn it on', buttons);
+  const accept = add('button', yes, buttons);
   cancel.className = 'key';
   accept.className = 'key go';
   document.body.append(dialog);

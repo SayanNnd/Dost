@@ -3,6 +3,7 @@
 
 mod browser;
 mod tools;
+mod web;
 
 use std::rc::Rc;
 
@@ -12,12 +13,13 @@ use dost_core::{
     engine::{Engine, Event},
     languages,
     later::{Later, Store, Task},
+    memory::{self, Memo, Memory},
     sarvam::tts::open_speech,
     settings::Settings,
 };
 use js_sys::{Function, Int16Array, Uint8Array};
 use serde::Serialize;
-use serde_json::json;
+use serde_json::{Value, json};
 use wasm_bindgen::prelude::*;
 
 use browser::{Browser, problem};
@@ -59,6 +61,20 @@ impl Store for ChromeStore {
     }
 }
 
+impl memory::Store for ChromeStore {
+    fn load(&self) -> LocalBoxFuture<'_, Result<Vec<Memo>>> {
+        Box::pin(async {
+            let found = storage_get("memories").await.map_err(problem)?;
+            let list = js_sys::Reflect::get(&found, &"memories".into()).unwrap_or_default();
+            Ok(serde_wasm_bindgen::from_value(list).unwrap_or_default())
+        })
+    }
+
+    fn save(&self, list: Vec<Memo>) -> LocalBoxFuture<'_, Result<()>> {
+        Box::pin(async move { storage_set(&to_js(&json!({ "memories": list }))).await.map(drop).map_err(problem) })
+    }
+}
+
 #[wasm_bindgen]
 pub struct Dost(Rc<Engine>);
 
@@ -94,7 +110,7 @@ impl Dost {
             let _ = emit.call2(&JsValue::NULL, &kind, &payload);
         };
         let hands = Browser::hands(in_page, &settings);
-        Self(Engine::new(settings, hands, Rc::new(Later::new(ChromeStore)), Rc::new(show)))
+        Self(Engine::new(settings, hands, Rc::new(Later::new(ChromeStore)), Rc::new(Memory::new(ChromeStore)), Rc::new(show)))
     }
 
     /// Call one time when the page is ready to show things.
@@ -140,6 +156,13 @@ impl Dost {
 #[wasm_bindgen]
 pub fn tables() -> JsValue {
     to_js(&json!({ "defaults": Settings::default(), "languages": languages::LANGUAGES, "voices": languages::voices() }))
+}
+
+/// Reads the list of what Dost remembers (null), or changes it.
+#[wasm_bindgen(js_name = remembered)]
+pub async fn change_memory(change: JsValue) -> Result<JsValue, JsValue> {
+    let change: Value = serde_wasm_bindgen::from_value(change).unwrap_or_default();
+    Memory::new(ChromeStore).change(&change).await.map(|list| to_js(&list)).map_err(to_error)
 }
 
 /// The voice that these settings give in the language of the user.

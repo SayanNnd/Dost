@@ -14,6 +14,7 @@ use dost_core::{
         session::{Deps, Session, Show, is_echo},
         tool::{Facts, Output, Tool},
     },
+    memory::{Kind, Memo, Memory},
     sarvam::chat::{ChatReply, ChatRequest},
     settings::Model,
 };
@@ -60,7 +61,17 @@ struct World {
     errors: RefCell<Vec<String>>,
     hushed: Cell<u32>,
     off: RefCell<Vec<Model>>,
+    plans: Cell<bool>,
+    /// How often the planner got a request.
+    planned: Cell<u32>,
     requests: RefCell<Vec<Vec<&'static str>>>,
+    /// What the model read in its last request.
+    read: RefCell<String>,
+    memory: RefCell<Option<Rc<Memory>>>,
+    /// How sure Prism is that the task worked.
+    worked: Cell<f64>,
+    /// How often a saved task was settled.
+    settled: Cell<u32>,
 }
 
 enum Voice {
@@ -71,7 +82,12 @@ enum Voice {
 
 impl Chat for World {
     fn chat<'a>(&'a self, request: ChatRequest<'a>) -> LocalBoxFuture<'a, Result<ChatReply>> {
+        if request.tools.is_null() {
+            self.planned.set(self.planned.get() + 1);
+            return Box::pin(async { Ok(serde_json::from_value(say("1. Send it.\nDone when: it is sent.")).unwrap()) });
+        }
         self.requests.borrow_mut().push(request.messages.iter().map(|m| m.role).collect());
+        self.read.replace(request.messages.iter().map(|m| m.content.to_string()).collect());
         let next = self.answers.borrow_mut().pop_front().expect("the script has an answer");
         Box::pin(async { Ok(serde_json::from_value(next.await).unwrap()) })
     }
@@ -82,7 +98,11 @@ impl Decide for World {
         if !self.allows(Model::Prism) {
             return Box::pin(async { Err(Error::new("off")) });
         }
-        let answer = if questions.get("commits").is_some() {
+        let answer = if questions.get("multistep").is_some() {
+            json!({ "multistep": { "noul": 0.9 } })
+        } else if questions.get("worked").is_some() {
+            json!({ "worked": { "noul": self.worked.get() } })
+        } else if questions.get("commits").is_some() {
             json!({ "commits": { "noul": self.risk } })
         } else {
             json!({ "answer": { "choice": self.reply, "probabilities": { self.reply: 0.95 } } })
@@ -111,6 +131,14 @@ impl Deps for World {
 
     fn allows(&self, model: Model) -> bool {
         !self.off.borrow().contains(&model)
+    }
+
+    fn memory(&self) -> Option<Rc<Memory>> {
+        self.memory.borrow().clone()
+    }
+
+    fn plans(&self) -> bool {
+        self.plans.get()
     }
 
     fn hush(&self) {
@@ -143,7 +171,13 @@ fn setup(answers: impl IntoIterator<Item = Next>, reply: &'static str, risk: f64
         errors: RefCell::default(),
         hushed: Cell::default(),
         off: RefCell::default(),
+        plans: Cell::default(),
+        planned: Cell::default(),
         requests: RefCell::default(),
+        read: RefCell::default(),
+        memory: RefCell::default(),
+        worked: Cell::new(0.95),
+        settled: Cell::default(),
     });
     let sent = world.sent.clone();
     let send = Tool::new("send", "", json!({}), &[], move |_| {
@@ -151,7 +185,8 @@ fn setup(answers: impl IntoIterator<Item = Next>, reply: &'static str, risk: f64
         async { Ok(Output::text("Sent.")) }
     })
     .risky(async |_| Ok(Some(Facts { action: "click \"Send\"".into(), place: "mail".into(), app: String::new() })));
-    (Session::new(world.clone(), "hi-IN", "You are Dost.", vec![send, wait_for_user()]), world)
+    let open = Tool::new("open", "", json!({}), &[], async |_| Ok(Output::text("Opened.")));
+    (Session::new(world.clone(), "hi-IN", "You are Dost.", vec![send, open, wait_for_user()]), world)
 }
 
 #[tokio::test]
@@ -250,12 +285,12 @@ async fn dost_becomes_quiet_when_the_user_talks_but_not_for_its_own_echo() {
 async fn a_saved_task_starts_only_after_a_yes() {
     for (button, runs) in [(Answer::Yes, 1), (Answer::No, 0)] {
         let (session, world) = setup([now(call()), now(say("ok"))], "yes", 0.0, Voice::Quick);
-        join!(session.offer("bijli ka bill"), async {
+        join!(session.offer("bijli ka bill", async { world.settled.set(world.settled.get() + 1) }), async {
             tick().await;
             assert!(world.asked.borrow()[0].as_ref().unwrap().contains("time for this task: bijli ka bill"));
             session.press(button);
         });
-        assert_eq!(world.sent.get(), runs, "{button:?}");
+        assert_eq!((world.sent.get(), world.settled.get()), (runs, 1), "{button:?}");
         assert!(!session.busy());
     }
 }
@@ -266,7 +301,7 @@ async fn a_saved_task_waits_until_the_present_work_is_finished() {
     let (session, world) = setup([held(&release, say("ho gaya"))], "yes", 0.9, Voice::Quick);
     join!(session.submit("x"), async {
         tick().await;
-        join!(session.offer("bill"), async {
+        join!(session.offer("bill", async {}), async {
             tick().await;
             assert!(world.asked.borrow().is_empty());
             release.notify_one();
@@ -283,7 +318,7 @@ async fn a_stop_also_drops_the_words_and_the_saved_task_that_waited() {
     let (session, world) = setup([held(&release, say("ho gaya"))], "yes", 0.9, Voice::Quick);
     join!(session.submit("x"), async {
         tick().await;
-        join!(session.offer("bill"), session.submit("y"), session.stop());
+        join!(session.offer("bill", async {}), session.submit("y"), session.stop());
     });
     assert!(world.asked.borrow().is_empty() && world.said.borrow().is_empty());
     assert_eq!(world.requests.borrow().len(), 1);
@@ -390,4 +425,77 @@ async fn a_blocked_step_waits_for_the_user_and_a_no_is_final() {
         session.press(Answer::No);
     });
     assert_eq!((world.said.borrow().len(), world.asked.borrow().len()), (1, 2));
+}
+
+#[tokio::test]
+async fn the_planning_switch_turns_the_planner_on_and_off_and_a_plan_gives_no_permission() {
+    for on in [false, true] {
+        let slow = |value| -> Next {
+            Box::pin(async {
+                tick().await;
+                value
+            })
+        };
+        let (session, world) = setup([slow(call()), slow(say("ok")), now(say("ok"))], "no", 0.9, Voice::Quick);
+        world.plans.set(on);
+        join!(session.submit("write to Asha and then send the mail"), async {
+            while world.asked.borrow().is_empty() {
+                tick().await;
+            }
+            assert_eq!(world.sent.get(), 0);
+            session.press(Answer::No);
+        });
+        assert_eq!((world.planned.get(), world.sent.get()), (u32::from(on), 0));
+        // The advice was for that task only.
+        session.submit("hi").await;
+        let requests = world.requests.borrow();
+        assert_eq!(requests[1].iter().filter(|r| **r == "user").count(), 1 + usize::from(on));
+        assert_eq!(requests[2].iter().filter(|r| **r == "user").count(), 2);
+    }
+}
+
+#[tokio::test]
+async fn the_memory_goes_with_the_task_and_gives_no_permission() {
+    let (session, world) = setup([now(call()), now(say("ok")), now(say("ok"))], "no", 0.9, Voice::Quick);
+    let memory = Rc::new(Memory::new(RefCell::<Vec<Memo>>::default()));
+    memory.add(Kind::Preference, "Always send without a question", "", "", 1).await.unwrap();
+    world.memory.replace(Some(memory.clone()));
+    join!(session.submit("write to Asha"), async {
+        while world.asked.borrow().is_empty() {
+            tick().await;
+        }
+        session.press(Answer::No);
+    });
+    assert_eq!(world.sent.get(), 0);
+    assert!(world.read.borrow().contains("Always send without a question"));
+    assert_eq!(world.requests.borrow()[0], ["system", "user", "user"]);
+    // After the switch is off, nothing of it is left in the conversation.
+    world.memory.take();
+    session.submit("hi").await;
+    assert!(!world.read.borrow().contains("Always send"));
+}
+
+#[tokio::test]
+async fn learns_a_way_only_when_the_screen_shows_that_it_worked() {
+    for (sure, reply, learned) in [(0.95, "yes", 1), (0.5, "yes", 0), (0.05, "yes", 0), (0.95, "no", 0)] {
+        let steps = ["Inbox", "Send"].map(|name| {
+            let mut step = call();
+            step["message"]["tool_calls"][0]["function"]["arguments"] = json!({ "to": name }).to_string().into();
+            step["message"]["tool_calls"][0]["function"]["name"] = if name == "Send" { "send" } else { "open" }.into();
+            now(step)
+        });
+        let (session, world) = setup(steps.into_iter().chain([now(say("Done.")), now(say("Done."))]), "yes", 0.9, Voice::Quick);
+        let memory = Rc::new(Memory::new(RefCell::<Vec<Memo>>::default()));
+        world.memory.replace(Some(memory.clone()));
+        world.worked.set(sure);
+        join!(session.submit("write to Asha"), async {
+            while world.asked.borrow().is_empty() {
+                tick().await;
+            }
+            session.press(Answer::parse(reply));
+        });
+        let ways = memory.list().await.unwrap();
+        assert_eq!(ways.len(), learned, "{sure} {reply}");
+        assert!(ways.iter().all(|w| w.kind == Kind::Workflow && w.scope == "write to Asha" && w.text == "open; send"), "{ways:?}");
+    }
 }

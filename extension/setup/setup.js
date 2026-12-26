@@ -1,8 +1,9 @@
-import { micState } from '../../ui/audio/mic.js';
+import { micState, micProblem } from '../../ui/audio/mic.js';
 import { Speaker } from '../../ui/audio/speaker.js';
 import { guards } from '../../ui/guards.js';
 import { mascots } from '../../ui/mascots.js';
-import init, { sample, tables, voice } from '../wasm/dost.js';
+import { memory } from '../../ui/memory.js';
+import init, { remembered, sample, tables, voice } from '../wasm/dost.js';
 
 const form = document.getElementById('form');
 const say = (id, text) => { document.getElementById(id).textContent = text; };
@@ -26,6 +27,7 @@ for (const [key, value] of Object.entries(settings)) {
 }
 
 guards(settings, (change) => chrome.storage.local.set(change));
+memory(settings, (change) => chrome.storage.local.set(change), remembered);
 
 const showMic = async () => say('mic-state', { granted: 'Allowed.', denied: 'Blocked. Allow it in the site settings of this page.' }[await micState()] || '');
 await showMic();
@@ -35,7 +37,7 @@ document.getElementById('mic').onclick = async () => {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     stream.getTracks().forEach((track) => track.stop());
   } catch (error) {
-    if (error.name === 'NotFoundError') return say('mic-state', 'No microphone found.');
+    if (error.name !== 'NotAllowedError') return say('mic-state', micProblem(error));
   }
   await showMic();
 };

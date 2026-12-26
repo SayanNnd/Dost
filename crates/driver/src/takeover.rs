@@ -1,5 +1,5 @@
-//! Who has the mouse. During a task the app turns the watch on. When the user moves the mouse or goes to
-//! another window, every action stops until the user tells Dost to continue. No system calls here.
+//! Who works now. During a task the app turns the watch on. Dost has a cursor of its own, so the user can move the mouse.
+//! When the user clicks or goes to another window, every action stops until the user tells Dost to continue. No system calls here.
 use std::{
     sync::{LazyLock, Mutex, MutexGuard},
     time::Instant,
@@ -11,8 +11,6 @@ use crate::Result;
 
 /// The hand is still on the mouse after a click on "Continue" or "Yes".
 const GRACE_MS: u64 = 1200;
-/// A table that shakes is not a user who takes over. In pixels.
-const FAR: i32 = 12;
 
 const TAKEN: &str = "The user took over, so Dost paused.";
 const STOPPED: &str = "The user stopped this.";
@@ -32,7 +30,6 @@ enum Mode {
 pub struct Watch {
     mode: Mode,
     since: u64,
-    base: Option<(i32, i32)>,
     typed: bool,
     look: bool,
     /// Goes up when the work ends, so that an action from before cannot go on after it.
@@ -54,7 +51,7 @@ impl Watch {
                 self.turn += 1;
             }
         }
-        (self.since, self.base, self.typed) = (now, None, false);
+        (self.since, self.typed) = (now, false);
     }
 
     fn take(&mut self) -> bool {
@@ -63,19 +60,9 @@ impl Watch {
         true
     }
 
-    /// The user moved the mouse or used a button. True when Dost has to pause now.
-    pub fn mouse(&mut self, at: (i32, i32), button: bool, now: u64) -> bool {
-        if self.mode != Mode::On || now < self.since + GRACE_MS {
-            return false;
-        }
-        let base = *self.base.get_or_insert(at);
-        let far = (at.0 - base.0).abs().max((at.1 - base.1).abs()) >= FAR;
-        (button || far) && self.take()
-    }
-
-    /// Dost moved the mouse itself.
-    pub fn moved(&mut self) {
-        self.base = None;
+    /// The user pressed a mouse button or turned the wheel. True when Dost has to pause now.
+    pub fn click(&mut self, now: u64) -> bool {
+        self.mode == Mode::On && now >= self.since + GRACE_MS && self.take()
     }
 
     /// The user pressed a key. Which one does not matter and is not kept.
@@ -114,7 +101,7 @@ impl Watch {
                 self.look = false;
                 Ok(())
             }
-            "click" | "type" | "press" | "scroll" | "fill_private" | "enter_command" | "picture_place" | "click_at" | "drag" => {
+            "click" | "type" | "press" | "scroll" | "fill_private" | "enter_command" | "picture_place" | "click_at" | "drag" | "strokes" | "mouse" => {
                 self.allow()?;
                 if self.look { Err(LOOK.into()) } else { Ok(()) }
             }
@@ -156,17 +143,13 @@ pub fn is_on() -> bool {
     watch().is_on()
 }
 
-pub fn moved() {
-    watch().moved();
-}
-
 pub fn key() {
     watch().key();
 }
 
 /// From a mouse hook, which must return at once, so another thread tells the app.
-pub fn mouse(at: (i32, i32), button: bool) {
-    if watch().mouse(at, button, now()) {
+pub fn click() {
+    if watch().click(now()) {
         std::thread::spawn(|| tell("mouse"));
     }
 }
@@ -183,7 +166,7 @@ pub fn switched() -> Result<()> {
     Ok(())
 }
 
-/// The practice computer has no mouse, so a test says that somebody moved it.
+/// The practice computer has no mouse, so a test says that somebody clicked.
 pub fn pretend() {
     if watch().is_on() {
         watch().take();
@@ -206,16 +189,15 @@ mod tests {
     }
 
     #[test]
-    fn a_moved_mouse_stops_everything_until_the_user_continues() {
+    fn a_click_stops_everything_until_the_user_continues() {
         let mut watch = working();
         assert_eq!(watch.begin(0, "click"), Ok(()));
-        assert!(!watch.mouse((500, 500), false, 2000) && !watch.mouse((505, 498), false, 2010), "a shaking table");
-        assert!(watch.mouse((540, 500), false, 2020));
-        assert!(!watch.mouse((600, 500), false, 2030), "one pause is enough");
+        assert!(watch.click(2020));
+        assert!(!watch.click(2030), "one pause is enough");
         // The text that Dost types now, and a late command of the same task.
         assert_eq!(watch.allow(), Err(TAKEN.into()));
         assert!(watch.begin(0, "type").is_err());
-        // An idle mouse changes nothing. Only the app turns the watch on again, after the user said so.
+        // Only the app turns the watch on again, after the user said so.
         watch.set(false, 9000);
         assert!(watch.begin(1, "click").is_err());
         watch.set(true, 9000);
@@ -225,14 +207,9 @@ mod tests {
     }
 
     #[test]
-    fn the_mouse_of_dost_and_the_hand_after_a_click_do_not_count() {
-        let mut watch = working();
-        assert!(!watch.mouse((0, 0), true, 100), "the click on Continue");
-        assert!(!watch.mouse((10, 10), false, 2000));
-        watch.moved(); // Dost jumps to a button far away.
-        assert!(!watch.mouse((900, 700), false, 2100) && !watch.mouse((901, 700), false, 2110));
-        assert!(watch.mouse((901, 700), true, 2120), "a click of the user");
-        assert!(!Watch::default().mouse((0, 0), true, 5000), "no task runs");
+    fn the_click_on_continue_and_a_click_without_a_task_do_not_count() {
+        assert!(!working().click(100), "the click on Continue");
+        assert!(!Watch::default().click(5000), "no task runs");
     }
 
     #[test]

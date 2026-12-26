@@ -22,6 +22,10 @@ use tokio_tungstenite::{connect_async, tungstenite::Message};
 
 use crate::{Page, Result, pages::Site, root, wait_for};
 
+/// The address of the practice pages as a public website. Dost reads no 127.0.0.1 in the background, and it has no switch
+/// for that. So the tests change where this name leads, in the command line of their browser, and nothing in Dost.
+const PUBLIC: &str = "metro.example.in";
+
 type Waiting = Arc<Mutex<HashMap<u64, oneshot::Sender<Value>>>>;
 
 pub struct Chromium {
@@ -70,7 +74,9 @@ impl Chromium {
                 "--window-size=1280,800",
             ])
             .args(["--disable-background-timer-throttling", "--disable-renderer-backgrounding", "--disable-backgrounding-occluded-windows", "--mute-audio"])
-            .args(["--autoplay-policy=no-user-gesture-required", "--disable-features=DisableLoadExtensionCommandLineSwitch"])
+            .args(["--autoplay-policy=no-user-gesture-required", "--disable-features=DisableLoadExtensionCommandLineSwitch,HttpsUpgrades"])
+            // The practice pages under the name of a website. Only this Chromium knows that name.
+            .arg(format!("--host-resolver-rules=MAP {PUBLIC} 127.0.0.1"))
             .arg(format!("--user-data-dir={}", profile.path().display()))
             .arg(format!("--disable-extensions-except={extension}"))
             .arg(format!("--load-extension={extension}"));
@@ -192,6 +198,11 @@ impl Extension {
         self.browser.find("service_worker", "/extension/background.js").await
     }
 
+    /// The settings page, which opened by itself at the install.
+    pub async fn setup(&self) -> Tab<'_> {
+        self.browser.find("page", "setup.html").await
+    }
+
     /// Opens a practice page in a tab that the user looks at.
     pub async fn page(&self, name: &str) -> Tab<'_> {
         let tab = self.browser.new_tab(&format!("{}/{name}", self.site.url)).await;
@@ -200,6 +211,11 @@ impl Extension {
         })
         .await;
         tab
+    }
+
+    /// The address of a practice page that looks like a public website.
+    pub fn public(&self, name: &str) -> String {
+        format!("{}/{name}", self.site.url.replace("127.0.0.1", PUBLIC))
     }
 
     /// Opens Dost in its own small window, as a click on a notification does.

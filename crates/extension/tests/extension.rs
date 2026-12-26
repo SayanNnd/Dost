@@ -175,3 +175,149 @@ async fn a_private_value_goes_to_the_page_and_never_to_the_model() {
     assert!(mock.state().protocols.is_empty(), "speech input is off");
     dost.close().await;
 }
+
+#[tokio::test]
+async fn multi_agent_planning_is_on_until_the_user_turns_it_off() {
+    for on in [true, false] {
+        let mock = Mock::start().await;
+        let mut settings = json!({ "apiKey": "test-key", "apiBase": mock.url, "language": "hi-IN" });
+        if !on {
+            settings["planning"] = false.into();
+        }
+        let dost = Extension::launch(settings, false).await;
+        dost.page("shop.html").await;
+        let panel = dost.open_dost().await;
+        {
+            let mut state = mock.state();
+            state.delay_ms = 150;
+            state.planner = ["1. Look.\nDone when: it is there.".to_owned()].into();
+        }
+        let look = || step(|_| Say::Tool("read_page", json!({})));
+        mock.plan([look(), look(), look(), step(|_| words("Ho gaya."))]);
+        panel.ask("pehle chai dekho phir cheeni ka daam batao").await;
+        panel.see(".dost", "Ho gaya").await;
+        assert_eq!(mock.planned(), usize::from(on));
+        if on {
+            panel.see("#log", "Planning the steps").await;
+            let setup = dost.setup().await;
+            assert_eq!(setup.eval("document.querySelector('[name=planning]').checked").await.unwrap(), true);
+            setup.eval("(() => { document.querySelector('[name=planning]').click(); document.getElementById('form').requestSubmit(); })()").await.unwrap();
+            let saved = "chrome.storage.local.get('planning').then((s) => s.planning)";
+            wait_for("the change is saved", 5_000, async || Ok((setup.eval(saved).await? == false).then_some(()))).await;
+        }
+        dost.close().await;
+    }
+}
+
+#[tokio::test]
+async fn the_settings_show_and_delete_what_dost_remembers() {
+    let mock = Mock::start().await;
+    let memo = json!({ "id": "a", "kind": "correction", "text": "Use the work account", "scope": "mail", "at": 1 });
+    let settings = json!({ "apiKey": "test-key", "apiBase": mock.url, "language": "hi-IN", "memory": true, "memories": [memo] });
+    let dost = Extension::launch(settings, false).await;
+    dost.page("shop.html").await;
+    let panel = dost.open_dost().await;
+    mock.plan([step(|_| words("Theek hai."))]);
+    panel.ask("mail kholo").await;
+    panel.see(".dost", "Theek hai").await;
+    assert!(mock.state().bodies.concat().contains("Use the work account"));
+    let setup = dost.setup().await;
+    setup.see("#memory-list", "for: mail").await;
+    setup.eval("document.querySelector('#memory-list button').click()").await.unwrap();
+    setup.see("#memory-note", "Deleted").await;
+    assert_eq!(setup.eval("chrome.storage.local.get('memories').then((s) => s.memories.length)").await.unwrap(), 0);
+    dost.close().await;
+}
+
+const TABS: &str = "chrome.tabs.query({}).then((all) => all.map((t) => [t.id, t.active, t.url]))";
+/// Notes every new tab, and every change of the tab in front.
+const WATCH: &str = "(() => { globalThis.seen = { made: [], switched: 0 }; chrome.tabs.onCreated.addListener((t) => seen.made.push(t.active)); \
+    chrome.tabs.onActivated.addListener(() => { seen.switched += 1; }); return true; })()";
+
+/// Waits until the background tab shows its page.
+async fn ticking(worker: &Tab<'_>, open: bool) {
+    let count = "chrome.tabs.query({}).then((all) => all.filter((t) => t.url.endsWith('/ticking.html') && t.status === 'complete').length)";
+    // Less than the limit for a page, so only a stop can close the tab in this time.
+    wait_for("the background tab", 5_000, async || Ok((worker.eval(count).await? == usize::from(open)).then_some(()))).await;
+}
+
+#[tokio::test]
+async fn reads_a_website_in_a_tab_behind_the_page_in_front() {
+    let (mock, dost) = start().await;
+    let page = dost.page("shop.html").await;
+    page.eval("window.mark = 'the same page'").await.unwrap();
+    let panel = dost.open_dost().await;
+    let worker = dost.worker().await;
+    let before = worker.eval(TABS).await.unwrap();
+    worker.eval(WATCH).await.unwrap();
+    let (tell, answer) = std::sync::mpsc::channel();
+    let address = dost.public("metro.html");
+    mock.plan([
+        step(move |_| Say::Tool("read_website", json!({ "url": address }))),
+        step(move |v| {
+            tell.send(v.0.clone()).unwrap();
+            words("Raat 11 baje.")
+        }),
+    ]);
+    panel.ask("aakhri metro kab hai").await;
+    panel.see(".dost", "Raat 11 baje").await;
+    panel.see(".step", "Reading metro.example.in").await;
+    let answer = answer.recv().unwrap();
+    assert!(answer.contains("The last metro leaves at 11 PM.") && answer.contains("- Times of all the lines: http://metro.example.in/all-lines"), "{answer}");
+    assert!(!answer.contains("[1]"), "nothing to click: {answer}");
+    wait_for("the same tabs as before", 5_000, async || Ok((worker.eval(TABS).await? == before).then_some(()))).await;
+    assert_eq!(worker.eval("seen").await.unwrap(), json!({ "made": [false], "switched": 0 }));
+    assert_eq!(page.eval("window.mark").await.unwrap(), "the same page");
+    assert_eq!(dost.site.events(), Vec::<Value>::new());
+    dost.close().await;
+}
+
+#[tokio::test]
+async fn a_stop_or_a_closed_panel_closes_the_background_tab() {
+    let mock = Mock::start().await;
+    let dost = Extension::launch(json!({ "apiKey": "test-key", "apiBase": mock.url, "language": "hi-IN" }), false).await;
+    dost.page("shop.html").await;
+    let worker = dost.worker().await;
+    for stop in [true, false] {
+        let panel = dost.open_dost().await;
+        let address = dost.public("ticking.html");
+        mock.plan([step(move |_| Say::Tool("read_website", json!({ "url": address })))]);
+        panel.ask("yeh page padho").await;
+        ticking(&worker, true).await;
+        if stop {
+            panel.click("#talk").await;
+            ticking(&worker, false).await;
+        }
+        panel.close().await;
+        ticking(&worker, false).await;
+    }
+    dost.close().await;
+}
+
+#[tokio::test]
+async fn reads_nothing_on_this_computer_in_the_background() {
+    let (mock, dost) = start().await;
+    dost.page("mail.html").await;
+    let panel = dost.open_dost().await;
+    let worker = dost.worker().await;
+    let before = worker.eval(TABS).await.unwrap();
+    worker.eval(WATCH).await.unwrap();
+    // The second page is public and leads to this computer.
+    for (address, tabs) in [(format!("{}/shop.html", dost.site.url), 0), (dost.public("away.html"), 1)] {
+        let (tell, answer) = std::sync::mpsc::channel();
+        mock.plan([
+            step(move |_| Say::Tool("read_website", json!({ "url": address }))),
+            step(move |v| {
+                tell.send(v.0.clone()).unwrap();
+                words(&format!("Nahi khula {tabs}."))
+            }),
+        ]);
+        panel.ask("yeh page padho").await;
+        panel.see(".dost", &format!("Nahi khula {tabs}")).await;
+        let answer = answer.recv().unwrap();
+        assert!(answer.contains("only public websites") && !answer.contains("Kirana"), "{answer}");
+        assert_eq!(worker.eval("seen.made.length").await.unwrap(), tabs);
+        wait_for("the same tabs as before", 5_000, async || Ok((worker.eval(TABS).await? == before).then_some(()))).await;
+    }
+    dost.close().await;
+}

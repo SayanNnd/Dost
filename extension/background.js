@@ -51,6 +51,12 @@ chrome.runtime.onStartup.addListener(async () => {
   for (const task of await saved()) if (task.at <= Date.now()) ring(task);
 });
 
+// The panel reads a website in a tab behind the others and closes it by itself. When the panel closes first, this closes the tab.
+chrome.runtime.onConnect.addListener((port) => {
+  const [kind, tab] = port.name.split(' ');
+  if (kind === 'reader') port.onDisconnect.addListener(() => chrome.tabs.remove(Number(tab)).catch(() => {}));
+});
+
 /** A click on a notification may not open the side panel, so Dost gets its own small window. It offers what is due by itself. */
 function open(id) {
   chrome.notifications.clear(id);

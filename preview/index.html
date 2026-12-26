@@ -49,7 +49,7 @@
       );
       document.getElementById('scenes').hidden = !scenes;
       // The extension has no "paused" state in its panel.
-      const all = page === 'app' ? ['home', 'chat', 'settings'] : scenes ? SCENES.filter((s) => page === 'overlay' || s !== 'paused') : [];
+      const all = page === 'app' ? ['welcome', 'home', 'chat', 'settings'] : scenes ? SCENES.filter((s) => page === 'overlay' || s !== 'paused') : [];
       document.getElementById('scenes').replaceChildren(...all.map((s) => link(s, `${page}/${encodeURIComponent(s)}/${look}`, s === scene)));
       const frame = document.createElement('iframe');
       frame.title = PAGES[page][0];

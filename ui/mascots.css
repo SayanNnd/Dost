@@ -24,7 +24,7 @@ meter { width: 200px; vertical-align: middle; }
 .pick b { font: 400 25px/1 var(--title); max-width: 100%; overflow-wrap: anywhere; }
 .pick:hover { filter: brightness(1.04); }
 .pick:has(:checked) { background: var(--card); box-shadow: 0 -3px var(--saffron), 0 3px var(--saffron), -3px 0 var(--saffron), 3px 0 var(--saffron), 3px 6px 0 var(--shade); }
-.pick:has(:focus-visible) { outline: 3px solid var(--saffron); outline-offset: 5px; }
+.pick:has(:focus-visible) { outline: 3px solid var(--ring); outline-offset: 5px; }
 #own { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; margin-top: 18px; }
 .wide { grid-column: 1 / -1; margin-top: 14px; }
 textarea.field { resize: vertical; font: inherit; font-weight: 400; }

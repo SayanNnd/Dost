@@ -97,23 +97,28 @@ impl Later {
         store.save(all).await
     }
 
-    /// Returns the tasks whose time has come. Removes them, or moves a repeating one to its next time.
-    pub async fn take_due(&self, now: i64) -> Result<Vec<Task>> {
-        let store = self.store.lock().await;
-        let (due, mut rest): (Vec<_>, Vec<_>) = sorted(&**store).await?.into_iter().partition(|t| t.at <= now);
-        if due.is_empty() {
-            return Ok(due);
-        }
-        rest.extend(due.iter().filter_map(|t| {
-            let step = t.repeat.days()?;
-            let mut next = local(t.at).naive_local();
+    /// The tasks whose time has come. They stay saved until `settle`, so a task that nobody answered comes again after a restart.
+    pub async fn due(&self, now: i64) -> Result<Vec<Task>> {
+        Ok(self.list().await?.into_iter().filter(|t| t.at <= now).collect())
+    }
+
+    /// The user has answered. Removes this occurrence, or moves a repeating task to its next time.
+    pub async fn settle(&self, task: &Task, now: i64) -> Result<()> {
+        let next = || {
+            let step = task.repeat.days()?;
+            let mut next = local(task.at).naive_local();
             while to_ms(next)? <= now {
                 next = next.checked_add_days(step)?; // The clock on the wall stays the same.
             }
-            Some(Task { at: to_ms(next)?, ..t.clone() })
-        }));
-        store.save(rest).await?;
-        Ok(due)
+            Some(Task { at: to_ms(next)?, ..task.clone() })
+        };
+        let store = self.store.lock().await;
+        let mut all = sorted(&**store).await?;
+        // The user can remove it while the question is open. Then it does not come back.
+        let Some(place) = all.iter().position(|t| t.id == task.id && t.at == task.at) else { return Ok(()) };
+        all.remove(place);
+        all.extend(next());
+        store.save(all).await
     }
 }
 
