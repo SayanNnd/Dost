@@ -168,6 +168,15 @@ Each decision has a number that never changes. To add one, copy the template at 
 - **Limit:** a memory is a hint. It goes to the model after the request, says that the request comes first, and changes nothing in the safety gate. The check for secrets finds words such as "password", long numbers and keys, but not every secret.
 - **Proof:** `crates/core/src/memory.rs`, `crates/core/tests/memory.rs`, `crates/core/tests/session.rs`.
 
+## D-18: A cursor of its own
+
+- **Decision:** Dost has an orange cursor that glides to the next target and shows a short wave when the action worked. It is a small window that lets clicks through. The mouse of the user is not part of it: most actions go through UI Automation and move no mouse.
+- **Other choice:** move the real mouse slowly to each target. The user then loses it, and the watch for a takeover cannot tell who moves it.
+- **Price:** one more window, and at most 400 ms before a click. The frame before took 260 ms.
+- **Gain:** the user sees where Dost will act, in time to stop it.
+- **Limit:** where only a picture shows the target, such as in a game, Windows has no other way than the real mouse. There the cursor shows the place first, and then the mouse clicks.
+- **Proof:** `crates/desktop/src/glide.rs`, `crates/desktop/tests/glide.rs`, `crates/app/src/windows.rs`.
+
 ## Template
 
 ```

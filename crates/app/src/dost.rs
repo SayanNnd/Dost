@@ -491,6 +491,10 @@ impl Dost {
             Event::User(_) => self.driver.watch(false),
             _ => {}
         }
+        // Its own cursor is there only while it works. A stop already dropped the move, so nothing shows it again.
+        if matches!(&event, Event::User(_)) || matches!(&event, Event::State(state) if *state != "thinking") {
+            windows::hide_cursor(&self.app);
+        }
         match &event {
             // Slow readers need about a second for ten letters.
             Event::Dost(text) | Event::Error(text) => self.reading.set(HIDE_AFTER.max(Duration::from_millis(100 * text.chars().count() as u64))),
@@ -650,7 +654,11 @@ impl World for Computer {
         })
     }
 
-    fn ring(&self, area: Value) -> LocalBoxFuture<'_, ()> {
-        Box::pin(async move { windows::show_ring(&self.0.app, &area).await })
+    fn ring(&self, area: Value, tip: (i32, i32)) -> LocalBoxFuture<'_, ()> {
+        Box::pin(async move { windows::point_at(&self.0.app, &area, tip).await })
+    }
+
+    fn landed(&self) {
+        windows::pulse(&self.0.app);
     }
 }

@@ -118,6 +118,8 @@ pub struct Desk {
     target: HWND,
     /// The title of the target in the last view. A browser shows the open tab there.
     title: String,
+    /// Where the target was when Dost took its picture.
+    pictured: RECT,
     /// Fields that the user filled through Dost, and the values, so that no view shows them.
     filled: Vec<IUIAutomationElement>,
     hidden: Vec<String>,
@@ -170,6 +172,7 @@ impl Desk {
             page: RECT::default(),
             target: HWND::default(),
             title: String::new(),
+            pictured: RECT::default(),
             filled: Vec::new(),
             hidden: Vec::new(),
             _com: com,
@@ -622,13 +625,18 @@ impl Desk {
         }
         input::activate(window)?;
         self.title = native::title_of(window);
+        self.pictured = native::area_of(window);
         takeover::seen();
-        Ok(json!({ "app": native::app_of(window), "title": self.title, "box": place_of(&native::area_of(window)) }))
+        Ok(json!({ "app": native::app_of(window), "title": self.title, "box": place_of(&self.pictured) }))
     }
 
     /// A place on the screen, but only when a click there goes to the window of the task.
     fn point(&self, args: &Args, x: &str, y: &str) -> Result<(i32, i32)> {
         let at = (args.number(x), args.number(y));
+        // The place comes from a picture, so it is wrong as soon as the window moves.
+        if native::area_of(self.target) != self.pictured {
+            return Err("The window moved, so nothing was done. Read the screen again.".into());
+        }
         if native::window_at(at) != self.target {
             return Err("Another window covers that place. Look at the screen again.".into());
         }

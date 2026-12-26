@@ -121,7 +121,13 @@ pub async fn did_work(decide: &dyn Decide, request: &str, steps: &[String], answ
         },
     } });
     let sure = decide.decide(state, questions).await.ok()?["worked"]["noul"].as_f64()?;
-    if sure >= WORKED_ABOVE { Some(true) } else if sure <= 1.0 - WORKED_ABOVE { Some(false) } else { None }
+    if sure >= WORKED_ABOVE {
+        Some(true)
+    } else if sure <= 1.0 - WORKED_ABOVE {
+        Some(false)
+    } else {
+        None
+    }
 }
 
 /// The filled fields and the prices on the screen: what a message, an order or a form is about.

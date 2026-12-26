@@ -96,9 +96,9 @@ pub fn is_secret(text: &str) -> bool {
         }
         digits >= 12
     });
-    let key = text.split(|c: char| !(c.is_alphanumeric() || c == '_')).any(|w| {
-        w.len() >= 20 && w.chars().any(|c| c.is_ascii_digit()) && w.chars().any(|c| c.is_ascii_alphabetic())
-    });
+    let key = text
+        .split(|c: char| !(c.is_alphanumeric() || c == '_'))
+        .any(|w| w.len() >= 20 && w.chars().any(|c| c.is_ascii_digit()) && w.chars().any(|c| c.is_ascii_alphabetic()));
     named || long || key
 }
 

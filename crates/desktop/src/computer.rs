@@ -21,6 +21,7 @@ use url::Url;
 use crate::{
     Driver,
     displays::display_tools,
+    glide::{Point, approach},
     guarded::{enter_command, fill_private_field},
     pictures::{Known, Seen, Sight, picture_tools},
     web::web_tools,
@@ -64,8 +65,10 @@ pub trait World {
     fn read_web(&self, _: Url) -> LocalBoxFuture<'_, Result<Value>> {
         Box::pin(async { Err(Error::new("Dost cannot read the web in the background here.")) })
     }
-    /// Shows the item that Dost is about to use. The box has x, y, width and height.
-    fn ring(&self, area: Value) -> LocalBoxFuture<'_, ()>;
+    /// Moves Dost's own cursor to the item that it is about to use, and frames it. The box has x, y, width and height.
+    fn ring(&self, area: Value, tip: Point) -> LocalBoxFuture<'_, ()>;
+    /// The action worked, so the cursor can show it.
+    fn landed(&self) {}
 }
 
 pub struct Desktop<W> {
@@ -195,10 +198,11 @@ impl<W: World> Computer for Desktop<W> {
                 return self.click_picture(number, yes(&args, "double")).await;
             }
             if name == "click" || name == "type" {
-                let area = self.driver.call("describe", json!({ "ref": args.get("ref") })).await?["box"].take();
-                if area.is_object() {
-                    self.world.ring(area).await;
-                }
+                let look = async || self.driver.call("describe", json!({ "ref": number })).await;
+                approach(look, async |area, tip| self.world.ring(area, tip).await).await?;
+                let done = self.driver.call(name, Value::Object(args)).await?;
+                self.world.landed();
+                return Ok(sentence(done));
             }
             Ok(sentence(self.driver.call(name, Value::Object(args)).await?))
         })

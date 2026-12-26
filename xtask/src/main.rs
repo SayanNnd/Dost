@@ -72,7 +72,7 @@ fn extension(root: &Path) -> Result {
 
     copy(&root.join("extension"), &out.join("extension"))?;
     copy(&root.join("ui/audio"), &out.join("ui/audio"))?;
-    for file in ["bird.js", "birds.js", "guards.js", "look.css", "mascots.css", "mascots.js", "fonts/jersey-10.woff2", "fonts/OFL.txt"] {
+    for file in ["bird.js", "birds.js", "guards.js", "look.css", "mascots.css", "mascots.js", "memory.js", "fonts/jersey-10.woff2", "fonts/OFL.txt"] {
         copy(&root.join("ui").join(file), &out.join("ui").join(file))?;
     }
     fs::remove_file(out.join("extension/manifest.json"))?;

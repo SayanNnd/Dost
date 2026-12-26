@@ -24,7 +24,7 @@ impl World for Log {
         unreachable!()
     }
 
-    fn ring(&self, _: Value) -> LocalBoxFuture<'_, ()> {
+    fn ring(&self, _: Value, _: (i32, i32)) -> LocalBoxFuture<'_, ()> {
         Box::pin(async {})
     }
 }
@@ -111,7 +111,7 @@ impl World for Web {
         unreachable!()
     }
 
-    fn ring(&self, _: Value) -> LocalBoxFuture<'_, ()> {
+    fn ring(&self, _: Value, _: (i32, i32)) -> LocalBoxFuture<'_, ()> {
         unreachable!()
     }
 

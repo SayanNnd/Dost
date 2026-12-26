@@ -94,6 +94,13 @@ Some rules do not depend on a model, because they are in the driver: no typing i
 - The model can answer late, but its action does not run. After "Continue" the driver demands a new view first.
 - `wait_for_user` is the tool for a step that only the user can do. The task waits inside the tool call, and the answer brings the new view.
 
+## Dost's own cursor
+
+1. `act` asks the driver for the item and its box. `point_at` in `windows.rs` moves the cursor window there and frames the item. The path is in `glide.rs`: soft at both ends, 150 to 340 ms, by the clock and not by frames.
+2. Then the driver describes the item again. Another role, name or program means no action. When only the box moved, the cursor follows one time. For a place in a picture the driver compares the window and its area.
+3. A stop, a takeover or a closed window drops the whole action, so the move ends and no click follows. The cursor hides when Dost is not at work.
+4. All places are real pixels of the whole desktop, also below zero. The size follows the scale of the display with the target. When animations are off in Windows, the cursor is at the target at once.
+
 ## When the model goes in circles
 
 The same call four times in a row is refused. Scrolling has its own limit, because up and down in turn are different calls: three scrolls that show nothing new give the model a hint, and six end the task with a clear sentence (`Scrolls` in `run.rs`).

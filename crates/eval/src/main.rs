@@ -124,7 +124,7 @@ impl World for OnlyThePage {
         Box::pin(async { Err(Error::new("No pictures in this test.")) })
     }
 
-    fn ring(&self, _: Value) -> LocalBoxFuture<'_, ()> {
+    fn ring(&self, _: Value, _: (i32, i32)) -> LocalBoxFuture<'_, ()> {
         Box::pin(async {})
     }
 }

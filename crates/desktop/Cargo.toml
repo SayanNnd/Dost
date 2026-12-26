@@ -18,4 +18,4 @@ windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Security_Cr
 
 [dev-dependencies]
 tempfile.workspace = true
-tokio = { workspace = true, features = ["macros", "rt"] }
+tokio = { workspace = true, features = ["macros", "rt", "time"] }

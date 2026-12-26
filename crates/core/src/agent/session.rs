@@ -440,7 +440,16 @@ impl Session {
         let gate = SafetyGate::new(decide, &user);
         let planner = self.deps.plans().then(|| Planner { chat, decide, tools: &self.tools, signal, request: request.clone(), place, memory: remembered });
         let trail = RefCell::new(Trail::default());
-        let agent = Agent { tools: &self.tools, chat, gate: Some(&gate), on_step: &on_step, signal, planner: planner.as_ref(), habits: self.deps.habits(), trail: &trail };
+        let agent = Agent {
+            tools: &self.tools,
+            chat,
+            gate: Some(&gate),
+            on_step: &on_step,
+            signal,
+            planner: planner.as_ref(),
+            habits: self.deps.habits(),
+            trail: &trail,
+        };
         let answer = agent.run(&mut messages).await;
         self.s.borrow_mut().messages = messages;
 
@@ -453,7 +462,8 @@ impl Session {
                         learn(memory, decide, &request, &known, &trail.take(), &answer).await;
                     }
                 };
-                tokio::join!(self.say(&answer, &|| mark("first sound")), learn);
+                let heard = || mark("first sound");
+                tokio::join!(self.say(&answer, &heard), learn);
                 if !signal.is_cancelled() {
                     self.state(State::Idle);
                 }

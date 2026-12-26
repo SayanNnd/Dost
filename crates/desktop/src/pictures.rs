@@ -253,12 +253,17 @@ impl<W: World> Desktop<W> {
         }
         self.world.let_through(true);
         let through = Through(&self.world);
-        self.world.ring(plan.found[0].area.clone()).await;
         let from = &plan.found[0];
+        self.world.ring(from.area.clone(), (from.x, from.y)).await;
+        // The driver clicks only when the same window is still at the same place.
         match plan.found.get(1) {
             None => self.driver.call("click_at", json!({ "x": from.x, "y": from.y, "double": double })).await?,
-            Some(to) => self.driver.call("drag", json!({ "x": from.x, "y": from.y, "to_x": to.x, "to_y": to.y })).await?,
+            Some(to) => {
+                let drag = self.driver.call("drag", json!({ "x": from.x, "y": from.y, "to_x": to.x, "to_y": to.y }));
+                tokio::join!(drag, self.world.ring(to.area.clone(), (to.x, to.y))).0?
+            }
         };
+        self.world.landed();
         drop(through);
         sleep(ms(SETTLE_MS)).await;
         Ok(format!("Done: {}.", plan.action()))

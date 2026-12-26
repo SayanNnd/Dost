@@ -25,7 +25,14 @@ fn a_secret_is_not_a_memory() {
     ] {
         assert!(is_secret(text), "{text}");
     }
-    for text in ["Use the Brave browser", "my PIN code is 560001", "pin the tab of the mail", "write to ravi.kumar2026@example.com", "मुझे छोटे जवाब दो", "call 9876543210 first"] {
+    for text in [
+        "Use the Brave browser",
+        "my PIN code is 560001",
+        "pin the tab of the mail",
+        "write to ravi.kumar2026@example.com",
+        "मुझे छोटे जवाब दो",
+        "call 9876543210 first",
+    ] {
         assert!(!is_secret(text), "{text}");
     }
 }
@@ -64,7 +71,10 @@ async fn only_a_way_that_worked_is_learned_and_only_a_similar_request_gets_it() 
     let found = memory.recall("Spotify par naya gaana chalao").await.unwrap();
     assert_eq!(found.len(), 1);
     let words = advice(&found);
-    assert!(words.contains("click \"Search\"") && words.contains("only a hint") && words.contains("not a new request") && words.contains("a permission"), "{words}");
+    assert!(
+        words.contains("click \"Search\"") && words.contains("only a hint") && words.contains("not a new request") && words.contains("a permission"),
+        "{words}"
+    );
     assert_eq!(memory.recall("Asha ko mail karo").await.unwrap(), []);
 }
 
