@@ -2,6 +2,7 @@ name: tests
 on:
   push:
     branches: [main, mobile]
+  workflow_dispatch:
 permissions:
   contents: read
 # A new push stops the tests of the push before it on the same branch.
