@@ -51,7 +51,7 @@ fn never(name: &'static str, required: &'static [&'static str]) -> Tool {
 
 async fn run(messages: &mut Vec<Message>, tools: &[Tool], chat: &Script, gate: Option<&dyn Gate>) -> Result<String> {
     let signal = chat.1.clone().unwrap_or_default();
-    Agent { tools, chat, gate, on_step: &|_| {}, signal: &signal }.run(messages).await
+    Agent { tools, chat, gate, on_step: &|_| {}, signal: &signal, planner: None }.run(messages).await
 }
 
 fn roles(messages: &[Message]) -> Vec<&str> {

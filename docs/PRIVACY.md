@@ -6,6 +6,7 @@
 - Your requests, and the text of the window in front (in the extension: of the open page) when a task needs it. This can include private text, for example a mail that is open.
 - A picture of the screen, only in the desktop app and only during a task. When a large part of the window in front is a picture, such as a game, a photo, a video or a map, Dost sends a picture of that part each time it reads the window, without asking first. Nothing is sent when the window is a terminal or has a private field, or when the picture is the same as before. The setting for pictures turns this off.
 - The sentences that Dost says.
+- For a long task, your request a second time, to a planner: also Sarvam 105B, without tools. When the work stalls, it also gets the last steps and the text of the window. The setting "Multi-agent planning" turns this off.
 - What you write in the chat of the app window, with the earlier messages of the same chat. The chat does not see your screen.
 
 Use Dost only on windows that you are comfortable to share in this way. Sarvam's own terms apply to the data that it receives.

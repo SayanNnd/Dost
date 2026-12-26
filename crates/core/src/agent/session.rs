@@ -12,6 +12,7 @@ use tokio::sync::oneshot;
 use unicode_properties::{GeneralCategoryGroup as Group, UnicodeGeneralCategory};
 
 use super::{
+    planner::{PLAN, Planner},
     prompt::user_message,
     run::{Agent, Chat, Message, Step, StepState, close_open_calls, trim},
     safety::{Answer, Confirm, Decide, Reply, SafetyGate, read_reply, read_step_reply},
@@ -95,6 +96,10 @@ pub trait Deps: Chat + Decide {
     }
     /// True when the user turned on "Skip per-action prompts for authorized actions".
     fn trusts_requests(&self) -> bool {
+        false
+    }
+    /// True when a planner works beside the agent: "Multi-agent planning" in the settings.
+    fn plans(&self) -> bool {
         false
     }
     /// Milliseconds on any clock.
@@ -381,12 +386,13 @@ impl Session {
         let place = self.deps.place().await;
         let mut messages = mem::take(&mut self.s.borrow_mut().messages);
         close_open_calls(&mut messages);
+        messages.retain(|m| !matches!(m, Message::Aside(_)));
         trim(&mut messages);
         messages.push(Message::User(user_message(text, chrono::Local::now(), &place)));
 
         let user = User { session: self, signal };
         let on_step = |step: Step| {
-            if step.state == StepState::Running {
+            if step.state == StepState::Running && step.name != PLAN {
                 mark("first action");
             }
             self.deps.show(Show::Step(step));
@@ -394,7 +400,8 @@ impl Session {
         let chat: &dyn Chat = &*self.deps;
         let decide = &Stoppable { deps: &*self.deps, signal };
         let gate = SafetyGate::new(decide, &user);
-        let agent = Agent { tools: &self.tools, chat, gate: Some(&gate), on_step: &on_step, signal };
+        let planner = self.deps.plans().then(|| Planner { chat, decide, tools: &self.tools, signal, request: self.s.borrow().request.clone(), place });
+        let agent = Agent { tools: &self.tools, chat, gate: Some(&gate), on_step: &on_step, signal, planner: planner.as_ref() };
         let answer = agent.run(&mut messages).await;
         self.s.borrow_mut().messages = messages;
 

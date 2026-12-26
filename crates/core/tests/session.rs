@@ -60,6 +60,9 @@ struct World {
     errors: RefCell<Vec<String>>,
     hushed: Cell<u32>,
     off: RefCell<Vec<Model>>,
+    plans: Cell<bool>,
+    /// How often the planner got a request.
+    planned: Cell<u32>,
     requests: RefCell<Vec<Vec<&'static str>>>,
 }
 
@@ -71,6 +74,10 @@ enum Voice {
 
 impl Chat for World {
     fn chat<'a>(&'a self, request: ChatRequest<'a>) -> LocalBoxFuture<'a, Result<ChatReply>> {
+        if request.tools.is_null() {
+            self.planned.set(self.planned.get() + 1);
+            return Box::pin(async { Ok(serde_json::from_value(say("1. Send it.\nDone when: it is sent.")).unwrap()) });
+        }
         self.requests.borrow_mut().push(request.messages.iter().map(|m| m.role).collect());
         let next = self.answers.borrow_mut().pop_front().expect("the script has an answer");
         Box::pin(async { Ok(serde_json::from_value(next.await).unwrap()) })
@@ -82,7 +89,9 @@ impl Decide for World {
         if !self.allows(Model::Prism) {
             return Box::pin(async { Err(Error::new("off")) });
         }
-        let answer = if questions.get("commits").is_some() {
+        let answer = if questions.get("multistep").is_some() {
+            json!({ "multistep": { "noul": 0.9 } })
+        } else if questions.get("commits").is_some() {
             json!({ "commits": { "noul": self.risk } })
         } else {
             json!({ "answer": { "choice": self.reply, "probabilities": { self.reply: 0.95 } } })
@@ -111,6 +120,10 @@ impl Deps for World {
 
     fn allows(&self, model: Model) -> bool {
         !self.off.borrow().contains(&model)
+    }
+
+    fn plans(&self) -> bool {
+        self.plans.get()
     }
 
     fn hush(&self) {
@@ -143,6 +156,8 @@ fn setup(answers: impl IntoIterator<Item = Next>, reply: &'static str, risk: f64
         errors: RefCell::default(),
         hushed: Cell::default(),
         off: RefCell::default(),
+        plans: Cell::default(),
+        planned: Cell::default(),
         requests: RefCell::default(),
     });
     let sent = world.sent.clone();
@@ -390,4 +405,31 @@ async fn a_blocked_step_waits_for_the_user_and_a_no_is_final() {
         session.press(Answer::No);
     });
     assert_eq!((world.said.borrow().len(), world.asked.borrow().len()), (1, 2));
+}
+
+#[tokio::test]
+async fn the_planning_switch_turns_the_planner_on_and_off_and_a_plan_gives_no_permission() {
+    for on in [false, true] {
+        let slow = |value| -> Next {
+            Box::pin(async {
+                tick().await;
+                value
+            })
+        };
+        let (session, world) = setup([slow(call()), slow(say("ok")), now(say("ok"))], "no", 0.9, Voice::Quick);
+        world.plans.set(on);
+        join!(session.submit("write to Asha and then send the mail"), async {
+            while world.asked.borrow().is_empty() {
+                tick().await;
+            }
+            assert_eq!(world.sent.get(), 0);
+            session.press(Answer::No);
+        });
+        assert_eq!((world.planned.get(), world.sent.get()), (u32::from(on), 0));
+        // The advice was for that task only.
+        session.submit("hi").await;
+        let requests = world.requests.borrow();
+        assert_eq!(requests[1].iter().filter(|r| **r == "user").count(), 1 + usize::from(on));
+        assert_eq!(requests[2].iter().filter(|r| **r == "user").count(), 2);
+    }
 }

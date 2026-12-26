@@ -141,6 +141,15 @@ Each decision has a number that never changes. To add one, copy the template at 
 - **Gain:** the program is about 10 MB and one file. The compiler finds mistakes that only tests could find before.
 - **Proof:** `Cargo.toml`, `crates/app`, `crates/extension`.
 
+## D-15: A planner beside the agent
+
+- **Decision:** for a request with several parts, a second Sarvam 105B request writes a short plan with "Done when", while the agent already works. It has no tools. The agent gets the plan between two steps, as advice, and only when it is not too old. After a stall there is one new plan. "Multi-agent planning" in the settings turns it off.
+- **Other choice:** plan first and then act. Then every task starts later.
+- **Price:** one Prism question for each request of five words or more, and one or two more requests to Sarvam 105B for a complex task.
+- **Gain:** not measured yet. `dost-eval --no-planning` runs the same tasks without it.
+- **Limit:** the planner does not see the screen for its first plan. It can only advise: every click and every question to the user stay in the agent and its safety gate.
+- **Proof:** `crates/core/src/agent/planner.rs`, `crates/core/tests/planner.rs`.
+
 ## Template
 
 ```

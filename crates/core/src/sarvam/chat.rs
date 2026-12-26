@@ -44,6 +44,7 @@ pub struct Outgoing<'a> {
 
 pub struct ChatRequest<'a> {
     pub messages: Vec<Outgoing<'a>>,
+    /// Null for a request without tools.
     pub tools: &'a Value,
     pub signal: &'a Signal,
     /// The last step did not work, so the model thinks longer.
@@ -67,9 +68,12 @@ pub struct ChatReply {
 struct Request<'a> {
     model: &'a str,
     messages: &'a [Outgoing<'a>],
+    #[serde(skip_serializing_if = "Value::is_null")]
     tools: &'a Value,
-    tool_choice: &'a str,
-    parallel_tool_calls: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    tool_choice: Option<&'a str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    parallel_tool_calls: Option<bool>,
     reasoning_effort: &'a str,
     temperature: f64,
     max_tokens: u32,
@@ -85,12 +89,13 @@ struct Response {
 
 pub async fn chat(settings: &Settings, request: ChatRequest<'_>, session: &str) -> Result<ChatReply> {
     settings.need(Model::Chat)?;
+    let has_tools = !request.tools.is_null();
     let body = Request {
         model: &settings.chat_model,
         messages: &request.messages,
         tools: request.tools,
-        tool_choice: "auto",
-        parallel_tool_calls: false,
+        tool_choice: has_tools.then_some("auto"),
+        parallel_tool_calls: has_tools.then_some(false),
         reasoning_effort: settings.effort(request.stuck),
         temperature: 0.2,
         // The thinking counts too, so a longer one needs room.

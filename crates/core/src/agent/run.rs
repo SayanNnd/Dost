@@ -7,7 +7,10 @@ use std::{
 
 use serde::Serialize;
 
-use super::tool::{Args, Output, Tool, to_schema};
+use super::{
+    planner::{PLAN, Planner, Planning, Trace},
+    tool::{Args, Output, Tool, cut, to_schema},
+};
 use crate::{
     Error, LocalBoxFuture, Result, Signal,
     sarvam::chat::{ChatReply, ChatRequest, Outgoing, ToolCall},
@@ -19,6 +22,8 @@ const KEEP_MESSAGES: usize = 60;
 /// Scrolls without progress before the model gets a hint, and before the work stops.
 const LOST_HINT: usize = 3;
 const LOST_LIMIT: usize = 6;
+/// Steps in a row that changed nothing, before the planner looks again.
+const STALLED: usize = 2;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Message {
@@ -26,13 +31,16 @@ pub enum Message {
     User(String),
     Assistant { content: String, calls: Vec<ToolCall> },
     Tool { id: String, content: String, view: bool },
+    /// Words from Dost itself for the model, such as a plan. They count only for the present task.
+    Aside(String),
 }
 
 impl Message {
     pub fn role(&self) -> &'static str {
         match self {
             Self::System(_) => "system",
-            Self::User(_) => "user",
+            // Sarvam knows no better role. The text says that it is not from the user.
+            Self::User(_) | Self::Aside(_) => "user",
             Self::Assistant { .. } => "assistant",
             Self::Tool { .. } => "tool",
         }
@@ -47,7 +55,7 @@ pub fn for_model(messages: &[Message]) -> Vec<Outgoing<'_>> {
 
 fn outgoing(message: &Message, newest: bool) -> Outgoing<'_> {
     let (content, tool_calls, tool_call_id): (Cow<'_, str>, &[ToolCall], Option<&str>) = match message {
-        Message::System(text) | Message::User(text) => (text.into(), &[], None),
+        Message::System(text) | Message::User(text) | Message::Aside(text) => (text.into(), &[], None),
         Message::Assistant { content, calls } => (content.into(), calls, None),
         Message::Tool { id, content, view: true } if !newest => {
             (format!("{} (old screen view removed)", content.lines().next().unwrap_or_default()).into(), &[], Some(id))
@@ -148,6 +156,11 @@ impl Scrolls {
     }
 }
 
+/// One step in one line, for the planner.
+fn line(call: &ToolCall, result: &str) -> String {
+    format!("{} {}: {}", call.function.name, cut(&call.function.arguments, 120), cut(result.lines().next().unwrap_or_default(), 160))
+}
+
 pub enum Verdict {
     Go,
     Refused(String),
@@ -173,6 +186,8 @@ pub struct Agent<'a> {
     pub gate: Option<&'a dyn Gate>,
     pub on_step: &'a dyn Fn(Step),
     pub signal: &'a Signal,
+    /// Without one, the agent works alone.
+    pub planner: Option<&'a Planner<'a>>,
 }
 
 impl Agent<'_> {
@@ -187,11 +202,22 @@ impl Agent<'_> {
         let mut repeats = 0;
         let mut scrolls = Scrolls::default();
         let mut stuck = false;
+        let mut idle = 0;
+        let mut trace = Trace::default();
+        let mut planning = Planning::start(self.planner);
 
         for step in 0..MAX_STEPS {
             self.go_on()?;
+            if let Some(plan) = planning.take(trace.progress) {
+                messages.retain(|m| !matches!(m, Message::Aside(_))); // A new plan replaces the old one.
+                messages.push(Message::Aside(plan.advice()));
+                let args = Args::from_iter([("again".to_owned(), plan.again.into()), ("ms".to_owned(), plan.ms.into())]);
+                for (state, text) in [(StepState::Running, None), (StepState::Done, Some(plan.text))] {
+                    (self.on_step)(Step { name: PLAN.into(), args: args.clone(), state, text });
+                }
+            }
             let request = ChatRequest { messages: for_model(messages), tools: &schema, signal: self.signal, stuck };
-            let ChatReply { message, finish } = crate::until(self.signal, self.chat.chat(request)).await?;
+            let ChatReply { message, finish } = planning.beside(crate::until(self.signal, self.chat.chat(request))).await?;
             let content = message.content.unwrap_or_default();
             let calls = message.tool_calls.unwrap_or_default();
 
@@ -218,14 +244,28 @@ impl Agent<'_> {
                 let mut output = if repeated {
                     Output::text("You did the same action many times and nothing changed. Try another way or tell the user.")
                 } else {
-                    self.run_tool(&call).await?
+                    planning.beside(self.run_tool(&call)).await?
                 };
                 if let Some(gate) = self.gate.filter(|_| output.view) {
                     gate.saw(&output.text);
                 }
+                if output.view {
+                    trace.saw(&output.text);
+                }
                 let unchanged = output.view && !only_looks(&call.function.name) && scrolls.last == Some(view_id(&output.text));
                 let lost = scrolls.after(&call, &output);
                 stuck = repeated || unchanged || lost >= LOST_HINT || output.text.starts_with("Failed:");
+                if stuck {
+                    idle += 1;
+                    trace.failed(line(&call, &output.text));
+                } else if output.text.starts_with("Not done.") {
+                    trace.failed(line(&call, &output.text)); // The user or a rule said no. Another plan must not try it again.
+                } else if call.function.name == "note" {
+                    trace.noted(&output.text);
+                } else if !only_looks(&call.function.name) {
+                    idle = 0;
+                    trace.worked(line(&call, &output.text));
+                }
                 if call.function.name == "scroll" && lost >= LOST_HINT {
                     output.text.insert_str(
                         0,
@@ -235,6 +275,9 @@ impl Agent<'_> {
                 // The next request is the last one. The model says itself where it got stuck, in the user's language.
                 if step + 2 == MAX_STEPS {
                     output.text.insert_str(0, "No more actions are possible. Use no tool. Say that you got stuck, what is done and what is not. ");
+                }
+                if idle >= STALLED {
+                    planning.again(&trace);
                 }
                 messages.push(Message::Tool { id: call.id, content: output.text, view: output.view });
                 if lost >= LOST_LIMIT {

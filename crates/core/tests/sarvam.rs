@@ -113,6 +113,17 @@ fn a_step_after_a_problem_thinks_one_level_longer() {
     }
 }
 
+#[test]
+fn settings_without_the_new_switches_get_the_defaults_and_a_choice_stays() {
+    let read = |text: &str| serde_json::from_str::<Settings>(text).unwrap();
+    let old = read("{}");
+    assert!(old.planning && old.reasoning == "low");
+    let chosen = read(r#"{ "planning": false, "reasoning": "medium" }"#);
+    assert!(!chosen.planning && chosen.reasoning == "medium");
+    // The two are independent.
+    assert!(read(r#"{ "reasoning": "high" }"#).planning);
+}
+
 #[tokio::test]
 async fn a_model_that_is_off_gets_no_request() {
     // Nothing answers at this address, so a request would give another error.

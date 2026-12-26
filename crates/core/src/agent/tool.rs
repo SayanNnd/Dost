@@ -37,7 +37,7 @@ type Risky = Box<dyn Fn(Args) -> LocalBoxFuture<'static, Result<Option<Facts>>>>
 
 pub struct Tool {
     pub name: &'static str,
-    description: &'static str,
+    pub(super) description: &'static str,
     parameters: Value,
     pub required: &'static [&'static str],
     /// The model is told that it must give this too. The tool also works without it.

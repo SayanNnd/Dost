@@ -528,6 +528,10 @@ impl Deps for Link {
         self.settings.trust_requests
     }
 
+    fn plans(&self) -> bool {
+        self.settings.planning
+    }
+
     fn hush(&self) {
         let voice = self.voice.borrow_mut().take();
         if let Some((_, stop)) = voice {

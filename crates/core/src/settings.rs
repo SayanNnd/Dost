@@ -55,6 +55,8 @@ pub struct Settings {
     pub chat_model: String,
     /// How long Sarvam 105B thinks: low, medium or high. Everything else counts as low.
     pub reasoning: String,
+    /// "Multi-agent planning": a second request to Sarvam 105B plans beside the one that acts.
+    pub planning: bool,
     pub speech_input: bool,
     pub spoken_replies: bool,
     pub pictures: bool,
@@ -85,6 +87,7 @@ impl Default for Settings {
             api_base: "https://api.sarvam.ai".into(),
             chat_model: "sarvam-105b".into(),
             reasoning: "low".into(),
+            planning: true,
             speech_input: true,
             spoken_replies: true,
             pictures: true,

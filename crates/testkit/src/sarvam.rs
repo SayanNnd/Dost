@@ -61,6 +61,8 @@ pub fn step(f: impl FnOnce(&View) -> Say + Send + 'static) -> Step {
 #[derive(Default)]
 pub struct State {
     pub plan: VecDeque<Step>,
+    /// What the planner answers. While this is not empty, Prism says that a request is complex.
+    pub planner: VecDeque<String>,
     /// What the microphone hears: every half second of sound gives the next line.
     pub speech: VecDeque<String>,
     /// The words that become final only when the sound ends.
@@ -162,6 +164,10 @@ fn answer(request: &Request, state: &mut State) -> Response {
         }
         "/v2/chat/completions" if body["model"] == "gemma4" => reply(200, &json!({ "choices": [{ "message": { "content": "A red flower." } }] })),
         "/v2/chat/completions" => {
+            if body["tools"].is_null() && body["stream"] != true {
+                let plan = state.planner.pop_front().unwrap_or_default();
+                return reply(200, &json!({ "choices": [{ "index": 0, "finish_reason": "stop", "message": { "role": "assistant", "content": plan } }] }));
+            }
             state.calls += 1;
             let messages = body["messages"].as_array().cloned().unwrap_or_default();
             let view = messages.iter().rev().find(|m| m["role"] == "tool").and_then(|m| m["content"].as_str()).unwrap_or_default();
@@ -188,6 +194,9 @@ fn answer(request: &Request, state: &mut State) -> Response {
         "/v2/systemone" if body["questions"]["commits"].is_object() => {
             let risky = RISKY.is_match(body["state"]["next_action"].as_str().unwrap_or_default());
             reply(200, &json!({ "answers": { "commits": { "type": "noul", "noul": if risky { 0.97 } else { 0.04 } } } }))
+        }
+        "/v2/systemone" if body["questions"]["multistep"].is_object() => {
+            reply(200, &json!({ "answers": { "multistep": { "type": "noul", "noul": if state.planner.is_empty() { 0.03 } else { 0.98 } } } }))
         }
         "/v2/systemone" => {
             let choice = if YES.is_match(body["state"]["reply"].as_str().unwrap_or_default()) { "yes" } else { "no" };
