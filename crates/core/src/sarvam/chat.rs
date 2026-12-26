@@ -74,7 +74,8 @@ struct Request<'a> {
     tool_choice: Option<&'a str>,
     #[serde(skip_serializing_if = "Option::is_none")]
     parallel_tool_calls: Option<bool>,
-    reasoning_effort: &'a str,
+    /// Sarvam takes no value as its own level, and null as no thinking, so this always goes.
+    reasoning_effort: Option<&'a str>,
     temperature: f64,
     max_tokens: u32,
 }

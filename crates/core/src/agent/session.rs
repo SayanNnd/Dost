@@ -106,7 +106,7 @@ pub trait Deps: Chat + Decide {
     fn plans(&self) -> bool {
         false
     }
-    /// None when the user did not turn the memory on.
+    /// None when the user turned the memory off.
     fn memory(&self) -> Option<Rc<Memory>> {
         None
     }
@@ -170,6 +170,8 @@ async fn learn(memory: &Memory, decide: &dyn Decide, request: &str, known: &[Mem
     }
     let worked = if trail.stuck {
         Some(false)
+    } else if let Some(worked) = trail.worked {
+        worked
     } else if trail.ended {
         did_work(decide, request, &trail.steps, answer, &trail.view).await
     } else {
@@ -317,7 +319,8 @@ impl Session {
     }
 
     /// Starts a conversation about a saved task. Dost asks first and begins only after a yes.
-    pub async fn offer(&self, task: &str) {
+    /// `settled` runs when the user has answered or stopped the question, and before the work. Until then the task stays saved.
+    pub async fn offer(&self, task: &str, settled: impl Future<Output = ()>) {
         let stops = self.stops.get();
         loop {
             let run = self.s.borrow().run.clone();
@@ -331,6 +334,7 @@ impl Session {
         }
         let (run, finish) = self.begin();
         let reply = self.confirm(&format!("It is time for this task: {task}. Should I start?"), "", false, &run.abort).await;
+        settled.await;
         drop(finish);
         if run.abort.is_cancelled() {
             return;
@@ -449,6 +453,7 @@ impl Session {
             planner: planner.as_ref(),
             habits: self.deps.habits(),
             trail: &trail,
+            check: self.deps.allows(Model::Prism).then_some((decide as &dyn Decide, request.as_str())),
         };
         let answer = agent.run(&mut messages).await;
         self.s.borrow_mut().messages = messages;

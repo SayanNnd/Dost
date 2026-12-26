@@ -4,6 +4,8 @@ on:
     branches: [main, rust-port, agent/issue-30]
 permissions:
   contents: read
+# A new push on the working branch stops the tests of the push before it. The other branches finish each run.
+concurrency: { group: "tests-${{ github.ref_name == 'agent/issue-30' && github.ref_name || github.run_id }}", cancel-in-progress: true }
 env:
   CARGO_INCREMENTAL: 0
 jobs:
@@ -23,7 +25,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - run: cargo fmt --all --check
-  logic-and-driver:
+  logic:
     runs-on: windows-latest
     timeout-minutes: 20
     steps:
@@ -31,17 +33,41 @@ jobs:
       - uses: actions/cache@v4
         with: { path: "~/.cargo/registry\ntarget", key: "logic-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}" }
       - run: cargo test --locked
-      - run: cargo test --locked -p dost-driver --test windows -- --ignored --test-threads=1
+  driver:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/cache/restore@v4
+        with: { path: "~/.cargo/registry\ntarget", key: "logic-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}" }
+      # A larger display, because Windows allows the scales 125 % and 150 % only with enough room.
+      - run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
+        continue-on-error: true
+      - run: cargo test --locked -p dost-driver --test windows -- --ignored --test-threads=1 --nocapture
   app:
     runs-on: windows-latest
     timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix: { part: [0, 1, 2] }
     steps:
       - uses: actions/checkout@v5
       - uses: actions/cache@v4
         with: { path: "~/.cargo/registry\ntarget", key: "app-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}" }
-      - run: cargo test --locked -p dost-app --test app -- --test-threads=2
-      - if: always()
-        run: cargo test --locked -p dost-app --test windows
+      - name: Every third test of the app
+        shell: bash
+        env: { PART: '${{ matrix.part }}' }
+        run: |
+          cargo test --locked -p dost-app --test app -- --list | tr -d '\r' | sed -n 's/: test$//p' > all.txt
+          awk -v part="$PART" 'NR % 3 == part' all.txt > mine.txt
+          echo "$(wc -l < mine.txt) of $(wc -l < all.txt) tests"
+          test -s mine.txt
+          xargs -a mine.txt cargo test --locked -p dost-app --test app -- --test-threads=2 --exact
+      - if: always() && matrix.part == 0
+        run: |
+          cargo test --locked -p dost-app --bin dost --test windows
+          if ($LASTEXITCODE) { exit 1 }
+          cargo test --locked -p dost-desktop --features eyes --lib
   extension:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -61,10 +87,14 @@ jobs:
   installer:
     runs-on: windows-latest
     timeout-minutes: 30
+    # The working branch gets the same program without the slow optimisation. main and the releases keep it.
+    env:
+      CARGO_PROFILE_RELEASE_LTO: ${{ github.ref_name == 'agent/issue-30' && 'off' || 'fat' }}
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: ${{ github.ref_name == 'agent/issue-30' && '16' || '1' }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/cache@v4
-        with: { path: "~/.cargo/registry\ntarget", key: "installer-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}" }
+        with: { path: "~/.cargo/registry\ntarget", key: "installer${{ github.ref_name == 'agent/issue-30' && '-fast' || '' }}-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}" }
       - uses: ./.github/actions/tauri
       - run: cargo xtask dist
       - name: Install it, then run the app tests on the installed program
@@ -74,5 +104,9 @@ jobs:
           $env:DOST_APP = "$env:LOCALAPPDATA\Dost\Dost.exe"
           if (!(Test-Path $env:DOST_APP)) { Get-ChildItem "$env:LOCALAPPDATA" -Filter 'Dost*' -Recurse -Depth 2; throw 'Dost.exe was not installed' }
           cargo test --locked -p dost-app --test windows
+      - name: Install an old Dost with data, then this one over it
+        shell: pwsh
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: ./.github/upgrade.ps1
       - uses: actions/upload-artifact@v5
         with: { name: Dost for Windows, path: dist/*.exe, retention-days: 7 }

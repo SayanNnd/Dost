@@ -86,7 +86,7 @@ cargo run -p dost-eval -- --only mail-refused
 cargo run -p dost-eval
 ```
 
-The full suite covers 10 scenarios. For Chrome, build the extension, install Chromium as described below and run `cargo run -p dost-eval -- --extension`.
+The desktop suite covers 28 scenarios. Chrome skips the drawing, game and lookup tasks. The game tasks count useful and useless moves and show where the time of a step goes. Use `--compare planning` to run each task with and without the planner. The optional `--steam Hades` test launches a real installed game through Steam. For Chrome, build the extension, install Chromium as described below and run `cargo run -p dost-eval -- --extension`.
 
 <details>
 <summary>Build and test from source</summary>

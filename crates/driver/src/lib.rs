@@ -20,6 +20,10 @@ pub mod takeover;
 #[cfg(windows)]
 mod windows;
 
+/// For a program that takes pictures itself: its places are then the same as the ones of the driver, also on a screen with a scale.
+#[cfg(windows)]
+pub use self::windows::use_real_pixels;
+
 pub type Result<T, E = String> = std::result::Result<T, E>;
 
 pub trait Commands {
@@ -40,6 +44,14 @@ impl Args {
 
     pub fn number(&self, key: &str) -> i32 {
         self.text(key).trim().parse().unwrap_or(0)
+    }
+
+    /// Lines of places on the screen: [[[x, y], [x, y]], …].
+    pub fn lines(&self, key: &str) -> Vec<Vec<(i32, i32)>> {
+        let number = |value: &Value| value.as_f64().unwrap_or(0.0).round() as i32;
+        let list = |value: &Value| value.as_array().cloned().unwrap_or_default();
+        let all = self.0.get(key).map(list).unwrap_or_default();
+        all.iter().map(|line| list(line).iter().map(|at| (number(&at[0]), number(&at[1]))).collect()).collect()
     }
 
     pub fn yes(&self, key: &str) -> bool {
@@ -81,6 +93,10 @@ fn serve(commands: &mut dyn Commands, watch: fn(bool)) {
             } else if sender.send((takeover::turn(), line)).is_err() {
                 return;
             }
+        }
+        // The app is gone. An action that still runs must let go of its keys and buttons now.
+        if takeover::is_on() {
+            takeover::set(false);
         }
     });
     for (turn, line) in lines {

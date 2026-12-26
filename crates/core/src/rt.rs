@@ -12,6 +12,15 @@ pub fn ms(n: u64) -> Duration {
     Duration::from_millis(n)
 }
 
+/// Runs `work` until it ends. None when the time is over first, and then the work is dropped.
+pub async fn within<T>(limit: Duration, work: impl Future<Output = T>) -> Option<T> {
+    tokio::select! {
+        biased;
+        out = work => Some(out),
+        () = sleep(limit) => None,
+    }
+}
+
 #[cfg(not(target_arch = "wasm32"))]
 mod imp {
     pub use tokio::time::sleep;

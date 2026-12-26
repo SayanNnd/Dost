@@ -34,8 +34,13 @@ fn now() -> i64 {
 async fn gives_a_task_back_one_time_when_its_time_comes() {
     let later = make();
     later.add("pay the bill", "2026-12-25T18:30", None, now()).await.unwrap();
-    assert_eq!(later.take_due(now()).await.unwrap(), []);
-    assert_eq!(later.take_due(at("2026-12-25T18:30")).await.unwrap()[0].task, "pay the bill");
+    assert_eq!(later.due(now()).await.unwrap(), []);
+    let time = at("2026-12-25T18:30");
+    let due = later.due(time).await.unwrap();
+    assert_eq!(due[0].task, "pay the bill");
+    // Dost closed before the user answered: the task is still there.
+    assert_eq!(later.due(time).await.unwrap(), due);
+    later.settle(&due[0], time).await.unwrap();
     assert_eq!(later.list().await.unwrap(), []);
 }
 
@@ -43,8 +48,22 @@ async fn gives_a_task_back_one_time_when_its_time_comes() {
 async fn a_daily_task_moves_to_the_next_day_after_the_last_missed_one() {
     let later = make();
     later.add("attendance", "2026-12-25T11:00", Some("daily"), now()).await.unwrap();
-    assert_eq!(later.take_due(at("2026-12-28T12:00")).await.unwrap().len(), 1);
-    assert_eq!(later.list().await.unwrap()[0].at, at("2026-12-29T11:00"));
+    let time = at("2026-12-28T12:00");
+    let due = later.due(time).await.unwrap();
+    assert_eq!(due.len(), 1);
+    later.settle(&due[0], time).await.unwrap();
+    later.settle(&due[0], time).await.unwrap(); // A second answer to the same question changes nothing.
+    let all = later.list().await.unwrap();
+    assert_eq!((all.len(), all[0].at), (1, at("2026-12-29T11:00")));
+}
+
+#[tokio::test]
+async fn a_task_that_the_user_removed_during_the_question_does_not_come_back() {
+    let later = make();
+    let task = later.add("attendance", "2026-12-25T11:00", Some("daily"), now()).await.unwrap();
+    later.remove(&task.id).await.unwrap();
+    later.settle(&task, at("2026-12-25T11:00")).await.unwrap();
+    assert_eq!(later.list().await.unwrap(), []);
 }
 
 #[tokio::test]

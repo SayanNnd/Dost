@@ -3,6 +3,7 @@
 
 mod browser;
 mod tools;
+mod web;
 
 use std::rc::Rc;
 

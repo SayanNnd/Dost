@@ -179,6 +179,7 @@ kbd { display: inline-block; padding: 1px 5px; border: 1px solid var(--line); bo
 @container (max-height: 580px) { #seat { width: 21cqh; } #ideas button:nth-child(n + 4) { display: none; } }
 #composer { grid-row: 3; position: relative; z-index: 2; width: var(--column); padding: 12px 10px 10px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--raised); }
 #composer:focus-within { border-color: color-mix(in oklab, var(--ink) 28%, transparent); }
+#composer:has(#message:focus-visible) { outline: 2px solid var(--mark); outline-offset: 1px; }
 #message { display: block; width: 100%; min-height: 24px; max-height: 180px; padding: 1px 0; border: 0; resize: none; outline: none; background: none; font-size: 15px; line-height: 1.5; color: var(--ink); }
 #message::placeholder { color: var(--soft); opacity: 1; }
 #send-row { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
@@ -269,6 +270,7 @@ input[type="checkbox"]:focus-visible { outline-offset: 2px; }
 .field:hover { border-color: color-mix(in oklab, var(--ink) 24%, transparent); }
 .field::placeholder { color: var(--soft); opacity: 1; }
 select.field { padding: 0 10px; }
+#report { width: 100%; padding: 10px 14px; font: 13px/1.5 ui-monospace, Consolas, monospace; }
 textarea.field { height: auto; padding: 10px 14px; resize: vertical; }
 option { background: Canvas; color: CanvasText; }
 .key { padding: 0 16px; height: 36px; border: 1px solid var(--line); border-radius: 18px; background: var(--raised); font-weight: 500; color: var(--ink); }

@@ -10,11 +10,14 @@ use serde::Serialize;
 
 use super::{
     checklist::{CHECKLIST, Checklist},
+    computer_tools::{SAME_PICTURE, click_word},
     planner::{PLAN, Planner, Planning, Trace},
+    safety::{Decide, did_work},
     tool::{Args, Output, Tool, cut, text, to_schema, yes},
 };
 use crate::{
     Error, LocalBoxFuture, Result, Signal,
+    rt::{ms, sleep},
     sarvam::chat::{ChatReply, ChatRequest, Outgoing, ToolCall},
     settings::Habits,
 };
@@ -31,6 +34,10 @@ const LOST_LIMIT: usize = 6;
 const STALLED: usize = 2;
 /// Steps in a row that changed nothing, before the model has to say what blocks it.
 const BLOCKED: usize = 8;
+/// How long a program that still starts gets, before Dost looks again.
+const START_TIME: u64 = 3000;
+/// How often an action can get that time in one task.
+const MAX_WAITS: usize = 2;
 const STUCK: &str = "I got stuck: I tried many steps and could not finish. The task is not done.";
 
 #[derive(Debug, Clone, PartialEq)]
@@ -131,7 +138,7 @@ fn only_looks(name: &str) -> bool {
 
 /// The text of a window can stay the same after these, also when they worked: a game, a volume, a drawing.
 fn may_work_unseen(name: &str) -> bool {
-    ["press_key", "drag", "media", "click_picture"].contains(&name)
+    ["press_key", "mouse", "drag", "media", "click_picture", "paint"].contains(&name)
 }
 
 /// The call itself was wrong, so nothing ran.
@@ -190,6 +197,23 @@ fn asks_to_go_on(text: &str) -> bool {
     last.len() < text.len() && GO_ON.iter().any(|words| question.contains(words))
 }
 
+/// "Compose button kidhar hai?" The user wants to see the place.
+fn asks_where(request: &str) -> bool {
+    const PLACE: [&str; 9] = ["kahan", "kahaan", "kidhar", "kidar", "where", "where's", "कहाँ", "कहां", "किधर"];
+    let request = request.to_lowercase();
+    let words: Vec<_> = request.split(|c: char| c.is_whitespace() || "?!.,।".contains(c)).filter(|w| !w.is_empty()).collect();
+    words.iter().any(|w| PLACE.contains(w)) || words.ends_with(&["kaha", "hai"]) || words.ends_with(&["kaha", "hain"])
+}
+
+/// The line of a view that says that something still starts, such as "Preparing to launch...".
+fn still_starts(view: &str) -> Option<&str> {
+    const WAIT: [&str; 8] = ["launching", "preparing", "loading", "starting", "updating", "connecting", "opening", "please wait"];
+    view.lines().map(str::trim).find(|line| {
+        let small = line.to_lowercase();
+        (small.contains("...") || small.contains('…') || small.contains("please wait")) && WAIT.iter().any(|word| small.contains(word))
+    })
+}
+
 /// What the memory can learn from a run.
 #[derive(Debug, Default)]
 pub struct Trail {
@@ -201,6 +225,8 @@ pub struct Trail {
     pub ended: bool,
     /// The run got stuck, or a part of the request is open.
     pub stuck: bool,
+    /// What Prism said about the last view, when it was asked: did the task work?
+    pub worked: Option<Option<bool>>,
 }
 
 /// A step for the memory: what was used, without the text that Dost typed there.
@@ -210,7 +236,7 @@ fn way(call: &ToolCall) -> Option<String> {
     Some(match call.function.name.as_str() {
         "scroll" | "remember" | "forget" | "do_later" | "cancel_later" | "wait_for_user" => return None,
         "click" if word("name").is_empty() => return None,
-        "click" => format!("click \"{}\"", word("name")),
+        "click" => format!("{} \"{}\"", click_word(&args), word("name")),
         "type" if yes(&args, "submit") => "type the text and press Enter".into(),
         "type" => "type the text".into(),
         "choose" => "choose the option".into(),
@@ -218,6 +244,8 @@ fn way(call: &ToolCall) -> Option<String> {
         "open_website" | "open_url" => format!("{} {}", call.function.name, url::Url::parse(&text(&args, "url")).ok()?.host_str()?),
         "press_key" => format!("press {}", word("keys")),
         "click_picture" => format!("click in the picture: {}", word("target")),
+        "draw" => "draw on the screen (a view never shows this)".into(),
+        "paint" => "paint the shapes".into(),
         "drag" => format!("drag {} to {}", word("from"), word("to")),
         name => name.to_owned(),
     })
@@ -257,11 +285,22 @@ pub struct Agent<'a> {
     pub planner: Option<&'a Planner<'a>>,
     pub habits: Habits,
     pub trail: &'a RefCell<Trail>,
+    /// Who looks at the result, and the request of the user.
+    pub check: Option<(&'a dyn Decide, &'a str)>,
 }
 
 impl Agent<'_> {
     fn go_on(&self) -> Result<()> {
         if self.signal.is_cancelled() { Err(Error::Aborted) } else { Ok(()) }
+    }
+
+    /// Gives a program time to start. A stop ends it at once.
+    async fn wait(&self) -> Result<()> {
+        crate::until(self.signal, async {
+            sleep(ms(START_TIME)).await;
+            Ok(())
+        })
+        .await
     }
 
     /// Appends the new messages to the conversation, and returns the text to say to the user.
@@ -277,6 +316,10 @@ impl Agent<'_> {
         let mut reminded = false;
         let mut refused = false;
         let mut told = false;
+        let mut checked = false;
+        let mut waited = false;
+        let mut waits = 0;
+        let mut shown = false;
         // The next answer is the last one.
         let mut closing = false;
         let max = if self.habits.step_budget { MAX_STEPS } else { FEW_STEPS };
@@ -326,6 +369,47 @@ impl Agent<'_> {
                     ));
                     continue;
                 }
+                if let Some((decide, request)) = self.check.filter(|_| self.habits.verify && !(checked || refused || closing || text.ends_with(['?', '？']))) {
+                    let (steps, view) = {
+                        let trail = self.trail.borrow();
+                        (trail.steps.clone(), trail.view.clone())
+                    };
+                    // The words alone do not show the place.
+                    let can_draw = self.tools.iter().any(|tool| tool.name == "draw");
+                    if can_draw && !shown && !view.is_empty() && asks_where(request) && !steps.iter().any(|step| step.starts_with("draw ")) {
+                        shown = true;
+                        messages.push(Message::Aside(
+                            "(Not from the user: a check by Dost. Nobody heard your answer yet.) The user asked where something is. If it is in the view, \
+                             circle it with draw now, and then answer. Do not click it. If the question is not about the screen, give your answer again."
+                                .into(),
+                        ));
+                        continue;
+                    }
+                    if let Some(line) = still_starts(&view).filter(|_| !waited && !steps.is_empty()) {
+                        waited = true;
+                        self.wait().await?;
+                        messages.push(Message::Aside(format!(
+                            "(Not from the user: a check by Dost. Nobody heard your answer yet.) The last view said \"{}\". Some seconds passed. \
+                             Look again with read_screen or read_page, and tell the user what is true now. If it still starts, say that it is not open yet.",
+                            cut(line, 80)
+                        )));
+                        continue;
+                    }
+                    if !steps.is_empty() {
+                        checked = true;
+                        let worked = did_work(decide, request, &steps, text, &view).await;
+                        self.go_on()?;
+                        if worked == Some(false) {
+                            messages.push(Message::Aside(
+                                "(Not from the user: a check by Dost. Nobody heard your answer yet.) The last view does not seem to show the result. This check can be wrong. \
+                                 Compare the view with the request. If a part is missing, do it now. If it cannot be done, say what is not done. If all of it is done, give your answer again."
+                                    .into(),
+                            ));
+                            continue;
+                        }
+                        self.trail.borrow_mut().worked = Some(worked);
+                    }
+                }
                 let mut trail = self.trail.borrow_mut();
                 (trail.ended, trail.stuck) = (!refused, closing || !checklist.open().is_empty());
                 return Ok(answer(messages, text));
@@ -366,7 +450,12 @@ impl Agent<'_> {
                 let unchanged =
                     output.view && !only_looks(&call.function.name) && !may_work_unseen(&call.function.name) && scrolls.last == Some(view_id(&output.text));
                 let lost = scrolls.after(&call, &output);
-                let failed = repeated || unchanged || lost >= LOST_HINT || output.text.starts_with("Failed:");
+                let starts = output.view && !only_looks(&call.function.name) && still_starts(&output.text).is_some();
+                let failed = repeated
+                    || unchanged
+                    || lost >= LOST_HINT
+                    || output.text.lines().next().is_some_and(|line| line.ends_with(SAME_PICTURE))
+                    || output.text.starts_with("Failed:");
                 stuck |= failed;
                 if failed {
                     idle += 1;
@@ -384,6 +473,16 @@ impl Agent<'_> {
                         trail.steps.push(step);
                     }
                 }
+                if starts {
+                    // A model that looks at once sees the same words and starts the game a second time.
+                    if waits < MAX_WAITS {
+                        waits += 1;
+                        self.wait().await?;
+                    }
+                    output.text.push_str(
+                        "\n\nSomething was still starting. Some seconds passed. Do not click it again, and do not choose it again. Look with read_screen or read_page.",
+                    );
+                }
                 if call.function.name == "scroll" && lost >= LOST_HINT {
                     output
                         .text
@@ -392,6 +491,9 @@ impl Agent<'_> {
                 let blocked = self.habits.step_budget && idle >= BLOCKED;
                 if self.habits.step_budget && failed && !blocked && idle >= STALLED && call.function.name != "scroll" {
                     output.text.insert_str(0, "This is the wrong way: the last steps changed nothing. Take another safe one: another item, a direct address, a search or another page. ");
+                }
+                if unchanged && idle < STALLED {
+                    output.text.insert_str(0, "Nothing changed on the screen after this. It may need a moment, or it was the wrong item. ");
                 }
                 // The next request is the last one. The model says itself where it got stuck, in the user's language.
                 if blocked || step + 2 >= max {

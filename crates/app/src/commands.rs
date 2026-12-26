@@ -22,6 +22,7 @@ pub fn handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
         press,
         secret,
         remove_later,
+        open_source,
         open_settings,
         hide,
         size,
@@ -33,6 +34,7 @@ pub fn handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
         voice,
         sample,
         home,
+        report,
         chat,
         chat_stop,
         do_task,
@@ -81,6 +83,12 @@ fn secret(mail: State<Mail>, value: Option<String>) {
 #[tauri::command]
 fn remove_later(mail: State<Mail>, value: String) {
     mail.send(Ask::RemoveLater(value));
+}
+
+/// The user wants to see where an answer came from.
+#[tauri::command]
+fn open_source(mail: State<Mail>, value: String) {
+    mail.send(Ask::OpenSource(value));
 }
 
 #[tauri::command]
@@ -148,6 +156,12 @@ async fn sample(mail: State<'_, Mail>, value: Value) -> Result<Response, String>
 #[tauri::command]
 async fn home(mail: State<'_, Mail>) -> Result<Value, String> {
     answer(mail, Ask::Home).await?
+}
+
+/// The report about problems, without words of the user.
+#[tauri::command]
+async fn report(mail: State<'_, Mail>) -> Result<String, String> {
+    answer(mail, Ask::Report).await
 }
 
 /// A conversation in the app window. The words of the answer go through the channel while they arrive.

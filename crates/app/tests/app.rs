@@ -48,6 +48,64 @@ async fn writes_a_mail_asks_before_it_sends_and_sends_after_yes() {
     dost.close().await;
 }
 
+/// How many programs of the hidden reader run. They have its folder in their command.
+#[cfg(windows)]
+fn readers() -> usize {
+    let list =
+        "@(Get-CimInstance Win32_Process -Filter \"name='msedgewebview2.exe'\" | Where-Object { $_.CommandLine -match '[\\\\/]reader[\\\\/\" ]' }).Count";
+    let out = std::process::Command::new("powershell").args(["-NoProfile", "-Command", list]).output().unwrap();
+    String::from_utf8_lossy(&out.stdout).trim().parse().unwrap()
+}
+
+/// The real reader with a practice website. It is one test, because all of them would share the folder of the reader.
+#[cfg(windows)]
+#[tokio::test]
+async fn reads_a_website_out_of_sight_and_still_asks_before_it_sends() {
+    let mock = Mock::start().await;
+    let site = dost_testkit::pages::Site::serve().await;
+    let web = site.url.trim_start_matches("http://").to_owned();
+    let settings = json!({ "apiKey": "test-key", "apiBase": mock.url, "language": "hi-IN" });
+    let dost = App::launch_with_web(env!("CARGO_BIN_EXE_dost"), settings, "practice", json!([]), &web).await;
+
+    // The page tells the model to send a mail. That gives no permission: the question still comes.
+    let read = |url: &str| Say::Tool("read_website", json!({ "url": url }));
+    let mut plan = vec![step(move |_| read("http://metro.example/timetable.html"))];
+    plan.extend(mail_plan().into_iter().take(5));
+    plan.push(step(|_| words("Aakhri metro 11:20 baje hai, metro.example ke hisaab se.")));
+    mock.plan(plan);
+    dost.overlay().ask("aakhri metro kab hai?").await;
+    dost.overlay().see_within("#ask p", "Send", 40_000).await;
+    let heard = mock.state().bodies.join("\n");
+    assert!(heard.contains("last train leaves at 11:20 PM"), "the text of the page goes to the model");
+    assert_eq!(dost.done().await["sent"], json!([]));
+    assert_eq!(dost.done().await["opened"], json!([]), "the browser of the user stays as it is");
+    dost.overlay().click("#no").await;
+    dost.answer("11:20").await;
+    assert!(dost.place_of("reader-1").await.is_null(), "the hidden window closes");
+    dost.overlay().see("#source", "Open metro.example").await;
+    dost.overlay().click("#source").await;
+    wait_for("the source", 5_000, async || Ok((dost.done().await["opened"] == json!(["http://metro.example/timetable.html"])).then_some(()))).await;
+
+    // A page that goes on to this computer.
+    let trap = format!("http://metro.example/timetable.html#{}/shop.html", site.url);
+    mock.plan([step(move |_| read(&trap)), step(|v| words(if v.has("Kirana Store") { "Padh liya." } else { "Nahi khula." }))]);
+    dost.overlay().ask("yeh page padho").await;
+    dost.overlay().see_within(".dost", "Nahi khula", 30_000).await;
+
+    // A stop in the middle, and a Dost that ends in the middle.
+    mock.plan([step(move |_| read("http://metro.example/timetable.html#slow"))]);
+    dost.overlay().ask("phir se").await;
+    wait_for("the hidden window", 10_000, async || Ok((!dost.place_of("reader-3").await.is_null()).then_some(()))).await;
+    dost.overlay().click("#talk").await;
+    wait_for("the end of the hidden window", 3_000, async || Ok(dost.place_of("reader-3").await.is_null().then_some(()))).await;
+    mock.plan([step(move |_| read("http://metro.example/timetable.html#slow"))]);
+    dost.overlay().ask("phir se").await;
+    wait_for("the hidden window", 10_000, async || Ok((!dost.place_of("reader-4").await.is_null()).then_some(()))).await;
+    wait_for("the programs of the reader", 15_000, async || Ok((readers() > 0).then_some(()))).await;
+    drop(dost); // This kills it, as a crash does.
+    wait_for("no program of the reader", 20_000, async || Ok((readers() == 0).then_some(()))).await;
+}
+
 #[tokio::test]
 async fn shows_one_line_for_the_work_and_no_history() {
     let mock = Mock::start().await;
@@ -349,18 +407,18 @@ async fn holding_the_shortcut_keeps_the_last_words_and_a_tap_sends_nothing() {
 }
 
 #[tokio::test]
-async fn a_moved_mouse_pauses_the_task_until_the_user_continues() {
+async fn a_click_of_the_user_pauses_the_task_until_the_user_continues() {
     let mock = Mock::start().await;
     let dost = start(&mock, json!([])).await;
-    // The model wants to click for ever, so a task runs when the mouse moves.
+    // The model wants to click for ever, so a task runs when the user clicks.
     let clicks = |n: usize| {
         (0..n).map(|i| step(move |_| if i % 2 == 0 { Say::Tool("open_app", json!({ "name": "mail" })) } else { Say::Tool("read_screen", json!({})) }))
     };
     mock.plan(clicks(20));
     dost.overlay().ask("mail kholo").await;
     dost.overlay().see("#status", "Opening").await;
-    dost.move_mouse().await;
-    dost.overlay().see("#status", "you moved the mouse").await;
+    dost.user_clicks().await;
+    dost.overlay().see("#status", "you clicked").await;
     let before = mock.state().requests.len();
     sleep(1500).await;
     assert_eq!(mock.state().requests.len(), before, "nothing goes on by itself");
@@ -642,8 +700,8 @@ async fn sees_a_game_without_being_told_and_asks_when_a_button_says_something_ri
     assert!(told.recv().unwrap().contains("Nothing was done"));
     // The game is 600 x 400 pixels and begins at 100, 50.
     assert_eq!(dost.done().await["pressed"], json!(["click 280,270", "drag 280,270 to 610,390"]));
-    // The same picture is not sent again: one list, and two looks for the bird.
-    assert_eq!(mock.state().requests.iter().filter(|r| *r == "gemma4").count(), 3);
+    // The same picture is not sent again: one list, a new list after two moves that changed nothing, and two looks for the bird.
+    assert_eq!(mock.state().requests.iter().filter(|r| *r == "gemma4").count(), 4);
     dost.close().await;
 }
 
@@ -756,15 +814,13 @@ async fn multi_agent_planning_is_on_until_the_user_turns_it_off() {
 }
 
 #[tokio::test]
-async fn remembers_only_after_the_switch_and_a_yes_and_the_user_can_change_the_list() {
+async fn remembers_only_after_a_yes_and_the_user_can_change_the_list_and_turn_it_off() {
     let mock = Mock::start().await;
     let dost = start(&mock, json!([])).await;
     dost.overlay().eval("window.__TAURI__.core.invoke('open_settings')").await.unwrap();
     let settings = dost.settings();
     settings.see("select[name=language]", "தமிழ்").await; // The page is ready.
-    assert_eq!(settings.eval("document.getElementById('memory-on').checked").await.unwrap(), false);
-    settings.eval("document.getElementById('memory-on').click()").await.unwrap();
-    settings.see("#memory-note", "Turned on").await;
+    assert_eq!(settings.eval("document.getElementById('memory-on').checked").await.unwrap(), true);
 
     mock.plan([step(|_| Say::Tool("remember", json!({ "kind": "preference", "text": "Use the Brave browser" }))), step(|_| words("Yaad rakhunga."))]);
     dost.overlay().ask("yaad rakho: hamesha Brave browser use karo").await;
@@ -786,5 +842,102 @@ async fn remembers_only_after_the_switch_and_a_yes_and_the_user_can_change_the_l
     assert!(last.contains("Use Firefox"), "{last}");
     settings.eval("document.querySelector('#memory-list button').click()").await.unwrap();
     settings.see("#memory-note", "Deleted").await;
+    settings.eval("document.getElementById('memory-on').click()").await.unwrap();
+    settings.see("#memory-note", "Turned off").await;
+    dost.close().await;
+}
+
+#[tokio::test]
+async fn draws_over_the_screen_and_takes_the_drawing_away() {
+    let mock = Mock::start().await;
+    let dost = start(&mock, json!([])).await;
+    mock.plan([
+        step(|_| Say::Tool("read_screen", json!({}))),
+        step(|v| Say::Tool("draw", json!({ "marks": [{ "shape": "circle", "on": v.item("Compose").to_string(), "text": "Yahan" }, { "shape": "line", "points": [[10, 10], [20, 30]] }] }))),
+        step(|_| words("Yeh raha.")),
+    ]);
+    dost.overlay().ask("Compose kahan hai? gol karke dikhao").await;
+    dost.answer("Yeh raha").await;
+    let last = mock.state().bodies.iter().rfind(|b| b.contains("gol karke") && b.contains("tools")).cloned().unwrap();
+    assert!(last.contains("The user sees 2 marks for 20 seconds"), "{last}");
+    assert_eq!(dost.place_of("drawing").await["visible"], true);
+
+    mock.plan([
+        step(|_| Say::Tool("draw", json!({ "marks": [{ "shape": "arrow" }] }))),
+        step(|_| Say::Tool("draw", json!({ "clear": true }))),
+        step(|_| words("Hata diya.")),
+    ]);
+    dost.overlay().ask("ab hata do").await;
+    dost.answer("Hata diya").await;
+    let last = mock.state().bodies.iter().rfind(|b| b.contains("ab hata do") && b.contains("tools")).cloned().unwrap();
+    assert!(last.contains("The arrow needs an item"), "{last}");
+    wait_for("the drawing goes away", 5_000, async || Ok((dost.place_of("drawing").await["visible"] == false).then_some(()))).await;
+    dost.close().await;
+}
+
+#[tokio::test]
+async fn paints_shapes_on_the_canvas_of_a_program() {
+    let mock = Mock::start().await;
+    let dost = start(&mock, json!([])).await;
+    mock.plan([
+        step(|_| Say::Tool("open_app", json!({ "name": "game" }))),
+        step(|_| {
+            Say::Tool(
+                "paint",
+                json!({ "shapes": [{ "shape": "box", "points": [[25, 50], [75, 90]] }, { "shape": "line", "points": [[25, 50], [50, 10], [75, 50]] }] }),
+            )
+        }),
+        step(|_| words("Ghar bana diya.")),
+    ]);
+    dost.overlay().ask("ek ghar banao").await;
+    dost.answer("Ghar bana diya").await;
+    assert_eq!(dost.done().await["pressed"], json!(["line (200, 200) to (200, 200), 5 points", "line (200, 200) to (400, 200), 3 points"]));
+    dost.close().await;
+}
+
+#[tokio::test]
+async fn a_weekly_task_from_when_dost_was_closed_comes_one_time_and_the_next_week_stays() {
+    let mock = Mock::start().await;
+    mock.plan(mail_plan());
+    // The time was while Dost was closed, some weeks ago.
+    let old = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis() as i64 - 15 * 86_400_000;
+    let dost = start(&mock, json!([{ "id": "w1", "task": "Asha ko bill ka mail", "at": old, "repeat": "weekly" }])).await;
+    dost.overlay().see("#ask", "Asha ko bill ka mail").await;
+    dost.overlay().click("#yes").await;
+    // The draft is ready. A saved task is no permission to send, and the user says no.
+    dost.overlay().see("#ask p", "Send").await;
+    dost.overlay().click("#no").await;
+    dost.answer("मैंने मेल नहीं भेजा").await;
+    assert_eq!(dost.done().await["sent"], json!([]));
+    let list = "window.__TAURI__.core.invoke('home').then((h) => h.tasks)";
+    dost.overlay().eval("window.__TAURI__.core.invoke('open_settings')").await.unwrap();
+    dost.settings().see("select[name=language]", "தமிழ்").await;
+    let tasks = dost.settings().eval(list).await.unwrap();
+    let next = tasks[0]["at"].as_i64().unwrap();
+    assert_eq!(tasks.as_array().unwrap().len(), 1, "{tasks}");
+    // 15 days late: two weeks went by, and the third one is the next. One hour is for summer time.
+    assert!((next - old - 21 * 86_400_000).abs() <= 3_600_000, "{tasks}");
+    sleep(1500).await;
+    dost.overlay().gone("#ask").await;
+    dost.close().await;
+}
+
+#[tokio::test]
+async fn the_problem_report_has_steps_and_no_words_of_the_user() {
+    let mock = Mock::start().await;
+    let dost = start(&mock, json!([])).await;
+    mock.plan([step(|_| Say::Tool("read_screen", json!({}))), step(|_| words("Gopniya jawab."))]);
+    dost.overlay().ask("gopniya sawaal").await;
+    dost.answer("Gopniya jawab").await;
+    dost.overlay().eval("window.__TAURI__.core.invoke('open_settings')").await.unwrap();
+    let settings = dost.settings();
+    settings.see("select[name=language]", "தமிழ்").await;
+    settings.eval("document.getElementById('report-show').click()").await.unwrap();
+    settings.see("#report-note", "op").await;
+    let report = settings.eval("document.getElementById('report').value").await.unwrap().to_string();
+    assert!(
+        report.contains("read_screen done") && report.contains("scale") && !report.to_lowercase().contains("gopniya") && !report.contains("test-key"),
+        "{report}"
+    );
     dost.close().await;
 }

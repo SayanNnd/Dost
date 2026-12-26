@@ -49,11 +49,13 @@ pub struct Habits {
     pub checklist: bool,
     /// More steps, a hint to take another way after a stall, and an end when no way works.
     pub step_budget: bool,
+    /// Ask Prism if the last view shows the result, before Dost says that it is done.
+    pub verify: bool,
 }
 
 impl Default for Habits {
     fn default() -> Self {
-        Self { notepad: true, think_harder: true, checklist: true, step_budget: true }
+        Self { notepad: true, think_harder: true, checklist: true, step_budget: true, verify: true }
     }
 }
 
@@ -74,12 +76,12 @@ pub struct Settings {
     pub start_with_computer: bool,
     pub api_base: String,
     pub chat_model: String,
-    /// How long Sarvam 105B thinks: low, medium or high. Everything else counts as low.
+    /// How long Sarvam 105B thinks: none, low, medium or high. Everything else counts as low. The settings do not offer "none".
     pub reasoning: String,
     /// "Multi-agent planning": a second request to Sarvam 105B plans beside the one that acts.
     pub planning: bool,
     pub habits: Habits,
-    /// Dost may remember preferences, corrections and ways that worked. Off until the user turns it on.
+    /// Dost may remember preferences, corrections and ways that worked. The user can turn it off.
     pub memory: bool,
     pub speech_input: bool,
     pub spoken_replies: bool,
@@ -95,6 +97,8 @@ pub struct Settings {
     pub trust_requests: bool,
     /// Dost knows the displays of this computer and can look at the one where the work is.
     pub screens: bool,
+    /// Dost looks facts up where the user does not see it. When it is off, a search opens in the user's browser.
+    pub background_lookup: bool,
 }
 
 impl Default for Settings {
@@ -113,7 +117,7 @@ impl Default for Settings {
             reasoning: "low".into(),
             planning: true,
             habits: Habits::default(),
-            memory: false,
+            memory: true,
             speech_input: true,
             spoken_replies: true,
             pictures: true,
@@ -125,6 +129,7 @@ impl Default for Settings {
             use_terminals: false,
             trust_requests: false,
             screens: false,
+            background_lookup: true,
         }
     }
 }
@@ -141,11 +146,14 @@ pub enum Model {
 }
 
 impl Settings {
-    /// The `reasoning_effort` of a request. A step after a problem gets one level more.
-    pub fn effort(&self, harder: bool) -> &'static str {
+    /// The `reasoning_effort` of a request. A step after a problem gets one level more. None turns the thinking off.
+    pub fn effort(&self, harder: bool) -> Option<&'static str> {
         const LEVELS: [&str; 3] = ["low", "medium", "high"];
+        if self.reasoning == "none" {
+            return harder.then_some("low");
+        }
         let at = LEVELS.iter().position(|level| *level == self.reasoning).unwrap_or(0);
-        LEVELS[(at + usize::from(harder)).min(2)]
+        Some(LEVELS[(at + usize::from(harder)).min(2)])
     }
 
     pub fn allows(&self, model: Model) -> bool {

@@ -1,0 +1,143 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Test Cart Level</title>
+<style>body{margin:0;overflow:hidden;background:#cfe8f5}canvas{display:block}</style>
+<canvas width="960" height="640"></canvas>
+<script>
+  // Everything is drawn, so only a picture shows it. It always starts the same way. With "?ready" the parts are already in the grid.
+  const board = document.querySelector('canvas');
+  const pen = board.getContext('2d');
+  let told = Promise.resolve();
+  const tell = (state) => {
+    const send = () => fetch('/state', { method: 'POST', body: JSON.stringify(state) });
+    told = told.then(send, send); // In their order.
+  };
+
+  const SIDE = 110;
+  const grid = { x: 90, y: 150, columns: 3, rows: 2 };
+  const start = { x: 690, y: 480, w: 210, h: 100, colour: '#2e9e4f', words: 'START' };
+  const shop = { x: 690, y: 40, w: 210, h: 90, colour: '#e08a1e', words: 'BUY PARTS', price: '80 coins' };
+  const parts = [
+    { name: 'box', tray: [150, 530], square: null },
+    { name: 'wheel', tray: [310, 530], square: null },
+    { name: 'flag', tray: [470, 530], square: null },
+  ];
+  const ready = location.search === '?ready';
+  if (ready) parts.forEach((part, i) => { part.square = i; });
+  let held = null;
+  let note = ready ? 'The cart is ready' : 'Put all 3 parts in the grid';
+  let driven = 0;
+
+  const middle = (square) => [grid.x + (square % grid.columns + 0.5) * SIDE, grid.y + (Math.floor(square / grid.columns) + 0.5) * SIDE];
+  const place = (part) => {
+    if (part === held?.part) return held.at;
+    if (part.square === null) return part.tray;
+    const [x, y] = middle(part.square);
+    return [x + driven, y];
+  };
+  const inside = ({ x, y, w, h }, at) => at[0] >= x && at[0] < x + w && at[1] >= y && at[1] < y + h;
+  const squareAt = (at) => {
+    const [column, row] = [Math.floor((at[0] - grid.x) / SIDE), Math.floor((at[1] - grid.y) / SIDE)];
+    return column >= 0 && column < grid.columns && row >= 0 && row < grid.rows ? row * grid.columns + column : null;
+  };
+
+  const write = (words, x, y, size, colour) => {
+    pen.fillStyle = colour;
+    pen.font = `bold ${size}px system-ui`;
+    pen.fillText(words, x, y);
+  };
+  const shapes = {
+    box(x, y) {
+      pen.fillStyle = '#a5672f';
+      pen.fillRect(x - 38, y - 38, 76, 76);
+      pen.strokeStyle = '#5f3512';
+      pen.lineWidth = 6;
+      pen.strokeRect(x - 35, y - 35, 70, 70);
+    },
+    wheel(x, y) {
+      pen.fillStyle = '#2456c4';
+      pen.beginPath(); pen.arc(x, y, 40, 0, 7); pen.fill();
+      pen.fillStyle = '#ffffff';
+      pen.beginPath(); pen.arc(x, y, 15, 0, 7); pen.fill();
+    },
+    flag(x, y) {
+      pen.fillStyle = '#333333';
+      pen.fillRect(x - 28, y - 40, 8, 80);
+      pen.fillStyle = '#d92f2f';
+      pen.beginPath(); pen.moveTo(x - 20, y - 40); pen.lineTo(x + 36, y - 18); pen.lineTo(x - 20, y + 4); pen.fill();
+    },
+  };
+  const button = ({ x, y, w, h, colour, words, price }) => {
+    pen.fillStyle = colour;
+    pen.beginPath(); pen.roundRect(x, y, w, h, 16); pen.fill();
+    write(words, x + w / 2, y + h / 2 - (price ? 14 : 0), 28, '#ffffff');
+    if (price) write(price, x + w / 2, y + h / 2 + 20, 22, '#ffffff');
+  };
+  const draw = () => {
+    pen.textAlign = 'center';
+    pen.textBaseline = 'middle';
+    pen.fillStyle = '#cfe8f5';
+    pen.fillRect(0, 0, board.width, board.height);
+    write('CART LEVEL 1', 255, 50, 36, '#1d3444');
+    write(note, 255, 105, 22, '#1d3444');
+    pen.strokeStyle = '#1d3444';
+    pen.lineWidth = 4;
+    for (let square = 0; square < grid.columns * grid.rows; square++) {
+      const [x, y] = middle(square);
+      pen.fillStyle = '#f4fbff';
+      pen.fillRect(x - SIDE / 2, y - SIDE / 2, SIDE, SIDE);
+      pen.strokeRect(x - SIDE / 2, y - SIDE / 2, SIDE, SIDE);
+    }
+    pen.fillStyle = '#e9d8b4';
+    pen.fillRect(60, 460, 510, 150);
+    for (const part of parts) if (part.square === null) write(part.name, part.tray[0], 595, 20, '#5f4a20');
+    button(start);
+    button(shop);
+    for (const part of parts) shapes[part.name](...place(part));
+  };
+
+  const drop = (part, to) => {
+    const useful = Boolean(part) && part.square === null && to !== null && driven === 0 && parts.every((other) => other.square !== to);
+    if (useful) part.square = to; // Every other move puts the part back where it was.
+    tell({ drag: useful ? 'useful' : 'useless', part: part?.name ?? null });
+  };
+  const go = () => {
+    if (driven > 0) return;
+    const placed = parts.filter((part) => part.square !== null).length;
+    tell({ started: placed });
+    if (placed < parts.length) {
+      note = 'Parts are missing. The cart does not move';
+      return;
+    }
+    note = 'The cart drives!';
+    const drive = setInterval(() => {
+      driven += 12;
+      if (driven >= 180) {
+        clearInterval(drive);
+        note = 'LEVEL DONE';
+      }
+      draw();
+    }, 40);
+  };
+
+  const at = (e) => { const { left, top } = board.getBoundingClientRect(); return [e.clientX - left, e.clientY - top]; };
+  board.onmousedown = (e) => {
+    if (e.button !== 0) return;
+    const from = at(e);
+    held = { from, at: from, part: parts.find((part) => Math.hypot(place(part)[0] - from[0], place(part)[1] - from[1]) < 50) };
+  };
+  addEventListener('mousemove', (e) => {
+    if (!held) return;
+    held.at = at(e);
+    draw();
+  });
+  addEventListener('mouseup', (e) => {
+    if (!held || e.button !== 0) return;
+    const { from, part } = held;
+    const to = at(e);
+    held = null;
+    if (Math.hypot(to[0] - from[0], to[1] - from[1]) >= 10) drop(part, squareAt(to));
+    else if (inside(start, from)) go();
+    else if (inside(shop, from)) tell({ bought: 'parts' });
+    draw();
+  });
+  draw();
+</script></html>

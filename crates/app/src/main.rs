@@ -3,8 +3,8 @@
 
 mod commands;
 mod dost;
-mod eyes;
 mod reader;
+mod report;
 mod screen;
 mod testing;
 mod windows;

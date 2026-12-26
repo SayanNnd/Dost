@@ -8,6 +8,7 @@ use dost_core::{
     agent::{
         checklist::Checklist,
         run::{Agent, Chat, Gate, Message, Verdict, close_open_calls, for_model, trim},
+        safety::Decide,
         tool::{Args, Output, Tool, note},
     },
     sarvam::chat::{ChatReply, ChatRequest},
@@ -59,7 +60,7 @@ async fn run(messages: &mut Vec<Message>, tools: &[Tool], chat: &Script, gate: O
 
 async fn run_with(habits: Habits, messages: &mut Vec<Message>, tools: &[Tool], chat: &Script, gate: Option<&dyn Gate>) -> Result<String> {
     let signal = chat.1.clone().unwrap_or_default();
-    Agent { tools, chat, gate, on_step: &|_| {}, signal: &signal, planner: None, habits, trail: &RefCell::default() }.run(messages).await
+    Agent { tools, chat, gate, on_step: &|_| {}, signal: &signal, planner: None, habits, trail: &RefCell::default(), check: None }.run(messages).await
 }
 
 fn roles(messages: &[Message]) -> Vec<&str> {
@@ -279,6 +280,85 @@ async fn after_a_stall_it_takes_another_way_and_at_the_end_it_says_what_blocks_i
     let chat = script(dead(20));
     assert!(run(&mut vec![], &tools(), &chat, None).await.unwrap().contains("not done"));
     assert_eq!(chat.2.borrow().len(), 9);
+}
+
+/// Prism gives this number to every question, and counts them.
+struct Prism(f64, Cell<usize>);
+
+impl Decide for Prism {
+    fn decide(&self, _: Value, _: Value) -> LocalBoxFuture<'_, Result<Value>> {
+        self.1.set(self.1.get() + 1);
+        Box::pin(async { Ok(json!({ "worked": { "noul": self.0 } })) })
+    }
+}
+
+#[tokio::test]
+async fn an_answer_that_the_screen_does_not_show_goes_back_one_time() {
+    for (sure, verify, acts, questions, answer) in [
+        (0.05, true, true, 1, "second"),
+        (0.5, true, true, 1, "first"),
+        (0.95, true, true, 1, "first"),
+        (0.05, false, true, 0, "first"),
+        (0.05, true, false, 0, "first"),
+    ] {
+        let open = tool(if acts { "open_app" } else { "read_screen" }, &[], || Ok(Output::view("Opened.\n\na window")));
+        let chat = script([call(open.name), say("first"), say("second")]);
+        let (prism, trail, signal) = (Prism(sure, Cell::new(0)), RefCell::default(), Signal::new());
+        let habits = Habits { verify, ..Habits::default() };
+        let agent = Agent {
+            tools: &[open],
+            chat: &chat,
+            gate: None,
+            on_step: &|_| {},
+            signal: &signal,
+            planner: None,
+            habits,
+            trail: &trail,
+            check: Some((&prism, "open it")),
+        };
+        assert_eq!(agent.run(&mut vec![]).await.unwrap(), answer, "{sure} {verify} {acts}");
+        assert_eq!(prism.1.get(), questions, "{sure} {verify} {acts}");
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn it_circles_what_the_user_looks_for_and_waits_for_a_program_that_still_starts() {
+    for (request, view, answers) in [
+        ("Compose button kidhar hai?", "a mail page", 2),
+        ("मेल कहाँ है?", "a mail page", 2),
+        ("mera bag kaha hai", "a mail page", 2),
+        ("Ravi ne kaha hai ki mail kholo", "a mail page", 1),
+        ("start it", "text \"Preparing to launch Hades...\"", 2),
+        ("start it", "text \"Loading bay for rent\"", 1),
+    ] {
+        let open = tool("open_app", &[], move || Ok(Output::view(format!("Opened.\n\n{view}"))));
+        let chat = script([call("open_app"), say("first"), say("second"), say("third")]);
+        let (prism, trail, signal) = (Prism(0.5, Cell::new(0)), RefCell::default(), Signal::new());
+        let agent = Agent {
+            tools: &[open, never("draw", &[])],
+            chat: &chat,
+            gate: None,
+            on_step: &|_| {},
+            signal: &signal,
+            planner: None,
+            habits: Habits::default(),
+            trail: &trail,
+            check: Some((&prism, request)),
+        };
+        let mut messages = vec![];
+        agent.run(&mut messages).await.unwrap();
+        assert_eq!(chat.2.borrow().len(), answers + 1, "{request} {view}");
+        assert_eq!(results(&messages)[0].contains("Do not click it again"), view.contains("Preparing"), "{view}");
+    }
+}
+
+#[tokio::test]
+async fn the_model_hears_at_once_that_an_action_changed_nothing() {
+    let click = tool("click", &[], || Ok(Output::view("Clicked.\n\nthe same page")));
+    let mut messages = vec![];
+    run(&mut messages, &[click], &script([raw("click", r#"{"ref":1}"#), raw("click", r#"{"ref":2}"#), say("ok")]), None).await.unwrap();
+    let results = results(&messages);
+    assert!(results[0].starts_with("Clicked.") && results[1].starts_with("Nothing changed on the screen"), "{results:?}");
 }
 
 #[tokio::test]

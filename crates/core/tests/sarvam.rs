@@ -108,9 +108,11 @@ fn languages_the_script_picks_the_voice_language() {
 
 #[test]
 fn a_step_after_a_problem_thinks_one_level_longer() {
-    for (chosen, normal, harder) in [("low", "low", "medium"), ("medium", "medium", "high"), ("high", "high", "high"), ("", "low", "medium")] {
+    for (chosen, normal, harder) in
+        [("low", Some("low"), "medium"), ("medium", Some("medium"), "high"), ("high", Some("high"), "high"), ("", Some("low"), "medium"), ("none", None, "low")]
+    {
         let settings = Settings { reasoning: chosen.into(), ..settings() };
-        assert_eq!((settings.effort(false), settings.effort(true)), (normal, harder), "{chosen}");
+        assert_eq!((settings.effort(false), settings.effort(true)), (normal, Some(harder)), "{chosen}");
     }
 }
 
@@ -118,7 +120,8 @@ fn a_step_after_a_problem_thinks_one_level_longer() {
 fn settings_without_the_new_switches_get_the_defaults_and_a_choice_stays() {
     let read = |text: &str| serde_json::from_str::<Settings>(text).unwrap();
     let old = read("{}");
-    assert!(old.planning && old.reasoning == "low");
+    assert!(old.planning && old.memory && old.reasoning == "low");
+    assert!(!read(r#"{ "memory": false }"#).memory);
     let chosen = read(r#"{ "planning": false, "reasoning": "medium" }"#);
     assert!(!chosen.planning && chosen.reasoning == "medium");
     // The two are independent.
@@ -127,7 +130,7 @@ fn settings_without_the_new_switches_get_the_defaults_and_a_choice_stays() {
 
 #[test]
 fn each_habit_brings_its_own_rule_and_none_leaves_the_prompt_alone() {
-    let off = Habits { notepad: false, think_harder: false, checklist: false, step_budget: false };
+    let off = Habits { notepad: false, think_harder: false, checklist: false, step_budget: false, verify: false };
     assert_eq!(prompt::habits(off), "");
     assert!(prompt::habits(Habits { notepad: true, ..off }).contains("use note"));
     assert!(prompt::habits(Habits { checklist: true, ..off }).contains("checklist first"));

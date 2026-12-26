@@ -24,6 +24,18 @@ export async function openMic(onFrame, deviceId = '', ignoreSound = true) {
   };
 }
 
+/** Says what is wrong with the microphone and what helps. `where` is the place in which the user can allow it. */
+export function micProblem(error, where = 'the Windows privacy settings') {
+  const helps = {
+    NotFoundError: 'No microphone found. Connect one.',
+    NotAllowedError: `Dost may not use the microphone. Allow it in ${where}.`,
+    SecurityError: `Dost may not use the microphone. Allow it in ${where}.`,
+    NotReadableError: 'The microphone does not answer. Another program may use it: close that program, or choose another microphone in the settings.',
+    AbortError: 'The microphone does not answer. Another program may use it: close that program, or choose another microphone in the settings.',
+  };
+  return helps[error.name] ?? `The microphone did not start (${error.name}). Choose another one in the settings.`;
+}
+
 /** Only for the extension: a side panel cannot ask for the microphone, so its settings page does. */
 export async function micState() {
   return (await navigator.permissions.query({ name: 'microphone' })).state;

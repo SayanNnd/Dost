@@ -49,7 +49,7 @@ export async function memory(settings, save, change) {
     $('memory-clear').hidden = !list.length;
   }
 
-  box.checked = settings.memory === true;
+  box.checked = settings.memory !== false;
   box.onchange = () => attempt(() => save({ memory: box.checked }), box.checked ? 'Turned on.' : 'Turned off. The list stays until you delete it.');
   $('memory-clear').onclick = async () => {
     if (await confirm('Delete everything that Dost remembers?', 'This cannot be undone.', 'Delete')) await attempt(async () => show(await change({ clear: true })), 'Deleted.');

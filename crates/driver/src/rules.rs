@@ -91,29 +91,76 @@ pub const SHIFT: u16 = 0x10;
 pub const ALT: u16 = 0x12;
 pub const ENTER: u16 = 0x0D;
 
+pub const WIN: u16 = 0x5B;
+pub const F10: u16 = 0x79;
+/// The key that opens the menu of the right mouse button.
+pub const APPS: u16 = 0x5D;
+
 fn key(name: &str) -> Option<u16> {
-    Some(match name {
-        "ctrl" => CTRL,
+    // "caps lock", "Caps_Lock" and "caps-lock" are the same key. A key that is only a sign keeps it.
+    let plain: String = if name.chars().count() > 1 { name.chars().filter(|c| !matches!(c, ' ' | '_' | '-')).collect() } else { name.to_owned() };
+    Some(match plain.as_str() {
+        "ctrl" | "control" => CTRL,
         "shift" => SHIFT,
         "alt" => ALT,
-        "enter" => ENTER,
+        "win" | "windows" | "super" | "meta" | "leftwin" => WIN,
+        "rightwin" => 0x5C,
+        "leftshift" | "lshift" => 0xA0,
+        "rightshift" | "rshift" => 0xA1,
+        "leftctrl" | "lctrl" => 0xA2,
+        "rightctrl" | "rctrl" => 0xA3,
+        "leftalt" | "lalt" => 0xA4,
+        "rightalt" | "ralt" | "altgr" => 0xA5,
+        "enter" | "return" | "numpadenter" => ENTER,
         "escape" | "esc" => 0x1B,
         "tab" => 0x09,
-        "space" => 0x20,
+        "space" | "spacebar" => 0x20,
         "backspace" => 0x08,
-        "delete" => 0x2E,
+        "delete" | "del" => 0x2E,
+        "insert" | "ins" => 0x2D,
         "home" => 0x24,
         "end" => 0x23,
-        "pageup" => 0x21,
-        "pagedown" => 0x22,
-        "left" => 0x25,
-        "up" => 0x26,
-        "right" => 0x27,
-        "down" => 0x28,
-        _ => match name.as_bytes() {
+        "pageup" | "pgup" => 0x21,
+        "pagedown" | "pgdn" | "pgdown" => 0x22,
+        "left" | "arrowleft" | "leftarrow" => 0x25,
+        "up" | "arrowup" | "uparrow" => 0x26,
+        "right" | "arrowright" | "rightarrow" => 0x27,
+        "down" | "arrowdown" | "downarrow" => 0x28,
+        "capslock" | "caps" => 0x14,
+        "numlock" => 0x90,
+        "scrolllock" => 0x91,
+        "pause" | "break" => 0x13,
+        "printscreen" | "prtsc" | "prtscn" => 0x2C,
+        "menu" | "apps" | "contextmenu" => APPS,
+        "multiply" | "numpadmultiply" => 0x6A,
+        "add" | "numpadadd" => 0x6B,
+        "subtract" | "numpadsubtract" => 0x6D,
+        "decimal" | "numpaddecimal" => 0x6E,
+        "divide" | "numpaddivide" => 0x6F,
+        "browserback" => 0xA6,
+        "browserforward" => 0xA7,
+        "volumemute" | "mute" => 0xAD,
+        "volumedown" => 0xAE,
+        "volumeup" => 0xAF,
+        "nexttrack" => 0xB0,
+        "previoustrack" => 0xB1,
+        "playpause" => 0xB3,
+        ";" | "semicolon" => 0xBA,
+        "=" | "equals" | "plus" => 0xBB,
+        "," | "comma" => 0xBC,
+        "-" | "minus" => 0xBD,
+        "." | "period" | "dot" => 0xBE,
+        "/" | "slash" => 0xBF,
+        "`" | "backtick" | "grave" => 0xC0,
+        "[" => 0xDB,
+        "\\" | "backslash" => 0xDC,
+        "]" => 0xDD,
+        "'" | "quote" => 0xDE,
+        plain => match plain.as_bytes() {
             [c @ (b'a'..=b'z' | b'0'..=b'9')] => c.to_ascii_uppercase().into(),
+            [b'n', b'u', b'm', b'p', b'a', b'd', c @ b'0'..=b'9'] => 0x60 + u16::from(c - b'0'),
             [b'f', number @ ..] if !number.is_empty() => {
-                let n: u16 = std::str::from_utf8(number).ok()?.parse().ok().filter(|n| (1..=12).contains(n))?;
+                let n: u16 = std::str::from_utf8(number).ok()?.parse().ok().filter(|n| (1..=24).contains(n))?;
                 0x6F + n
             }
             _ => return None,
@@ -121,16 +168,51 @@ fn key(name: &str) -> Option<u16> {
     })
 }
 
-/// "ctrl+s" as the codes of the keys to hold and of the key to press.
+/// "ctrl+s" as the codes of the keys to hold and of the key to press. In a game "w+space" holds W.
 pub fn parse_keys(keys: &str) -> Result<(Vec<u16>, u16)> {
-    let lower = keys.to_lowercase();
-    let code = |name: &str| key(name).ok_or_else(|| format!("Dost does not know the key \"{name}\". Use names such as enter, escape, tab, down, or ctrl+s."));
+    let mut lower = keys.trim().to_lowercase();
+    if lower == "+" || lower.ends_with("++") {
+        lower.replace_range(lower.len() - 1.., "plus"); // The last one is the key and not the sign between two keys.
+    }
+    if lower.contains("mouse") {
+        return Err("That is a button of the mouse. Use the mouse tool, or click with a button.".into());
+    }
+    let code = |name: &str| {
+        key(name).ok_or_else(|| {
+            format!("Dost does not know the key \"{name}\". Use names such as enter, escape, capslock, win, f5, or ctrl+shift+s. For text use type.")
+        })
+    };
     let mut held = lower.split('+').map(|k| code(k.trim())).collect::<Result<Vec<_>>>()?;
     let last = held.pop().unwrap_or_default();
-    if held.iter().any(|h| ![CTRL, SHIFT, ALT].contains(h)) {
-        return Err("Only ctrl, shift and alt can be held.".into());
+    if held.len() > 4 {
+        return Err("At most five keys at the same time.".into());
+    }
+    let has = |all: &[u16]| all.iter().any(|k| held.contains(k));
+    // Text in the Run box is a command, as in a terminal.
+    if has(&[WIN, 0x5C]) && matches!(last, 0x52 | 0x58) {
+        return Err("Dost does not open the command box of Windows. Use open_app for a program.".into());
+    }
+    if has(&[CTRL, 0xA2, 0xA3]) && has(&[ALT, 0xA4, 0xA5]) && last == 0x2E {
+        return Err("Windows lets only the user press Ctrl+Alt+Delete. Call wait_for_user.".into());
     }
     Ok((held, last))
+}
+
+/// Does this write a letter, a digit or a sign in a field?
+pub fn writes(held: &[u16], key: u16) -> bool {
+    let shortcut = held.iter().any(|k| [CTRL, ALT, WIN, 0x5C, 0xA2, 0xA3, 0xA4].contains(k));
+    !shortcut && matches!(key, 0x20 | 0x30..=0x39 | 0x41..=0x5A | 0x60..=0x6F | 0xBA..=0xC0 | 0xDB..=0xDE)
+}
+
+/// How long and how often a key or a button goes down. The app waits only 20 seconds for an answer.
+pub fn how_long(hold_ms: i32, times: i32) -> Result<(u64, u32)> {
+    // Games look at the keys only some times in each second, so a very short press can get lost.
+    let (hold, times) = (hold_ms.clamp(40, 10_000) as u64, times.clamp(1, 100) as u32);
+    if (hold + 40) * u64::from(times) > 12_000 {
+        Err("That takes too long for one step. Hold it for less time, or press it less often.".into())
+    } else {
+        Ok((hold, times))
+    }
 }
 
 #[cfg(test)]
@@ -164,8 +246,25 @@ mod tests {
         assert_eq!(parse_keys("ctrl + S"), Ok((vec![CTRL], 0x53)));
         assert_eq!(parse_keys("Alt+F4"), Ok((vec![ALT], 0x73)));
         assert_eq!(parse_keys("enter"), Ok((vec![], ENTER)));
-        assert!(parse_keys("win+r").unwrap_err().contains("does not know the key"));
-        assert!(parse_keys("f13").is_err() && parse_keys("").is_err());
-        assert!(parse_keys("a+b").unwrap_err().contains("can be held"));
+        assert_eq!(parse_keys("Caps Lock"), Ok((vec![], 0x14)));
+        assert_eq!(parse_keys("win+shift+s"), Ok((vec![WIN, SHIFT], 0x53)));
+        assert_eq!(parse_keys("w+space"), Ok((vec![0x57], 0x20)));
+        assert_eq!(parse_keys("ctrl++"), Ok((vec![CTRL], 0xBB)));
+        assert_eq!(parse_keys("ctrl+-"), Ok((vec![CTRL], 0xBD)));
+        assert_eq!((parse_keys("numpad7"), parse_keys("f13")), (Ok((vec![], 0x67)), Ok((vec![], 0x7C))));
+        assert!(parse_keys("f25").is_err() && parse_keys("").is_err() && parse_keys("banana").unwrap_err().contains("does not know the key"));
+        assert!(parse_keys("mouse4").unwrap_err().contains("mouse tool"));
+        for command in ["win+r", "Windows + R", "win+x"] {
+            assert!(parse_keys(command).unwrap_err().contains("command box"), "{command}");
+        }
+        assert!(parse_keys("ctrl+alt+delete").is_err());
+    }
+
+    #[test]
+    fn a_long_press_has_a_limit_and_a_sign_is_not_a_shortcut() {
+        assert_eq!(how_long(0, 0), Ok((40, 1)));
+        assert_eq!(how_long(2000, 1), Ok((2000, 1)));
+        assert!(how_long(5000, 5).is_err());
+        assert!(writes(&[], 0x41) && writes(&[SHIFT], 0x31) && !writes(&[CTRL], 0x41) && !writes(&[], ENTER) && !writes(&[], 0x14));
     }
 }

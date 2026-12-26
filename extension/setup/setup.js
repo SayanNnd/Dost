@@ -1,4 +1,4 @@
-import { micState } from '../../ui/audio/mic.js';
+import { micState, micProblem } from '../../ui/audio/mic.js';
 import { Speaker } from '../../ui/audio/speaker.js';
 import { guards } from '../../ui/guards.js';
 import { mascots } from '../../ui/mascots.js';
@@ -37,7 +37,7 @@ document.getElementById('mic').onclick = async () => {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     stream.getTracks().forEach((track) => track.stop());
   } catch (error) {
-    if (error.name === 'NotFoundError') return say('mic-state', 'No microphone found.');
+    if (error.name !== 'NotAllowedError') return say('mic-state', micProblem(error));
   }
   await showMic();
 };

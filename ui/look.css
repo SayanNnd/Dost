@@ -2,12 +2,12 @@
 @font-face { font-family: "Jersey 10"; src: url("fonts/jersey-10.woff2") format("woff2"); }
 :root {
   --ink: #1b1f3b; --soft: #5f5b78; --paper: #ffeccb; --card: #fffaf0; --raised: #fff0d2; --line: #d9c7a3; --edge: #1b1f3b; --shade: rgba(27, 31, 59, .22);
-  --saffron: #ff7a1a; --leaf: #2f9560; --alarm: #b3261e; --accent: #5fae7b; --on-accent: #141414;
+  --saffron: #ff7a1a; --leaf: #2f9560; --alarm: #b3261e; --accent: #5fae7b; --on-accent: #141414; --ring: #a84300;
   --words: system-ui, "Segoe UI", "Nirmala UI", "Noto Sans", sans-serif; --title: "Jersey 10", var(--words);
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-light]) {
-    --ink: #f1f1ef; --soft: #a3a3a0; --paper: #141414; --card: #1f1f1f; --raised: #2b2b2a; --line: #444442; --edge: #000; --shade: rgba(0, 0, 0, .45); --alarm: #ff9088;
+    --ink: #f1f1ef; --soft: #a3a3a0; --paper: #141414; --card: #1f1f1f; --raised: #2b2b2a; --line: #444442; --edge: #000; --shade: rgba(0, 0, 0, .45); --alarm: #ff9088; --ring: var(--saffron);
     color-scheme: dark;
   }
 }
@@ -17,7 +17,7 @@ body { margin: 0; font: 15px/1.5 var(--words); color: var(--ink); }
 button, input, select { font: inherit; color: inherit; border-radius: 0; }
 button { cursor: pointer; }
 a { color: inherit; }
-:focus-visible { outline: 3px solid var(--saffron); outline-offset: 2px; }
+:focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
 canvas { image-rendering: pixelated; }
 
 /* Four shadows make an edge with pixel corners. The last one is the shadow on the ground. */

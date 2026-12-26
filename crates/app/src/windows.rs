@@ -5,7 +5,10 @@ use std::{
     time::{Duration, Instant},
 };
 
-use dost_desktop::glide::{Glide, Point};
+use dost_desktop::{
+    draw::Drawing,
+    glide::{Glide, Point},
+};
 use serde_json::{Value, json};
 use tauri::{
     AppHandle, LogicalSize, Manager, Monitor, PhysicalPosition, PhysicalSize, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent, Wry,
@@ -272,7 +275,7 @@ pub fn is_typing(app: &AppHandle) -> bool {
 }
 
 pub fn keep_out_of_pictures(app: &AppHandle, on: bool) {
-    for window in ["overlay", "glow", "ring", "cursor"].into_iter().filter_map(|label| app.get_webview_window(label)) {
+    for window in ["overlay", "glow", "ring", "cursor", "drawing"].into_iter().filter_map(|label| app.get_webview_window(label)) {
         let _ = window.set_content_protected(on);
     }
 }
@@ -303,7 +306,7 @@ fn scale_at(app: &AppHandle, (x, y): Point) -> f64 {
     app.monitor_from_point(f64::from(x), f64::from(y)).ok().flatten().map_or(1.0, |m| m.scale_factor())
 }
 
-/// Moves Dost's own cursor to the tip, with an orange frame around the item, so the user can see it coming.
+/// Moves Dost's own cursor to the tip, with a frame around the item, so the user can see it coming.
 /// It moves only a window. The mouse of the user stays where it is.
 pub async fn point_at(app: &AppHandle, area: &Value, tip: Point) {
     /// The frame goes away also when a stop drops this work.
@@ -358,6 +361,23 @@ pub async fn point_at(app: &AppHandle, area: &Value, tip: Point) {
     sleep(DWELL).await;
 }
 
+/// Keeps the cursor at the real mouse, while Dost draws with it.
+pub async fn follow(app: &AppHandle) {
+    loop {
+        if let Some(cursor) = app.get_webview_window("cursor") {
+            let tip = pointer(app);
+            let side = (CURSOR * scale_at(app, tip)).round() as i32;
+            quiet::place(&cursor, (tip.0 - side / 2, tip.1 - side / 2), (side, side));
+            #[cfg(not(windows))]
+            let _ = cursor.set_ignore_cursor_events(true);
+            if let Ok(mut now) = app.state::<Place>().tip.lock() {
+                *now = Some(tip);
+            }
+        }
+        sleep(FRAME).await;
+    }
+}
+
 /// The action worked. The page draws one short wave around the tip, and none when the user wants less motion.
 pub fn pulse(app: &AppHandle) {
     if let Some(cursor) = app.get_webview_window("cursor") {
@@ -371,6 +391,32 @@ pub fn hide_cursor(app: &AppHandle) {
     }
     if let Ok(mut tip) = app.state::<Place>().tip.lock() {
         *tip = None; // The next task begins at the bird again.
+    }
+}
+
+/// Shows a drawing over one display. Clicks go through it. The page draws it: see ui/drawing.js. False when there is no window for it.
+pub async fn draw(app: &AppHandle, drawing: &Drawing) -> bool {
+    let Some(window) = mark(app, "drawing", "drawing.html").await else { return false };
+    let number = |key: &str| drawing.area[key].as_i64().unwrap_or(0) as i32;
+    // One row less than the display: Windows takes a window over all of it for a game and holds back messages.
+    let (at, size) = ((number("x"), number("y")), (number("width"), number("height") - 1));
+    // Two times: on the way to a display with another scale the system changes the size of the window.
+    quiet::place(&window, at, size);
+    quiet::place(&window, at, size);
+    #[cfg(not(windows))]
+    let _ = window.set_ignore_cursor_events(true);
+    let _ = window.eval(format!("show({})", json!({ "area": drawing.area, "marks": drawing.marks, "keep": drawing.keep })));
+    // The bird and its buttons stay in front.
+    if let Some(overlay) = overlay(app) {
+        quiet::raise(&overlay);
+    }
+    true
+}
+
+pub fn hide_drawing(app: &AppHandle) {
+    if let Some(window) = app.get_webview_window("drawing") {
+        let _ = window.eval("show(null)");
+        quiet::hide(&window);
     }
 }
 

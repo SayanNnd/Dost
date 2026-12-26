@@ -1,5 +1,5 @@
 // The side panel: it draws what the engine says and sends back what the user does.
-import { micState, openMic } from '../../ui/audio/mic.js';
+import { micState, openMic, micProblem } from '../../ui/audio/mic.js';
 import { Speaker } from '../../ui/audio/speaker.js';
 import { bird, tint } from '../../ui/bird.js';
 import { inPage } from '../page/inject.js';
@@ -16,6 +16,8 @@ $('name').textContent = look.name;
 const STATUS = { idle: 'Ready', listening: 'Listening', thinking: 'Working on it', speaking: 'Speaking', asking: 'Waiting for your answer' };
 const STEP = {
   read_page: () => 'Reading the page',
+  look_up: () => 'Looking it up',
+  read_website: (a) => `Reading ${a.url.replace(/^https?:\/\/(www\.)?/, '').split('/')[0]}`,
   open_url: (a) => `Opening ${a.url}`,
   click: () => 'Clicking',
   type: (a) => `Typing "${a.text}"`,
@@ -67,7 +69,7 @@ async function hear(on) {
     else opened.close();
   } catch (error) {
     engine.stopListening();
-    show.error(error.name === 'NotFoundError' ? 'No microphone found.' : 'Dost cannot use the microphone. Allow it in the settings.');
+    show.error(micProblem(error, 'the settings of Dost'));
   }
 }
 

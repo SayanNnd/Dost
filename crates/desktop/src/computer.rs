@@ -9,7 +9,7 @@ use dost_core::{
     agent::{
         computer_tools::{Computer, Item, Window, computer_tools},
         prompt::DESKTOP,
-        tool::{Args, web_address, yes},
+        tool::{Args, web_address},
     },
     engine::Hands,
     rt::{ms, sleep},
@@ -21,6 +21,7 @@ use url::Url;
 use crate::{
     Driver,
     displays::display_tools,
+    draw::{Drawing, draw_tool, paint_tool},
     glide::{Point, approach},
     guarded::{enter_command, fill_private_field},
     pictures::{Known, Seen, Sight, picture_tools},
@@ -67,8 +68,16 @@ pub trait World {
     }
     /// Moves Dost's own cursor to the item that it is about to use, and frames it. The box has x, y, width and height.
     fn ring(&self, area: Value, tip: Point) -> LocalBoxFuture<'_, ()>;
+    /// Keeps Dost's own cursor at the real mouse while Dost draws with it. It never ends by itself.
+    fn follow(&self) -> LocalBoxFuture<'_, ()> {
+        Box::pin(std::future::pending())
+    }
     /// The action worked, so the cursor can show it.
     fn landed(&self) {}
+    /// Draws over the screen. None takes the drawing away.
+    fn draw(&self, drawing: Option<Drawing>) -> LocalBoxFuture<'_, Result<()>> {
+        Box::pin(async move { if drawing.is_none() { Ok(()) } else { Err(Error::new("Dost cannot draw here.")) } })
+    }
 }
 
 pub struct Desktop<W> {
@@ -82,6 +91,16 @@ pub struct Desktop<W> {
     /// The user lets Dost work on all displays.
     pub(crate) screens: Cell<bool>,
     last: RefCell<String>,
+    /// The program and title of the window in whose picture Dost worked last.
+    pub(crate) played: RefCell<Value>,
+    /// The last action already waited until the picture was still.
+    pub(crate) settled: Cell<bool>,
+    /// Actions in a row that changed nothing in the picture.
+    pub(crate) useless: Cell<u32>,
+    /// A drawing marks an item. The next action can move that item.
+    pub(crate) marked: Cell<bool>,
+    /// The pages that the present request read in the background.
+    pub(crate) pages: Cell<u32>,
 }
 
 impl<W: World + 'static> Desktop<W> {
@@ -94,6 +113,11 @@ impl<W: World + 'static> Desktop<W> {
             scene: RefCell::default(),
             screens: Cell::new(false),
             last: RefCell::default(),
+            played: RefCell::default(),
+            settled: Cell::new(false),
+            useless: Cell::new(0),
+            marked: Cell::new(false),
+            pages: Cell::new(0),
         })
     }
 
@@ -101,7 +125,9 @@ impl<W: World + 'static> Desktop<W> {
     pub fn hands(self: &Rc<Self>, settings: &Settings) -> Hands {
         let computer = self.clone();
         let mut tools = computer_tools(self.clone());
-        if self.world.reads_web() {
+        tools.push(draw_tool(self));
+        tools.push(paint_tool(self));
+        if self.world.reads_web() && settings.background_lookup {
             tools.extend(web_tools(self));
         }
         self.pictures.set(settings.pictures);
@@ -123,7 +149,10 @@ impl<W: World + 'static> Desktop<W> {
         Hands {
             system: DESKTOP,
             tools,
+            // The engine asks for this once, at the start of a request.
             place: Box::new(move || {
+                computer.pages.set(0);
+                computer.useless.set(0);
                 let computer = computer.clone();
                 Box::pin(async move { Ok(computer.front().await?.title) })
             }),
@@ -162,6 +191,9 @@ impl<W: World> Computer for Desktop<W> {
     /// If nothing changed yet, the program may be slow, so look one more time.
     fn view_after(&self) -> LocalBoxFuture<'_, Result<String>> {
         Box::pin(async {
+            if self.settled.take() {
+                return self.view().await;
+            }
             let before = self.last.borrow().clone();
             sleep(ms(400)).await;
             let after = self.view().await?;
@@ -187,15 +219,31 @@ impl<W: World> Computer for Desktop<W> {
         Box::pin(async { Ok(serde_json::from_value(self.driver.call("view", json!({})).await?)?) })
     }
 
+    fn under(&self) -> LocalBoxFuture<'_, Result<Item>> {
+        Box::pin(async { Ok(serde_json::from_value(self.driver.call("under", json!({})).await?)?) })
+    }
+
     fn windows(&self) -> LocalBoxFuture<'_, Result<Vec<Window>>> {
         Box::pin(async { Ok(serde_json::from_value(self.driver.call("windows", json!({})).await?)?) })
     }
 
+    fn playing(&self) -> bool {
+        self.window_of_picture().is_some_and(|window| window == *self.played.borrow())
+    }
+
     fn act(&self, name: &'static str, args: Args) -> LocalBoxFuture<'_, Result<String>> {
         Box::pin(async move {
+            if self.marked.take() {
+                let _ = self.world.draw(None).await;
+            }
+            if matches!(name, "press" | "mouse")
+                && let Some(window) = self.window_of_picture()
+            {
+                self.played.replace(window);
+            }
             let number = args.get("ref").cloned().unwrap_or_default();
             if name == "click" && self.picture_item(&number).is_some() {
-                return self.click_picture(number, yes(&args, "double")).await;
+                return self.click_picture(number, args).await;
             }
             if name == "click" || name == "type" {
                 let look = async || self.driver.call("describe", json!({ "ref": number })).await;

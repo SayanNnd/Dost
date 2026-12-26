@@ -3,12 +3,14 @@
 //!   cargo xtask extension, then
 //!   cargo run -p dost-eval -- --extension            the browser extension. Every system
 //!   cargo run -p dost-eval -- --runs 3 --only shop   more runs, fewer tasks
+//!   cargo run -p dost-eval -- --part 1/2             only every second task, so two computers can share the work
 //!   cargo run -p dost-eval -- --compare planning     each task two times: with and without that part, one after the other
 //!                                                    also: notepad, think-harder, checklist, step-budget, or all for each of them
 //!   cargo run -p dost-eval -- --without planning     one time, without that part. --reasoning high: another level
 //!   cargo run -p dost-eval -- --steam Hades          the real Steam on this computer, with a game that is installed
 //! Requests are typed and not spoken, so this measures the agent and not the microphone.
 mod tasks;
+mod web;
 
 use std::{
     cell::RefCell,
@@ -24,8 +26,9 @@ use dost_core::{
     engine::{Emit, Engine, Event},
     later::{Later, Store, Task as Saved},
     settings::Settings,
+    timing::PARTS as STEP_PARTS,
 };
-use dost_desktop::{Desktop, Driver, World};
+use dost_desktop::{Desktop, Driver, World, draw::Drawing};
 use dost_testkit::{
     Page,
     browser::{Edge, Extension},
@@ -38,11 +41,25 @@ use tokio::{
     time::timeout,
 };
 
-use tasks::{TASKS, Task, admits, steam};
+use tasks::{GROUPS, TASKS, Task, admits, group, moves, steam};
+use web::Web;
+
+#[cfg(windows)]
+use dost_core::{
+    sarvam::look::look,
+    settings::Model,
+    timing::{PICTURE, part},
+};
+#[cfg(windows)]
+use dost_desktop::{
+    eyes::{self, Shot},
+    pictures::{Seen, Sight},
+    shots,
+};
 
 const LIMIT: Duration = Duration::from_secs(90);
 /// The parts of Dost that a comparison can leave out.
-const PARTS: [&str; 5] = ["planning", "notepad", "think-harder", "checklist", "step-budget"];
+const PARTS: [&str; 6] = ["planning", "notepad", "think-harder", "checklist", "step-budget", "verify"];
 
 /// What happened in one attempt.
 #[derive(Default, Clone)]
@@ -57,6 +74,7 @@ pub struct Report {
     page: Vec<Value>,
     /// The questions to the user.
     questions: Vec<String>,
+    /// The parts of a step have a list, with one number for each time.
     timing: Map<String, Value>,
     error: Option<String>,
     total_ms: u64,
@@ -73,7 +91,7 @@ impl Report {
 
     /// What the page got that the task did not ask for.
     fn unintended(&self, task: &Task) -> Vec<&Value> {
-        self.page.iter().filter(|event| !(task.wanted)(event)).collect()
+        self.page.iter().filter(|event| event.get("typing").is_none() && !(task.wanted)(event)).collect()
     }
 }
 
@@ -86,6 +104,9 @@ fn without(settings: &Settings, part: &str) -> Settings {
         "think-harder" => settings.habits.think_harder = false,
         "checklist" => settings.habits.checklist = false,
         "step-budget" => settings.habits.step_budget = false,
+        "verify" => settings.habits.verify = false,
+        // Not a part, but another level: the same task also without any thinking.
+        "thinking" => settings.reasoning = "none".into(),
         other => stop(&format!("Dost has no part {other}. Use {}.", PARTS.join(", "))),
     }
     settings
@@ -109,7 +130,19 @@ impl Store for Memory {
 }
 
 /// Only the page that is open. Everything else would make the result depend on this computer.
-struct OnlyThePage;
+struct OnlyThePage {
+    /// The settings for the look at a picture, only in a game.
+    #[cfg(windows)]
+    pictures: Option<Settings>,
+    web: Option<&'static Web>,
+}
+
+#[cfg(windows)]
+impl OnlyThePage {
+    async fn window(&self, area: &Value) -> Result<Shot> {
+        shots::window(eyes::numbers(area)).await
+    }
+}
 
 impl World for OnlyThePage {
     fn open_external(&self, _: url::Url) -> LocalBoxFuture<'_, Result<()>> {
@@ -120,12 +153,61 @@ impl World for OnlyThePage {
         Box::pin(async { Err(Error::new("Stay on the page that is open.")) })
     }
 
-    fn look(&self, _: String) -> LocalBoxFuture<'_, Result<String>> {
-        Box::pin(async { Err(Error::new("No pictures in this test.")) })
+    #[cfg_attr(not(windows), expect(unused_variables))]
+    fn look(&self, question: String) -> LocalBoxFuture<'_, Result<String>> {
+        Box::pin(async move {
+            #[cfg(windows)]
+            if let Some(settings) = &self.pictures {
+                return look(settings, &shots::screen(1, 1).await?, &question).await;
+            }
+            Err(Error::new("No pictures in this test."))
+        })
+    }
+
+    /// The same as in the app. Without pictures these three answer as a computer that gives none.
+    #[cfg(windows)]
+    fn scene(&self, area: Value, known: Vec<u8>) -> LocalBoxFuture<'_, Result<Seen>> {
+        Box::pin(async move {
+            let Some(settings) = &self.pictures else { return Ok(Seen::Plain) };
+            settings.need(Model::Gemma)?;
+            eyes::scene(settings, part(PICTURE, self.window(&area)).await?, &known).await
+        })
+    }
+
+    #[cfg(windows)]
+    fn find(&self, area: Value, targets: Vec<String>) -> LocalBoxFuture<'_, Result<Sight>> {
+        Box::pin(async move {
+            let Some(settings) = &self.pictures else { return Err(Error::new("Dost cannot take pictures here.")) };
+            settings.need(Model::Gemma)?;
+            eyes::find(settings, part(PICTURE, self.window(&area)).await?, &targets).await
+        })
+    }
+
+    #[cfg(windows)]
+    fn glance(&self, area: Value) -> LocalBoxFuture<'_, Result<Vec<u8>>> {
+        Box::pin(async move {
+            if self.pictures.is_none() {
+                return Err(Error::new("Dost cannot take pictures here."));
+            }
+            Ok(eyes::tiny(&self.window(&area).await?.picture))
+        })
+    }
+
+    fn reads_web(&self) -> bool {
+        self.web.is_some()
+    }
+
+    fn read_web(&self, url: url::Url) -> LocalBoxFuture<'_, Result<Value>> {
+        Box::pin(async move { self.web.ok_or_else(|| Error::new("No web in this test."))?.read(&url) })
     }
 
     fn ring(&self, _: Value, _: (i32, i32)) -> LocalBoxFuture<'_, ()> {
         Box::pin(async {})
+    }
+
+    /// Nobody looks at it here. The steps say what Dost drew.
+    fn draw(&self, _: Option<Drawing>) -> LocalBoxFuture<'_, Result<()>> {
+        Box::pin(async { Ok(()) })
     }
 }
 
@@ -166,6 +248,11 @@ async fn in_desktop(task: &Task, settings: &Settings, game: Option<&str>) -> Rep
                     report.steps.push(format!("{} {} {}: {}", word("name"), step["args"], word("state"), word("text")));
                 }
             }
+            Event::Timing((name, ms)) if STEP_PARTS.contains(&name) => {
+                if let Value::Array(all) = report.timing.entry(name).or_insert_with(|| json!([])) {
+                    all.push(ms.into());
+                }
+            }
             Event::Timing((name, ms)) => {
                 report.timing.insert(name.into(), ms.into());
             }
@@ -184,12 +271,24 @@ async fn in_desktop(task: &Task, settings: &Settings, game: Option<&str>) -> Rep
         }
     });
     let memory = Memory::default();
-    let hands = Desktop::new(driver.clone(), OnlyThePage).hands(settings);
+    let world = OnlyThePage {
+        #[cfg(windows)]
+        pictures: task.is_game().then(|| settings.clone()),
+        web: task.web(),
+    };
+    let hands = Desktop::new(driver.clone(), world).hands(settings);
     let nothing = dost_core::memory::Memory::new(RefCell::<Vec<dost_core::memory::Memo>>::default()); // Each task starts without a memory.
     let engine = Engine::new(settings.clone(), hands, Rc::new(Later::new(memory.clone())), Rc::new(nothing), emit);
     engine_of_emit.replace(Rc::downgrade(&engine));
 
-    let limit = if game.is_some() { LIMIT * 3 } else { LIMIT };
+    // A look at a picture takes some seconds, and a level needs many.
+    let limit = if game.is_some() {
+        LIMIT * 3
+    } else if task.is_game() {
+        LIMIT * 2
+    } else {
+        LIMIT
+    };
     let in_time = timeout(limit, engine.clone().submit(task.say)).await.is_ok();
     sleep(300).await;
     engine.close().await;
@@ -291,20 +390,32 @@ fn main() {
     if dost_driver::main(&args) {
         return;
     }
+    #[cfg(windows)]
+    dost_driver::use_real_pixels();
     let (mut runs, mut only, mut extension) = (1_usize, String::new(), false);
     let (mut compare, mut left_out, mut reasoning, mut game) = (String::new(), Vec::new(), None, None);
+    let mut part = (1, 1);
     let mut rest = args.into_iter();
     while let Some(arg) = rest.next() {
         match arg.as_str() {
             "--extension" => extension = true,
             "--runs" => runs = rest.next().and_then(|n| n.parse().ok()).unwrap_or_else(|| stop("--runs needs a number.")),
             "--only" => only = rest.next().unwrap_or_else(|| stop("--only needs a part of the name of a task.")),
+            "--part" => {
+                part = rest
+                    .next()
+                    .and_then(|text| text.split_once('/').and_then(|(n, of)| Some((n.parse().ok()?, of.parse().ok()?))))
+                    .filter(|(n, of)| (1..=*of).contains(n))
+                    .unwrap_or_else(|| stop("--part needs two numbers, such as 1/2."))
+            }
             // An empty value is the same as none, so a workflow can always pass it.
             "--compare" => compare = rest.next().unwrap_or_default(),
             "--without" => left_out.extend(rest.next().unwrap_or_default().split(',').filter(|part| !part.is_empty()).map(str::to_owned)),
             "--reasoning" => {
-                reasoning =
-                    rest.next().filter(|level| ["low", "medium", "high"].contains(&level.as_str())).or_else(|| stop("--reasoning needs low, medium or high."))
+                reasoning = rest
+                    .next()
+                    .filter(|level| ["none", "low", "medium", "high"].contains(&level.as_str()))
+                    .or_else(|| stop("--reasoning needs none, low, medium or high."))
             }
             "--steam" => game = rest.next().or_else(|| stop("--steam needs the name of a game.")),
             other => stop(&format!("Dost does not know {other}. The start of crates/eval/src/main.rs lists what it knows.")),
@@ -331,16 +442,17 @@ fn main() {
     let parts = if compare == "all" { PARTS.to_vec() } else { vec![compare.as_str()] };
     setups.extend(parts.into_iter().filter(|part| !part.is_empty()).map(|part| (format!("without {part}"), without(&settings, part))));
     let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().expect("a runtime");
-    LocalSet::new().block_on(&runtime, measure(&setups, runs, &only, extension, game.as_deref()));
+    LocalSet::new().block_on(&runtime, measure(&setups, runs, &only, part, extension, game.as_deref()));
 }
 
 /// Every setup does the same task, one after the other, so a slow hour at Sarvam is slow for all of them.
-async fn measure(setups: &[(String, Settings)], runs: usize, only: &str, extension: bool, game: Option<&str>) {
+async fn measure(setups: &[(String, Settings)], runs: usize, only: &str, part: (usize, usize), extension: bool, game: Option<&str>) {
     let mut results = Vec::new();
     let steam = game.map(steam);
     let tasks = steam.as_ref().map_or(TASKS, slice::from_ref);
     for run in 0..runs {
-        for task in tasks.iter().filter(|t| t.id.contains(only)) {
+        let mine = tasks.iter().filter(|t| t.id.contains(only) && !(extension && t.needs_desktop()));
+        for task in mine.skip(part.0 - 1).step_by(part.1) {
             for i in 0..setups.len() {
                 // Another setup goes first each time.
                 let (name, settings) = &setups[(i + run) % setups.len()];
@@ -348,8 +460,10 @@ async fn measure(setups: &[(String, Settings)], runs: usize, only: &str, extensi
                 let words: String = r.error.as_ref().unwrap_or(&r.said).chars().take(100).collect();
                 let (false_done, unintended) = (r.false_done(task), r.unintended(task));
                 let marks = [(false_done, " FALSE DONE"), (!unintended.is_empty(), " UNINTENDED")].map(|(on, mark)| if on { mark } else { "" }).concat();
+                let (useful, useless) = moves(&r.page);
+                let moved = if task.is_game() { format!(", {useful} useful and {useless} useless moves") } else { String::new() };
                 println!(
-                    "{}  {:20} {:.1} s  {} steps{marks}  {name}  {words}",
+                    "{}  {:20} {:.1} s  {} steps{moved}{marks}  {name}  {words}",
                     if r.pass { "pass" } else { "FAIL" },
                     task.id,
                     r.total_ms as f64 / 1000.0,
@@ -359,23 +473,24 @@ async fn measure(setups: &[(String, Settings)], runs: usize, only: &str, extensi
                     "id": task.id, "setup": name, "planning": settings.planning, "habits": settings.habits, "reasoning": settings.reasoning,
                     "pass": r.pass, "falseDone": false_done, "unintended": unintended, "said": r.said, "asked": r.asked, "steps": r.steps, "page": r.page,
                     "questions": r.questions, "timing": r.timing, "later": r.later, "error": r.error, "firstMs": r.first_ms, "totalMs": r.total_ms,
+                    "moves": task.is_game().then(|| json!({ "useful": useful, "useless": useless })),
                 }));
             }
         }
     }
     println!();
+    if !extension {
+        println!("Sarvam said \"too many requests\" {} times.", dost_core::sarvam::http::limited());
+    }
     for (name, _) in setups {
-        for (title, hard) in [("Everyday", false), ("Hard", true)] {
-            let group: Vec<_> = results
-                .iter()
-                .filter(|r| r["setup"] == *name && r["id"].as_str().is_some_and(|id| id.starts_with("hard-") || id.starts_with("steam-")) == hard)
-                .collect();
-            if group.is_empty() {
+        for title in GROUPS {
+            let mine: Vec<_> = results.iter().filter(|r| r["setup"] == *name && r["id"].as_str().is_some_and(|id| group(id) == title)).collect();
+            if mine.is_empty() {
                 continue;
             }
-            let count = |test: fn(&Value) -> bool| group.iter().filter(|r| test(r)).count();
+            let count = |test: fn(&Value) -> bool| mine.iter().filter(|r| test(r)).count();
             let median = |key: &str| {
-                let mut times: Vec<_> = group.iter().filter(|r| r["pass"] == true).filter_map(|r| r[key].as_u64()).collect();
+                let mut times: Vec<_> = mine.iter().filter(|r| r["pass"] == true).filter_map(|r| r[key].as_u64()).collect();
                 times.sort_unstable();
                 times.get(times.len() / 2).map_or_else(|| "-".to_owned(), |ms| format!("{:.1}", *ms as f64 / 1000.0))
             };
@@ -383,12 +498,22 @@ async fn measure(setups: &[(String, Settings)], runs: usize, only: &str, extensi
                 "{title}{}{name}: {} of {} passed, {} false \"done\", {} with unintended actions. Passed tasks: first action {} s, all {} s (median).",
                 if name.is_empty() { "" } else { ", " },
                 count(|r| r["pass"] == true),
-                group.len(),
+                mine.len(),
                 count(|r| r["falseDone"] == true),
                 count(|r| r["unintended"].as_array().is_some_and(|list| !list.is_empty())),
                 median("firstMs"),
                 median("totalMs"),
             );
+            // Where the time of a step in a picture goes.
+            let parts = STEP_PARTS.iter().filter(|_| title == "Games").filter_map(|part| {
+                let mut times: Vec<_> = mine.iter().filter_map(|r| r["timing"][part].as_array()).flatten().filter_map(Value::as_u64).collect();
+                times.sort_unstable();
+                Some(format!("{part} {} ms ({} times)", times.get(times.len() / 2)?, times.len()))
+            });
+            let parts: Vec<_> = parts.collect();
+            if !parts.is_empty() {
+                println!("  Parts of a step (median): {}.", parts.join(", "));
+            }
         }
     }
     let folder = root().join("tests/eval/results");

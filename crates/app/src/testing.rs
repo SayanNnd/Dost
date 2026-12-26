@@ -26,6 +26,12 @@ impl Test {
     }
 }
 
+/// The address of the practice pages, for a test of the real reader. Then every name that ends in .example leads there.
+pub fn web() -> Option<String> {
+    std::env::var_os("DOST_TEST_FOLDER")?;
+    std::env::var("DOST_TEST_WEB").ok()
+}
+
 pub fn answer(answer: &Value) {
     let mut out = std::io::stdout().lock();
     let _ = writeln!(out, "{answer}").and_then(|()| out.flush());

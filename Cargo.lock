@@ -947,7 +947,6 @@ dependencies = [
 name = "dost-app"
 version = "1.0.0"
 dependencies = [
- "base64 0.23.1",
  "dirs 7.0.0",
  "dost-core",
  "dost-desktop",
@@ -967,7 +966,6 @@ dependencies = [
  "url",
  "webkit2gtk",
  "windows 0.62.2",
- "xcap",
 ]
 
 [[package]]
@@ -999,11 +997,13 @@ version = "1.0.0"
 dependencies = [
  "base64 0.23.1",
  "dost-core",
+ "image",
  "serde_json",
  "tempfile",
  "tokio",
  "url",
  "windows 0.62.2",
+ "xcap",
 ]
 
 [[package]]

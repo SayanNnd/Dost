@@ -11,7 +11,7 @@ const MODELS = {
   bulbul: ['Bulbul v4 Flash', 'speaks'],
   mayura: ['Mayura', 'translates questions'],
 };
-const EMPTY = { requests: 0, input: 0, cached: 0, output: 0, letters: 0, ms: 0, rupees: 0 };
+const EMPTY = { requests: 0, input: 0, cached: 0, output: 0, letters: 0, ms: 0, unknown: 0, rupees: 0 };
 
 const make = (tag, props = {}, ...inside) => {
   const el = Object.assign(document.createElement(tag), props);
@@ -103,9 +103,11 @@ export function home() {
     $('models').querySelector('tbody').replaceChildren(...Object.entries(MODELS).map(([key, [title, job]]) => {
       const c = here.reduce((all, day) => Object.fromEntries(Object.keys(EMPTY).map((k) => [k, all[k] + (day.models[key]?.[k] ?? 0)])), EMPTY);
       const head = make('th', { scope: 'row' }, title, make('small', { textContent: job }));
-      return make('tr', { className: c.requests ? '' : 'none' }, head, make('td', { textContent: whole(c.requests) }), make('td', { textContent: c.requests ? used(key, c) : 'nothing' }), make('td', { textContent: rupees(c.rupees) }));
+      return make('tr', { className: c.requests ? '' : 'none' }, head, make('td', { textContent: whole(c.requests) }), make('td', { textContent: c.requests ? used(key, c) : 'nothing' }, ...(c.unknown ? [make('small', { textContent: `Sarvam gave no numbers for ${whole(c.unknown)}` })] : [])), make('td', { textContent: rupees(c.rupees) }));
     }));
-    $('basis').replaceChildren(`Rupees are an estimate: the counts on this computer times Sarvam's public prices of ${pricesFrom}, without tax or a plan. Your real bill is on `,
+    const unknown = sum((day) => models(day).reduce((n, c) => n + (c.unknown ?? 0), 0));
+    const missing = unknown ? `For ${whole(unknown)} ${unknown === 1 ? 'request' : 'requests'} Sarvam gave no numbers, so the tokens and the rupees are too low. ` : '';
+    $('basis').replaceChildren(`${missing}Rupees are an estimate: the counts on this computer times Sarvam's public prices of ${pricesFrom}, without tax or a plan. Your real bill is on `,
       make('a', { href: 'https://indus.sarvam.ai/billing', target: '_blank', rel: 'noreferrer', textContent: 'Indus' }), '.');
 
     $('tasks').replaceChildren(...(tasks.length ? tasks.sort((a, b) => a.at - b.at).map((task) => {

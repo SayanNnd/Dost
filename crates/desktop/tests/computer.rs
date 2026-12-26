@@ -4,6 +4,7 @@ use dost_core::{Error, LocalBoxFuture, Result, agent::computer_tools::Computer, 
 use dost_desktop::{
     Desktop, Driver, World,
     store::{SettingsStore, Vault},
+    web::{PAGES, is_public_ip},
 };
 use serde_json::{Value, json};
 use tokio::task::LocalSet;
@@ -126,9 +127,10 @@ impl World for Web {
             assert!(url.query_pairs().any(|(k, v)| k == "q" && v == "last metro"), "{url}");
         }
         self.seen.borrow_mut().push(host.clone());
+        let end = if host == "moved.example.in" { "http://192.168.1.1/admin".to_owned() } else { url.to_string() };
         let text = if self.blocked.contains(&host.as_str()) { "Unfortunately, bots use DuckDuckGo too." } else { "The last metro leaves at 11 PM." };
         let links = json!([{ "name": "Settings of the search", "url": format!("https://{host}/settings") }, { "name": "Times of the metro", "url": "https://metro.example.in/times" }]);
-        Box::pin(async move { Ok(json!({ "url": url.as_str(), "title": "A page", "text": text, "links": links })) })
+        Box::pin(async move { Ok(json!({ "url": end, "title": "A page", "text": text, "links": links })) })
     }
 }
 
@@ -175,4 +177,36 @@ async fn reads_only_public_websites() {
         let (answer, seen) = web(&[], "read_website", json!({ "url": bad })).await;
         assert!(answer.is_err() && seen.is_empty(), "{bad}");
     }
+}
+
+#[tokio::test]
+async fn does_not_read_a_website_that_leads_into_the_home_network() {
+    let (answer, seen) = web(&[], "read_website", json!({ "url": "moved.example.in" })).await;
+    let error = answer.unwrap_err().to_string();
+    assert!(error.contains("not a public website") && !error.contains("11 PM"), "{error}");
+    assert_eq!(seen, ["moved.example.in"]);
+    for home in ["10.1.2.3", "127.0.0.1", "169.254.169.254", "100.64.0.1", "::1", "fd00::1", "fe80::1", "::ffff:192.168.1.1", "0.0.0.0"] {
+        assert!(!is_public_ip(home.parse().unwrap()), "{home}");
+    }
+    for open in ["1.1.1.1", "2606:4700::1111", "::ffff:1.1.1.1"] {
+        assert!(is_public_ip(open.parse().unwrap()), "{open}");
+    }
+}
+
+#[tokio::test]
+async fn one_request_reads_only_so_many_pages_and_the_user_can_turn_it_off() {
+    let desktop = || Desktop::new(Rc::new(Driver::new("none", &[])), Web { blocked: &[], seen: Rc::default() });
+    let hands = desktop().hands(&Settings::default());
+    let read = hands.tools.iter().find(|t| t.name == "read_website").unwrap();
+    let page = json!({ "url": "metro.example.in" }).as_object().unwrap().clone();
+    for _ in 0..PAGES {
+        read.run(page.clone()).await.unwrap();
+    }
+    assert!(read.run(page.clone()).await.unwrap_err().to_string().contains("enough pages"));
+    drop((hands.place)()); // The next request starts.
+    read.run(page).await.unwrap();
+
+    let off = desktop().hands(&Settings { background_lookup: false, ..Settings::default() });
+    assert!(off.tools.iter().all(|t| t.name != "look_up" && t.name != "read_website"));
+    assert!(off.tools.iter().any(|t| t.name == "open_website"));
 }

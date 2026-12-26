@@ -1,4 +1,4 @@
-//! What Dost remembers between tasks: preferences, corrections and ways that worked. Only when the user turned it on.
+//! What Dost remembers between tasks: preferences, corrections and ways that worked. The user can turn it off.
 //! The app gives a store, so all of it stays on this computer. A memory is a hint and never a permission.
 use std::{cell::RefCell, collections::HashSet};
 

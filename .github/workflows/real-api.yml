@@ -6,7 +6,8 @@ on:
     inputs:
       only: { description: 'A part of the name of a task, such as shop. Empty: all of them', default: '' }
       runs: { description: How many times, default: '1' }
-      compare: { description: 'Do each task also without this part: planning, notepad, think-harder, checklist, step-budget, or all', default: '' }
+      compare: { description: 'Do each task also without this part: planning, notepad, think-harder, checklist, step-budget, verify, thinking, or all', default: '' }
+      parts: { description: 'Desktop jobs at the same time. Sarvam allows 60 requests a minute on the basic plan, and 2 stays below that. Take 6 only with a larger plan', type: choice, options: ['2', '6'], default: '2' }
   push:
     branches: ['real-api/**']
 permissions:
@@ -21,6 +22,9 @@ jobs:
   desktop:
     runs-on: windows-latest
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix: { part: "${{ fromJSON(inputs.parts == '6' && '[1, 2, 3, 4, 5, 6]' || '[1, 2]') }}" }
     defaults: { run: { shell: bash } }
     steps:
       - uses: actions/checkout@v5
@@ -28,14 +32,14 @@ jobs:
         with: { path: "~/.cargo/registry\ntarget", key: "eval-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}" }
       - run: cargo build --locked -p dost-eval
       - name: Measure
-        env: { SARVAM_API_KEY: '${{ secrets.SARVAM_API_KEY }}' }
+        env: { SARVAM_API_KEY: '${{ secrets.SARVAM_API_KEY }}', PART: "${{ matrix.part }}/${{ inputs.parts || '2' }}" }
         run: |
           set -o pipefail
-          cargo run --locked -p dost-eval -- --runs "$RUNS" --only "$ONLY" --compare "$COMPARE" | tee result.txt
+          cargo run --locked -p dost-eval -- --part "$PART" --runs "$RUNS" --only "$ONLY" --compare "$COMPARE" | tee result.txt
           { echo '```'; cat result.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v5
         if: always()
-        with: { name: desktop, path: tests/eval/results/*.json, retention-days: 14 }
+        with: { name: 'desktop-${{ matrix.part }}', path: tests/eval/results/*.json, retention-days: 14 }
   extension:
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -55,3 +59,23 @@ jobs:
       - uses: actions/upload-artifact@v5
         if: always()
         with: { name: extension, path: tests/eval/results/*.json, retention-days: 14 }
+  summary:
+    needs: [desktop, extension]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@v5
+        with: { path: all }
+      - name: All parts together
+        shell: bash
+        run: |
+          for kind in desktop extension; do
+            find all -path "all/$kind*" -name '*.json' -exec cat {} + | jq -rs --arg kind "$kind" '
+              def median: sort | if length == 0 then "-" else .[length / 2 | floor] / 1000 end;
+              def group: {"hard": "hard", "game": "games", "lookup": "lookups"}[.id | split("-")[0]] // "everyday";
+              add // [] | group_by([.setup, group])[]
+              | "\($kind) \(.[0] | group) \(.[0].setup): \(map(select(.pass)) | length) of \(length) passed, \(map(select(.falseDone)) | length) false done, median \(map(select(.pass).totalMs) | median) s",
+                (.[] | select(.pass | not) | "    failed: \(.id)")'
+          done | tee result.txt
+          { echo '```'; cat result.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

@@ -4,7 +4,7 @@ use std::{collections::HashMap, fmt::Write, sync::mpsc, thread, time::Duration};
 use serde_json::{Value, json};
 use windows::{
     Win32::{
-        Foundation::{HWND, RECT},
+        Foundation::{HWND, POINT, RECT},
         System::{
             Com::{CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx, CoUninitialize},
             Ole::{SafeArrayAccessData, SafeArrayDestroy, SafeArrayGetUBound, SafeArrayUnaccessData},
@@ -20,7 +20,10 @@ use windows::{
 
 use crate::{Args, Commands, Result, rules::*, space, takeover};
 
+use input::Press;
+
 pub use hook::set as watch;
+pub use native::use_real_pixels;
 
 mod hook;
 mod input;
@@ -28,6 +31,8 @@ mod native;
 
 const MAX_CHARS: usize = 9000;
 const MAX_ITEMS: usize = 4000;
+/// A game shows only the buttons of its title bar. Every other program has more than this.
+const GAME_ITEMS: usize = 8;
 const GONE: HRESULT = HRESULT(0x80040201_u32 as i32);
 const DISABLED: HRESULT = HRESULT(0x80040200_u32 as i32);
 
@@ -99,6 +104,17 @@ fn place_of(area: &RECT) -> Value {
     json!({ "x": area.left, "y": area.top, "width": area.right - area.left, "height": area.bottom - area.top })
 }
 
+/// The keys that stay down during a click, such as "ctrl" or "ctrl+shift".
+fn held_keys(args: &Args) -> Result<Vec<u16>> {
+    let keys = args.text("hold_keys");
+    if keys.trim().is_empty() {
+        return Ok(Vec::new());
+    }
+    let (mut all, last) = parse_keys(&keys)?;
+    all.push(last);
+    Ok(all)
+}
+
 fn center(area: &RECT) -> (i32, i32) {
     ((area.left + area.right) / 2, (area.top + area.bottom) / 2)
 }
@@ -120,6 +136,14 @@ pub struct Desk {
     title: String,
     /// Where the target was when Dost took its picture.
     pictured: RECT,
+    /// The target, when it shows a picture and almost no items, as a game does.
+    game: HWND,
+    /// The place for drawing in a program such as Paint.
+    canvas: Option<(IUIAutomationElement, RECT)>,
+    /// Where Dost pressed last, and where the mouse of the user was then.
+    hand: Option<((i32, i32), (i32, i32))>,
+    /// A menu can be open: for so many views Dost looks for one.
+    menu: u8,
     /// Fields that the user filled through Dost, and the values, so that no view shows them.
     filled: Vec<IUIAutomationElement>,
     hidden: Vec<String>,
@@ -173,6 +197,10 @@ impl Desk {
             target: HWND::default(),
             title: String::new(),
             pictured: RECT::default(),
+            game: HWND::default(),
+            canvas: None,
+            hand: None,
+            menu: 0,
             filled: Vec::new(),
             hidden: Vec::new(),
             _com: com,
@@ -269,15 +297,40 @@ impl Desk {
             text = text.replace(value, "•••");
         }
         let window_area = native::area_of(window);
-        let picture = if lines.iter().any(|line| line.private) || is_terminal(&app) {
-            None
-        } else {
-            let sides = |a: &RECT| [a.left, a.top, a.right, a.bottom];
-            let used: Vec<_> = lines.iter().filter(|line| line.shown).map(|line| sides(&line.area)).collect();
-            space::largest(sides(if is_browser(&app) { &self.page } else { &window_area }), &used)
-        };
-        let picture = picture.map(|[left, top, right, bottom]| place_of(&RECT { left, top, right, bottom }));
+        let picture = if lines.iter().any(|line| line.private) || is_terminal(&app) { None } else { self.free_part(window, &lines) };
+        let picture = picture.map(|area| place_of(&area));
         Ok(json!({ "text": text, "app": app, "title": title, "box": place_of(&window_area), "picture": picture }))
+    }
+
+    /// The largest part of the window without any item: a picture, a game or an empty sheet.
+    fn free_part(&self, window: HWND, lines: &[Line]) -> Option<RECT> {
+        let sides = |a: &RECT| [a.left, a.top, a.right, a.bottom];
+        let used: Vec<_> = lines.iter().filter(|line| line.shown).map(|line| sides(&line.area)).collect();
+        let whole = if is_browser(&native::app_of(window)) { self.page } else { native::area_of(window) };
+        space::largest(sides(&whole), &used).map(|[left, top, right, bottom]| RECT { left, top, right, bottom })
+    }
+
+    /// The part of the canvas that shows. A canvas that is larger than its window goes on under the bars around it.
+    fn canvas_part(&self) -> Option<RECT> {
+        let (canvas, mut part) = self.canvas.clone()?;
+        let mut around = canvas;
+        unsafe {
+            let walker = self.automation.ControlViewWalker().ok()?;
+            for _ in 0..12 {
+                let Ok(parent) = walker.GetParentElement(&around) else { break };
+                around = parent;
+                let area = around.CurrentBoundingRectangle().unwrap_or_default();
+                if has_size(&area) {
+                    part = RECT {
+                        left: part.left.max(area.left),
+                        top: part.top.max(area.top),
+                        right: part.right.min(area.right),
+                        bottom: part.bottom.min(area.bottom),
+                    };
+                }
+            }
+        }
+        (part.right - part.left > 40 && part.bottom - part.top > 40).then_some(part)
     }
 
     fn collect(&mut self, window: HWND) -> Result<Vec<Line>> {
@@ -287,14 +340,33 @@ impl Desk {
             self.typed.clear();
         }
         // A program that hangs would hang the driver too, so read on another thread and give up in time.
-        let (automation, request) = (self.automation.clone(), self.request.clone());
-        let root = in_time(Duration::from_secs(9), false, move || unsafe { automation.ElementFromHandleBuildCache(window, &request) })
+        let read = |window: HWND, limit: u64| {
+            let (automation, request) = (self.automation.clone(), self.request.clone());
+            in_time(Duration::from_secs(limit), false, move || unsafe { automation.ElementFromHandleBuildCache(window, &request) })
+        };
+        let root = read(window, 9)
             .ok_or("This program does not answer. Wait a moment and try again.")?
             .map_err(|_| "Dost cannot read this window. The program may be running as administrator.")?;
+        let menus: Vec<_> = if self.menu > 0 { native::menus(window).into_iter().filter_map(|w| read(w, 1)?.ok()).collect() } else { Vec::new() };
         self.saw_page = false;
+        self.canvas = None;
         self.page = RECT::default();
         let mut lines = Vec::new();
         self.walk(&root, &mut lines, "", 0);
+        // The items of an open menu go first. Some programs also list them in their window.
+        let mut open = Vec::new();
+        for menu in &menus {
+            self.walk(menu, &mut open, "", 0);
+        }
+        let few = lines.iter().filter(|line| line.shown).count() < GAME_ITEMS;
+        self.game = if few && !is_browser(&native::app_of(window)) { window } else { HWND::default() };
+        open.retain(|item| lines.iter().all(|line| line.text != item.text));
+        if !open.is_empty() {
+            let title = Line { text: "Open menu:".into(), without_value: None, private: false, shown: true, area: open[0].area };
+            lines.splice(0..0, std::iter::once(title).chain(open));
+            self.menu = 3;
+        }
+        self.menu = self.menu.saturating_sub(1);
         // On a sign-in or payment form the browser fills in the user's name, mail and address. The model does not need them.
         if lines.iter().any(|l| l.private) {
             for line in &mut lines {
@@ -327,6 +399,10 @@ impl Desk {
             self.page = area;
         }
         let has_size = area.right - area.left >= 2 && area.bottom - area.top >= 2;
+        // Such as "Using Brush tool on Canvas" in Paint.
+        if name.to_lowercase().contains("canvas") && size(&area) > 40_000_i64.max(self.canvas.as_ref().map_or(0, |(_, known)| size(known))) {
+            self.canvas = Some((e.clone(), area));
+        }
         let shown = || !unsafe { e.CachedIsOffscreen() }.is_ok_and(|b| b.as_bool());
         let mut skip_text = parent_name;
 
@@ -397,7 +473,13 @@ impl Desk {
 
     // ---------------------------------------------------------------- acting
 
-    fn click(&self, e: &IUIAutomationElement, twice: bool) -> Result<Value> {
+    fn click(&mut self, e: &IUIAutomationElement, args: &Args) -> Result<Value> {
+        let (twice, button, keys) = (args.yes("double"), args.text("button"), held_keys(args)?);
+        // Only the plain left click has another way than the mouse.
+        let plain = matches!(button.as_str(), "" | "left") && keys.is_empty();
+        if !plain {
+            self.refuse_terminals()?; // There the right button pastes, and a pasted line is a command.
+        }
         unsafe {
             if !e.CurrentIsEnabled().map_err(explain)?.as_bool() {
                 return Err("The item is disabled.".into());
@@ -406,16 +488,31 @@ impl Desk {
             if let Ok(scroll) = e.GetCurrentPatternAs::<IUIAutomationScrollItemPattern>(UIA_ScrollItemPatternId) {
                 let _ = scroll.ScrollIntoView();
             }
-            if twice || !use_pattern(e) {
+            if twice || !plain || !use_pattern(e) {
                 input::activate(self.target)?;
                 let area = e.CurrentBoundingRectangle().map_err(explain)?;
                 if !has_size(&area) || e.CurrentIsOffscreen().map_err(explain)?.as_bool() {
                     return Err("The item is outside the visible part of the window. Scroll to it first.".into());
                 }
-                input::click(center(&area), twice)?;
+                self.click_mouse(center(&area), &button, &keys, twice)?;
+            }
+            if button == "right" {
+                self.menu = 3;
+                return Ok(format!("Right-clicked \"{name}\".").into());
             }
             Ok(format!("{} \"{name}\".", if twice { "Double-clicked" } else { "Clicked" }).into())
         }
+    }
+
+    fn click_mouse(&mut self, at: (i32, i32), button: &str, keys: &[u16], twice: bool) -> Result<()> {
+        self.press_mouse(at, &Press { button, keys, ms: 40, times: if twice { 2 } else { 1 }, game: self.game == self.target })
+    }
+
+    /// The mouse of the user does not stay at this place, so Dost remembers it for the next press.
+    fn press_mouse(&mut self, at: (i32, i32), press: &Press) -> Result<()> {
+        input::click(at, press)?;
+        self.hand = Some((at, native::pointer()));
+        Ok(())
     }
 
     fn refuse_terminals(&self) -> Result<()> {
@@ -563,7 +660,7 @@ impl Desk {
         Ok("Entered.".into())
     }
 
-    fn type_text(&self, e: &IUIAutomationElement, text: &str, replace: bool, submit: bool) -> Result<Value> {
+    fn type_text(&mut self, e: &IUIAutomationElement, text: &str, replace: bool, submit: bool) -> Result<Value> {
         self.refuse_terminals()?;
         unsafe {
             // An item that cannot be read could be a password field.
@@ -587,14 +684,14 @@ impl Desk {
         Ok(format!("Typed the text{}", if submit { " and pressed Enter." } else { "." }).into())
     }
 
-    fn put_cursor(&self, e: &IUIAutomationElement) -> Result<()> {
+    fn put_cursor(&mut self, e: &IUIAutomationElement) -> Result<()> {
         unsafe {
             input::activate(self.target)?;
             let _ = e.SetFocus();
             if !self.has_focus(e) {
                 let area = e.CurrentBoundingRectangle().map_err(explain)?;
                 if has_size(&area) {
-                    input::click(center(&area), false)?;
+                    self.click_mouse(center(&area), "left", &[], false)?;
                 }
                 // Never type without the cursor in the right place: the text would go somewhere else.
                 if !self.has_focus(e) {
@@ -606,28 +703,131 @@ impl Desk {
         Ok(())
     }
 
-    fn press(&mut self, keys: &str) -> Result<Value> {
+    fn press(&mut self, args: &Args) -> Result<Value> {
         self.find_target()?;
         self.refuse_terminals()?;
-        let (held, key) = parse_keys(keys)?;
+        let keys = args.text("keys");
+        let (mut all, key) = parse_keys(&keys)?;
+        let (ms, times) = how_long(args.number("hold_ms"), args.number("times"))?;
         input::activate(self.target)?;
-        input::combo(&held, key)?;
-        Ok(format!("Pressed {keys}.").into())
+        if writes(&all, key) && self.in_private_field() {
+            return Err(PRIVATE.into());
+        }
+        if key == APPS || key == F10 && all == [SHIFT] {
+            self.menu = 3;
+        }
+        all.push(key);
+        for _ in 0..times {
+            input::press(&all, ms)?;
+        }
+        Ok(format!("Pressed {keys}{}.", if times > 1 { format!(" {times} times") } else { String::new() }).into())
+    }
+
+    /// Letters one by one would be a way around the rule for `type`.
+    fn in_private_field(&self) -> bool {
+        unsafe {
+            let Ok(e) = self.automation.GetFocusedElement() else { return false }; // Many games tell nothing.
+            let word = |text: windows::core::Result<windows::core::BSTR>| text.unwrap_or_default().to_string();
+            let is_field = e.CurrentControlType().is_ok_and(|k| k == UIA_EditControlTypeId);
+            e.CurrentIsPassword().is_ok_and(|p| p.as_bool()) || is_field && is_secret_name(&word(e.CurrentName()), &word(e.CurrentAutomationId()))
+        }
+    }
+
+    /// Where Dost pressed last, or where the user has put the mouse since then, when that is in the window of the task.
+    /// If not, the middle of that window.
+    fn pointer(&mut self) -> Result<(i32, i32)> {
+        let window = self.find_target()?;
+        let mouse = native::pointer();
+        let hand = self.hand.filter(|(_, then)| *then == mouse && native::pointer_shows()).map(|(at, _)| at);
+        hand.into_iter()
+            .chain([mouse, center(&native::area_of(window))])
+            .find(|at| native::window_at(*at) == window)
+            .ok_or_else(|| "Another window covers the middle of this one. Move it or switch to it first.".into())
+    }
+
+    /// What a press of a mouse button would use, for the risk check.
+    fn under(&mut self) -> Result<Value> {
+        let (x, y) = self.pointer()?;
+        self.describe(&unsafe { self.automation.ElementFromPoint(POINT { x, y }) }.map_err(explain)?)
+    }
+
+    /// The mouse without an item: a side button, a button that stays down, or a turn of the camera in a game.
+    fn mouse(&mut self, args: &Args) -> Result<Value> {
+        let (button, x, y) = (args.text("button"), args.number("move_x"), args.number("move_y"));
+        let window = self.find_target()?;
+        self.refuse_terminals()?;
+        if button.is_empty() == (x == 0 && y == 0) {
+            return Err("Give a button, or a way to move. For both, move first and then press the button.".into());
+        }
+        input::activate(window)?;
+        if button.is_empty() {
+            input::shift(x.clamp(-4000, 4000), y.clamp(-4000, 4000))?;
+            return Ok("Moved the mouse.".into());
+        }
+        let (ms, times) = how_long(args.number("hold_ms"), args.number("times"))?;
+        let at = self.pointer()?;
+        self.press_mouse(at, &Press { button: &button, keys: &held_keys(args)?, ms, times, game: self.game == window })?;
+        if button == "right" {
+            self.menu = 3;
+        }
+        Ok(format!("Pressed the {button} mouse button.").into())
+    }
+
+    /// The box of the shortest line in view that has these words. Null when there is none.
+    fn locate(&mut self, words: &str) -> Result<Value> {
+        let window = self.find_target()?;
+        let words = squash(words).to_lowercase();
+        let lines = self.collect(window)?;
+        let fits = |line: &&Line| !words.is_empty() && line.shown && has_size(&line.area) && line.text.to_lowercase().contains(&words);
+        let found = lines.iter().filter(fits).min_by_key(|line| line.text.len());
+        Ok(json!({ "box": found.map(|line| place_of(&line.area)) }))
     }
 
     /// The window that a picture shows. What the picture cannot say, the window can: is there a private field?
     fn picture_place(&mut self) -> Result<Value> {
+        self.ready_for_picture()?;
+        Ok(self.pictured_window())
+    }
+
+    fn pictured_window(&self) -> Value {
+        json!({ "app": native::app_of(self.target), "title": self.title, "box": place_of(&self.pictured) })
+    }
+
+    fn ready_for_picture(&mut self) -> Result<Vec<Line>> {
         self.changed_by_user()?;
         let window = self.find_target()?;
         self.refuse_terminals()?;
-        if self.collect(window)?.iter().any(|line| line.private && line.shown) {
+        let lines = self.collect(window)?;
+        if lines.iter().any(|line| line.private && line.shown) {
             return Err("This window has a password or payment field, so Dost does not click in a picture of it. Use the numbered items.".into());
         }
         input::activate(window)?;
         self.title = native::title_of(window);
         self.pictured = native::area_of(window);
         takeover::seen();
-        Ok(json!({ "app": native::app_of(window), "title": self.title, "box": place_of(&self.pictured) }))
+        Ok(lines)
+    }
+
+    /// Where Dost can draw in this window, after the same checks as for a click in a picture.
+    fn drawing_place(&mut self) -> Result<Value> {
+        let lines = self.ready_for_picture()?;
+        let mut place = self.pictured_window();
+        let area = self.canvas_part().or_else(|| self.free_part(self.target, &lines)).ok_or("Dost sees no empty place to draw in this window.")?;
+        place["canvas"] = place_of(&area);
+        Ok(place)
+    }
+
+    fn strokes(&mut self, args: &Args) -> Result<Value> {
+        self.refuse_terminals()?;
+        if native::area_of(self.target) != self.pictured {
+            return Err("The window moved, so nothing was done. Read the screen again.".into());
+        }
+        let lines = args.lines("lines");
+        if lines.iter().flatten().any(|at| native::window_at(*at) != self.target) {
+            return Err("Another window covers a part of that place. Look at the screen again.".into());
+        }
+        input::strokes(&lines)?;
+        Ok("Drawn.".into())
     }
 
     /// A place on the screen, but only when a click there goes to the window of the task.
@@ -643,23 +843,25 @@ impl Desk {
         Ok(at)
     }
 
-    fn scroll(&mut self, direction: &str) -> Result<Value> {
+    fn scroll(&mut self, direction: &str, amount: i32) -> Result<Value> {
         let window = self.find_target()?;
         input::activate(window)?;
-        input::wheel(center(&native::area_of(window)), if direction == "up" { 5 } else { -5 })?;
+        let steps = if amount == 0 { 5 } else { amount.clamp(1, 50) };
+        let steps = if matches!(direction, "up" | "right") { steps } else { -steps };
+        input::wheel(center(&native::area_of(window)), steps, matches!(direction, "left" | "right"))?;
         Ok(format!("Scrolled {direction}.").into())
     }
 }
 
 impl Commands for Desk {
     fn run(&mut self, name: &str, args: &Args) -> Result<Value> {
-        if matches!(name, "click" | "type" | "press" | "scroll" | "fill_private" | "enter_command" | "click_at" | "drag") {
+        if matches!(name, "click" | "type" | "press" | "scroll" | "fill_private" | "enter_command" | "click_at" | "drag" | "strokes" | "mouse") {
             self.same_place()?;
         }
         match name {
             "view" => self.view(),
             "describe" => self.describe(&self.find(args)?),
-            "click" => self.click(&self.find(args)?, args.yes("double")),
+            "click" => self.click(&self.find(args)?, args),
             "type" => {
                 let done = self.type_text(&self.find(args)?, &args.text("text"), args.yes("replace"), args.yes("submit"))?;
                 self.typed.insert(args.number("ref"), cut(squash(&args.text("text")), 200));
@@ -674,12 +876,19 @@ impl Commands for Desk {
             "private_shown" => Ok(self.filled.iter().any(|e| unsafe { e.CurrentIsPassword() }.is_ok_and(|p| !p.as_bool())).into()),
             "command_place" => self.command_place(args),
             "enter_command" => self.enter_command(args),
-            "press" => self.press(&args.text("keys")),
-            "scroll" => self.scroll(&args.text("direction")),
+            "press" => self.press(args),
+            "scroll" => self.scroll(&args.text("direction"), args.number("amount")),
+            "under" => self.under(),
+            "mouse" => self.mouse(args),
             "picture_place" => self.picture_place(),
+            "drawing_place" => self.drawing_place(),
+            "strokes" => self.strokes(args),
+            "locate" => self.locate(&args.text("text")),
             "click_at" => {
                 self.refuse_terminals()?;
-                input::click(self.point(args, "x", "y")?, args.yes("double"))?;
+                let (at, button, keys) = (self.point(args, "x", "y")?, args.text("button"), held_keys(args)?);
+                self.click_mouse(at, &button, &keys, args.yes("double"))?;
+                self.menu = if button == "right" { 3 } else { self.menu };
                 Ok("Clicked.".into())
             }
             "drag" => {
@@ -879,14 +1088,16 @@ fn open(wanted: String) -> Result<Value> {
     // The shell needs a thread of its own kind.
     let opened = in_time(Duration::from_secs(12), true, move || start(&name))
         .ok_or_else(|| format!("Windows is slow to open {wanted}. Look at the screen again in a moment."))??;
-    for _ in 0..40 {
+    let name = opened.to_lowercase();
+    for i in 0..100 {
         let front = native::front();
-        if front != before && native::is_usable(front) {
-            break;
+        // After 4 seconds, a program that was in front already counts as the one that opened.
+        if native::is_usable(front) && (front != before || i >= 40 && native::title_of(front).to_lowercase().contains(&name)) {
+            return Ok(format!("Opened {opened}.").into());
         }
         pause(100);
     }
-    Ok(format!("Opened {opened}.").into())
+    Ok(format!("Started {opened}, but its window is not there yet. It can need more time. Read the screen again before you open it a second time.").into())
 }
 
 fn start(wanted: &str) -> Result<String> {

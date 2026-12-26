@@ -1,4 +1,4 @@
-//! Hears that the user moves the mouse or presses a key. Windows marks input that a program made, so Dost does not
+//! Hears that the user clicks or presses a key. Windows marks input that a program made, so Dost does not
 //! hear itself. It runs only during a task, and it does not look at which key it was.
 use std::{
     sync::{Mutex, mpsc},
@@ -48,8 +48,8 @@ unsafe extern "system" fn on_mouse(code: i32, what: WPARAM, data: LPARAM) -> LRE
     if code >= 0 {
         // SAFETY: Windows gives this struct to every mouse hook.
         let event = unsafe { &*(data.0 as *const MSLLHOOKSTRUCT) };
-        if event.flags & LLMHF_INJECTED == 0 {
-            takeover::mouse((event.pt.x, event.pt.y), what.0 as u32 != WM_MOUSEMOVE);
+        if event.flags & LLMHF_INJECTED == 0 && what.0 as u32 != WM_MOUSEMOVE {
+            takeover::click();
         }
     }
     unsafe { CallNextHookEx(None, code, what, data) }

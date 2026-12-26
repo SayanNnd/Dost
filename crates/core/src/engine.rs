@@ -2,6 +2,7 @@
 //! give it their own tools and show what it emits.
 use std::{
     cell::{Cell, RefCell},
+    collections::HashSet,
     rc::Rc,
 };
 
@@ -33,7 +34,7 @@ use crate::{
         tts::{SAMPLE_RATE, open_speech, speakable},
     },
     settings::{Habits, Model, Settings},
-    until,
+    timing, until,
 };
 
 const QUIET_LIMIT_MS: i64 = 45_000;
@@ -157,6 +158,7 @@ impl Engine {
         let system = system.to_owned() + &prompt::habits(settings.habits) + &settings.style();
         let language = settings.language.clone();
         let conversation = uuid::Uuid::new_v4().to_string();
+        timing::listen(&emit);
         let link = Rc::new(Link { settings, conversation, place, later, memory, emit, voice: RefCell::new(None), voice_id: Cell::new(0) });
         Rc::new(Self {
             session: Session::new(link.clone(), &language, &system, tools),
@@ -178,14 +180,28 @@ impl Engine {
         self.link.show_later().await;
         let engine = self.clone();
         rt::spawn(async move {
+            // When the disk does not take the change, the same question must not come again and again.
+            let mut asked = HashSet::new();
             while !engine.closed.is_cancelled() {
-                for task in engine.link.later.take_due(rt::now_ms()).await.unwrap_or_default() {
-                    engine.emit(Event::Due(task.task.clone()));
-                    engine.link.show_later().await;
+                for task in engine.link.later.due(rt::now_ms()).await.unwrap_or_default() {
                     if engine.closed.is_cancelled() {
                         return;
                     }
-                    engine.session.offer(&task.task).await;
+                    // The one before it can take long, and the user can remove this one in that time.
+                    let there = engine.link.later.list().await.is_ok_and(|all| all.contains(&task));
+                    if !there || asked.contains(&(task.id.clone(), task.at)) {
+                        continue;
+                    }
+                    engine.emit(Event::Due(task.task.clone()));
+                    let settled = async {
+                        // Dost closes: nobody has answered, so the task stays for the next start.
+                        if !engine.closed.is_cancelled() {
+                            asked.insert((task.id.clone(), task.at));
+                            let _ = engine.link.later.settle(&task, rt::now_ms()).await;
+                            engine.link.show_later().await;
+                        }
+                    };
+                    engine.session.offer(&task.task, settled).await;
                 }
                 tokio::select! {
                     () = engine.closed.cancelled() => {}

@@ -10,6 +10,7 @@ pub mod memory;
 pub mod rt;
 pub mod sarvam;
 pub mod settings;
+pub mod timing;
 pub mod usage;
 
 pub use error::{Error, Result};

@@ -1,6 +1,6 @@
 // The settings page of the app window.
 import { choose, chosen, find, list, onChange } from './audio/devices.js';
-import { openMic } from './audio/mic.js';
+import { openMic, micProblem } from './audio/mic.js';
 import { Speaker } from './audio/speaker.js';
 import { ask, plain } from './bridge.js';
 import { guards } from './guards.js';
@@ -8,7 +8,8 @@ import { mascots } from './mascots.js';
 import { memory } from './memory.js';
 import { cookie } from './shape.js';
 
-const form = document.getElementById('form');
+const $ = (id) => document.getElementById(id);
+const form = $('form');
 const fields = form.elements;
 const say = (text) => { document.getElementById('saved').textContent = text; };
 
@@ -124,7 +125,7 @@ async function startTest() {
   } catch (error) {
     if (testing !== mine) return;
     endTest();
-    note(error.name === 'NotFoundError' ? 'No microphone found.' : 'Dost cannot use the microphone. Allow it in the Windows privacy settings.');
+    note(micProblem(error));
   }
 }
 
@@ -195,4 +196,13 @@ form.onsubmit = async (event) => {
   } catch (error) {
     say(plain(error));
   }
+};
+
+$('report-show').onclick = async () => {
+  const box = $('report');
+  box.value = await ask('report');
+  box.hidden = false;
+  box.select();
+  // The new way to copy asks for a permission, and Dost gives its pages only the microphone.
+  $('report-note').textContent = document.execCommand('copy') ? 'Copied. Read it before you send it.' : 'Press Ctrl+C to copy it.';
 };

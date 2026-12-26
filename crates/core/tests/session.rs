@@ -70,6 +70,8 @@ struct World {
     memory: RefCell<Option<Rc<Memory>>>,
     /// How sure Prism is that the task worked.
     worked: Cell<f64>,
+    /// How often a saved task was settled.
+    settled: Cell<u32>,
 }
 
 enum Voice {
@@ -175,6 +177,7 @@ fn setup(answers: impl IntoIterator<Item = Next>, reply: &'static str, risk: f64
         read: RefCell::default(),
         memory: RefCell::default(),
         worked: Cell::new(0.95),
+        settled: Cell::default(),
     });
     let sent = world.sent.clone();
     let send = Tool::new("send", "", json!({}), &[], move |_| {
@@ -282,12 +285,12 @@ async fn dost_becomes_quiet_when_the_user_talks_but_not_for_its_own_echo() {
 async fn a_saved_task_starts_only_after_a_yes() {
     for (button, runs) in [(Answer::Yes, 1), (Answer::No, 0)] {
         let (session, world) = setup([now(call()), now(say("ok"))], "yes", 0.0, Voice::Quick);
-        join!(session.offer("bijli ka bill"), async {
+        join!(session.offer("bijli ka bill", async { world.settled.set(world.settled.get() + 1) }), async {
             tick().await;
             assert!(world.asked.borrow()[0].as_ref().unwrap().contains("time for this task: bijli ka bill"));
             session.press(button);
         });
-        assert_eq!(world.sent.get(), runs, "{button:?}");
+        assert_eq!((world.sent.get(), world.settled.get()), (runs, 1), "{button:?}");
         assert!(!session.busy());
     }
 }
@@ -298,7 +301,7 @@ async fn a_saved_task_waits_until_the_present_work_is_finished() {
     let (session, world) = setup([held(&release, say("ho gaya"))], "yes", 0.9, Voice::Quick);
     join!(session.submit("x"), async {
         tick().await;
-        join!(session.offer("bill"), async {
+        join!(session.offer("bill", async {}), async {
             tick().await;
             assert!(world.asked.borrow().is_empty());
             release.notify_one();
@@ -315,7 +318,7 @@ async fn a_stop_also_drops_the_words_and_the_saved_task_that_waited() {
     let (session, world) = setup([held(&release, say("ho gaya"))], "yes", 0.9, Voice::Quick);
     join!(session.submit("x"), async {
         tick().await;
-        join!(session.offer("bill"), session.submit("y"), session.stop());
+        join!(session.offer("bill", async {}), session.submit("y"), session.stop());
     });
     assert!(world.asked.borrow().is_empty() && world.said.borrow().is_empty());
     assert_eq!(world.requests.borrow().len(), 1);
@@ -481,7 +484,7 @@ async fn learns_a_way_only_when_the_screen_shows_that_it_worked() {
             step["message"]["tool_calls"][0]["function"]["name"] = if name == "Send" { "send" } else { "open" }.into();
             now(step)
         });
-        let (session, world) = setup(steps.into_iter().chain([now(say("Done."))]), "yes", 0.9, Voice::Quick);
+        let (session, world) = setup(steps.into_iter().chain([now(say("Done.")), now(say("Done."))]), "yes", 0.9, Voice::Quick);
         let memory = Rc::new(Memory::new(RefCell::<Vec<Memo>>::default()));
         world.memory.replace(Some(memory.clone()));
         world.worked.set(sure);

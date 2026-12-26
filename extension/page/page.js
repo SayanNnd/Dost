@@ -1,6 +1,7 @@
-// Injected into the page the user is looking at. It does two jobs:
+// Injected into the page the user is looking at. It does two jobs there:
 //   view(): turn the page into short numbered text that a language model can read.
 //   act():  click, type, choose or scroll, using those numbers.
+// In a tab behind the others Dost uses only read(): the text and the links of a website, as in crates/app/src/reader.rs.
 // It runs in the extension's isolated world, so the page's own scripts cannot see or change it.
 (() => {
   if (globalThis.__dost) return;
@@ -153,6 +154,22 @@
     return text;
   }
 
+  function read() {
+    const main = document.querySelector('[data-testid=mainline], .react-results--main, #b_results, main, article, [role=main]');
+    const from = main && main.innerText.length > 300 ? main : document.body;
+    const links = new Map();
+    for (const a of from?.querySelectorAll('a[href^=http]') ?? []) {
+      const name = squash(a.innerText);
+      if (name.length > 11 && !name.startsWith('http') && !links.has(a.href)) links.set(a.href, name);
+      if (links.size > 60) break;
+    }
+    const text = (from?.innerText ?? '').replace(/[ \t]+/g, ' ').replace(/\s*\n\s*/g, '\n').trim();
+    return {
+      url: location.href, title: document.title, done: document.readyState === 'complete', length: text.length,
+      text: text.slice(0, 8000), links: [...links].map(([url, name]) => ({ url, name })),
+    };
+  }
+
   function find(ref) {
     const el = refs.get(Number(ref));
     if (!el?.isConnected) throw new Error(`Item [${ref}] is not on the page now. Read the page again.`);
@@ -283,6 +300,7 @@
 
   globalThis.__dost = {
     view,
+    read,
     describe,
     secret,
     fillSecret,

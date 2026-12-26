@@ -19,10 +19,9 @@ custom-protocol = ["tauri/custom-protocol"]
 tauri-build = "2.8"
 
 [dependencies]
-base64.workspace = true
 dirs = "7"
 dost-core.workspace = true
-dost-desktop.workspace = true
+dost-desktop = { workspace = true, features = ["eyes"] }
 dost-driver.workspace = true
 image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
 serde.workspace = true
@@ -35,7 +34,6 @@ tauri-plugin-opener = "2.7"
 tauri-plugin-single-instance = "2.5"
 tokio = { workspace = true, features = ["rt", "time"] }
 url.workspace = true
-xcap = "0.11"
 
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.62", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging"] }

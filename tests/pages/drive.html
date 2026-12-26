@@ -1,0 +1,29 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Test Drive</title>
+<style>body{font:16px system-ui;margin:16px}canvas{border:1px solid #999}</style>
+<h1>Drive the car</h1>
+<canvas id="road" width="900" height="200"></canvas>
+<script>
+  // As most games: it looks at the keys one time for each picture.
+  const paint = document.getElementById('road').getContext('2d');
+  const down = new Map();
+  let x = 0, jumps = 0, together = false;
+  addEventListener('keydown', (e) => {
+    e.preventDefault();
+    if (!down.has(e.code)) down.set(e.code, { since: e.timeStamp, from: x });
+    together ||= down.has('ArrowRight') && down.has('Space');
+  });
+  addEventListener('keyup', (e) => {
+    const start = down.get(e.code);
+    down.delete(e.code);
+    if (start) fetch('/state', { method: 'POST', body: JSON.stringify({ drive: { key: e.code, ms: e.timeStamp - start.since, way: x - start.from, together } }) });
+  });
+  const frame = () => {
+    if (down.has('ArrowRight')) x += 3;
+    if (down.has('Space')) jumps = (jumps + 1) % 20;
+    paint.clearRect(0, 0, 900, 200);
+    paint.fillStyle = '#1b6e4b';
+    paint.fillRect(x % 860, 140 - (down.has('Space') ? jumps * 3 : 0), 40, 24);
+    requestAnimationFrame(frame);
+  };
+  frame();
+</script></html>

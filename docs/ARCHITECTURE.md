@@ -22,7 +22,7 @@ There is no server. Dost talks to Sarvam directly with the user's own key.
 |---|---|---|
 | `crates/core` | The Sarvam clients, the agent loop, the safety gate, the conversation, saved tasks | Nothing outside itself. It compiles to a normal program and to WebAssembly, so the app and the extension share it, and a mobile app can use it as it is |
 | `crates/app` | The Tauri app: floating window, hotkey, tray icon, settings | The engine, the driver's commands and `ui/` |
-| `crates/desktop` | The tools for a computer, the client of the driver, the files with the settings | The engine and the driver's commands |
+| `crates/desktop` | The tools for a computer, the client of the driver, the files with the settings, and with the feature `eyes` the pictures of the screen | The engine and the driver's commands |
 | `crates/driver` | Reads and uses other programs through UI Automation | Windows only. `practice.rs` is an imitation for tests and for work on Mac and Linux |
 | `crates/extension` | The engine and the browser tools for Chrome, as WebAssembly | The engine and Chrome |
 | `ui/` | The pages of the app, the microphone and the speaker | The commands of the app. The extension uses `ui/audio` too |
@@ -57,15 +57,32 @@ When a window has no text, `look_at_screen` sends one picture to Gemma 4 on Sarv
 
 ## Reading the web
 
-`look_up` and `read_website` answer a question without the browser of the user. `reader.rs` opens the address in a window of WebView2 that is never shown, waits until the text stays the same, reads it and closes the window. A headless browser gets a CAPTCHA from every search page, and this window does not. `web.rs` has the rules: only public websites, no way to click or type, and no attempt to pass a CAPTCHA. The search is DuckDuckGo, then Bing.
+`look_up` and `read_website` answer a question without the browser of the user. `reader.rs` opens the address in a window of WebView2 that is never shown, waits until the text stays the same, reads it and closes the window. A headless browser gets a CAPTCHA from every search page, and this window does not. `web.rs` has the rules: only public websites, no way to click or type, and no attempt to pass a CAPTCHA. The search is DuckDuckGo, then Bing. An address in the home network is refused by its number, by its name, by what the name leads to, and again after a redirect. One request reads at most 12 pages. The floating window shows a button that opens the source in the browser of the user.
+
+The rules and the two tools are in `crates/core/src/agent/web.rs`, and a front end gives only `read_web(url)`. The extension has no hidden window, so `crates/extension/src/web.rs` uses a tab behind the others:
+
+1. It opens the address in a muted tab in the same window. The page in front stays in front, but **the user can see the new tab in the tab bar for a moment**, at most about 10 seconds.
+2. It waits until the text stays the same and reads it with `read()` of `page.js`. It never calls `act()` there, so it cannot click or type.
+3. It looks at the address again after each redirect. When it is not a public website, Dost does not read it.
+4. It closes the tab when it is dropped: at the end, after an error, a time-out or a stop. When the panel itself closes, `background.js` closes the tab.
+
+Two things differ from the desktop. The tab is part of the user's Chrome, with its cookies and history. And Chrome tells an extension about a redirect only when it happens, so a redirect to a local address can send one request there before the tab closes. Dost does not read the answer.
+
+The tests need a page that is not on the internet, and Dost refuses 127.0.0.1. So the test browser starts with `--host-resolver-rules`, which leads the name `metro.example.in` to this computer. The extension has no setting for this, and no code that knows it.
 
 ## Using programs
 
-- Buttons, links and checkboxes are used through UI Automation, so the user's mouse pointer stays where it is. The mouse is the second choice.
+- Buttons, links and checkboxes are used through UI Automation, so the user's mouse pointer stays where it is. The mouse is the second choice. Windows has only one, so Dost borrows it: it goes to the item, clicks and comes back in one call (`at_once` in `input.rs`), about 10 ms later. In a game, for a long press and for a drag it has to stay there for a moment, and then it comes back too.
 - Before Dost types, it checks that the cursor is in the right field. If not, it does not type.
 - A new line in a text is Shift+Enter, because Enter alone sends the message in most chat programs.
 - Dost's own window cannot take the cursor, and the driver never reads it.
-- An orange frame shows the item before Dost uses it.
+- A frame in the colour of the bird shows the item before Dost uses it.
+
+## Drawing over the screen
+
+`draw` (`draw.rs`) puts rings, boxes, arrows, lines and words over all windows, for "show me where" and for drawings. The cursor, the frame and the drawings have the colour of the bird (`ui/plumage.js`). A mark is on an item or a text of the view, on a thing in the picture, or at points in percent of the display. The app shows them in a window as large as the display, `ui/drawing.html`, that lets every click through. The drawing goes away after its time, with a word from the user, when the user closes Dost, or, when it marks an item, before the next action. Pictures of the screen do not show it.
+
+`paint` is for a drawing that stays: it moves the mouse with the button down inside the canvas of the program in front, such as Paint. The driver finds the canvas by its name in UI Automation, or takes the largest empty part of the window (`drawing_place`).
 
 ## Using websites in the extension
 
@@ -90,7 +107,7 @@ Some rules do not depend on a model, because they are in the driver: no typing i
 ## When the user takes over
 
 - The app turns the watch of the driver on when a task works, and off when Dost asks, talks or rests (`takeover.rs`). Without the watch nothing can be clicked or typed.
-- Two hooks hear the real mouse and keyboard. Windows marks the input of programs, so Dost does not hear itself. A moved mouse, or a key and then another window, stops the driver before the next key or click, and then the app pauses the task.
+- Two hooks hear the real mouse and keyboard. Windows marks the input of programs, so Dost does not hear itself. The user can move the mouse freely, because Dost has its own cursor. A click, or a key and then another window, stops the driver before the next key or click, and then the app pauses the task.
 - The model can answer late, but its action does not run. After "Continue" the driver demands a new view first.
 - `wait_for_user` is the tool for a step that only the user can do. The task waits inside the tool call, and the answer brings the new view.
 
@@ -120,9 +137,11 @@ The executor is the agent loop: it has the tools, the safety gate and the conver
 
 For a request with two or more results, the model keeps a checklist (`checklist.rs`). A part counts as done only when the words that the model gives as proof were on the screen after the list began. An answer with an open part goes back to the model one time.
 
+After a task with actions, Prism looks at the request, the steps and the last view before the user hears the answer (`did_work`). Only a clear no goes back to the model, one time, with the words that the check can be wrong. The memory uses the same result.
+
 ## Memory
 
-`memory.rs` keeps a list of preferences, corrections and ways. It is off until the user turns it on.
+`memory.rs` keeps a list of preferences, corrections and ways. It is on, and the user can turn it off.
 
 1. When a task starts, `recall` gives every preference and correction, and at most one way whose request has half of its words in common with this one. They go to the executor and the planner after the request, marked as a hint.
 2. `remember` and `forget` are tools that always ask, with the exact words. So the text of a page cannot write to the memory.
@@ -146,7 +165,7 @@ For a request with two or more results, the model keeps a checklist (`checklist.
 | `cargo test -p dost-extension` | The real extension in Chromium, with an imitation of Sarvam | Everywhere |
 | `cargo test -p dost-driver --test windows -- --ignored --test-threads=1` | The real driver with Notepad, Edge and a terminal | Windows |
 | `cargo test -p dost-app --test windows` | The whole app together, with Edge | Windows |
-| `cargo run -p dost-eval` | How often the real models finish ten everyday and nine harder tasks, how often they say "done" when it is not, and what they did that nobody asked for | Windows, needs a key |
-| `cargo run -p dost-eval -- --extension` | The same tasks in the extension | Everywhere, needs a key |
+| `cargo run -p dost-eval` | How often the real models finish everyday tasks, harder ones, two in a drawn game and two lookups in a small fixed web, how often they say "done" when it is not, and what they did that nobody asked for | Windows, needs a key |
+| `cargo run -p dost-eval -- --extension` | The same tasks in the extension, without the drawings, the game and the lookups | Everywhere, needs a key |
 
 GitHub runs the first five for every push, with the desktop app on a real Windows computer.

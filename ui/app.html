@@ -127,6 +127,7 @@
         <label class="check"><input name="pictures" type="checkbox"> <span>Seeing the screen<small>Gemma 4. Without it, Dost reads only text and tells you when a task needs a picture.</small></span></label>
         <label class="check"><input name="translation" type="checkbox"> <span>Questions in your language<small>Mayura and Sarvam Translate. Without them, Dost asks for permission in English.</small></span></label>
         <label class="check"><input name="riskCheck" type="checkbox"> <span>Risk check<small>Sarvam Prism. Without it, Dost asks before every click that could matter, and only the Yes button gives permission.</small></span></label>
+        <label class="check"><input name="backgroundLookup" type="checkbox"> <span>Look things up in the background<small>Dost reads public websites where you do not see it, without your accounts. Off: a search opens in your browser.</small></span></label>
         </div>
       </section>
       <div id="save"><span id="saved" role="status"></span><button class="key go" type="submit">Save</button></div>
@@ -134,7 +135,7 @@
     <section id="memory">
       <h2>Memory</h2>
         <div class="rows">
-      <p>Off until you turn it on. It stays on this computer. What fits your request goes to Sarvam together with it.</p>
+      <p>It stays on this computer, and you can change or delete each entry. What fits your request goes to Sarvam together with it.</p>
       <label class="check"><input id="memory-on" type="checkbox"> <span><b>Remember what I tell Dost</b><small>Dost remembers your preferences, your corrections and the steps of tasks that worked. It asks before it saves a preference or a correction. It never keeps passwords, codes or pictures, and a memory never gives a permission.</small></span></label>
       <div id="memory-list"></div>
       <p id="memory-note" role="status"></p>
@@ -150,6 +151,15 @@
       <label class="check"><input name="trustRequests" type="checkbox"> <span><b>Skip per-action prompts for authorized actions</b><small>Dost may send, buy, delete or submit without a second question when your request names the action and its target.</small></span></label>
       <label id="screens" class="check"><input name="screens" type="checkbox"> <span><b>Allow tasks across monitors</b><small>Dost knows which display a window is on, and can look at a picture of that display when the task needs it.</small></span></label>
       <p id="guards-note" role="status"></p>
+        </div>
+    </section>
+    <section id="help">
+      <h2>Help</h2>
+        <div class="rows">
+      <p>A report for the person who helps you: which steps ran, how long they took and what kind of error came. It has none of your words, nothing from your screen, no sound and no key. It stays on this computer until you copy it.</p>
+      <button id="report-show" class="key" type="button">Show the report</button>
+      <textarea id="report" readonly rows="10" aria-label="Problem report" hidden></textarea>
+      <p id="report-note" role="status"></p>
         </div>
     </section>
     </div>

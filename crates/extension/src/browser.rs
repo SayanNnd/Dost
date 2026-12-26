@@ -1,11 +1,12 @@
 //! Dost's hands in Chrome: finds the tab the user is looking at, reads it and acts on it.
-use std::rc::Rc;
+use std::{cell::Cell, rc::Rc};
 
 use dost_core::{
     Error, Result,
     agent::{
         prompt::BROWSER,
         tool::{Args, web_address},
+        web::web_tools,
     },
     engine::Hands,
     rt::{ms, now_ms, sleep},
@@ -34,7 +35,7 @@ extern "C" {
     #[wasm_bindgen(js_namespace = ["chrome", "tabs"], js_name = create, catch)]
     async fn create_tab(options: &JsValue) -> Result<JsValue, JsValue>;
     #[wasm_bindgen(js_namespace = ["chrome", "tabs"], js_name = update, catch)]
-    async fn update_tab(id: i32, options: &JsValue) -> Result<JsValue, JsValue>;
+    pub async fn update_tab(id: i32, options: &JsValue) -> Result<JsValue, JsValue>;
     #[wasm_bindgen(js_namespace = ["chrome", "tabs"], js_name = goBack, catch)]
     async fn go_back(id: i32) -> Result<JsValue, JsValue>;
     #[wasm_bindgen(js_namespace = ["chrome", "tabs"], js_name = query, catch)]
@@ -47,18 +48,20 @@ pub fn problem(error: JsValue) -> Error {
     Error::Other(message.unwrap_or_else(|| "Chrome refused.".into()))
 }
 
-fn from_js<T: DeserializeOwned>(value: JsValue) -> Result<T> {
+pub fn from_js<T: DeserializeOwned>(value: JsValue) -> Result<T> {
     serde_wasm_bindgen::from_value(value).map_err(|e| Error::new(e.to_string()))
 }
 
 #[derive(Default, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
-struct Tab {
-    id: i32,
-    window_id: i32,
+pub struct Tab {
+    pub id: i32,
+    pub window_id: i32,
     title: String,
-    url: String,
-    status: String,
+    pub url: String,
+    /// Where the tab goes next, before the page answers.
+    pub pending_url: String,
+    pub status: String,
     active: bool,
 }
 
@@ -87,20 +90,27 @@ struct Done {
 
 pub struct Browser {
     in_page: Function,
+    /// The pages that the present request read behind the page in front.
+    pub pages: Cell<u32>,
 }
 
 impl Browser {
     /// What the engine needs to work with this browser.
     pub fn hands(in_page: Function, settings: &Settings) -> Hands {
-        let browser = Rc::new(Self { in_page });
+        let browser = Rc::new(Self { in_page, pages: Cell::new(0) });
         let mut tools = page_tools(&browser);
+        if settings.background_lookup {
+            tools.extend(web_tools(&browser));
+        }
         if settings.fill_private {
             tools.push(fill_private_field(&browser));
         }
         Hands {
             system: BROWSER,
             tools,
+            // The engine asks for this once, at the start of a request.
             place: Box::new(move || {
+                browser.pages.set(0);
                 let browser = browser.clone();
                 Box::pin(async move {
                     let tab = browser.tab().await?;
@@ -111,19 +121,22 @@ impl Browser {
         }
     }
 
-    async fn tab(&self) -> Result<Tab> {
+    /// The tab that the user looks at.
+    pub async fn tab(&self) -> Result<Tab> {
         // Dost can run in its own small window, so look only at normal browser windows.
         let window: Window = from_js(last_window(&to_js(&json!({ "populate": true, "windowTypes": ["normal"] }))).await.map_err(problem)?)?;
         window.tabs.into_iter().find(|t| t.active).ok_or_else(|| Error::new("No browser tab is open."))
     }
 
+    /// Runs a function of page.js in this tab.
+    pub async fn in_tab(&self, tab: i32, name: &str, args: Value) -> Result<JsValue, JsValue> {
+        let promise = self.in_page.call3(&JsValue::NULL, &tab.into(), &name.into(), &to_js(&args))?;
+        JsFuture::from(promise.dyn_into::<js_sys::Promise>()?).await
+    }
+
     async fn in_page(&self, name: &str, args: Value) -> Result<JsValue> {
         let tab = self.tab().await?;
-        let work = async {
-            let promise = self.in_page.call3(&JsValue::NULL, &tab.id.into(), &name.into(), &to_js(&args))?;
-            JsFuture::from(promise.dyn_into::<js_sys::Promise>()?).await
-        };
-        work.await.map_err(|error| {
+        self.in_tab(tab.id, name, args).await.map_err(|error| {
             let error = problem(error);
             let text = error.to_string().to_lowercase();
             if ["cannot be scripted", "cannot access", "chrome:", "extensions gallery", "error page"].iter().any(|w| text.contains(w)) {

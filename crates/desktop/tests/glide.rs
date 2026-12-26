@@ -1,7 +1,10 @@
 use std::{cell::RefCell, time::Duration};
 
 use dost_core::{Error, Result, Signal};
-use dost_desktop::glide::{Glide, Point, approach, middle};
+use dost_desktop::{
+    glide::{Glide, Point, approach, middle},
+    pictures::settle,
+};
 use serde_json::{Value, json};
 use tokio::time::sleep;
 
@@ -69,4 +72,20 @@ async fn a_stop_during_the_move_ends_the_action_too() {
         signal.cancel();
     });
     assert!(matches!(done, Err(Error::Aborted)) && !*clicked.borrow());
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_still_picture_ends_the_wait_and_a_moving_one_cannot_make_it_long() {
+    let waited = async |still_after: usize| {
+        let (start, mut looks) = (tokio::time::Instant::now(), 0);
+        let last = settle(async || {
+            looks += 1;
+            Ok(vec![if looks > still_after { 0 } else { (looks % 2 * 200) as u8 }; 64])
+        });
+        last.await.unwrap();
+        start.elapsed().as_millis()
+    };
+    assert!(waited(0).await <= 400, "a still picture");
+    assert!((400..900).contains(&waited(3).await), "it moves for some time");
+    assert!(waited(usize::MAX).await <= 1100, "it always moves");
 }

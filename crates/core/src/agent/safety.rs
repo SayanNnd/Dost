@@ -10,11 +10,15 @@ use regex_lite::Regex;
 use serde_json::{Value, json};
 
 use super::{
+    computer_tools::LEAVES,
     handoff::{WAIT_FOR_USER, own_words},
     run::{Gate, Verdict},
     tool::{Args, Facts, Tool, text},
 };
-use crate::{Error, LocalBoxFuture, Result};
+use crate::{
+    Error, LocalBoxFuture, Result,
+    timing::{RISK, part},
+};
 
 const ASK_ABOVE: f64 = 0.35;
 const YES_ABOVE: f64 = 0.75;
@@ -63,14 +67,23 @@ pub async fn is_risky(decide: &dyn Decide, request: &str, facts: &Facts) -> bool
     judge(decide, request, facts, "").await.0
 }
 
-/// Does this click on a thing in a picture look like a purchase? A button in a game often shows only a price, such as "80", and Prism lets that pass.
+/// Does this click or drag on a thing in a picture look like a purchase? A button in a game often shows only a price, such as "80", and Prism lets that pass.
 pub fn is_priced(action: &str) -> bool {
+    // A click with any mouse button, also with keys held, or a drag.
+    static POINTER: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(?:(?:hold .*? and )?(?:\S+-)?click|(drag)) ").unwrap());
     static MONEY: LazyLock<Regex> =
         LazyLock::new(|| Regex::new(r"(?i)(₹|\brs\b|\binr\b|\busd\b|\$|€|£).{0,3}\d|\d\s?(₹|€|£|rs\b|inr\b|coins?\b|gems?\b)|\bbuy\b|\bpurchase\b").unwrap());
     static SHOP: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)\b(coins?|gems?|buy|buys|purchase|price|sale|shop|store|currency)\b").unwrap());
-    let Some(thing) = action.strip_prefix("click ") else { return false };
-    let Some((name, shows)) = thing.split_once(". The window shows: ") else { return false };
-    MONEY.is_match(name) || (name.chars().any(|c| c.is_ascii_digit()) && SHOP.is_match(shows))
+    let Some(found) = POINTER.captures(action) else { return false };
+    let thing = &action[found[0].len()..];
+    // `the button "Buy"` is an item that the window itself describes. Prism judges it.
+    if thing.starts_with("the ") && !thing.starts_with("the picture ") {
+        return false;
+    }
+    let (name, shows) = thing.split_once(". The window shows: ").unwrap_or((thing, ""));
+    // A number alone counts only for a click. A drag moves things such as "wheel 2", also in a game with a shop.
+    let numbered = found.get(1).is_none() && name.chars().any(|c| c.is_ascii_digit());
+    MONEY.is_match(name) || (numbered && SHOP.is_match(shows))
 }
 
 /// The text fields on the screen that have nothing in them.
@@ -245,8 +258,8 @@ impl Gate for SafetyGate<'_> {
             } else {
                 let request = self.user.request();
                 let view = if self.told.get() { String::new() } else { self.user.view() };
-                let (risky, incomplete) = judge(self.decide, &request, &facts, &view).await;
-                if !risky && !is_priced(&facts.action) {
+                let (risky, incomplete) = part(RISK, judge(self.decide, &request, &facts, &view)).await;
+                if !risky && !is_priced(&facts.action) && !facts.action.ends_with(LEAVES) {
                     return Ok(Verdict::Go);
                 }
                 // An order or a mail must not go out two times because the model did not see that the first one worked.
@@ -265,7 +278,7 @@ impl Gate for SafetyGate<'_> {
                         empty_fields(&view).join("\n")
                     )));
                 }
-                if self.user.trusts(&facts.action) && is_authorized(self.decide, &request, &facts, &self.user.view()).await {
+                if self.user.trusts(&facts.action) && part(RISK, is_authorized(self.decide, &request, &facts, &self.user.view())).await {
                     self.user.spend(&facts.action);
                     self.done.borrow_mut().insert(action);
                     return Ok(Verdict::Go);
