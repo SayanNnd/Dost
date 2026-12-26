@@ -97,6 +97,20 @@ async fn a_weak_yes_is_not_a_yes() {
 }
 
 #[tokio::test]
+async fn a_yes_with_a_wish_is_a_change() {
+    let prism = Prism(Ok(json!({ "answer": { "choice": "yes", "probabilities": { "yes": 0.98 } } })));
+    for reply in ["haan, lekin subject mein meeting likho", "हाँ, पर पहले एक बार मुझे दिखा दो", "yes, but show it to me first", "சரி, ஆனா முதல்ல படிச்சு காட்டு", "sare, kani mundu chadivi vinipinchu"] {
+        assert_eq!(read_reply(&prism, "q", reply).await, Ok(Answer::Change), "{reply}");
+    }
+    for reply in ["haan", "okay, go ahead and order", "koi baat nahi, bhej do", "हाँ, भेज दो", "kar do na"] {
+        assert_eq!(read_reply(&prism, "q", reply).await, Ok(Answer::Yes), "{reply}");
+    }
+    // It never makes a yes.
+    let no = Prism(Ok(json!({ "answer": { "choice": "no", "probabilities": { "yes": 0.1 } } })));
+    assert_eq!(read_reply(&no, "q", "nahi, par baad mein").await, Ok(Answer::No));
+}
+
+#[tokio::test]
 async fn a_tool_with_nothing_at_risk_goes_through_without_a_request_to_prism() {
     let gate = SafetyGate::new(&Nobody, &Nobody);
     let scroll = Tool::new("scroll", "", json!({}), &[], async |_| Ok(Output::default()));

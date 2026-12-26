@@ -13,6 +13,7 @@ use super::{
     computer_tools::LEAVES,
     handoff::{WAIT_FOR_USER, own_words},
     run::{Gate, Verdict},
+    session::words,
     tool::{Args, Facts, Tool, text},
 };
 use crate::{
@@ -171,8 +172,35 @@ async fn is_authorized(decide: &dyn Decide, request: &str, facts: &Facts, view: 
     answers.await.ok().and_then(|a| a["authorized"]["noul"].as_f64()).is_some_and(|p| p >= AUTHORIZED_ABOVE)
 }
 
+/// "Yes, but ..." and "yes, and ..." are not a yes to exactly what Dost asked, and the models often read them as one. This only takes a yes away:
+/// a wrong guess here costs one more question. The words come from the replies in `training/data`.
+pub fn adds_a_wish(reply: &str) -> bool {
+    const WISH: [&str; 63] = [
+        "but", "first", "and", // English
+        "lekin", "magar", "par", "pehle", "aur", "bas", "लेकिन", "मगर", "पर", "पहले", "और", "बस", "किंतु", "परंतु", // Hindi
+        "pan", "aadhi", "पण", "आधी", // Marathi, and "pan" also Gujarati
+        "pehla", "પણ", "પહેલા", "પહેલાં", // Gujarati
+        "kintu", "age", "কিন্তু", "আগে", "তবে", // Bengali, and "kintu" also Odia
+        "pehlan", "ਪਰ", "ਪਹਿਲਾਂ", // Punjabi
+        "aana", "aanaal", "ஆனா", "ஆனால்", "முதலில்", // Tamil
+        "kani", "kaani", "mundu", "కానీ", "కాని", "ముందు", // Telugu
+        "adare", "aadare", "modalu", "ಆದರೆ", "ಮೊದಲು", // Kannada
+        "pakshe", "aadyam", "പക്ഷേ", "പക്ഷെ", "ആദ്യം", // Malayalam
+        "prathame", "କିନ୍ତୁ", "ପ୍ରଥମେ", // Odia
+        "except", "instead", "baaki", "siwaye", "सिवाय", "बाकी",
+    ];
+    let words = words(reply);
+    // "Go ahead and send it" adds nothing.
+    words.iter().enumerate().any(|(i, word)| WISH.contains(&word.as_str()) && !(word == "and" && i > 0 && words[i - 1] == "ahead"))
+}
+
 /// Reads a spoken reply in any language as yes, no or a change of plan.
 pub async fn read_reply(decide: &dyn Decide, question: &str, reply: &str) -> Result<Answer> {
+    let answer = read_permission(decide, question, reply).await?;
+    Ok(if answer == Answer::Yes && adds_a_wish(reply) { Answer::Change } else { answer })
+}
+
+async fn read_permission(decide: &dyn Decide, question: &str, reply: &str) -> Result<Answer> {
     if let Some(answer) = decide.read_here(question, reply).await {
         return Ok(answer);
     }

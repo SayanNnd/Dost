@@ -26,7 +26,7 @@ use crate::{
 
 const ECHO_TAIL_MS: f64 = 1500.0;
 
-fn words(text: &str) -> Vec<String> {
+pub(super) fn words(text: &str) -> Vec<String> {
     let is_word = |c: char| matches!(c.general_category_group(), Group::Letter | Group::Mark | Group::Number);
     text.to_lowercase().split(|c| !is_word(c)).filter(|w| !w.is_empty()).map(str::to_owned).collect()
 }
