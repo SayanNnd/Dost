@@ -21,6 +21,7 @@ use dost_core::{
     engine::{Emit, Engine, Event},
     languages::{LANGUAGES, sample},
     later::{Later, Store, Task},
+    memory::{Memo, Memory},
     sarvam::tts::open_speech,
     settings::Settings,
 };
@@ -196,12 +197,16 @@ async fn say_sample(screen: &Screen, mut settings: Settings, wanted: &Value) -> 
 }
 
 async fn run(config: Config, mut inbox: mpsc::UnboundedReceiver<Ask>, screen: Screen) {
-    let Config { folder, settings } = config;
+    let Config { folder, mut settings } = config;
+    // The phone has no screen yet where the user can see and delete what Dost remembers, or follow a plan.
+    settings.memory = false;
+    settings.planning = false;
+    let memory = Rc::new(Memory::new(RefCell::<Vec<Memo>>::default()));
     let remote = Rc::new(Remote { screen: screen.clone(), next: Cell::new(1), waiting: RefCell::default() });
     let shown = screen.clone();
     let emit: Emit = Rc::new(move |event| shown.emit(&event));
     let later = Rc::new(Later::new(FileStore(folder.join("later.json"))));
-    let engine = Engine::new(settings.clone(), hands(remote.clone(), settings.clone()), later, emit);
+    let engine = Engine::new(settings.clone(), hands(remote.clone(), settings.clone()), later, memory, emit);
     let starting = engine.clone();
     spawn_local(async move { starting.start().await });
 
