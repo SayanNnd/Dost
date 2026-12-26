@@ -8,15 +8,19 @@ use std::{
 use serde::Serialize;
 
 use super::{
+    checklist::{CHECKLIST, Checklist},
     planner::{PLAN, Planner, Planning, Trace},
     tool::{Args, Output, Tool, cut, to_schema},
 };
 use crate::{
     Error, LocalBoxFuture, Result, Signal,
     sarvam::chat::{ChatReply, ChatRequest, Outgoing, ToolCall},
+    settings::Habits,
 };
 
 const MAX_STEPS: usize = 60;
+/// The limit without the habit `step_budget`, as it was before.
+const FEW_STEPS: usize = 25;
 const MAX_REPEATS: usize = 3;
 const KEEP_MESSAGES: usize = 60;
 /// Scrolls without progress before the model gets a hint, and before the work stops.
@@ -24,6 +28,9 @@ const LOST_HINT: usize = 3;
 const LOST_LIMIT: usize = 6;
 /// Steps in a row that changed nothing, before the planner looks again.
 const STALLED: usize = 2;
+/// Steps in a row that changed nothing, before the model has to say what blocks it.
+const BLOCKED: usize = 8;
+const STUCK: &str = "I got stuck: I tried many steps and could not finish. The task is not done.";
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Message {
@@ -111,7 +118,17 @@ pub struct Step {
 
 /// Tools that only look or remember. The same view after one of them is no problem.
 fn only_looks(name: &str) -> bool {
-    name == "note" || ["read_", "look_", "list_"].iter().any(|start| name.starts_with(start))
+    ["note", CHECKLIST].contains(&name) || ["read_", "look_", "list_"].iter().any(|start| name.starts_with(start))
+}
+
+/// The text of a window can stay the same after these, also when they worked: a game, a volume, a drawing.
+fn may_work_unseen(name: &str) -> bool {
+    ["press_key", "drag", "media", "click_picture"].contains(&name)
+}
+
+/// The call itself was wrong, so nothing ran.
+fn never_ran(text: &str) -> bool {
+    ["Missing: ", "There is no tool named", "The tool arguments were not"].iter().any(|start| text.starts_with(start))
 }
 
 /// Watches the scrolling. Each call differs from the one before when a model scrolls up and down in turn,
@@ -156,6 +173,15 @@ impl Scrolls {
     }
 }
 
+/// "Should I continue?" is no answer: the user already asked for the task.
+fn asks_to_go_on(text: &str) -> bool {
+    const GO_ON: [&str; 8] = ["continue", "go on", "keep going", "keep trying", "aage badh", "jaari rakh", "आगे बढ़", "जारी रख"];
+    let text = text.trim_end().to_lowercase();
+    let last = text.trim_end_matches(['?', '？']);
+    let question = last.rsplit(['.', '!', '।', '\n']).next().unwrap_or_default();
+    last.len() < text.len() && GO_ON.iter().any(|words| question.contains(words))
+}
+
 /// One step in one line, for the planner.
 fn line(call: &ToolCall, result: &str) -> String {
     format!("{} {}: {}", call.function.name, cut(&call.function.arguments, 120), cut(result.lines().next().unwrap_or_default(), 160))
@@ -188,6 +214,7 @@ pub struct Agent<'a> {
     pub signal: &'a Signal,
     /// Without one, the agent works alone.
     pub planner: Option<&'a Planner<'a>>,
+    pub habits: Habits,
 }
 
 impl Agent<'_> {
@@ -204,9 +231,16 @@ impl Agent<'_> {
         let mut stuck = false;
         let mut idle = 0;
         let mut trace = Trace::default();
+        let mut checklist = Checklist::default();
+        let mut reminded = false;
+        let mut refused = false;
+        let mut told = false;
+        // The next answer is the last one.
+        let mut closing = false;
+        let max = if self.habits.step_budget { MAX_STEPS } else { FEW_STEPS };
         let mut planning = Planning::start(self.planner);
 
-        for step in 0..MAX_STEPS {
+        for step in 0..max {
             self.go_on()?;
             if let Some(plan) = planning.take(trace.progress) {
                 messages.retain(|m| !matches!(m, Message::Aside(_))); // A new plan replaces the old one.
@@ -216,7 +250,7 @@ impl Agent<'_> {
                     (self.on_step)(Step { name: PLAN.into(), args: args.clone(), state, text });
                 }
             }
-            let request = ChatRequest { messages: for_model(messages), tools: &schema, signal: self.signal, stuck };
+            let request = ChatRequest { messages: for_model(messages), tools: &schema, signal: self.signal, stuck: stuck && self.habits.think_harder };
             let ChatReply { message, finish } = planning.beside(crate::until(self.signal, self.chat.chat(request))).await?;
             let content = message.content.unwrap_or_default();
             let calls = message.tool_calls.unwrap_or_default();
@@ -230,10 +264,34 @@ impl Agent<'_> {
                         "Sarvam 105B sent an empty answer."
                     }));
                 }
+                // After a no from the user, an open part is no mistake. A question to the user is no "done".
+                let open = checklist.open();
+                if !(open.is_empty() || reminded || refused || text.ends_with(['?', '？']) || closing) {
+                    reminded = true;
+                    messages.push(Message::Aside(format!(
+                        "(Not from the user: a check by Dost. Nobody heard your answer yet.) Your checklist has open parts: {}. \
+                         Look at the screen. Do what is missing, or send the checklist with the proof. If a part cannot be done, tell the user which one and why. Do not say that it is done.",
+                        open.join("; ")
+                    )));
+                    continue;
+                }
+                if self.habits.step_budget && asks_to_go_on(text) && !(told || refused || closing) {
+                    told = true;
+                    messages.push(Message::Aside(
+                        "(Not from the user: a check by Dost. Nobody heard your answer yet.) Do not ask whether to continue. \
+                         Go on in a safe way. If no way works, say what blocks you, what is done and what is not."
+                            .into(),
+                    ));
+                    continue;
+                }
                 return Ok(answer(messages, text));
+            }
+            if closing {
+                return Ok(answer(messages, STUCK));
             }
 
             messages.push(Message::Assistant { content, calls: calls.clone() });
+            stuck = false;
             for call in calls {
                 self.go_on()?;
                 let signature = (call.function.name.clone(), call.function.arguments.clone());
@@ -249,20 +307,29 @@ impl Agent<'_> {
                 if let Some(gate) = self.gate.filter(|_| output.view) {
                     gate.saw(&output.text);
                 }
+                if call.function.name == CHECKLIST && self.habits.checklist {
+                    if let Ok(args) = serde_json::from_str(&call.function.arguments) {
+                        output.text = checklist.update(&args);
+                    }
+                } else if call.function.name != "note" {
+                    checklist.saw(&output.text); // The own words of the model are no proof.
+                }
                 if output.view {
                     trace.saw(&output.text);
                 }
-                let unchanged = output.view && !only_looks(&call.function.name) && scrolls.last == Some(view_id(&output.text));
+                let unchanged = output.view && !only_looks(&call.function.name) && !may_work_unseen(&call.function.name) && scrolls.last == Some(view_id(&output.text));
                 let lost = scrolls.after(&call, &output);
-                stuck = repeated || unchanged || lost >= LOST_HINT || output.text.starts_with("Failed:");
-                if stuck {
+                let failed = repeated || unchanged || lost >= LOST_HINT || output.text.starts_with("Failed:");
+                stuck |= failed;
+                if failed {
                     idle += 1;
                     trace.failed(line(&call, &output.text));
                 } else if output.text.starts_with("Not done.") {
+                    refused = true;
                     trace.failed(line(&call, &output.text)); // The user or a rule said no. Another plan must not try it again.
-                } else if call.function.name == "note" {
+                } else if ["note", CHECKLIST].contains(&call.function.name.as_str()) {
                     trace.noted(&output.text);
-                } else if !only_looks(&call.function.name) {
+                } else if !only_looks(&call.function.name) && !never_ran(&output.text) {
                     idle = 0;
                     trace.worked(line(&call, &output.text));
                 }
@@ -272,9 +339,14 @@ impl Agent<'_> {
                         "Scrolling shows nothing new. What you look for is not here. Take another way: a link, a search or another page. ",
                     );
                 }
+                let blocked = self.habits.step_budget && idle >= BLOCKED;
+                if self.habits.step_budget && failed && !blocked && idle >= STALLED && call.function.name != "scroll" {
+                    output.text.insert_str(0, "This is the wrong way: the last steps changed nothing. Take another safe one: another item, a direct address, a search or another page. ");
+                }
                 // The next request is the last one. The model says itself where it got stuck, in the user's language.
-                if step + 2 == MAX_STEPS {
-                    output.text.insert_str(0, "No more actions are possible. Use no tool. Say that you got stuck, what is done and what is not. ");
+                if blocked || step + 2 >= max {
+                    closing = true;
+                    output.text.insert_str(0, "No more actions are possible. Use no tool. Say what blocks you, what is done and what is not. ");
                 }
                 if idle >= STALLED {
                     planning.again(&trace);
@@ -288,7 +360,7 @@ impl Agent<'_> {
                 }
             }
         }
-        Ok(answer(messages, "I got stuck: I tried many steps and could not finish. The task is not done."))
+        Ok(answer(messages, STUCK))
     }
 
     /// Fails only when the user stopped the work. Every other problem goes back to the model as text.

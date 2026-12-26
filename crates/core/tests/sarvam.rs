@@ -2,6 +2,7 @@ use std::{cell::RefCell, rc::Rc};
 
 use dost_core::{
     Error,
+    agent::prompt,
     languages::speech_language,
     sarvam::{
         chat, decide,
@@ -11,7 +12,7 @@ use dost_core::{
         translate,
         tts::{self, PcmBlocks, speakable},
     },
-    settings::Settings,
+    settings::{Habits, Settings},
 };
 use futures_util::{StreamExt, stream};
 use serde_json::json;
@@ -122,6 +123,15 @@ fn settings_without_the_new_switches_get_the_defaults_and_a_choice_stays() {
     assert!(!chosen.planning && chosen.reasoning == "medium");
     // The two are independent.
     assert!(read(r#"{ "reasoning": "high" }"#).planning);
+}
+
+#[test]
+fn each_habit_brings_its_own_rule_and_none_leaves_the_prompt_alone() {
+    let off = Habits { notepad: false, think_harder: false, checklist: false, step_budget: false };
+    assert_eq!(prompt::habits(off), "");
+    assert!(prompt::habits(Habits { notepad: true, ..off }).contains("use note"));
+    assert!(prompt::habits(Habits { checklist: true, ..off }).contains("checklist first"));
+    assert!(prompt::habits(Habits { step_budget: true, ..off }).contains("another safe one"));
 }
 
 #[tokio::test]

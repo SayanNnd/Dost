@@ -36,6 +36,27 @@ impl Default for Custom {
     }
 }
 
+/// Parts of the agent that the evaluation turns off one at a time, to see which ones help: `dost-eval --without`.
+/// They do not depend on each other or on the planner. The settings window does not show them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Habits {
+    /// Keep exact facts from one page for the next one.
+    pub notepad: bool,
+    /// Think one level longer for the step after a failure, or after an action that changed nothing.
+    pub think_harder: bool,
+    /// Keep the parts of a request, and check the proof of each part before the answer.
+    pub checklist: bool,
+    /// More steps, a hint to take another way after a stall, and an end when no way works.
+    pub step_budget: bool,
+}
+
+impl Default for Habits {
+    fn default() -> Self {
+        Self { notepad: true, think_harder: true, checklist: true, step_budget: true }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Settings {
@@ -57,6 +78,7 @@ pub struct Settings {
     pub reasoning: String,
     /// "Multi-agent planning": a second request to Sarvam 105B plans beside the one that acts.
     pub planning: bool,
+    pub habits: Habits,
     pub speech_input: bool,
     pub spoken_replies: bool,
     pub pictures: bool,
@@ -88,6 +110,7 @@ impl Default for Settings {
             chat_model: "sarvam-105b".into(),
             reasoning: "low".into(),
             planning: true,
+            habits: Habits::default(),
             speech_input: true,
             spoken_replies: true,
             pictures: true,

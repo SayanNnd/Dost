@@ -18,7 +18,10 @@ use super::{
     safety::{Answer, Confirm, Decide, Reply, SafetyGate, read_reply, read_step_reply},
     tool::Tool,
 };
-use crate::{Error, LocalBoxFuture, Result, Signal, settings::Model};
+use crate::{
+    Error, LocalBoxFuture, Result, Signal,
+    settings::{Habits, Model},
+};
 
 const ECHO_TAIL_MS: f64 = 1500.0;
 
@@ -101,6 +104,9 @@ pub trait Deps: Chat + Decide {
     /// True when a planner works beside the agent: "Multi-agent planning" in the settings.
     fn plans(&self) -> bool {
         false
+    }
+    fn habits(&self) -> Habits {
+        Habits::default()
     }
     /// Milliseconds on any clock.
     fn clock(&self) -> f64 {
@@ -401,7 +407,7 @@ impl Session {
         let decide = &Stoppable { deps: &*self.deps, signal };
         let gate = SafetyGate::new(decide, &user);
         let planner = self.deps.plans().then(|| Planner { chat, decide, tools: &self.tools, signal, request: self.s.borrow().request.clone(), place });
-        let agent = Agent { tools: &self.tools, chat, gate: Some(&gate), on_step: &on_step, signal, planner: planner.as_ref() };
+        let agent = Agent { tools: &self.tools, chat, gate: Some(&gate), on_step: &on_step, signal, planner: planner.as_ref(), habits: self.deps.habits() };
         let answer = agent.run(&mut messages).await;
         self.s.borrow_mut().messages = messages;
 

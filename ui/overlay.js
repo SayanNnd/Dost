@@ -44,6 +44,7 @@ const STEP = {
   media: (a) => `Sound: ${a.action.replace('_', ' ')}`,
   wait_for_user: () => 'Continuing',
   note: () => 'Making a note',
+  checklist: () => 'Checking the list',
   plan: (a) => (a.again ? 'Planning another way' : 'Planning the steps'),
   fill_private_field: () => 'Filling a private field',
   enter_command: () => 'Entering the command',

@@ -99,7 +99,7 @@ impl Tool {
 pub fn note() -> Tool {
     Tool::new(
         "note",
-        "Write down something to remember during this task: the parts of the request, or a fact from the screen that you need later, such as a price, a date or a name. Never a password, OTP, PIN or card number.",
+        "Write down something to remember during this task: a fact from the screen that you need on another page, exactly as it is there, such as a price, a date or a name. Never a password, OTP, PIN or card number.",
         json!({ "text": { "type": "string" } }),
         &["text"],
         |args| std::future::ready(Ok(Output::text(format!("Noted: {}", cut(&text(&args, "text"), 1000))))),

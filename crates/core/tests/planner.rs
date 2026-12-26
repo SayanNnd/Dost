@@ -15,6 +15,7 @@ use dost_core::{
         tool::{Output, Tool},
     },
     sarvam::chat::{ChatReply, ChatRequest},
+    settings::Habits,
 };
 use serde_json::{Value, json};
 use tokio::time::sleep;
@@ -118,7 +119,7 @@ async fn run(world: &Duo, request: &str, signal: &Signal) -> (Result<String>, Ve
         }
     };
     let planner = Planner { chat: world, decide: world, tools: &tools, signal, request: request.into(), place: "Shop".into() };
-    let agent = Agent { tools: &tools, chat: world, gate: None, on_step: &on_step, signal, planner: Some(&planner) };
+    let agent = Agent { tools: &tools, chat: world, gate: None, on_step: &on_step, signal, planner: Some(&planner), habits: Habits::default() };
     let mut messages = vec![Message::User(request.into())];
     let said = agent.run(&mut messages).await;
     (said, messages, steps.into_inner())

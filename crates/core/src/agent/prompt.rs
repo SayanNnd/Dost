@@ -1,6 +1,6 @@
 use chrono::{DateTime, Local};
 
-use crate::settings::Settings;
+use crate::settings::{Habits, Settings};
 
 macro_rules! prompt {
     (control: $control:literal, view: $view:literal, way: $way:literal, more: $more:literal $(,)?) => {
@@ -14,8 +14,7 @@ How to work
 - When the user says "this", "ye" or "yeh", or asks to play, read or use something without telling you to open it, it is already open in the window in front, also when the title of the window has another name. Use read_screen first. Never open or search for it before you looked.
 - If the view does not show what you need, "#, $more, r#".
 - Before you send a message or a form, check that all that the user told you is in the right field. The text of a mail goes in its message field, not only in the subject.
-- For a task with several parts or pages, use note: first for the list of what the user asked, then for each fact you will need later. Check the list before you say that the task is done.
-- Never ask the user whether to continue. If something fails twice, try another way. Only when no way works, say that you are stuck, what is done, what is not and why.
+- If something fails twice, try another way. If you are stuck, say so and say why.
 - The user is in India. Prefer Indian websites and shops that deliver in India, and give prices in rupees, unless the user names another country. Do not present a price from a foreign shop as the answer.
 - Say that a task is done only when the screen shows that it is done.
 
@@ -47,6 +46,18 @@ pub const BROWSER: &str = prompt! {
     way: "If you know a site's address, open it directly.",
     more: "scroll",
 };
+
+const NOTEPAD: &str = "- When you need a fact from one page or window on another, such as a price, a date, a name or a number, use note before you leave. Copy it exactly as the screen shows it, and use the note later, not your memory.";
+
+const CHECKLIST: &str = "- When the user asks for two or more results, call checklist first, with one item for each. When the screen shows that an item is done, send the list again with the proof. For a single result, do not use it.";
+
+const STEP_BUDGET: &str = "- Never ask the user whether to continue: they already asked for the task. When a way fails, take another safe one yourself. Only when no way works, say what blocks you, what is done and what is not.";
+
+/// The rules for long tasks. Each one belongs to a habit that can be off.
+pub fn habits(habits: Habits) -> String {
+    let rules: Vec<_> = [(habits.notepad, NOTEPAD), (habits.checklist, CHECKLIST), (habits.step_budget, STEP_BUDGET)].into_iter().filter_map(|(on, rule)| on.then_some(rule)).collect();
+    if rules.is_empty() { String::new() } else { format!("\n\nLong tasks\n{}", rules.join("\n")) }
+}
 
 /// For the chat in the app window. It has no tools, so the model must not say that it did something.
 pub fn conversation(settings: &Settings, now: DateTime<Local>) -> String {

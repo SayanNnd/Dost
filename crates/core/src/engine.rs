@@ -11,13 +11,14 @@ use serde_json::Value;
 use crate::{
     LocalBoxFuture, Result, Signal,
     agent::{
+        checklist::Checklist,
         handoff::wait_for_user,
         later_tools::later_tools,
+        prompt,
         run::{Chat, Step, StepState},
         safety::{Answer, Decide},
         session::{Deps, Session, Show},
-        tool::note,
-        tool::Tool,
+        tool::{Tool, note},
     },
     languages::speech_language,
     later::{Later, Task},
@@ -29,7 +30,7 @@ use crate::{
         translate::translate,
         tts::{SAMPLE_RATE, open_speech, speakable},
     },
-    settings::{Model, Settings},
+    settings::{Habits, Model, Settings},
     until,
 };
 
@@ -142,8 +143,13 @@ impl Engine {
         let Hands { system, mut tools, place } = hands;
         tools.extend(later_tools(&later));
         tools.push(wait_for_user());
-        tools.push(note());
-        let system = system.to_owned() + &settings.style();
+        if settings.habits.notepad {
+            tools.push(note());
+        }
+        if settings.habits.checklist {
+            tools.push(Checklist::tool());
+        }
+        let system = system.to_owned() + &prompt::habits(settings.habits) + &settings.style();
         let language = settings.language.clone();
         let conversation = uuid::Uuid::new_v4().to_string();
         let link = Rc::new(Link { settings, conversation, place, later, emit, voice: RefCell::new(None), voice_id: Cell::new(0) });
@@ -530,6 +536,10 @@ impl Deps for Link {
 
     fn plans(&self) -> bool {
         self.settings.planning
+    }
+
+    fn habits(&self) -> Habits {
+        self.settings.habits
     }
 
     fn hush(&self) {

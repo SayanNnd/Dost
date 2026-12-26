@@ -1,3 +1,4 @@
+pub mod checklist;
 pub mod computer_tools;
 pub mod handoff;
 pub mod later_tools;
