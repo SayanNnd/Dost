@@ -110,6 +110,12 @@ impl Mock {
         self.state().plan = steps.into_iter().collect();
     }
 
+    /// How many requests the planner sent: Sarvam 105B without tools.
+    pub fn planned(&self) -> usize {
+        let bodies = self.state().bodies.iter().filter_map(|b| serde_json::from_str::<Value>(b).ok()).collect::<Vec<_>>();
+        bodies.iter().filter(|b| b["model"] == "sarvam-105b" && b["tools"].is_null() && b["stream"] != true).count()
+    }
+
     pub fn hear(&self, sentence: &str) {
         self.state().speech = [sentence.to_owned()].into();
     }

@@ -175,3 +175,36 @@ async fn a_private_value_goes_to_the_page_and_never_to_the_model() {
     assert!(mock.state().protocols.is_empty(), "speech input is off");
     dost.close().await;
 }
+
+#[tokio::test]
+async fn multi_agent_planning_is_on_until_the_user_turns_it_off() {
+    for on in [true, false] {
+        let mock = Mock::start().await;
+        let mut settings = json!({ "apiKey": "test-key", "apiBase": mock.url, "language": "hi-IN" });
+        if !on {
+            settings["planning"] = false.into();
+        }
+        let dost = Extension::launch(settings, false).await;
+        dost.page("shop.html").await;
+        let panel = dost.open_dost().await;
+        {
+            let mut state = mock.state();
+            state.delay_ms = 150;
+            state.planner = ["1. Look.\nDone when: it is there.".to_owned()].into();
+        }
+        let look = || step(|_| Say::Tool("read_page", json!({})));
+        mock.plan([look(), look(), look(), step(|_| words("Ho gaya."))]);
+        panel.ask("pehle chai dekho phir cheeni ka daam batao").await;
+        panel.see(".dost", "Ho gaya").await;
+        assert_eq!(mock.planned(), usize::from(on));
+        if on {
+            panel.see("#log", "Planning the steps").await;
+            let setup = dost.setup().await;
+            assert_eq!(setup.eval("document.querySelector('[name=planning]').checked").await.unwrap(), true);
+            setup.eval("(() => { document.querySelector('[name=planning]').click(); document.getElementById('form').requestSubmit(); })()").await.unwrap();
+            let saved = "chrome.storage.local.get('planning').then((s) => s.planning)";
+            wait_for("the change is saved", 5_000, async || Ok((setup.eval(saved).await? == false).then_some(()))).await;
+        }
+        dost.close().await;
+    }
+}

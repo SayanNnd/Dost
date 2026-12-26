@@ -1,12 +1,28 @@
 name: tests
 on:
   push:
-    branches: [main]
+    branches: [main, rust-port, agent/issue-30]
 permissions:
   contents: read
 env:
   CARGO_INCREMENTAL: 0
 jobs:
+  style:
+    if: github.ref_name == 'agent/issue-30'
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/cache@v4
+        with: { path: "~/.cargo/registry\ntarget", key: "style-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}" }
+      - run: cargo clippy --locked --workspace --all-targets -- -D warnings
+  format:
+    if: github.ref_name == 'agent/issue-30'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - run: cargo fmt --all --check
   logic-and-driver:
     runs-on: windows-latest
     timeout-minutes: 20
@@ -35,6 +51,12 @@ jobs:
         with: { path: "~/.cargo/registry\ntarget", key: "extension-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}" }
       - run: npx --yes playwright install --with-deps --no-shell chromium
       - run: cargo xtask extension
+      - run: cargo test --locked -p dost-eval
+      - name: The evaluation works, without a model and without credits
+        env: { SARVAM_API_KEY: none, DOST_API_BASE: 'http://127.0.0.1:9' }
+        run: |
+          cargo run --locked -p dost-eval -- --extension --only hard-tabs --compare planning | tee dry.txt
+          test "$(grep -c '^FAIL  hard-tabs-price' dry.txt)" = 2
       - run: cargo test --locked -p dost-extension -- --test-threads=2
   installer:
     runs-on: windows-latest

@@ -1,4 +1,4 @@
-# Ten everyday tasks and seven harder ones with the real models of Sarvam. It uses credits, so it runs only when somebody asks for it:
+# Ten everyday tasks and nine harder ones with the real models of Sarvam. It uses credits, so it runs only when somebody asks for it:
 # with "Run workflow" on the Actions page, or with a push to a branch whose name starts with real-api/ (three times each).
 name: real-api
 on:
@@ -6,6 +6,7 @@ on:
     inputs:
       only: { description: 'A part of the name of a task, such as shop. Empty: all of them', default: '' }
       runs: { description: How many times, default: '1' }
+      compare: { description: 'Do each task also without this part: planning, notepad, think-harder, checklist, step-budget, or all', default: '' }
   push:
     branches: ['real-api/**']
 permissions:
@@ -15,6 +16,7 @@ env:
   CARGO_INCREMENTAL: 0
   ONLY: ${{ inputs.only }}
   RUNS: ${{ inputs.runs || '3' }}
+  COMPARE: ${{ inputs.compare }}
 jobs:
   desktop:
     runs-on: windows-latest
@@ -29,7 +31,7 @@ jobs:
         env: { SARVAM_API_KEY: '${{ secrets.SARVAM_API_KEY }}' }
         run: |
           set -o pipefail
-          cargo run --locked -p dost-eval -- --runs "$RUNS" --only "$ONLY" | tee result.txt
+          cargo run --locked -p dost-eval -- --runs "$RUNS" --only "$ONLY" --compare "$COMPARE" | tee result.txt
           { echo '```'; cat result.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v5
         if: always()
@@ -48,7 +50,7 @@ jobs:
         shell: bash
         env: { SARVAM_API_KEY: '${{ secrets.SARVAM_API_KEY }}' }
         run: |
-          cargo run --locked -p dost-eval -- --extension --runs "$RUNS" --only "$ONLY" | tee result.txt
+          cargo run --locked -p dost-eval -- --extension --runs "$RUNS" --only "$ONLY" --compare "$COMPARE" | tee result.txt
           { echo '```'; cat result.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v5
         if: always()

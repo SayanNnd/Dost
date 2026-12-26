@@ -36,8 +36,15 @@ const STUCK: &str = "I got stuck: I tried many steps and could not finish. The t
 pub enum Message {
     System(String),
     User(String),
-    Assistant { content: String, calls: Vec<ToolCall> },
-    Tool { id: String, content: String, view: bool },
+    Assistant {
+        content: String,
+        calls: Vec<ToolCall>,
+    },
+    Tool {
+        id: String,
+        content: String,
+        view: bool,
+    },
     /// Words from Dost itself for the model, such as a plan. They count only for the present task.
     Aside(String),
 }
@@ -317,7 +324,8 @@ impl Agent<'_> {
                 if output.view {
                     trace.saw(&output.text);
                 }
-                let unchanged = output.view && !only_looks(&call.function.name) && !may_work_unseen(&call.function.name) && scrolls.last == Some(view_id(&output.text));
+                let unchanged =
+                    output.view && !only_looks(&call.function.name) && !may_work_unseen(&call.function.name) && scrolls.last == Some(view_id(&output.text));
                 let lost = scrolls.after(&call, &output);
                 let failed = repeated || unchanged || lost >= LOST_HINT || output.text.starts_with("Failed:");
                 stuck |= failed;
@@ -334,10 +342,9 @@ impl Agent<'_> {
                     trace.worked(line(&call, &output.text));
                 }
                 if call.function.name == "scroll" && lost >= LOST_HINT {
-                    output.text.insert_str(
-                        0,
-                        "Scrolling shows nothing new. What you look for is not here. Take another way: a link, a search or another page. ",
-                    );
+                    output
+                        .text
+                        .insert_str(0, "Scrolling shows nothing new. What you look for is not here. Take another way: a link, a search or another page. ");
                 }
                 let blocked = self.habits.step_budget && idle >= BLOCKED;
                 if self.habits.step_budget && failed && !blocked && idle >= STALLED && call.function.name != "scroll" {
@@ -353,10 +360,7 @@ impl Agent<'_> {
                 }
                 messages.push(Message::Tool { id: call.id, content: output.text, view: output.view });
                 if lost >= LOST_LIMIT {
-                    return Ok(answer(
-                        messages,
-                        "I got stuck: I scrolled up and down and found nothing new. The task is not done.",
-                    ));
+                    return Ok(answer(messages, "I got stuck: I scrolled up and down and found nothing new. The task is not done."));
                 }
             }
         }

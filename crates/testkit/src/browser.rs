@@ -192,6 +192,11 @@ impl Extension {
         self.browser.find("service_worker", "/extension/background.js").await
     }
 
+    /// The settings page, which opened by itself at the install.
+    pub async fn setup(&self) -> Tab<'_> {
+        self.browser.find("page", "setup.html").await
+    }
+
     /// Opens a practice page in a tab that the user looks at.
     pub async fn page(&self, name: &str) -> Tab<'_> {
         let tab = self.browser.new_tab(&format!("{}/{name}", self.site.url)).await;

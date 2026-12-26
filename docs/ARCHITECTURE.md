@@ -98,6 +98,21 @@ Some rules do not depend on a model, because they are in the driver: no typing i
 
 The same call four times in a row is refused. Scrolling has its own limit, because up and down in turn are different calls: three scrolls that show nothing new give the model a hint, and six end the task with a clear sentence (`Scrolls` in `run.rs`).
 
+After any two steps in a row that changed nothing, the model gets a hint to take another safe way, and the next step thinks one level longer. After eight, or after 60 steps, it can only say what blocks it. "Should I continue?" goes back to the model one time.
+
+## Two agents: the planner and the executor
+
+The executor is the agent loop: it has the tools, the safety gate and the conversation. The planner (`planner.rs`) is a second request to Sarvam 105B without tools, so it can only think.
+
+1. The executor starts at once. At the same time Prism says if the request has several parts. If so, the planner writes at most six steps and a "Done when".
+2. The executor gets the plan between two steps, marked as advice and not as words of the user. A plan that is more than four steps old is dropped.
+3. When two steps in a row change nothing, the planner looks one more time: at the newest view, at what worked and at what failed.
+4. When the task ends or the user stops it, the request of the planner is dropped.
+
+"Multi-agent planning" in the settings turns this off. It does not depend on the setting for reasoning.
+
+For a request with two or more results, the model keeps a checklist (`checklist.rs`). A part counts as done only when the words that the model gives as proof were on the screen after the list began. An answer with an open part goes back to the model one time.
+
 ## Talking at the same time
 
 - Two words from the user make Dost quiet at once (`heard_partial`).
@@ -116,7 +131,7 @@ The same call four times in a row is refused. Scrolling has its own limit, becau
 | `cargo test -p dost-extension` | The real extension in Chromium, with an imitation of Sarvam | Everywhere |
 | `cargo test -p dost-driver --test windows -- --ignored --test-threads=1` | The real driver with Notepad, Edge and a terminal | Windows |
 | `cargo test -p dost-app --test windows` | The whole app together, with Edge | Windows |
-| `cargo run -p dost-eval` | How often the real models finish ten everyday tasks | Windows, needs a key |
-| `cargo run -p dost-eval -- --extension` | The same ten tasks in the extension | Everywhere, needs a key |
+| `cargo run -p dost-eval` | How often the real models finish ten everyday and nine harder tasks, how often they say "done" when it is not, and what they did that nobody asked for | Windows, needs a key |
+| `cargo run -p dost-eval -- --extension` | The same tasks in the extension | Everywhere, needs a key |
 
 GitHub runs the first five for every push, with the desktop app on a real Windows computer.

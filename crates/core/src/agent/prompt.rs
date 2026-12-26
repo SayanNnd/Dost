@@ -55,7 +55,10 @@ const STEP_BUDGET: &str = "- Never ask the user whether to continue: they alread
 
 /// The rules for long tasks. Each one belongs to a habit that can be off.
 pub fn habits(habits: Habits) -> String {
-    let rules: Vec<_> = [(habits.notepad, NOTEPAD), (habits.checklist, CHECKLIST), (habits.step_budget, STEP_BUDGET)].into_iter().filter_map(|(on, rule)| on.then_some(rule)).collect();
+    let rules: Vec<_> = [(habits.notepad, NOTEPAD), (habits.checklist, CHECKLIST), (habits.step_budget, STEP_BUDGET)]
+        .into_iter()
+        .filter_map(|(on, rule)| on.then_some(rule))
+        .collect();
     if rules.is_empty() { String::new() } else { format!("\n\nLong tasks\n{}", rules.join("\n")) }
 }
 

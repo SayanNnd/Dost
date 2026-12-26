@@ -146,9 +146,18 @@ Each decision has a number that never changes. To add one, copy the template at 
 - **Decision:** for a request with several parts, a second Sarvam 105B request writes a short plan with "Done when", while the agent already works. It has no tools. The agent gets the plan between two steps, as advice, and only when it is not too old. After a stall there is one new plan. "Multi-agent planning" in the settings turns it off.
 - **Other choice:** plan first and then act. Then every task starts later.
 - **Price:** one Prism question for each request of five words or more, and one or two more requests to Sarvam 105B for a complex task.
-- **Gain:** not measured yet. `dost-eval --no-planning` runs the same tasks without it.
+- **Gain:** not measured yet. `dost-eval --compare planning` does each task with and without it.
 - **Limit:** the planner does not see the screen for its first plan. It can only advise: every click and every question to the user stay in the agent and its safety gate.
 - **Proof:** `crates/core/src/agent/planner.rs`, `crates/core/tests/planner.rs`.
+
+## D-16: Four habits for long tasks, each with a switch
+
+- **Decision:** the agent has a notepad for exact facts, thinks one level longer after a failure, checks each part of a request before it answers, and looks for another way after a stall. Each one is a switch in `Habits`, which only the evaluation changes.
+- **Other choice:** one large change to the prompt. The branch had one, and nobody could say which part made Dost worse.
+- **Price:** three more rules in the prompt and two more tools. An answer with an open part costs one more request.
+- **Gain:** not measured yet. `dost-eval --compare all` leaves out one part at a time.
+- **Limit:** the proof of a part is only text that was on the screen. It cannot show that it is the right text.
+- **Proof:** `crates/core/src/agent/checklist.rs`, `crates/core/src/agent/run.rs`, `crates/core/tests/agent.rs`.
 
 ## Template
 

@@ -58,8 +58,9 @@ impl Chat for Duo {
         if request.tools.is_null() {
             self.to_planner.borrow_mut().push(words("user").concat());
             let plan = self.plans.borrow_mut().pop_front().expect("a plan");
-            let mut open = Open(self.cancelled.clone(), true);
+            let open = Open(self.cancelled.clone(), true);
             return Box::pin(async move {
+                let mut open = open; // The whole of it moves in here, not only the bool.
                 sleep(Duration::from_millis(self.slow)).await;
                 open.1 = false;
                 if plan == "error" { Err(Error::new("429")) } else { reply(say(plan)) }

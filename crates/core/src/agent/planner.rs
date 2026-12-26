@@ -126,7 +126,8 @@ impl Planner<'_> {
     }
 
     async fn plan(&self, stalled: Option<String>) -> Result<String> {
-        let mut ask = format!("Request of the user:\n<request>\n{}\n</request>\n\nIn front at the start: {}\n\nWhat the executor can do:\n", self.request, self.place);
+        let mut ask =
+            format!("Request of the user:\n<request>\n{}\n</request>\n\nIn front at the start: {}\n\nWhat the executor can do:\n", self.request, self.place);
         for tool in self.tools {
             ask.push_str(&format!("- {}: {}\n", tool.name, tool.description.split_inclusive(". ").next().unwrap_or_default().trim()));
         }
