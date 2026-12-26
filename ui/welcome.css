@@ -1,0 +1,129 @@
+/* The welcome tour: the whole window in one colour of the bird, giant words, and birds in their shapes. */
+body[data-page="welcome"] { grid-template-columns: minmax(0, 1fr); }
+body[data-page="welcome"] #rail { display: none; }
+body[data-page="welcome"] #controls { color: var(--on-wash, var(--ink)); }
+.unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+#welcome { container-type: size; margin: 0; border: 0; border-radius: 0; box-shadow: none; overflow: hidden auto; display: grid; grid-template: minmax(min-content, 1fr) auto / minmax(0, 42fr) minmax(0, 58fr); background: var(--wash); color: var(--on-wash); transition: background .5s; }
+#welcome form { grid-area: 1 / 2; align-self: center; padding: 52px 64px 12px 8px; animation: arrive .45s cubic-bezier(.2, .9, .2, 1); }
+#welcome h1 { font: 400 clamp(38px, 6.6cqi, 84px)/1.02 var(--title); letter-spacing: -.012em; color: inherit; outline: 0; text-wrap: balance; }
+#welcome form > p, #welcome ol:not(#tour-dots) { margin-top: 18px; max-width: 46ch; font-size: 16px; line-height: 1.5; }
+#welcome form > ol { padding-left: 1.3em; font-size: 17px; line-height: 1.8; }
+#welcome a { font-weight: 600; text-decoration-color: currentColor; }
+#welcome :focus-visible:not(h1) { outline: 3px solid var(--on-wash); outline-offset: 3px; }
+
+.go-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 28px; }
+.big { height: 58px; padding: 0 34px; border-radius: 29px; background: var(--on-wash); color: var(--wash); font: 400 23px/1 var(--title); transition: scale .15s, border-radius .25s; }
+.big:hover { scale: 1.04; border-radius: 14px 29px 14px 29px; }
+.big:disabled { opacity: .55; scale: none; }
+.soft { height: 58px; padding: 0 26px; border: 2px solid; border-radius: 29px; font-size: 15px; font-weight: 550; }
+.soft:hover { background: color-mix(in oklab, var(--on-wash) 12%, transparent); }
+.soft:disabled { opacity: .55; }
+.line { display: block; width: min(100%, 560px); margin-top: 26px; padding: 8px 2px; border: 0; border-bottom: 4px solid; border-radius: 0; background: none; font: 400 38px/1.2 var(--title); color: inherit; }
+.line[type="password"] { font: 500 22px/1.4 var(--words); }
+.line::placeholder { color: inherit; opacity: .6; }
+#welcome .line:focus-visible { outline: 0; border-bottom-width: 6px; margin-bottom: -2px; }
+
+/* Pills to choose from. */
+.choices { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 24px; max-width: 640px; }
+.choices label { position: relative; display: block; padding: 0; border: 0; color: inherit; }
+.choices input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.choices span { display: block; padding: 8px 18px; border: 2px solid color-mix(in oklab, var(--on-wash) 40%, transparent); border-radius: 22px; font-size: 16px; font-weight: 500; }
+.choices label:hover span { border-color: var(--on-wash); }
+.choices :checked + span { border-color: var(--on-wash); background: var(--on-wash); color: var(--wash); }
+.choices :focus-visible + span { outline: 3px solid var(--on-wash); outline-offset: 3px; }
+
+/* The left side: one large bird that talks to the user, or all of them. */
+#stage { grid-area: 1 / 1; position: relative; display: grid; place-items: center; min-height: 0; }
+#host { position: relative; width: min(74cqi * .42, 58cqh); aspect-ratio: 1; }
+#host .shape path { fill: color-mix(in oklab, var(--on-wash) 14%, var(--wash)); }
+#host .shape { animation: turn 60s linear infinite; }
+#host canvas { position: absolute; inset: 0; width: 66%; margin: auto; translate: var(--middle); }
+#says { position: absolute; top: calc(50% - min(37cqi * .42, 29cqh) - 30px); left: 54%; width: max-content; max-width: 46%; padding: 12px 20px; border-radius: 26px 26px 26px 4px; background: var(--on-wash); color: var(--wash); font: 400 21px/1.2 var(--title); overflow-wrap: anywhere; animation: pop .3s cubic-bezier(.2, 1.6, .4, 1); }
+
+/* The hello and the end show the flock over the whole width. */
+#flock { display: none; }
+#welcome:is([data-at="hello"], [data-at="done"]) { grid-template: minmax(0, 1fr) auto auto / minmax(0, 1fr); }
+#welcome:is([data-at="hello"], [data-at="done"]) form { grid-area: 1 / 1; justify-self: center; padding: 60px 40px 10px; text-align: center; }
+#welcome:is([data-at="hello"], [data-at="done"]) h1 { font-size: clamp(56px, 13cqi, 176px); }
+#welcome[data-at="done"] h1 { font-size: clamp(44px, 9cqi, 120px); }
+#welcome:is([data-at="hello"], [data-at="done"]) form > p { margin-inline: auto; font-size: 18px; }
+#welcome:is([data-at="hello"], [data-at="done"]) .go-row { justify-content: center; }
+#welcome:is([data-at="hello"], [data-at="done"]) :is(#host, #says) { display: none; }
+#welcome:is([data-at="hello"], [data-at="done"]) #stage { grid-area: 2 / 1; }
+#welcome:is([data-at="hello"], [data-at="done"]) #flock { display: flex; justify-content: center; gap: 1.6cqi; padding: 6px 24px 10px; }
+#welcome:is([data-at="hello"], [data-at="done"]) #tour-foot { grid-area: 3 / 1; }
+.nest { position: relative; width: min(14cqi, 25cqh); aspect-ratio: 1; animation: land .7s calc(var(--at) * 90ms) cubic-bezier(.2, 1.4, .4, 1) backwards; }
+.nest:nth-child(even) { top: 1.6cqi; }
+.nest .shape path { fill: color-mix(in oklab, var(--own) 72%, #fff); }
+.nest:hover .shape { rotate: 40deg; }
+.nest canvas { position: absolute; inset: 0; width: 66%; margin: auto; translate: var(--middle); }
+
+#tour-birds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 8px; margin-top: 20px; max-width: 560px; }
+#tour-birds .shape { width: min(100%, 13cqh, 110px); fill: color-mix(in oklab, var(--on-wash) 14%, var(--wash)); }
+#tour-birds canvas { width: min(62%, 8.4cqh, 72px); margin-top: min(2.2cqh, 18px); }
+#tour-birds .pick { color: inherit; font-size: 14px; }
+#tour-birds .pick small { color: inherit; max-width: 20ch; }
+#tour-birds .pick:has(:checked) .shape { fill: var(--on-wash); }
+#welcome #tour-birds .pick:has(:focus-visible) { outline-color: var(--on-wash); }
+
+#welcome #tour-keys { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 26px; font-size: 24px; max-width: none; }
+#welcome #tour-keys kbd { padding: 12px 20px 16px; border: 0; border-radius: 14px; background: var(--on-wash); color: var(--wash); box-shadow: inset 0 -5px color-mix(in oklab, var(--wash) 35%, transparent); font: 600 24px/1 var(--words); animation: press 2.8s infinite; }
+#promises, #tour-ideas { list-style: none; display: grid; gap: 10px; margin-top: 24px; }
+#promises { grid-template-columns: repeat(3, minmax(0, 1fr)); max-width: 680px; }
+#promises li { padding: 18px 18px 20px; border-radius: 28px; background: color-mix(in oklab, var(--on-wash) 12%, var(--wash)); font-size: 14px; }
+#promises li:first-child { border-radius: 60px 28px 28px 28px; padding-top: 34px; }
+#promises li:nth-child(2) { border-radius: 28px 28px 60px 28px; }
+#promises li:last-child { border-radius: 28px 60px 28px 28px; }
+#promises b { display: block; margin-bottom: 6px; font: 400 22px/1.1 var(--title); }
+#welcome .check { max-width: 560px; margin-top: 8px; padding: 9px 0; border-color: color-mix(in oklab, var(--on-wash) 25%, transparent); color: inherit; font-size: 15px; }
+#welcome .check small { color: inherit; }
+#welcome .check input { background: color-mix(in oklab, var(--on-wash) 35%, transparent); }
+#welcome .check input:checked { background: var(--on-wash); }
+#welcome .check input:checked::after { background: var(--wash); }
+#tour-ideas { grid-template-columns: repeat(2, auto); justify-content: center; }
+#tour-ideas li { padding: 9px 20px; border-radius: 22px; background: color-mix(in oklab, var(--on-wash) 12%, var(--wash)); font-size: 15px; }
+#welcome form > p:not(#tour-keys) kbd { padding: 3px 9px; border: 0; background: var(--on-wash); color: var(--wash); font-size: 15px; }
+
+#tour-foot { grid-area: 2 / 1 / auto / -1; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 14px 28px 20px; }
+#tour-foot button { justify-self: start; padding: 6px 12px; border-radius: 14px; font-weight: 550; }
+#tour-foot button:hover { background: color-mix(in oklab, var(--on-wash) 12%, transparent); }
+#tour-foot #tour-skip { grid-column: 3; justify-self: end; }
+#tour-dots { grid-column: 2; display: flex; gap: 7px; list-style: none; }
+#tour-dots li { width: 10px; height: 10px; border: 2px solid var(--on-wash); border-radius: 5px; transition: width .3s; }
+#tour-dots [data-is="past"] { background: var(--on-wash); }
+#tour-dots [data-is="now"] { width: 34px; background: var(--on-wash); }
+
+@container (max-width: 860px) { #promises { grid-template-columns: minmax(0, 1fr) !important; } #promises li { padding: 12px 18px !important; border-radius: 20px !important; } #tour-ideas { grid-template-columns: auto; } }
+/* The smallest window, 800 x 600. */
+@container (max-height: 620px) {
+  #welcome form { padding: 34px 24px 0 8px !important; }
+  #welcome h1 { font-size: clamp(30px, 5.2cqi, 60px); }
+  #welcome form > p, #welcome ol:not(#tour-dots) { margin-top: 10px !important; font-size: 14px !important; }
+  .go-row { margin-top: 14px; }
+  .big, .soft { height: 46px; padding: 0 24px; font-size: 19px; }
+  .soft { font-size: 14px; }
+  .line { margin-top: 12px; font-size: 30px; }
+  .choices { gap: 6px; margin-top: 12px; }
+  .choices span { padding: 4px 13px; font-size: 14px; }
+  #tour-birds { gap: 6px; margin-top: 10px; }
+  #tour-birds .pick { font-size: 12px; }
+  #tour-birds .pick small { max-width: none; font-size: 11.5px; }
+  #tour-birds .shape { margin-bottom: 2px; }
+  #welcome #tour-keys { margin-top: 14px !important; }
+  #welcome #tour-keys kbd { padding: 8px 14px 11px; font-size: 19px; }
+  #promises { gap: 6px; margin-top: 12px; grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+  #promises li { padding: 10px 12px !important; border-radius: 18px !important; font-size: 12px; }
+  #promises b { font-size: 17px; }
+  #welcome .check { margin-top: 2px; padding: 6px 0; font-size: 13.5px; }
+  #welcome .check small { font-size: 12px; }
+  #tour-ideas { margin-top: 12px; gap: 6px; grid-template-columns: repeat(2, auto); }
+  #tour-ideas li { padding: 6px 12px; font-size: 13px; }
+  #tour-foot { padding: 8px 28px 12px; }
+  #says { font-size: 17px; padding: 8px 14px; }
+}
+@keyframes arrive { from { opacity: 0; translate: 40px 0; } }
+@keyframes land { from { opacity: 0; translate: 0 -60px; } }
+@keyframes pop { from { opacity: 0; scale: .6; } }
+@keyframes turn { to { rotate: 1turn; } }
+@keyframes press { 0%, 84%, 100% { translate: 0; } 90% { translate: 0 4px; } }
+@media (prefers-reduced-motion: reduce) { #welcome *, #welcome { animation: none !important; transition: none !important; } }

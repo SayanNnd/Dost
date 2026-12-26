@@ -41,7 +41,7 @@
 
   const desktop = location.pathname.startsWith('/ui/');
   const defaults = {
-    language: 'auto', voice: 'simran_enhi_customer', mascot: 'bulbul', sounds: {},
+    userName: '', language: 'auto', voice: 'simran_enhi_customer', mascot: 'bulbul', sounds: {},
     custom: { name: 'Mera Dost', bird: 'neeli', head: '#e0457b', wing: '#2a9d8f', chest: '#ffe08a', beak: '#ff7a1a', manner: '' },
     size: 'medium', tasks: true, speechInput: true, spokenReplies: true, pictures: true, translation: true,
     riskCheck: true, startWithComputer: true, holdToTalk: false, reasoning: 'low', planning: true, memory: true, fillPrivate: false, useTerminals: false, trustRequests: false, screens: false, backgroundLookup: true,

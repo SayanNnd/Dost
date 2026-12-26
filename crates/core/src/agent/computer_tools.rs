@@ -56,9 +56,9 @@ pub trait Computer {
 
 /// The end of an action that can close a game while Dost plays it. The gate always asks then.
 pub const LEAVES: &str = ", which can close the game";
-/// The end of an action in a picture that changed nothing there.
-/// The other end of an action in a picture. It can still be the wrong change.
+/// The end of an action in a picture that changed something there. It can still be the wrong change.
 pub const NEW_PICTURE: &str = " The picture changed, so it did something. Look at the view below to see what.";
+/// The end of an action in a picture that changed nothing there.
 pub const SAME_PICTURE: &str = " The picture looks the same after this, so it probably did nothing.";
 
 /// Only a page has a reload and a way back. In a game with a window of its own, Escape is a normal key.

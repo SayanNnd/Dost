@@ -222,7 +222,7 @@ async fn run(app: AppHandle, mut inbox: mpsc::UnboundedReceiver<Ask>, test: Opti
                     windows::open_app(&dost.app, "home");
                 }
             } else {
-                windows::open_app(&dost.app, "settings");
+                windows::open_app(&dost.app, "welcome");
             }
         }
     }
@@ -269,7 +269,7 @@ impl Dost {
                 windows::resize_overlay(&self.app, &self.settings.borrow().size);
             }
             (Ask::Audio(pcm), Some(engine)) => engine.audio(pcm),
-            (Ask::Talk | Ask::Submit(_) | Ask::Type, _) if !self.has_key() => windows::open_app(&self.app, "settings"),
+            (Ask::Talk | Ask::Submit(_) | Ask::Type, _) if !self.has_key() => windows::open_app(&self.app, "welcome"),
             (Ask::Talk, Some(engine)) => {
                 // After a close the old work can need a moment to end. This press begins something new.
                 let fresh = self.closed.get();

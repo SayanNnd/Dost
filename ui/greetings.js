@@ -52,7 +52,7 @@ const MOODS = [
   { day: 0, from: 19, to: 24, lines: [['Kal phir', 'Monday'], ['Sunday', 'khatam?']] },
 ];
 // Somebody who speaks another language gets its own hello.
-const HELLO = { bn: 'নমস্কার!', ta: 'வணக்கம்!', te: 'నమస్కారం!', mr: 'नमस्कार!', gu: 'નમસ્તે!', kn: 'ನಮಸ್ಕಾರ!', ml: 'നമസ്കാരം!', pa: 'ਸਤ ਸ੍ਰੀ ਅਕਾਲ!', or: 'ନମସ୍କାର!', ur: 'آداب!' };
+export const HELLO = { bn: 'নমস্কার!', ta: 'வணக்கம்!', te: 'నమస్కారం!', mr: 'नमस्कार!', gu: 'નમસ્તે!', kn: 'ನಮಸ್ಕಾರ!', ml: 'നമസ്കാരം!', pa: 'ਸਤ ਸ੍ਰੀ ਅਕਾਲ!', or: 'ନମସ୍କାର!', ur: 'آداب!' };
 
 /** `random` is a number from 0 up to 1. The answer has `lines`, and an `idea` for a question on a special day. */
 export function greeting(now = new Date(), language = 'auto', random = Math.random()) {

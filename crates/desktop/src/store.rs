@@ -45,7 +45,7 @@ async fn write(file: &Path, value: &Value) -> Result<()> {
 }
 
 /// What the settings window can change. Everything else stays as it is in the file.
-const CHANGES: [&str; 21] = [
+const CHANGES: [&str; 22] = [
     "reasoning",
     "planning",
     "memory",
@@ -67,6 +67,7 @@ const CHANGES: [&str; 21] = [
     "trustRequests",
     "screens",
     "backgroundLookup",
+    "userName",
 ];
 
 pub struct SettingsStore {

@@ -202,7 +202,7 @@ Each decision has a number that never changes. To add one, copy the template at 
 - **Other choice:** a stricter rule in the prompt. A rule for each claim was tried before and made Dost doubt the user.
 - **Two checks without a model** come first, each one time: a request with "kahan", "kidhar" or "where" that ends without a drawing, and a view that still says "Preparing..." or "Loading...". The second one waits three seconds and looks again.
 - **Price:** one Prism request before the answer of each task with an action. With the memory on, that request was there already, after the answer.
-- **Gain:** measured with `dost-eval --compare verify`. The numbers are in issue 30.
+- **Gain:** `dost-eval --compare verify` measures it.
 - **Limit:** the check sees only the last view. A sound or a drawing is not in it, so an unsure answer changes nothing.
 - **Proof:** `crates/core/src/agent/run.rs`, `an_answer_that_the_screen_does_not_show_goes_back_one_time` in `crates/core/tests/agent.rs`.
 
@@ -213,6 +213,14 @@ Each decision has a number that never changes. To add one, copy the template at 
 - **Price:** each page takes 2 to 6 seconds, and a site that wants to see a human gives nothing.
 - **Gain:** no tab opens, no account is used, and a page that gives orders finds no click and no text field. A headless browser got a CAPTCHA from every search page.
 - **Proof:** `crates/app/src/reader.rs`, `crates/desktop/src/web.rs`, test `reads_a_website_out_of_sight_and_still_asks_before_it_sends`.
+
+## D-23: Own pages in the normal installer
+
+- **Decision:** the installer stays NSIS from Tauri, and one included file replaces its pages.
+- **Other choice:** a small program of our own that shows the pages and starts a silent installer, or a copy of Tauri's whole template.
+- **Price:** a file in the language of NSIS, and a new version of Tauri can change the names of the pages. GitHub then fails at the look test.
+- **Gain:** one file to download, no second program, and the silent, passive and update modes are the tested ones of Tauri.
+- **Proof:** `crates/app/installer/look.nsh`, `.github/installer-look.ps1`.
 
 ## Template
 

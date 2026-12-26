@@ -93,6 +93,7 @@ async fn reads_a_website_out_of_sight_and_still_asks_before_it_sends() {
     dost.overlay().see_within(".dost", "Nahi khula", 30_000).await;
 
     // A stop in the middle, and a Dost that ends in the middle.
+    readers(); // The first question to Windows about its programs is slow, and the reader ends after ten seconds.
     mock.plan([step(move |_| read("http://metro.example/timetable.html#slow"))]);
     dost.overlay().ask("phir se").await;
     wait_for("the hidden window", 10_000, async || Ok((!dost.place_of("reader-3").await.is_null()).then_some(()))).await;
@@ -200,10 +201,58 @@ async fn offers_a_saved_task_when_it_is_time_and_saves_new_ones() {
 }
 
 #[tokio::test]
+async fn the_welcome_tour_asks_for_a_name_a_language_a_key_and_a_bird() {
+    let mock = Mock::start().await;
+    let dost = App::launch(env!("CARGO_BIN_EXE_dost"), json!({ "apiBase": mock.url }), "practice", json!([])).await;
+    let tour = dost.settings();
+    let next = "#welcome form:not([hidden]) .big";
+    let fill =
+        |id: &str, text: &str| format!("(() => {{ const f = document.getElementById('{id}'); f.value = '{text}'; f.dispatchEvent(new Event('input')); }})()");
+    tour.see("#welcome[data-at=hello] #flock .nest:last-child", "").await;
+    tour.click(next).await;
+    tour.see("[data-step=name] h1", "What should I call you?").await;
+    tour.eval(&fill("tour-name", "Asha Rao")).await.unwrap();
+    tour.see("#says", "Hello, Asha!").await;
+    tour.click(next).await;
+    tour.see("[data-step=language] h1", "").await;
+    tour.click("#tour-languages label:has([value='ta-IN'])").await;
+    tour.click(next).await;
+    tour.see("[data-step=key] h1", "").await;
+    // There is no way on without a key.
+    tour.click(next).await;
+    tour.see("#tour-key-note", "Paste your key first").await;
+    tour.eval(&fill("tour-key", "test-key")).await.unwrap();
+    tour.click(next).await;
+    tour.see("[data-step=bird] h1", "Pick your Dost").await;
+    assert_eq!(mock.state().spoken.len(), 1, "a short sentence proves that the key works");
+    tour.click("#tour-birds label:has([value=mithu])").await;
+    for step in ["talk", "boss", "done"] {
+        tour.click(next).await;
+        tour.see(&format!("[data-step={step}] h1"), "").await;
+    }
+    tour.see("[data-step=done] h1", "Ho gaya, Asha!").await;
+    tour.click(next).await;
+    tour.see("#home h1", "Asha").await;
+    let kept = tour.eval("window.__TAURI__.core.invoke('settings')").await.unwrap();
+    let kept = ["userName", "language", "mascot", "hasKey", "apiKey"].map(|name| kept[name].clone());
+    assert_eq!(kept, [json!("Asha Rao"), json!("ta-IN"), json!("mithu"), json!(true), json!("")]);
+
+    // From now on, the model knows the name.
+    mock.plan([step(|_| words("Vanakkam Asha."))]);
+    dost.overlay().ask("vanakkam").await;
+    dost.answer("Vanakkam Asha").await;
+    assert!(mock.state().bodies.join("\n").contains("<name>Asha Rao</name>"));
+    dost.close().await;
+}
+
+#[tokio::test]
 async fn opens_the_settings_without_a_key_and_never_shows_a_saved_key() {
     let mock = Mock::start().await;
     let dost = App::launch(env!("CARGO_BIN_EXE_dost"), json!({ "apiBase": mock.url }), "practice", json!([])).await;
     let settings = dost.settings();
+    // Without a key, the window opens with the welcome tour. The user can skip it.
+    settings.see("#welcome h1", "!").await;
+    settings.click("#tour-skip").await;
     settings.see("select[name=language]", "தமிழ்").await;
     let fill = "(() => { const f = document.getElementById('form'); f.elements.apiKey.value = 'test-key'; f.elements.language.value = 'ta-IN'; f.requestSubmit(); })()";
     // The first start shows the birds. A choice changes the voice before it is saved.
@@ -462,6 +511,9 @@ async fn a_guard_goes_off_only_after_the_warning() {
     let mock = Mock::start().await;
     let dost = App::launch(env!("CARGO_BIN_EXE_dost"), json!({ "apiBase": mock.url }), "practice", json!([])).await;
     let settings = dost.settings();
+    // Without a key, the window opens with the welcome tour. The user can skip it.
+    settings.see("#welcome h1", "!").await;
+    settings.click("#tour-skip").await;
     settings.see("select[name=language]", "தமிழ்").await; // The page is ready.
     let saved = async || settings.eval("window.__TAURI__.core.invoke('settings').then((s) => s.trustRequests)").await.unwrap();
     settings.click("[name=trustRequests]").await;

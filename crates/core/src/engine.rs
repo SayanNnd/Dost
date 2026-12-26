@@ -155,7 +155,7 @@ impl Engine {
         if settings.habits.checklist {
             tools.push(Checklist::tool());
         }
-        let system = system.to_owned() + &prompt::habits(settings.habits) + &settings.style();
+        let system = system.to_owned() + &prompt::habits(settings.habits) + &settings.about_user() + &settings.style();
         let language = settings.language.clone();
         let conversation = uuid::Uuid::new_v4().to_string();
         timing::listen(&emit);

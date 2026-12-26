@@ -6,6 +6,7 @@
 - Your requests, and the text of the window in front (in the extension: of the open page) when a task needs it. This can include private text, for example a mail that is open.
 - A picture of the screen, only in the desktop app and only during a task. When a large part of the window in front is a picture, such as a game, a photo, a video or a map, Dost sends a picture of that part each time it reads the window, without asking first. Nothing is sent when the window is a terminal or has a private field, or when the picture is the same as before. The setting for pictures turns this off.
 - The sentences that Dost says.
+- Your name, if you gave one in the welcome tour or in the settings, with each request. You can leave it empty.
 - For a long task, your request a second time, to a planner: also Sarvam 105B, without tools. When the work stalls, it also gets the last steps and the text of the window. The setting "Multi-agent planning" turns this off.
 - What you write in the chat of the app window, with the earlier messages of the same chat. The chat does not see your screen.
 
@@ -28,7 +29,7 @@ Dost cannot click or type in this tab, and it does not read an address on your c
 **Keeps on your computer**
 
 - Your API key. The desktop app lets Windows encrypt it for your user account. The extension keeps it in Chrome's storage for this extension, and Chrome does not encrypt that.
-- Your settings, your choice of microphone and speaker, and your saved tasks, as plain files in `%APPDATA%\Dost`, or in the same Chrome storage.
+- Your settings, your name, your choice of microphone and speaker, and your saved tasks, as plain files in `%APPDATA%\Dost`, or in the same Chrome storage.
 - What you say to the bird is only in memory. It is gone when you quit Dost.
 - The last 50 chats of the app window, as plain text in the storage of that window. Dost does not encrypt them. You can delete one chat or all of them on the chat page.
 - What Dost remembers, unless you turn off "Memory" in the settings: your preferences, your corrections with the request in which you said them, and the names of the steps of tasks that worked, with the request. It is a plain file, `%APPDATA%\Dost\memory.json`, or a list in Chrome's storage. It never has the text that Dost typed, and Dost refuses to remember passwords, codes, keys and long numbers. You can read, change and delete each entry, also when the setting is off. While the setting is on, your preferences and corrections and at most one way go to Sarvam with each request.

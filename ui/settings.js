@@ -22,6 +22,7 @@ document.body.classList.toggle('new', !settings.hasKey);
 
 fields.language.replaceChildren(...settings.languages.map(([code, name]) => new Option(name, code)));
 fields.language.value = settings.language;
+fields.userName.value = settings.userName ?? '';
 guards(settings, (change) => ask('save_settings', change));
 memory(settings, (change) => ask('save_settings', change), (change) => ask('memory', change));
 document.getElementById('terminals').hidden = document.getElementById('screens').hidden = !settings.windows;
@@ -178,7 +179,7 @@ form.onsubmit = async (event) => {
   document.getElementById('save').classList.remove('done');
   try {
     await ask('save_settings', {
-      apiKey: fields.apiKey.value.trim(), language: fields.language.value, ...picker.choice(), size: fields.size.value,
+      apiKey: fields.apiKey.value.trim(), userName: fields.userName.value.trim(), language: fields.language.value, ...picker.choice(), size: fields.size.value,
       holdToTalk: Boolean(fields.holdToTalk.value), reasoning: fields.reasoning.value,
       ...Object.fromEntries(switches.map((box) => [box.name, box.checked])),
     });

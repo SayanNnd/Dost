@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width">
   <title>Dost</title>
   <link rel="stylesheet" href="app.css">
+  <link rel="stylesheet" href="welcome.css">
 </head>
 <body>
   <div id="bar" data-tauri-drag-region></div>
@@ -29,6 +30,81 @@
     </section>
     <nav id="sections" aria-label="Settings"></nav>
   </div>
+
+  <main id="welcome" class="page" hidden aria-label="Welcome to Dost">
+    <div id="stage" aria-hidden="true">
+      <div id="flock"></div>
+      <div id="host"><canvas class="bird"></canvas></div>
+      <p id="says" hidden></p>
+    </div>
+    <form data-step="hello">
+      <h1 tabindex="-1">Namaste!</h1>
+      <p>I am Dost. Tell me what you need, in your own language, and I do it on your computer.</p>
+      <div class="go-row"><button class="big" type="submit">Chalo, shuru karein</button></div>
+    </form>
+    <form data-step="name" hidden>
+      <h1 tabindex="-1">What should I call you?</h1>
+      <input id="tour-name" class="line" maxlength="40" autocomplete="off" spellcheck="false" placeholder="Your name" aria-label="Your name">
+      <p>Dost keeps it on this computer and sends it to Sarvam with your requests, so that I can talk to you by name. You can leave it empty.</p>
+      <div class="go-row"><button class="big" type="submit">Next</button></div>
+    </form>
+    <form data-step="language" hidden>
+      <h1 tabindex="-1">Which language feels like home?</h1>
+      <div id="tour-languages" class="choices" role="radiogroup" aria-label="Your language"></div>
+      <div class="go-row"><button class="big" type="submit">Next</button></div>
+    </form>
+    <form data-step="key" hidden>
+      <h1 tabindex="-1">One key, and I can think</h1>
+      <ol>
+        <li>Open <a href="https://indus.sarvam.ai/key-management" target="_blank" rel="noreferrer">Indus by Sarvam</a> and sign in.</li>
+        <li>Make a new API key and copy it.</li>
+        <li>Paste it here.</li>
+      </ol>
+      <input id="tour-key" class="line" type="password" autocomplete="off" placeholder="Paste your key" aria-label="Your Sarvam API key">
+      <p id="tour-key-note" role="status">Dost keeps it encrypted on this computer and sends it only to Sarvam.</p>
+      <div class="go-row"><button class="big" type="submit">Check my key</button></div>
+    </form>
+    <form data-step="bird" hidden>
+      <h1 tabindex="-1">Pick your Dost</h1>
+      <div id="tour-birds" role="radiogroup" aria-label="Your bird"></div>
+      <p id="tour-bird-note" role="status">Each one has its own voice and its own way of talking. You can make your own bird later, in the settings.</p>
+      <div class="go-row"><button class="big" type="submit">This one</button><button id="tour-hear" class="soft" type="button">Hear the voice</button></div>
+    </form>
+    <form data-step="talk" hidden>
+      <h1 tabindex="-1">Press, talk, done</h1>
+      <p id="tour-keys"></p>
+      <p>These keys work in every program. The words on your screen stay where they are.</p>
+      <div class="choices" role="radiogroup" aria-label="How the keys work">
+        <label><input type="radio" name="tour-hold" value="" checked><span>Press once to start, once to stop</span></label>
+        <label><input type="radio" name="tour-hold" value="yes"><span>Hold while I talk</span></label>
+      </div>
+      <p id="tour-mic-note" role="status">Try your microphone, and watch the bird. This test stays on your computer.</p>
+      <div class="go-row"><button class="big" type="submit">Next</button><button id="tour-mic" class="soft" type="button" aria-pressed="false">Test my microphone</button></div>
+    </form>
+    <form data-step="boss" hidden>
+      <h1 tabindex="-1">You stay the boss</h1>
+      <ul id="promises">
+        <li><b>I ask first</b>Before I send, buy, delete or submit something, I wait for your yes.</li>
+        <li><b>I never type secrets</b>No passwords, no OTPs and no card numbers, unless you turn that on yourself.</li>
+        <li><b>You can stop me</b>Press the keys again. When you click with your own mouse, I wait.</li>
+      </ul>
+      <label class="check"><input id="tour-start" type="checkbox"> <span>Start with the computer<small>Then I can remind you of things.</small></span></label>
+      <label class="check"><input id="tour-memory" type="checkbox"> <span>Remember what I tell you<small>On this computer. You can read and delete it in the settings.</small></span></label>
+      <div class="go-row"><button class="big" type="submit">Sounds good</button></div>
+    </form>
+    <form data-step="done" hidden>
+      <h1 tabindex="-1">Ho gaya!</h1>
+      <p>Press <kbd class="hotkey"></kbd> and say one of these:</p>
+      <ul id="tour-ideas">
+        <li>“Asha ko mail karo ki kal 5 baje milte hain”</li>
+        <li>“Aakhri metro kitne baje hai?”</li>
+        <li>“Is page ka summary do”</li>
+        <li>“Settings kidhar hai?”</li>
+      </ul>
+      <div class="go-row"><button class="big" type="submit">Let us go</button></div>
+    </form>
+    <div id="tour-foot"><button id="tour-back" type="button">Back</button><ol id="tour-dots" aria-hidden="true"></ol><span id="tour-count" class="unseen" role="status"></span><button id="tour-skip" type="button">Skip the tour</button></div>
+  </main>
 
   <main id="home" class="page" hidden>
     <header class="top">
@@ -91,6 +167,7 @@
       <section id="speech">
         <h2>Voice</h2>
         <div class="rows">
+        <label><span>Your name<small>Dost sends it to Sarvam with your requests, so that it can talk to you by name.</small></span> <input class="field" name="userName" maxlength="40" autocomplete="off"></label>
         <label>You speak <select class="field" name="language"></select></label>
         <div id="voice"></div>
         </div>
@@ -158,6 +235,7 @@
         <div class="rows">
       <p>A report for the person who helps you: which steps ran, how long they took and what kind of error came. It has none of your words, nothing from your screen, no sound and no key. It stays on this computer until you copy it.</p>
       <button id="report-show" class="key" type="button">Show the report</button>
+      <button id="tour-again" class="key" type="button">Take the welcome tour again</button>
       <textarea id="report" readonly rows="10" aria-label="Problem report" hidden></textarea>
       <p id="report-note" role="status"></p>
         </div>
