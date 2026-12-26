@@ -108,12 +108,7 @@ fetch('https://api.github.com/repos/SayanNnd/Dost/releases/latest').then((r) => 
     if (file) link.href = file.browser_download_url;
   }
 }).catch(() => {});
-if (/Windows/.test(navigator.userAgent)) {
-  $('install').addEventListener('click', () => { $('about').textContent = 'It downloads now. Open the file. If Windows shows a warning, click "More info", then "Run anyway".'; });
-} else {
-  // The installer is of no use here.
-  $('install').removeAttribute('data-file');
-  $('install').href = '#get';
+if (!/Windows/.test(navigator.userAgent)) {
   $('about').textContent = /Android|iPhone|iPad/.test(navigator.userAgent) ? 'Dost runs on a computer: Windows, or Chrome on any computer. There is no phone app yet.' : 'The app is for Windows. On this computer you can use Dost in Chrome.';
 }
 
