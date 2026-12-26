@@ -754,3 +754,37 @@ async fn multi_agent_planning_is_on_until_the_user_turns_it_off() {
     assert_eq!(mock.planned(), 1);
     dost.close().await;
 }
+
+#[tokio::test]
+async fn remembers_only_after_the_switch_and_a_yes_and_the_user_can_change_the_list() {
+    let mock = Mock::start().await;
+    let dost = start(&mock, json!([])).await;
+    dost.overlay().eval("window.__TAURI__.core.invoke('open_settings')").await.unwrap();
+    let settings = dost.settings();
+    settings.see("select[name=language]", "தமிழ்").await; // The page is ready.
+    assert_eq!(settings.eval("document.getElementById('memory-on').checked").await.unwrap(), false);
+    settings.eval("document.getElementById('memory-on').click()").await.unwrap();
+    settings.see("#memory-note", "Turned on").await;
+
+    mock.plan([step(|_| Say::Tool("remember", json!({ "kind": "preference", "text": "Use the Brave browser" }))), step(|_| words("Yaad rakhunga."))]);
+    dost.overlay().ask("yaad rakho: hamesha Brave browser use karo").await;
+    dost.overlay().see("#ask p", "Use the Brave browser").await;
+    dost.overlay().eval("document.getElementById('yes').click()").await.unwrap();
+    dost.answer("Yaad rakhunga").await;
+
+    settings.eval("window.dispatchEvent(new Event('focus'))").await.unwrap();
+    settings.see("#memory-list", "yaad rakho").await;
+    settings
+        .eval("(() => { const t = document.querySelector('#memory-list textarea'); t.value = 'Use Firefox'; t.dispatchEvent(new Event('change')); })()")
+        .await
+        .unwrap();
+    settings.see("#memory-note", "Changed").await;
+    mock.plan([step(|_| words("Theek hai."))]);
+    dost.overlay().ask("kya haal hai").await;
+    dost.answer("Theek hai").await;
+    let last = mock.state().bodies.iter().rfind(|b| b.contains("kya haal hai") && b.contains("tools")).cloned().unwrap();
+    assert!(last.contains("Use Firefox"), "{last}");
+    settings.eval("document.querySelector('#memory-list button').click()").await.unwrap();
+    settings.see("#memory-note", "Deleted").await;
+    dost.close().await;
+}

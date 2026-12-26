@@ -29,6 +29,7 @@ pub fn handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
         typing,
         settings,
         save_settings,
+        memory,
         voice,
         sample,
         home,
@@ -127,6 +128,12 @@ async fn save_settings(mail: State<'_, Mail>, value: Value) -> Result<(), String
 }
 
 /// The voice that these choices give, before the user saves them.
+/// Null reads the list of what Dost remembers.
+#[tauri::command]
+async fn memory(mail: State<'_, Mail>, value: Value) -> Result<Value, String> {
+    answer(mail, |reply| Ask::Memory(value, reply)).await?
+}
+
 #[tauri::command]
 async fn voice(mail: State<'_, Mail>, value: Value) -> Result<Value, String> {
     answer(mail, |reply| Ask::Voice(value, reply)).await

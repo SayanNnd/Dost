@@ -184,7 +184,9 @@ async fn in_desktop(task: &Task, settings: &Settings, game: Option<&str>) -> Rep
         }
     });
     let memory = Memory::default();
-    let engine = Engine::new(settings.clone(), Desktop::new(driver.clone(), OnlyThePage).hands(settings), Rc::new(Later::new(memory.clone())), emit);
+    let hands = Desktop::new(driver.clone(), OnlyThePage).hands(settings);
+    let nothing = dost_core::memory::Memory::new(RefCell::<Vec<dost_core::memory::Memo>>::default()); // Each task starts without a memory.
+    let engine = Engine::new(settings.clone(), hands, Rc::new(Later::new(memory.clone())), Rc::new(nothing), emit);
     engine_of_emit.replace(Rc::downgrade(&engine));
 
     let limit = if game.is_some() { LIMIT * 3 } else { LIMIT };

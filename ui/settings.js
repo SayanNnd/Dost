@@ -5,6 +5,7 @@ import { Speaker } from './audio/speaker.js';
 import { ask, plain } from './bridge.js';
 import { guards } from './guards.js';
 import { mascots } from './mascots.js';
+import { memory } from './memory.js';
 import { cookie } from './shape.js';
 
 const form = document.getElementById('form');
@@ -21,6 +22,7 @@ document.body.classList.toggle('new', !settings.hasKey);
 fields.language.replaceChildren(...settings.languages.map(([code, name]) => new Option(name, code)));
 fields.language.value = settings.language;
 guards(settings, (change) => ask('save_settings', change));
+memory(settings, (change) => ask('save_settings', change), (change) => ask('memory', change));
 document.getElementById('terminals').hidden = document.getElementById('screens').hidden = !settings.windows;
 
 const switches = [...form.querySelectorAll('input[type=checkbox][name]')];

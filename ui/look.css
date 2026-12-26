@@ -42,3 +42,8 @@ canvas { image-rendering: pixelated; }
 .field::placeholder { color: var(--soft); opacity: 1; }
 select.field option { background: var(--card); color: var(--ink); }
 .two { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 10px; }
+
+/* One thing that Dost remembers, in both settings pages. */
+.memo { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 12px; padding: 11px 0; border-bottom: 1px solid var(--line-soft, #8884); }
+.memo small { grid-column: 1 / -1; overflow-wrap: anywhere; }
+#memory-clear { margin-top: 11px; }

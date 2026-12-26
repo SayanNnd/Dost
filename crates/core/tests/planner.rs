@@ -119,8 +119,9 @@ async fn run(world: &Duo, request: &str, signal: &Signal) -> (Result<String>, Ve
             RefCell::<Vec<String>>::borrow_mut(&steps).push(format!("{:?} {}", step.state, step.args["again"]));
         }
     };
-    let planner = Planner { chat: world, decide: world, tools: &tools, signal, request: request.into(), place: "Shop".into() };
-    let agent = Agent { tools: &tools, chat: world, gate: None, on_step: &on_step, signal, planner: Some(&planner), habits: Habits::default() };
+    let planner = Planner { chat: world, decide: world, tools: &tools, signal, request: request.into(), place: "Shop".into(), memory: String::new() };
+    let trail = RefCell::default();
+    let agent = Agent { tools: &tools, chat: world, gate: None, on_step: &on_step, signal, planner: Some(&planner), habits: Habits::default(), trail: &trail };
     let mut messages = vec![Message::User(request.into())];
     let said = agent.run(&mut messages).await;
     (said, messages, steps.into_inner())

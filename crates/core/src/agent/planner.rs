@@ -102,6 +102,8 @@ pub struct Planner<'a> {
     pub request: String,
     /// The window or page in front at the start.
     pub place: String,
+    /// What the memory says, or nothing.
+    pub memory: String,
 }
 
 impl Planner<'_> {
@@ -130,6 +132,9 @@ impl Planner<'_> {
             format!("Request of the user:\n<request>\n{}\n</request>\n\nIn front at the start: {}\n\nWhat the executor can do:\n", self.request, self.place);
         for tool in self.tools {
             ask.push_str(&format!("- {}: {}\n", tool.name, tool.description.split_inclusive(". ").next().unwrap_or_default().trim()));
+        }
+        if !self.memory.is_empty() {
+            ask.push_str(&format!("\n{}\n", self.memory));
         }
         if let Some(stalled) = stalled {
             ask.push('\n');

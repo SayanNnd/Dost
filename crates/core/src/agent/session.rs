@@ -14,12 +14,13 @@ use unicode_properties::{GeneralCategoryGroup as Group, UnicodeGeneralCategory};
 use super::{
     planner::{PLAN, Planner},
     prompt::user_message,
-    run::{Agent, Chat, Message, Step, StepState, close_open_calls, trim},
-    safety::{Answer, Confirm, Decide, Reply, SafetyGate, read_reply, read_step_reply},
+    run::{Agent, Chat, Message, Step, StepState, Trail, close_open_calls, trim},
+    safety::{Answer, Confirm, Decide, Reply, SafetyGate, did_work, read_reply, read_step_reply},
     tool::Tool,
 };
 use crate::{
     Error, LocalBoxFuture, Result, Signal,
+    memory::{Kind, Memo, Memory, advice},
     settings::{Habits, Model},
 };
 
@@ -105,6 +106,10 @@ pub trait Deps: Chat + Decide {
     fn plans(&self) -> bool {
         false
     }
+    /// None when the user did not turn the memory on.
+    fn memory(&self) -> Option<Rc<Memory>> {
+        None
+    }
     fn habits(&self) -> Habits {
         Habits::default()
     }
@@ -155,6 +160,22 @@ impl Inner {
         self.spent.clear();
         self.no_trust = false;
     }
+}
+
+/// Keeps the way of a task that worked, and counts when a known way did not. It never disturbs the user.
+async fn learn(memory: &Memory, decide: &dyn Decide, request: &str, known: &[Memo], trail: &Trail, answer: &str) {
+    // An answer without an action teaches nothing, and after a no from the user nobody knows.
+    if trail.steps.is_empty() && !(trail.stuck && known.iter().any(|m| m.kind == Kind::Workflow)) {
+        return;
+    }
+    let worked = if trail.stuck {
+        Some(false)
+    } else if trail.ended {
+        did_work(decide, request, &trail.steps, answer, &trail.view).await
+    } else {
+        None
+    };
+    let _ = memory.learn(request, known, &trail.steps, worked, crate::rt::now_ms()).await;
 }
 
 pub struct Session {
@@ -390,11 +411,22 @@ impl Session {
         };
         self.state(State::Thinking);
         let place = self.deps.place().await;
+        let request = self.s.borrow().request.clone();
+        let memory = self.deps.memory();
+        // Without its memory, Dost still does the task.
+        let known = match &memory {
+            Some(memory) => memory.recall(&request).await.unwrap_or_default(),
+            None => Vec::new(),
+        };
         let mut messages = mem::take(&mut self.s.borrow_mut().messages);
         close_open_calls(&mut messages);
         messages.retain(|m| !matches!(m, Message::Aside(_)));
         trim(&mut messages);
         messages.push(Message::User(user_message(text, chrono::Local::now(), &place)));
+        let remembered = if known.is_empty() { String::new() } else { advice(&known) };
+        if !remembered.is_empty() {
+            messages.push(Message::Aside(remembered.clone()));
+        }
 
         let user = User { session: self, signal };
         let on_step = |step: Step| {
@@ -406,8 +438,9 @@ impl Session {
         let chat: &dyn Chat = &*self.deps;
         let decide = &Stoppable { deps: &*self.deps, signal };
         let gate = SafetyGate::new(decide, &user);
-        let planner = self.deps.plans().then(|| Planner { chat, decide, tools: &self.tools, signal, request: self.s.borrow().request.clone(), place });
-        let agent = Agent { tools: &self.tools, chat, gate: Some(&gate), on_step: &on_step, signal, planner: planner.as_ref(), habits: self.deps.habits() };
+        let planner = self.deps.plans().then(|| Planner { chat, decide, tools: &self.tools, signal, request: request.clone(), place, memory: remembered });
+        let trail = RefCell::new(Trail::default());
+        let agent = Agent { tools: &self.tools, chat, gate: Some(&gate), on_step: &on_step, signal, planner: planner.as_ref(), habits: self.deps.habits(), trail: &trail };
         let answer = agent.run(&mut messages).await;
         self.s.borrow_mut().messages = messages;
 
@@ -415,7 +448,12 @@ impl Session {
             Ok(answer) => {
                 self.s.borrow_mut().end_task();
                 self.deps.show(Show::Dost(answer.clone()));
-                self.say(&answer, &|| mark("first sound")).await;
+                let learn = async {
+                    if let Some(memory) = &memory {
+                        learn(memory, decide, &request, &known, &trail.take(), &answer).await;
+                    }
+                };
+                tokio::join!(self.say(&answer, &|| mark("first sound")), learn);
                 if !signal.is_cancelled() {
                     self.state(State::Idle);
                 }

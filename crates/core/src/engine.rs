@@ -14,6 +14,7 @@ use crate::{
         checklist::Checklist,
         handoff::wait_for_user,
         later_tools::later_tools,
+        memory_tools::memory_tools,
         prompt,
         run::{Chat, Step, StepState},
         safety::{Answer, Decide},
@@ -22,6 +23,7 @@ use crate::{
     },
     languages::speech_language,
     later::{Later, Task},
+    memory::Memory,
     rt,
     sarvam::{
         chat::{ChatReply, ChatRequest, chat},
@@ -139,10 +141,13 @@ impl Ears {
 }
 
 impl Engine {
-    pub fn new(settings: Settings, hands: Hands, later: Rc<Later>, emit: Emit) -> Rc<Self> {
+    pub fn new(settings: Settings, hands: Hands, later: Rc<Later>, memory: Rc<Memory>, emit: Emit) -> Rc<Self> {
         let Hands { system, mut tools, place } = hands;
         tools.extend(later_tools(&later));
         tools.push(wait_for_user());
+        if settings.memory {
+            tools.extend(memory_tools(&memory));
+        }
         if settings.habits.notepad {
             tools.push(note());
         }
@@ -152,7 +157,7 @@ impl Engine {
         let system = system.to_owned() + &prompt::habits(settings.habits) + &settings.style();
         let language = settings.language.clone();
         let conversation = uuid::Uuid::new_v4().to_string();
-        let link = Rc::new(Link { settings, conversation, place, later, emit, voice: RefCell::new(None), voice_id: Cell::new(0) });
+        let link = Rc::new(Link { settings, conversation, place, later, memory, emit, voice: RefCell::new(None), voice_id: Cell::new(0) });
         Rc::new(Self {
             session: Session::new(link.clone(), &language, &system, tools),
             link,
@@ -454,6 +459,7 @@ struct Link {
     conversation: String,
     place: Place,
     later: Rc<Later>,
+    memory: Rc<Memory>,
     emit: Emit,
     voice: RefCell<Option<(u32, Signal)>>,
     voice_id: Cell<u32>,
@@ -536,6 +542,10 @@ impl Deps for Link {
 
     fn plans(&self) -> bool {
         self.settings.planning
+    }
+
+    fn memory(&self) -> Option<Rc<Memory>> {
+        self.settings.memory.then(|| self.memory.clone())
     }
 
     fn habits(&self) -> Habits {

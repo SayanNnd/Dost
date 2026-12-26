@@ -14,6 +14,7 @@ const COMMANDS: &[&str] = &[
     "typing",
     "settings",
     "save_settings",
+    "memory",
     "voice",
     "sample",
     "home",

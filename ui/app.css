@@ -243,6 +243,7 @@ pre code { padding: 0; background: none; }
 #mascots h2, #start h2 { --tile: var(--second); --on: var(--on-second); }
 #key h2, #sound h2 { --tile: var(--chest); --on: var(--on-chest); }
 #speech h2, #switches h2 { --tile: var(--accent); --on: var(--on-accent); }
+#memory h2 { --tile: var(--second); --on: var(--on-second); }
 #guards h2 { --tile: var(--bold); --on: var(--on-bold); }
 #settings #mascots h2 { border-radius: 90px 28px 28px 28px; padding-top: 74px; }
 #settings #key h2 { border-radius: 28px 90px 28px 28px; }
@@ -251,7 +252,8 @@ pre code { padding: 0; background: none; }
 #settings #start h2 { border-radius: 28px 28px 28px 90px; }
 #settings #switches h2 { border-radius: 28px 90px 28px 90px; }
 #settings #guards h2 { border-radius: 90px 28px 90px 28px; padding-top: 74px; }
-#guards { margin-top: 12px; }
+#settings #memory h2 { border-radius: 28px 90px 28px 28px; }
+#guards, #memory { margin-top: 12px; }
 
 label { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 300px); align-items: center; gap: 6px 24px; padding: 13px 0; border-bottom: 1px solid var(--line-soft); font-size: 14px; font-weight: 550; color: var(--ink); }
 label.check { grid-template-columns: minmax(0, 1fr) auto; cursor: pointer; }
@@ -277,7 +279,7 @@ option { background: Canvas; color: CanvasText; }
 .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 11px 0; }
 #sound .row { border-bottom: 1px solid var(--line-soft); }
 #tone { margin-top: 11px; }
-#sound p:not(:empty), #guards-note:not(:empty) { margin-top: 10px; }
+#sound p:not(:empty), #guards-note:not(:empty), #memory-note:not(:empty) { margin-top: 10px; }
 meter { width: 150px; }
 
 /* Each bird sits in its own shape, and the chosen one gets the colour. */
@@ -331,6 +333,6 @@ dialog::backdrop { background: rgb(0 0 0 / .45); }
 }
 @container (max-width: 700px) {
   #settings section { grid-template-columns: minmax(0, 1fr); gap: 6px; }
-  #settings #form h2, #settings #guards h2 { padding: 18px 26px; border-radius: 28px 60px 28px 28px; }
+  #settings #form h2, #settings #memory h2, #settings #guards h2 { padding: 18px 26px; border-radius: 28px 60px 28px 28px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } .dots i { animation-duration: 3s; transform: none !important; } }

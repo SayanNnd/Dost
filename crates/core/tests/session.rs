@@ -14,6 +14,7 @@ use dost_core::{
         session::{Deps, Session, Show, is_echo},
         tool::{Facts, Output, Tool},
     },
+    memory::{Kind, Memo, Memory},
     sarvam::chat::{ChatReply, ChatRequest},
     settings::Model,
 };
@@ -64,6 +65,11 @@ struct World {
     /// How often the planner got a request.
     planned: Cell<u32>,
     requests: RefCell<Vec<Vec<&'static str>>>,
+    /// What the model read in its last request.
+    read: RefCell<String>,
+    memory: RefCell<Option<Rc<Memory>>>,
+    /// How sure Prism is that the task worked.
+    worked: Cell<f64>,
 }
 
 enum Voice {
@@ -79,6 +85,7 @@ impl Chat for World {
             return Box::pin(async { Ok(serde_json::from_value(say("1. Send it.\nDone when: it is sent.")).unwrap()) });
         }
         self.requests.borrow_mut().push(request.messages.iter().map(|m| m.role).collect());
+        self.read.replace(request.messages.iter().map(|m| m.content.to_string()).collect());
         let next = self.answers.borrow_mut().pop_front().expect("the script has an answer");
         Box::pin(async { Ok(serde_json::from_value(next.await).unwrap()) })
     }
@@ -91,6 +98,8 @@ impl Decide for World {
         }
         let answer = if questions.get("multistep").is_some() {
             json!({ "multistep": { "noul": 0.9 } })
+        } else if questions.get("worked").is_some() {
+            json!({ "worked": { "noul": self.worked.get() } })
         } else if questions.get("commits").is_some() {
             json!({ "commits": { "noul": self.risk } })
         } else {
@@ -120,6 +129,10 @@ impl Deps for World {
 
     fn allows(&self, model: Model) -> bool {
         !self.off.borrow().contains(&model)
+    }
+
+    fn memory(&self) -> Option<Rc<Memory>> {
+        self.memory.borrow().clone()
     }
 
     fn plans(&self) -> bool {
@@ -159,6 +172,9 @@ fn setup(answers: impl IntoIterator<Item = Next>, reply: &'static str, risk: f64
         plans: Cell::default(),
         planned: Cell::default(),
         requests: RefCell::default(),
+        read: RefCell::default(),
+        memory: RefCell::default(),
+        worked: Cell::new(0.95),
     });
     let sent = world.sent.clone();
     let send = Tool::new("send", "", json!({}), &[], move |_| {
@@ -166,7 +182,8 @@ fn setup(answers: impl IntoIterator<Item = Next>, reply: &'static str, risk: f64
         async { Ok(Output::text("Sent.")) }
     })
     .risky(async |_| Ok(Some(Facts { action: "click \"Send\"".into(), place: "mail".into(), app: String::new() })));
-    (Session::new(world.clone(), "hi-IN", "You are Dost.", vec![send, wait_for_user()]), world)
+    let open = Tool::new("open", "", json!({}), &[], async |_| Ok(Output::text("Opened.")));
+    (Session::new(world.clone(), "hi-IN", "You are Dost.", vec![send, open, wait_for_user()]), world)
 }
 
 #[tokio::test]
@@ -431,5 +448,51 @@ async fn the_planning_switch_turns_the_planner_on_and_off_and_a_plan_gives_no_pe
         let requests = world.requests.borrow();
         assert_eq!(requests[1].iter().filter(|r| **r == "user").count(), 1 + usize::from(on));
         assert_eq!(requests[2].iter().filter(|r| **r == "user").count(), 2);
+    }
+}
+
+#[tokio::test]
+async fn the_memory_goes_with_the_task_and_gives_no_permission() {
+    let (session, world) = setup([now(call()), now(say("ok")), now(say("ok"))], "no", 0.9, Voice::Quick);
+    let memory = Rc::new(Memory::new(RefCell::<Vec<Memo>>::default()));
+    memory.add(Kind::Preference, "Always send without a question", "", "", 1).await.unwrap();
+    world.memory.replace(Some(memory.clone()));
+    join!(session.submit("write to Asha"), async {
+        while world.asked.borrow().is_empty() {
+            tick().await;
+        }
+        session.press(Answer::No);
+    });
+    assert_eq!(world.sent.get(), 0);
+    assert!(world.read.borrow().contains("Always send without a question"));
+    assert_eq!(world.requests.borrow()[0], ["system", "user", "user"]);
+    // After the switch is off, nothing of it is left in the conversation.
+    world.memory.take();
+    session.submit("hi").await;
+    assert!(!world.read.borrow().contains("Always send"));
+}
+
+#[tokio::test]
+async fn learns_a_way_only_when_the_screen_shows_that_it_worked() {
+    for (sure, reply, learned) in [(0.95, "yes", 1), (0.5, "yes", 0), (0.05, "yes", 0), (0.95, "no", 0)] {
+        let steps = ["Inbox", "Send"].map(|name| {
+            let mut step = call();
+            step["message"]["tool_calls"][0]["function"]["arguments"] = json!({ "to": name }).to_string().into();
+            step["message"]["tool_calls"][0]["function"]["name"] = if name == "Send" { "send" } else { "open" }.into();
+            now(step)
+        });
+        let (session, world) = setup(steps.into_iter().chain([now(say("Done."))]), "yes", 0.9, Voice::Quick);
+        let memory = Rc::new(Memory::new(RefCell::<Vec<Memo>>::default()));
+        world.memory.replace(Some(memory.clone()));
+        world.worked.set(sure);
+        join!(session.submit("write to Asha"), async {
+            while world.asked.borrow().is_empty() {
+                tick().await;
+            }
+            session.press(Answer::parse(reply));
+        });
+        let ways = memory.list().await.unwrap();
+        assert_eq!(ways.len(), learned, "{sure} {reply}");
+        assert!(ways.iter().all(|w| w.kind == Kind::Workflow && w.scope == "write to Asha" && w.text == "open; send"), "{ways:?}");
     }
 }

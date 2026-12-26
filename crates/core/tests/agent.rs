@@ -59,7 +59,7 @@ async fn run(messages: &mut Vec<Message>, tools: &[Tool], chat: &Script, gate: O
 
 async fn run_with(habits: Habits, messages: &mut Vec<Message>, tools: &[Tool], chat: &Script, gate: Option<&dyn Gate>) -> Result<String> {
     let signal = chat.1.clone().unwrap_or_default();
-    Agent { tools, chat, gate, on_step: &|_| {}, signal: &signal, planner: None, habits }.run(messages).await
+    Agent { tools, chat, gate, on_step: &|_| {}, signal: &signal, planner: None, habits, trail: &RefCell::default() }.run(messages).await
 }
 
 fn roles(messages: &[Message]) -> Vec<&str> {

@@ -51,6 +51,8 @@ const STEP = {
   do_later: (a) => `Saving for later: ${a.task}`,
   list_later: () => 'Looking at saved tasks',
   cancel_later: () => 'Removing a saved task',
+  remember: () => 'Remembering it',
+  forget: () => 'Forgetting it',
 };
 
 let listening = false;

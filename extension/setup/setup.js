@@ -2,7 +2,8 @@ import { micState } from '../../ui/audio/mic.js';
 import { Speaker } from '../../ui/audio/speaker.js';
 import { guards } from '../../ui/guards.js';
 import { mascots } from '../../ui/mascots.js';
-import init, { sample, tables, voice } from '../wasm/dost.js';
+import { memory } from '../../ui/memory.js';
+import init, { remembered, sample, tables, voice } from '../wasm/dost.js';
 
 const form = document.getElementById('form');
 const say = (id, text) => { document.getElementById(id).textContent = text; };
@@ -26,6 +27,7 @@ for (const [key, value] of Object.entries(settings)) {
 }
 
 guards(settings, (change) => chrome.storage.local.set(change));
+memory(settings, (change) => chrome.storage.local.set(change), remembered);
 
 const showMic = async () => say('mic-state', { granted: 'Allowed.', denied: 'Blocked. Allow it in the site settings of this page.' }[await micState()] || '');
 await showMic();

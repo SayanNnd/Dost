@@ -32,6 +32,8 @@ const STEP = {
   do_later: (a) => `Saving for later: ${a.task}`,
   list_later: () => 'Looking at saved tasks',
   cancel_later: () => 'Removing a saved task',
+  remember: () => 'Remembering it',
+  forget: () => 'Forgetting it',
 };
 
 let listening = false;
@@ -180,7 +182,7 @@ $('examples').onclick = ({ target }) => target.closest('button') && type(target.
 
 chrome.runtime.onMessage.addListener(({ type: kind }) => { if (kind === 'talk') talk(); });
 // New settings need a fresh start. It also ends the work and the voice that still use the old ones.
-chrome.storage.onChanged.addListener((changes) => { if (Object.keys(changes).some((key) => key !== 'later')) location.reload(); });
+chrome.storage.onChanged.addListener((changes) => { if (Object.keys(changes).some((key) => !['later', 'memories'].includes(key))) location.reload(); });
 
 await engine.start();
 if (await canTalk()) engine.listen();

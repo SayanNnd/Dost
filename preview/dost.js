@@ -1,6 +1,7 @@
 // Takes the place of extension/wasm/dost.js, which Rust makes.
 const { start, answer, tables: real, tone, voice } = window.preview;
 export { voice };
+export const remembered = async (change) => window.preview.memory(change);
 let known;
 export default async function init() { known = await real(); }
 export const tables = () => ({ ...known, defaults: window.preview.defaults });

@@ -159,6 +159,15 @@ Each decision has a number that never changes. To add one, copy the template at 
 - **Limit:** the proof of a part is only text that was on the screen. It cannot show that it is the right text.
 - **Proof:** `crates/core/src/agent/checklist.rs`, `crates/core/src/agent/run.rs`, `crates/core/tests/agent.rs`.
 
+## D-17: A small memory, off until the user turns it on
+
+- **Decision:** Dost can keep preferences, corrections and the steps of tasks that worked. They are a plain list on this computer, and the settings show, change and delete each one. The user says yes to the exact words of each preference and correction. A way is learned only when Prism is sure that the last screen shows the result, and it is dropped after two failures in a row.
+- **Other choice:** a search over all old conversations. It keeps far more private text, and nobody can check it.
+- **Price:** some more words in each request, and one Prism question after a task with an action. Similar requests are found by their words, so the same request in another language is a new one.
+- **Gain:** not measured yet.
+- **Limit:** a memory is a hint. It goes to the model after the request, says that the request comes first, and changes nothing in the safety gate. The check for secrets finds words such as "password", long numbers and keys, but not every secret.
+- **Proof:** `crates/core/src/memory.rs`, `crates/core/tests/memory.rs`, `crates/core/tests/session.rs`.
+
 ## Template
 
 ```

@@ -6,6 +6,7 @@ pub mod error;
 pub mod languages;
 pub mod later;
 pub mod mascots;
+pub mod memory;
 pub mod rt;
 pub mod sarvam;
 pub mod settings;

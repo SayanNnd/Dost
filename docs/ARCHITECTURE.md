@@ -113,6 +113,14 @@ The executor is the agent loop: it has the tools, the safety gate and the conver
 
 For a request with two or more results, the model keeps a checklist (`checklist.rs`). A part counts as done only when the words that the model gives as proof were on the screen after the list began. An answer with an open part goes back to the model one time.
 
+## Memory
+
+`memory.rs` keeps a list of preferences, corrections and ways. It is off until the user turns it on.
+
+1. When a task starts, `recall` gives every preference and correction, and at most one way whose request has half of its words in common with this one. They go to the executor and the planner after the request, marked as a hint.
+2. `remember` and `forget` are tools that always ask, with the exact words. So the text of a page cannot write to the memory.
+3. When a task ends well, Prism looks at the request, the steps and the last view. Only a clear yes saves the steps, and a clear no or a stuck task counts against the way that was used. After a no from the user nothing is counted.
+
 ## Talking at the same time
 
 - Two words from the user make Dost quiet at once (`heard_partial`).

@@ -21,6 +21,7 @@ When you ask for a fact, Dost searches the web and reads websites in a window th
 - Your settings, your choice of microphone and speaker, and your saved tasks, as plain files in `%APPDATA%\Dost`, or in the same Chrome storage.
 - What you say to the bird is only in memory. It is gone when you quit Dost.
 - The last 50 chats of the app window, as plain text in the storage of that window. Dost does not encrypt them. You can delete one chat or all of them on the chat page.
+- What Dost remembers, only when you turn on "Memory" in the settings: your preferences, your corrections with the request in which you said them, and the names of the steps of tasks that worked, with the request. It is a plain file, `%APPDATA%\Dost\memory.json`, or a list in Chrome's storage. It never has the text that Dost typed, and Dost refuses to remember passwords, codes, keys and long numbers. You can read, change and delete each entry, also when the setting is off. While the setting is on, your preferences and corrections and at most one way go to Sarvam with each request.
 - Numbers for the dashboard, for each day, in `%APPDATA%\Dost\usage.json`: requests, tokens, letters and seconds of sound for each model, and how often you asked. No words, sound or pictures. These numbers go nowhere.
 
 **Models that you turn off**

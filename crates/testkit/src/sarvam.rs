@@ -77,6 +77,8 @@ pub struct State {
     pub bodies: Vec<String>,
     pub protocols: Vec<String>,
     pub audio_bytes: usize,
+    /// Prism is sure that the task did not work.
+    pub task_failed: bool,
     calls: usize,
 }
 
@@ -203,6 +205,9 @@ fn answer(request: &Request, state: &mut State) -> Response {
         }
         "/v2/systemone" if body["questions"]["multistep"].is_object() => {
             reply(200, &json!({ "answers": { "multistep": { "type": "noul", "noul": if state.planner.is_empty() { 0.03 } else { 0.98 } } } }))
+        }
+        "/v2/systemone" if body["questions"]["worked"].is_object() => {
+            reply(200, &json!({ "answers": { "worked": { "type": "noul", "noul": if state.task_failed { 0.05 } else { 0.95 } } } }))
         }
         "/v2/systemone" => {
             let choice = if YES.is_match(body["state"]["reply"].as_str().unwrap_or_default()) { "yes" } else { "no" };

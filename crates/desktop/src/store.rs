@@ -10,6 +10,7 @@ use base64::{Engine, prelude::BASE64_STANDARD};
 use dost_core::{
     Error, LocalBoxFuture, Result,
     later::{Store, Task},
+    memory,
     settings::Settings,
     usage::{Count, Day},
 };
@@ -44,9 +45,10 @@ async fn write(file: &Path, value: &Value) -> Result<()> {
 }
 
 /// What the settings window can change. Everything else stays as it is in the file.
-const CHANGES: [&str; 19] = [
+const CHANGES: [&str; 20] = [
     "reasoning",
     "planning",
+    "memory",
     "language",
     "mascot",
     "sounds",
@@ -130,6 +132,25 @@ impl Store for ListStore {
     }
 
     fn save(&self, list: Vec<Task>) -> LocalBoxFuture<'_, Result<()>> {
+        Box::pin(async move { write(&self.0, &serde_json::to_value(list)?).await })
+    }
+}
+
+/// What Dost remembers, as a plain file. The user can read it, and the settings change it.
+pub struct MemoStore(PathBuf);
+
+impl MemoStore {
+    pub fn new(folder: &Path) -> Self {
+        Self(folder.join("memory.json"))
+    }
+}
+
+impl memory::Store for MemoStore {
+    fn load(&self) -> LocalBoxFuture<'_, Result<Vec<memory::Memo>>> {
+        Box::pin(async { Ok(read(&self.0).await.and_then(|list| serde_json::from_value(list).ok()).unwrap_or_default()) })
+    }
+
+    fn save(&self, list: Vec<memory::Memo>) -> LocalBoxFuture<'_, Result<()>> {
         Box::pin(async move { write(&self.0, &serde_json::to_value(list)?).await })
     }
 }

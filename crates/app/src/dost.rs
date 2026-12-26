@@ -12,6 +12,7 @@ use dost_core::{
     engine::{Emit, Engine, Event},
     languages::{LANGUAGES, sample, voices},
     later::{Later, Store, local},
+    memory::Memory,
     rt,
     sarvam::{
         chat::{Line, converse},
@@ -24,7 +25,7 @@ use dost_core::{
 use dost_desktop::{
     Desktop, Driver, World,
     pictures::{Seen, Sight},
-    store::{ListStore, SettingsStore, UsageStore, system_vault},
+    store::{ListStore, MemoStore, SettingsStore, UsageStore, system_vault},
 };
 use serde_json::{Value, json};
 use tauri::{
@@ -74,6 +75,8 @@ pub enum Ask {
     Type,
     Settings(oneshot::Sender<Value>),
     Save(Value, oneshot::Sender<Result<(), String>>),
+    /// Reads or changes what Dost remembers.
+    Memory(Value, oneshot::Sender<Result<Value, String>>),
     Voice(Value, oneshot::Sender<Value>),
     Sample(Value, oneshot::Sender<Result<Vec<u8>, String>>),
     /// The app window wants its first page.
@@ -117,6 +120,8 @@ struct Dost {
     settings: RefCell<Settings>,
     driver: Rc<Driver>,
     usage: Rc<UsageStore>,
+    /// One for the engine and the settings, so their changes cannot mix.
+    memory: Rc<Memory>,
     /// Stops the answer in the chat window.
     chatting: RefCell<Signal>,
     /// The key for the cache of Sarvam: the same for all requests of one chat window.
@@ -160,6 +165,7 @@ async fn run(app: AppHandle, mut inbox: mpsc::UnboundedReceiver<Ask>, test: Opti
     });
     let dost = Rc::new(Dost {
         app,
+        memory: Rc::new(Memory::new(MemoStore::new(&folder))),
         folder,
         fixed,
         testing,
@@ -315,6 +321,9 @@ impl Dost {
             (Ask::Save(change, reply), _) => {
                 spawn_local(async move { reply.send(self.save(&change).await.map_err(|e| e.to_string())) });
             }
+            (Ask::Memory(change, reply), _) => {
+                spawn_local(async move { reply.send(self.memory.change(&change).await.map(|list| json!(list)).map_err(|e| e.to_string())) });
+            }
             (Ask::Voice(wanted, reply), _) => {
                 let _ = reply.send(self.with(&wanted).voice_shown());
             }
@@ -362,7 +371,7 @@ impl Dost {
         let emit: Emit = Rc::new(move |event| dost.emit(event));
         let hands = Desktop::new(self.driver.clone(), Computer(self.clone())).hands(&self.settings.borrow());
         let later = Rc::new(Later::new(ListStore::new(&self.folder, "later")));
-        let engine = Engine::new(self.settings.borrow().clone(), hands, later, emit);
+        let engine = Engine::new(self.settings.borrow().clone(), hands, later, self.memory.clone(), emit);
         self.engine.replace(Some(engine.clone()));
         engine.start().await;
     }

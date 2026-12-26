@@ -79,6 +79,8 @@ pub struct Settings {
     /// "Multi-agent planning": a second request to Sarvam 105B plans beside the one that acts.
     pub planning: bool,
     pub habits: Habits,
+    /// Dost may remember preferences, corrections and ways that worked. Off until the user turns it on.
+    pub memory: bool,
     pub speech_input: bool,
     pub spoken_replies: bool,
     pub pictures: bool,
@@ -111,6 +113,7 @@ impl Default for Settings {
             reasoning: "low".into(),
             planning: true,
             habits: Habits::default(),
+            memory: false,
             speech_input: true,
             spoken_replies: true,
             pictures: true,

@@ -1,6 +1,7 @@
 //! The agent loop: ask the model, run the tool it picks, show it the result, until it answers in words.
 use std::{
     borrow::Cow,
+    cell::RefCell,
     collections::HashSet,
     hash::{DefaultHasher, Hash, Hasher},
 };
@@ -10,7 +11,7 @@ use serde::Serialize;
 use super::{
     checklist::{CHECKLIST, Checklist},
     planner::{PLAN, Planner, Planning, Trace},
-    tool::{Args, Output, Tool, cut, to_schema},
+    tool::{Args, Output, Tool, cut, text, to_schema, yes},
 };
 use crate::{
     Error, LocalBoxFuture, Result, Signal,
@@ -189,6 +190,39 @@ fn asks_to_go_on(text: &str) -> bool {
     last.len() < text.len() && GO_ON.iter().any(|words| question.contains(words))
 }
 
+/// What the memory can learn from a run.
+#[derive(Debug, Default)]
+pub struct Trail {
+    /// The steps that changed something. Never what Dost typed.
+    pub steps: Vec<String>,
+    /// The last view of the screen.
+    pub view: String,
+    /// The model gave its answer by itself, and the user stopped nothing.
+    pub ended: bool,
+    /// The run got stuck, or a part of the request is open.
+    pub stuck: bool,
+}
+
+/// A step for the memory: what was used, without the text that Dost typed there.
+fn way(call: &ToolCall) -> Option<String> {
+    let args: Args = serde_json::from_str(&call.function.arguments).ok()?;
+    let word = |key: &str| cut(text(&args, key).lines().next().unwrap_or_default(), 60);
+    Some(match call.function.name.as_str() {
+        "scroll" | "remember" | "forget" | "do_later" | "cancel_later" | "wait_for_user" => return None,
+        "click" if word("name").is_empty() => return None,
+        "click" => format!("click \"{}\"", word("name")),
+        "type" if yes(&args, "submit") => "type the text and press Enter".into(),
+        "type" => "type the text".into(),
+        "choose" => "choose the option".into(),
+        "open_app" => format!("open_app {}", word("name")),
+        "open_website" | "open_url" => format!("{} {}", call.function.name, url::Url::parse(&text(&args, "url")).ok()?.host_str()?),
+        "press_key" => format!("press {}", word("keys")),
+        "click_picture" => format!("click in the picture: {}", word("target")),
+        "drag" => format!("drag {} to {}", word("from"), word("to")),
+        name => name.to_owned(),
+    })
+}
+
 /// One step in one line, for the planner.
 fn line(call: &ToolCall, result: &str) -> String {
     format!("{} {}: {}", call.function.name, cut(&call.function.arguments, 120), cut(result.lines().next().unwrap_or_default(), 160))
@@ -222,6 +256,7 @@ pub struct Agent<'a> {
     /// Without one, the agent works alone.
     pub planner: Option<&'a Planner<'a>>,
     pub habits: Habits,
+    pub trail: &'a RefCell<Trail>,
 }
 
 impl Agent<'_> {
@@ -250,7 +285,7 @@ impl Agent<'_> {
         for step in 0..max {
             self.go_on()?;
             if let Some(plan) = planning.take(trace.progress) {
-                messages.retain(|m| !matches!(m, Message::Aside(_))); // A new plan replaces the old one.
+                messages.retain(|m| !matches!(m, Message::Aside(text) if text.contains("<plan>"))); // A new plan replaces the old one.
                 messages.push(Message::Aside(plan.advice()));
                 let args = Args::from_iter([("again".to_owned(), plan.again.into()), ("ms".to_owned(), plan.ms.into())]);
                 for (state, text) in [(StepState::Running, None), (StepState::Done, Some(plan.text))] {
@@ -291,9 +326,12 @@ impl Agent<'_> {
                     ));
                     continue;
                 }
+                let mut trail = self.trail.borrow_mut();
+                (trail.ended, trail.stuck) = (!refused, closing || !checklist.open().is_empty());
                 return Ok(answer(messages, text));
             }
             if closing {
+                self.trail.borrow_mut().stuck = true;
                 return Ok(answer(messages, STUCK));
             }
 
@@ -323,6 +361,7 @@ impl Agent<'_> {
                 }
                 if output.view {
                     trace.saw(&output.text);
+                    self.trail.borrow_mut().view.clone_from(&output.text);
                 }
                 let unchanged =
                     output.view && !only_looks(&call.function.name) && !may_work_unseen(&call.function.name) && scrolls.last == Some(view_id(&output.text));
@@ -340,6 +379,10 @@ impl Agent<'_> {
                 } else if !only_looks(&call.function.name) && !never_ran(&output.text) {
                     idle = 0;
                     trace.worked(line(&call, &output.text));
+                    let mut trail = self.trail.borrow_mut();
+                    if let Some(step) = way(&call).filter(|step| trail.steps.last() != Some(step)) {
+                        trail.steps.push(step);
+                    }
                 }
                 if call.function.name == "scroll" && lost >= LOST_HINT {
                     output
@@ -360,10 +403,12 @@ impl Agent<'_> {
                 }
                 messages.push(Message::Tool { id: call.id, content: output.text, view: output.view });
                 if lost >= LOST_LIMIT {
+                    self.trail.borrow_mut().stuck = true;
                     return Ok(answer(messages, "I got stuck: I scrolled up and down and found nothing new. The task is not done."));
                 }
             }
         }
+        self.trail.borrow_mut().stuck = true;
         Ok(answer(messages, STUCK))
     }
 

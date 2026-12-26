@@ -208,3 +208,23 @@ async fn multi_agent_planning_is_on_until_the_user_turns_it_off() {
         dost.close().await;
     }
 }
+
+#[tokio::test]
+async fn the_settings_show_and_delete_what_dost_remembers() {
+    let mock = Mock::start().await;
+    let memo = json!({ "id": "a", "kind": "correction", "text": "Use the work account", "scope": "mail", "at": 1 });
+    let settings = json!({ "apiKey": "test-key", "apiBase": mock.url, "language": "hi-IN", "memory": true, "memories": [memo] });
+    let dost = Extension::launch(settings, false).await;
+    dost.page("shop.html").await;
+    let panel = dost.open_dost().await;
+    mock.plan([step(|_| words("Theek hai."))]);
+    panel.ask("mail kholo").await;
+    panel.see(".dost", "Theek hai").await;
+    assert!(mock.state().bodies.concat().contains("Use the work account"));
+    let setup = dost.setup().await;
+    setup.see("#memory-list", "for: mail").await;
+    setup.eval("document.querySelector('#memory-list button').click()").await.unwrap();
+    setup.see("#memory-note", "Deleted").await;
+    assert_eq!(setup.eval("chrome.storage.local.get('memories').then((s) => s.memories.length)").await.unwrap(), 0);
+    dost.close().await;
+}
