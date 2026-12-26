@@ -6,12 +6,7 @@ edition.workspace = true
 license.workspace = true
 publish.workspace = true
 
-[features]
-# Only for a change of the picture, because it takes a while to build.
-icons = ["dep:resvg"]
-
 [dependencies]
-resvg = { version = "0.51", optional = true, default-features = false }
 serde_json.workspace = true
 # The same version as wasm-bindgen in Cargo.lock, so nobody has to install a tool.
 wasm-bindgen-cli-support = "0.2"

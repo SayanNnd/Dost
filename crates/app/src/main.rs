@@ -3,8 +3,8 @@
 
 mod commands;
 mod dost;
-mod eyes;
 mod reader;
+mod report;
 mod screen;
 mod testing;
 mod windows;
@@ -90,9 +90,7 @@ fn main() {
         .invoke_handler(commands::handler())
         .setup(move |app| {
             let app = app.handle();
-            if test.is_some() {
-                testing::listen(app.clone());
-            }
+            let testing = test.is_some();
             app.manage(windows::Place::new(test.as_ref().map(|t| t.folder.clone())));
             windows::make_overlay(app)?;
             if let Err(error) = make_tray(app) {
@@ -101,6 +99,10 @@ fn main() {
             // Tests run many copies of the app, and only one of them can have the key.
             let hotkey_failed = test.is_none() && app.global_shortcut().register(HOTKEY).is_err();
             dost::start(app.clone(), inbox, test, hotkey_failed);
+            // The overlay and app state must exist before accepting test commands.
+            if testing {
+                testing::listen(app.clone());
+            }
             Ok(())
         })
         .build(tauri::generate_context!())

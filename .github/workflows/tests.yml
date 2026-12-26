@@ -1,14 +1,29 @@
 name: tests
 on:
   push:
-    branches: [main]
-  pull_request:
+    branches: [main, mobile]
 permissions:
   contents: read
+# A new push stops the tests of the push before it on the same branch.
+concurrency: { group: "tests-${{ github.ref_name }}", cancel-in-progress: true }
 env:
   CARGO_INCREMENTAL: 0
 jobs:
-  logic-and-driver:
+  style:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/cache@v4
+        with: { path: "~/.cargo/registry\ntarget", key: "style-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}" }
+      - run: cargo clippy --locked --workspace --all-targets -- -D warnings
+  format:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - run: cargo fmt --all --check
+  logic:
     runs-on: windows-latest
     timeout-minutes: 20
     steps:
@@ -16,17 +31,41 @@ jobs:
       - uses: actions/cache@v4
         with: { path: "~/.cargo/registry\ntarget", key: "logic-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}" }
       - run: cargo test --locked
-      - run: cargo test --locked -p dost-driver --test windows -- --ignored --test-threads=1
+  driver:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/cache/restore@v4
+        with: { path: "~/.cargo/registry\ntarget", key: "logic-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}" }
+      # A larger display, because Windows allows the scales 125 % and 150 % only with enough room.
+      - run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
+        continue-on-error: true
+      - run: cargo test --locked -p dost-driver --test windows -- --ignored --test-threads=1 --nocapture
   app:
     runs-on: windows-latest
     timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix: { part: [0, 1, 2] }
     steps:
       - uses: actions/checkout@v5
       - uses: actions/cache@v4
         with: { path: "~/.cargo/registry\ntarget", key: "app-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}" }
-      - run: cargo test --locked -p dost-app --test app -- --test-threads=2
-      - if: always()
-        run: cargo test --locked -p dost-app --test windows
+      - name: Every third test of the app
+        shell: bash
+        env: { PART: '${{ matrix.part }}' }
+        run: |
+          cargo test --locked -p dost-app --test app -- --list | tr -d '\r' | sed -n 's/: test$//p' > all.txt
+          awk -v part="$PART" 'NR % 3 == part' all.txt > mine.txt
+          echo "$(wc -l < mine.txt) of $(wc -l < all.txt) tests"
+          test -s mine.txt
+          xargs -a mine.txt cargo test --locked -p dost-app --test app -- --test-threads=2 --exact
+      - if: always() && matrix.part == 0
+        run: |
+          cargo test --locked -p dost-app --bin dost --test windows
+          if ($LASTEXITCODE) { exit 1 }
+          cargo test --locked -p dost-desktop --features eyes --lib
   extension:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -36,6 +75,12 @@ jobs:
         with: { path: "~/.cargo/registry\ntarget", key: "extension-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}" }
       - run: npx --yes playwright install --with-deps --no-shell chromium
       - run: cargo xtask extension
+      - run: cargo test --locked -p dost-eval
+      - name: The evaluation works, without a model and without credits
+        env: { SARVAM_API_KEY: none, DOST_API_BASE: 'http://127.0.0.1:9' }
+        run: |
+          cargo run --locked -p dost-eval -- --extension --only hard-tabs --compare planning | tee dry.txt
+          test "$(grep -c '^FAIL  hard-tabs-price' dry.txt)" = 2
       - run: cargo test --locked -p dost-extension -- --test-threads=2
   android:
     runs-on: ubuntu-latest
@@ -56,12 +101,22 @@ jobs:
   installer:
     runs-on: windows-latest
     timeout-minutes: 30
+    # The other branches get the same program without the slow optimisation. main and the releases keep it.
+    env:
+      CARGO_PROFILE_RELEASE_LTO: ${{ github.ref_name != 'main' && 'off' || 'fat' }}
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: ${{ github.ref_name != 'main' && '16' || '1' }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/cache@v4
-        with: { path: "~/.cargo/registry\ntarget", key: "installer-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}" }
+        with: { path: "~/.cargo/registry\ntarget", key: "installer${{ github.ref_name != 'main' && '-fast' || '' }}-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}" }
       - uses: ./.github/actions/tauri
       - run: cargo xtask dist
+      - name: Click through the installer, an update and the uninstaller
+        run: ./.github/installer-look.ps1
+        shell: pwsh
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with: { name: Pages of the installer, path: look/*.png, retention-days: 7, if-no-files-found: ignore }
       - name: Install it, then run the app tests on the installed program
         shell: pwsh
         run: |
@@ -69,5 +124,9 @@ jobs:
           $env:DOST_APP = "$env:LOCALAPPDATA\Dost\Dost.exe"
           if (!(Test-Path $env:DOST_APP)) { Get-ChildItem "$env:LOCALAPPDATA" -Filter 'Dost*' -Recurse -Depth 2; throw 'Dost.exe was not installed' }
           cargo test --locked -p dost-app --test windows
+      - name: Install an old Dost with data, then this one over it
+        shell: pwsh
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: ./.github/upgrade.ps1
       - uses: actions/upload-artifact@v5
         with: { name: Dost for Windows, path: dist/*.exe, retention-days: 7 }

@@ -3,8 +3,9 @@ import { bird, looks, tint } from './bird.js';
 import { chat } from './chat.js';
 import { home } from './home.js';
 import { settings, onSaved } from './settings.js';
+import { welcome } from './welcome.js';
 
-const PAGES = ['home', 'chat', 'settings'];
+const PAGES = ['welcome', 'home', 'chat', 'settings'];
 const win = window.__TAURI__.window.getCurrentWindow();
 const $ = (id) => document.getElementById(id);
 
@@ -14,7 +15,9 @@ $('close').onclick = () => win.close();
 
 const choice = () => ({ id: settings.mascot, custom: settings.custom });
 const birds = [...document.querySelectorAll('#brand .bird, #perch .bird, #empty .bird')].map((canvas) => bird(canvas, { ...choice(), branch: false }));
-const pages = { home: home(), chat: chat(birds) };
+const pages = { home: home(), chat: chat(birds), welcome: welcome(settings) };
+if (settings.userName) document.querySelector('#home h1').textContent = `Namaste, ${settings.userName}`;
+$('tour-again').onclick = () => { location.hash = 'welcome'; };
 
 // While the settings are open, the list on the left has their parts, and marks the one that you read.
 const spy = [];
@@ -36,7 +39,7 @@ $('settings').onscroll = () => {
 
 function show() {
   const wanted = location.hash.slice(1);
-  const page = PAGES.includes(wanted) ? wanted : settings.hasKey ? 'home' : 'settings';
+  const page = PAGES.includes(wanted) ? wanted : settings.hasKey ? 'home' : 'welcome';
   document.body.dataset.page = page;
   for (const id of PAGES) $(id).hidden = id !== page;
   for (const link of document.querySelectorAll('#nav a')) {

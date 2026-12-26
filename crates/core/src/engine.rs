@@ -2,6 +2,7 @@
 //! give it their own tools and show what it emits.
 use std::{
     cell::{Cell, RefCell},
+    collections::HashSet,
     rc::Rc,
 };
 
@@ -11,15 +12,19 @@ use serde_json::Value;
 use crate::{
     LocalBoxFuture, Result, Signal,
     agent::{
+        checklist::Checklist,
         handoff::wait_for_user,
         later_tools::later_tools,
+        memory_tools::memory_tools,
+        prompt,
         run::{Chat, Step, StepState},
         safety::{Answer, Decide},
         session::{Deps, Session, Show},
-        tool::Tool,
+        tool::{Tool, note},
     },
     languages::speech_language,
     later::{Later, Task},
+    memory::Memory,
     rt,
     sarvam::{
         chat::{ChatReply, ChatRequest, chat},
@@ -28,8 +33,8 @@ use crate::{
         translate::translate,
         tts::{SAMPLE_RATE, open_speech, speakable},
     },
-    settings::{Model, Settings},
-    until,
+    settings::{Habits, Model, Settings},
+    timing, until,
 };
 
 const QUIET_LIMIT_MS: i64 = 45_000;
@@ -137,14 +142,24 @@ impl Ears {
 }
 
 impl Engine {
-    pub fn new(settings: Settings, hands: Hands, later: Rc<Later>, emit: Emit) -> Rc<Self> {
+    pub fn new(settings: Settings, hands: Hands, later: Rc<Later>, memory: Rc<Memory>, emit: Emit) -> Rc<Self> {
         let Hands { system, mut tools, place } = hands;
         tools.extend(later_tools(&later));
         tools.push(wait_for_user());
-        let system = system.to_owned() + &settings.style();
+        if settings.memory {
+            tools.extend(memory_tools(&memory));
+        }
+        if settings.habits.notepad {
+            tools.push(note());
+        }
+        if settings.habits.checklist {
+            tools.push(Checklist::tool());
+        }
+        let system = system.to_owned() + &prompt::habits(settings.habits) + &settings.about_user() + &settings.style();
         let language = settings.language.clone();
         let conversation = uuid::Uuid::new_v4().to_string();
-        let link = Rc::new(Link { settings, conversation, place, later, emit, voice: RefCell::new(None), voice_id: Cell::new(0) });
+        timing::listen(&emit);
+        let link = Rc::new(Link { settings, conversation, place, later, memory, emit, voice: RefCell::new(None), voice_id: Cell::new(0) });
         Rc::new(Self {
             session: Session::new(link.clone(), &language, &system, tools),
             link,
@@ -165,14 +180,28 @@ impl Engine {
         self.link.show_later().await;
         let engine = self.clone();
         rt::spawn(async move {
+            // When the disk does not take the change, the same question must not come again and again.
+            let mut asked = HashSet::new();
             while !engine.closed.is_cancelled() {
-                for task in engine.link.later.take_due(rt::now_ms()).await.unwrap_or_default() {
-                    engine.emit(Event::Due(task.task.clone()));
-                    engine.link.show_later().await;
+                for task in engine.link.later.due(rt::now_ms()).await.unwrap_or_default() {
                     if engine.closed.is_cancelled() {
                         return;
                     }
-                    engine.session.offer(&task.task).await;
+                    // The one before it can take long, and the user can remove this one in that time.
+                    let there = engine.link.later.list().await.is_ok_and(|all| all.contains(&task));
+                    if !there || asked.contains(&(task.id.clone(), task.at)) {
+                        continue;
+                    }
+                    engine.emit(Event::Due(task.task.clone()));
+                    let settled = async {
+                        // Dost closes: nobody has answered, so the task stays for the next start.
+                        if !engine.closed.is_cancelled() {
+                            asked.insert((task.id.clone(), task.at));
+                            let _ = engine.link.later.settle(&task, rt::now_ms()).await;
+                            engine.link.show_later().await;
+                        }
+                    };
+                    engine.session.offer(&task.task, settled).await;
                 }
                 tokio::select! {
                     () = engine.closed.cancelled() => {}
@@ -452,6 +481,7 @@ struct Link {
     conversation: String,
     place: Place,
     later: Rc<Later>,
+    memory: Rc<Memory>,
     emit: Emit,
     voice: RefCell<Option<(u32, Signal)>>,
     voice_id: Cell<u32>,
@@ -530,6 +560,18 @@ impl Deps for Link {
 
     fn trusts_requests(&self) -> bool {
         self.settings.trust_requests
+    }
+
+    fn plans(&self) -> bool {
+        self.settings.planning
+    }
+
+    fn memory(&self) -> Option<Rc<Memory>> {
+        self.settings.memory.then(|| self.memory.clone())
+    }
+
+    fn habits(&self) -> Habits {
+        self.settings.habits
     }
 
     fn hush(&self) {

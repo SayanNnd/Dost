@@ -1,6 +1,14 @@
 //! The floating window, the frame around an item, and the app window.
-use std::{path::PathBuf, sync::Mutex, time::Duration};
+use std::{
+    path::PathBuf,
+    sync::Mutex,
+    time::{Duration, Instant},
+};
 
+use dost_desktop::{
+    draw::Drawing,
+    glide::{Glide, Point},
+};
 use serde_json::{Value, json};
 use tauri::{
     AppHandle, LogicalSize, Manager, Monitor, PhysicalPosition, PhysicalSize, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent, Wry,
@@ -18,6 +26,12 @@ use crate::dost::{Ask, Mail};
 const WIDTH: f64 = 276.0;
 const HEIGHT: f64 = 480.0;
 
+/// The window of Dost's own cursor, in units of 1/96 inch. Its tip is in the middle.
+const CURSOR: f64 = 60.0;
+const FRAME: Duration = Duration::from_millis(12);
+/// How long the user sees the cursor on its target before the action.
+const DWELL: Duration = Duration::from_millis(60);
+
 /// The switches of WebView2. All windows need the same ones.
 /// A window that is behind others or has no cursor must still hear and speak at full speed.
 const SWITCHES: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --autoplay-policy=no-user-gesture-required \
@@ -30,6 +44,8 @@ pub struct Place {
     /// Two tasks must not make the same window.
     making: Mutex<()>,
     page: Mutex<Page>,
+    /// Where Dost's own cursor is, while it shows.
+    tip: Mutex<Option<Point>>,
 }
 
 /// What the floating window needs: the size of its page, and the choice of the user in the settings.
@@ -42,7 +58,7 @@ struct Page {
 
 impl Place {
     pub fn new(test: Option<PathBuf>) -> Self {
-        Self { test, making: Mutex::new(()), page: Mutex::new(Page { width: WIDTH, height: 86.0, size: String::new() }) }
+        Self { test, making: Mutex::new(()), page: Mutex::new(Page { width: WIDTH, height: 86.0, size: String::new() }), tip: Mutex::new(None) }
     }
 }
 
@@ -259,47 +275,152 @@ pub fn is_typing(app: &AppHandle) -> bool {
 }
 
 pub fn keep_out_of_pictures(app: &AppHandle, on: bool) {
-    for window in ["overlay", "glow"].into_iter().filter_map(|label| app.get_webview_window(label)) {
+    for window in ["overlay", "glow", "ring", "cursor", "drawing"].into_iter().filter_map(|label| app.get_webview_window(label)) {
         let _ = window.set_content_protected(on);
     }
 }
 
-/// An orange frame around the item that Dost is about to use, so the user can see it coming.
-pub async fn show_ring(app: &AppHandle, area: &Value) {
-    let ring = match app.get_webview_window("ring") {
-        Some(ring) => ring,
-        None => {
-            let loaded = std::sync::Arc::new(Notify::new());
-            let done = loaded.clone();
-            let built = floating(app, "ring", "ring.html")
-                .on_page_load(move |_, page| {
-                    if page.event() == PageLoadEvent::Finished {
-                        done.notify_one()
-                    }
-                })
-                .build();
-            let Ok(ring) = built else { return };
-            #[cfg(windows)]
-            let _ = ring.set_ignore_cursor_events(true);
-            let _ = timeout(Duration::from_secs(2), loaded.notified()).await;
-            ring
-        }
-    };
-    let number = |key: &str| area[key].as_i64().unwrap_or(0) as i32;
-    // The driver counts in real pixels.
-    let edge = (6.0 * ring.scale_factor().unwrap_or(1.0)).round() as i32;
-    let _ = ring.set_position(PhysicalPosition::new(number("x") - edge, number("y") - edge));
-    let size = |key: &str| u32::try_from(number(key) + 2 * edge).unwrap_or(1);
-    let _ = ring.set_size(PhysicalSize::new(size("width"), size("height")));
-    quiet::show(&ring);
-    // GTK can let clicks through only a window that is on the screen.
-    #[cfg(not(windows))]
-    let _ = ring.set_ignore_cursor_events(true);
-    sleep(Duration::from_millis(260)).await;
-    quiet::hide(&ring);
+/// A small window for a mark on the screen. Clicks go through it.
+async fn mark(app: &AppHandle, label: &str, page: &str) -> Option<WebviewWindow> {
+    if let Some(mark) = app.get_webview_window(label) {
+        return Some(mark);
+    }
+    let loaded = std::sync::Arc::new(Notify::new());
+    let done = loaded.clone();
+    let built = floating(app, label, page)
+        .on_page_load(move |_, page| {
+            if page.event() == PageLoadEvent::Finished {
+                done.notify_one()
+            }
+        })
+        .build();
+    let mark = built.ok()?;
+    #[cfg(windows)]
+    let _ = mark.set_ignore_cursor_events(true);
+    let _ = timeout(Duration::from_secs(2), loaded.notified()).await;
+    Some(mark)
 }
 
-/// Opens the app window at a page: "home", "chat" or "settings". Its page draws the title bar, so the system draws none.
+/// The scale of the display at this place. Displays can have different ones.
+fn scale_at(app: &AppHandle, (x, y): Point) -> f64 {
+    app.monitor_from_point(f64::from(x), f64::from(y)).ok().flatten().map_or(1.0, |m| m.scale_factor())
+}
+
+/// Moves Dost's own cursor to the tip, with a frame around the item, so the user can see it coming.
+/// It moves only a window. The mouse of the user stays where it is.
+pub async fn point_at(app: &AppHandle, area: &Value, tip: Point) {
+    /// The frame goes away also when a stop drops this work.
+    struct Frame(WebviewWindow);
+    impl Drop for Frame {
+        fn drop(&mut self) {
+            quiet::hide(&self.0);
+        }
+    }
+    let (ring, cursor) = tokio::join!(mark(app, "ring", "ring.html"), mark(app, "cursor", "cursor.html"));
+    let _frame = ring.map(|ring| {
+        let number = |key: &str| area[key].as_i64().unwrap_or(0) as i32;
+        // The driver counts in real pixels.
+        let edge = (6.0 * scale_at(app, tip)).round() as i32;
+        quiet::place(&ring, (number("x") - edge, number("y") - edge), (number("width") + 2 * edge, number("height") + 2 * edge));
+        // GTK can let clicks through only a window that is on the screen.
+        #[cfg(not(windows))]
+        let _ = ring.set_ignore_cursor_events(true);
+        Frame(ring)
+    });
+    if let Some(cursor) = cursor {
+        let side = (CURSOR * scale_at(app, tip)).round() as i32;
+        let place = |(x, y): Point| {
+            quiet::place(&cursor, (x - side / 2, y - side / 2), (side, side));
+            if let Ok(mut now) = app.state::<Place>().tip.lock() {
+                *now = Some((x, y));
+            }
+        };
+        let before = app.state::<Place>().tip.lock().ok().and_then(|tip| *tip);
+        // The first time it comes from the bird.
+        let from = before.or_else(|| {
+            let bird = overlay(app)?;
+            let (at, size) = (bird.outer_position().ok()?, bird.outer_size().ok()?);
+            Some((at.x + size.width as i32 / 2, at.y + size.height as i32 / 2))
+        });
+        let glide = Glide::new(from.unwrap_or(tip), tip);
+        if !quiet::less_motion() {
+            let start = Instant::now();
+            while start.elapsed() < glide.time {
+                place(glide.at(start.elapsed()));
+                #[cfg(not(windows))]
+                let _ = cursor.set_ignore_cursor_events(true);
+                sleep(FRAME).await;
+            }
+        }
+        // Two times: on the way to a display with another scale the system changes the size of the window.
+        place(tip);
+        place(tip);
+        #[cfg(not(windows))]
+        let _ = cursor.set_ignore_cursor_events(true);
+    }
+    sleep(DWELL).await;
+}
+
+/// Keeps the cursor at the real mouse, while Dost draws with it.
+pub async fn follow(app: &AppHandle) {
+    loop {
+        if let Some(cursor) = app.get_webview_window("cursor") {
+            let tip = pointer(app);
+            let side = (CURSOR * scale_at(app, tip)).round() as i32;
+            quiet::place(&cursor, (tip.0 - side / 2, tip.1 - side / 2), (side, side));
+            #[cfg(not(windows))]
+            let _ = cursor.set_ignore_cursor_events(true);
+            if let Ok(mut now) = app.state::<Place>().tip.lock() {
+                *now = Some(tip);
+            }
+        }
+        sleep(FRAME).await;
+    }
+}
+
+/// The action worked. The page draws one short wave around the tip, and none when the user wants less motion.
+pub fn pulse(app: &AppHandle) {
+    if let Some(cursor) = app.get_webview_window("cursor") {
+        let _ = cursor.eval("for (const a of document.getAnimations()) { a.cancel(); a.play(); }");
+    }
+}
+
+pub fn hide_cursor(app: &AppHandle) {
+    if let Some(cursor) = app.get_webview_window("cursor") {
+        quiet::hide(&cursor);
+    }
+    if let Ok(mut tip) = app.state::<Place>().tip.lock() {
+        *tip = None; // The next task begins at the bird again.
+    }
+}
+
+/// Shows a drawing over one display. Clicks go through it. The page draws it: see ui/drawing.js. False when there is no window for it.
+pub async fn draw(app: &AppHandle, drawing: &Drawing) -> bool {
+    let Some(window) = mark(app, "drawing", "drawing.html").await else { return false };
+    let number = |key: &str| drawing.area[key].as_i64().unwrap_or(0) as i32;
+    // One row less than the display: Windows takes a window over all of it for a game and holds back messages.
+    let (at, size) = ((number("x"), number("y")), (number("width"), number("height") - 1));
+    // Two times: on the way to a display with another scale the system changes the size of the window.
+    quiet::place(&window, at, size);
+    quiet::place(&window, at, size);
+    #[cfg(not(windows))]
+    let _ = window.set_ignore_cursor_events(true);
+    let _ = window.eval(format!("show({})", json!({ "area": drawing.area, "marks": drawing.marks, "keep": drawing.keep })));
+    // The bird and its buttons stay in front.
+    if let Some(overlay) = overlay(app) {
+        quiet::raise(&overlay);
+    }
+    true
+}
+
+pub fn hide_drawing(app: &AppHandle) {
+    if let Some(window) = app.get_webview_window("drawing") {
+        let _ = window.eval("show(null)");
+        quiet::hide(&window);
+    }
+}
+
+/// Opens the app window at a page: "welcome", "home", "chat" or "settings". Its page draws the title bar, so the system draws none.
 pub fn open_app(app: &AppHandle, page: &'static str) {
     let place = app.state::<Place>();
     let _making = place.making.lock();
@@ -329,7 +450,10 @@ pub fn step_aside(app: &AppHandle) {
 #[cfg(windows)]
 mod quiet {
     use tauri::WebviewWindow;
-    use windows::Win32::{Foundation::HWND, UI::WindowsAndMessaging::*};
+    use windows::{
+        Win32::{Foundation::HWND, UI::WindowsAndMessaging::*},
+        core::BOOL,
+    };
 
     fn with(window: &WebviewWindow, work: impl FnOnce(HWND) + Send + 'static) {
         let Ok(handle) = window.hwnd() else { return };
@@ -350,6 +474,20 @@ mod quiet {
         });
     }
 
+    /// Moves and shows a window in one step, in real pixels of the whole desktop.
+    pub fn place(window: &WebviewWindow, (x, y): (i32, i32), (width, height): (i32, i32)) {
+        with(window, move |w| {
+            let _ = unsafe { SetWindowPos(w, Some(HWND_TOPMOST), x, y, width.max(1), height.max(1), SWP_NOACTIVATE | SWP_SHOWWINDOW) };
+        });
+    }
+
+    /// "Animation effects" in the settings of Windows is off.
+    pub fn less_motion() -> bool {
+        let mut on = BOOL(1);
+        let asked = unsafe { SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, Some((&raw mut on).cast()), SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0)) };
+        asked.is_ok() && !on.as_bool()
+    }
+
     pub fn hide(window: &WebviewWindow) {
         with(window, |w| {
             let _ = unsafe { ShowWindow(w, SW_HIDE) };
@@ -367,7 +505,7 @@ mod quiet {
 
 #[cfg(not(windows))]
 mod quiet {
-    use tauri::WebviewWindow;
+    use tauri::{PhysicalPosition, PhysicalSize, WebviewWindow};
 
     pub fn show(window: &WebviewWindow) {
         let _ = window.show();
@@ -377,6 +515,16 @@ mod quiet {
         if window.is_visible().unwrap_or(false) {
             let _ = window.show();
         }
+    }
+
+    pub fn place(window: &WebviewWindow, (x, y): (i32, i32), (width, height): (i32, i32)) {
+        let _ = window.set_size(PhysicalSize::new(width.max(1), height.max(1)));
+        let _ = window.set_position(PhysicalPosition::new(x, y));
+        let _ = window.show();
+    }
+
+    pub fn less_motion() -> bool {
+        false
     }
 
     pub fn hide(window: &WebviewWindow) {

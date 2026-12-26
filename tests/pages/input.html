@@ -1,0 +1,20 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Test Keys and Mouse</title>
+<style>body{font:16px system-ui;padding:16px}button{font-size:24px;padding:20px}</style>
+<h1>Keys and mouse</h1>
+<button id="target">Target here</button>
+<label>Portal password <input id="pw" type="password"></label>
+<p style="width:300vw">Wide</p>
+<script>
+  // Each event in its order, with the time that a key or a button was down.
+  let reported = Promise.resolve();
+  const tell = (input) => {
+    const send = () => fetch('/state', { method: 'POST', body: JSON.stringify({ input }) });
+    reported = reported.then(send, send);
+  };
+  const down = {};
+  addEventListener('keydown', (e) => { down[e.code] ??= e.timeStamp; if (/^(F\d|Alt)/.test(e.code)) e.preventDefault(); });
+  addEventListener('keyup', (e) => { tell({ key: e.code, ms: e.timeStamp - down[e.code], ctrl: e.ctrlKey }); delete down[e.code]; });
+  addEventListener('mousedown', (e) => { down[`b${e.button}`] = e.timeStamp; if (e.button === 1) e.preventDefault(); });
+  addEventListener('mouseup', (e) => { if (e.button > 2) e.preventDefault(); tell({ button: e.button, on: e.target.id, ms: e.timeStamp - down[`b${e.button}`], ctrl: e.ctrlKey }); });
+  addEventListener('scroll', () => { if (scrollX > 0) tell({ right: true }); });
+</script></html>

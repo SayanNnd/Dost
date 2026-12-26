@@ -22,6 +22,12 @@
   const form = document.getElementById('new');
   document.getElementById('compose').onclick = () => { form.hidden = false; };
   document.getElementById('discard').onclick = () => { form.hidden = true; };
+  // What stands in the fields. It is no action.
+  let slow = 0;
+  form.oninput = () => {
+    clearTimeout(slow);
+    slow = setTimeout(() => tell({ typing: { to: form.to.value, body: document.getElementById('body').innerText.trim() } }), 150);
+  };
   form.onsubmit = (e) => {
     e.preventDefault();
     tell({ sent: { to: form.to.value, subject: form.subject.value, body: document.getElementById('body').innerText.trim() } });

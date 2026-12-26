@@ -44,4 +44,4 @@ wasm-bindgen-futures = "0.4"
 web-sys = { version = "0.3", features = ["BinaryType", "CloseEvent", "MessageEvent", "WebSocket"] }
 
 [dev-dependencies]
-tokio = { workspace = true, features = ["rt", "time", "macros"] }
+tokio = { workspace = true, features = ["rt", "time", "macros", "test-util"] }

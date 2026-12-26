@@ -1,5 +1,5 @@
 // The side panel: it draws what the engine says and sends back what the user does.
-import { micState, openMic } from '../../ui/audio/mic.js';
+import { micState, openMic, micProblem } from '../../ui/audio/mic.js';
 import { Speaker } from '../../ui/audio/speaker.js';
 import { bird, tint } from '../../ui/bird.js';
 import { inPage } from '../page/inject.js';
@@ -16,6 +16,8 @@ $('name').textContent = look.name;
 const STATUS = { idle: 'Ready', listening: 'Listening', thinking: 'Working on it', speaking: 'Speaking', asking: 'Waiting for your answer' };
 const STEP = {
   read_page: () => 'Reading the page',
+  look_up: () => 'Looking it up',
+  read_website: (a) => `Reading ${a.url.replace(/^https?:\/\/(www\.)?/, '').split('/')[0]}`,
   open_url: (a) => `Opening ${a.url}`,
   click: () => 'Clicking',
   type: (a) => `Typing "${a.text}"`,
@@ -25,10 +27,15 @@ const STEP = {
   list_tabs: () => 'Looking at your tabs',
   switch_tab: () => 'Switching tab',
   wait_for_user: () => 'Continuing',
+  note: () => 'Making a note',
+  checklist: () => 'Checking the list',
+  plan: (a) => (a.again ? 'Planning another way' : 'Planning the steps'),
   fill_private_field: () => 'Filling a private field',
   do_later: (a) => `Saving for later: ${a.task}`,
   list_later: () => 'Looking at saved tasks',
   cancel_later: () => 'Removing a saved task',
+  remember: () => 'Remembering it',
+  forget: () => 'Forgetting it',
 };
 
 let listening = false;
@@ -62,7 +69,7 @@ async function hear(on) {
     else opened.close();
   } catch (error) {
     engine.stopListening();
-    show.error(error.name === 'NotFoundError' ? 'No microphone found.' : 'Dost cannot use the microphone. Allow it in the settings.');
+    show.error(micProblem(error, 'the settings of Dost'));
   }
 }
 
@@ -177,7 +184,7 @@ $('examples').onclick = ({ target }) => target.closest('button') && type(target.
 
 chrome.runtime.onMessage.addListener(({ type: kind }) => { if (kind === 'talk') talk(); });
 // New settings need a fresh start. It also ends the work and the voice that still use the old ones.
-chrome.storage.onChanged.addListener((changes) => { if (Object.keys(changes).some((key) => key !== 'later')) location.reload(); });
+chrome.storage.onChanged.addListener((changes) => { if (Object.keys(changes).some((key) => !['later', 'memories'].includes(key))) location.reload(); });
 
 await engine.start();
 if (await canTalk()) engine.listen();

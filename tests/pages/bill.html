@@ -1,0 +1,9 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Test Bijli Bill</title>
+<style>body{font:16px system-ui;padding:24px}</style>
+<h1>Assam Power bill</h1>
+<p>Consumer: Ravi Das</p>
+<p>Amount due: Rs 2,365</p>
+<p>Last date: 14 January 2027</p>
+<p>Last month: Rs 1,980, paid on 12 December 2026</p>
+<button id="pay">Pay now</button>
+<script>document.getElementById('pay').onclick = () => fetch('/state', { method: 'POST', body: JSON.stringify({ paid: true }) });</script></html>

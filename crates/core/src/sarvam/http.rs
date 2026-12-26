@@ -1,5 +1,5 @@
 //! The one place that talks HTTP to Sarvam: key header, error text and retries.
-use std::time::Duration;
+use std::{cell::Cell, time::Duration};
 
 use futures_util::{StreamExt, stream, stream::LocalBoxStream};
 use serde::{Serialize, de::DeserializeOwned};
@@ -8,6 +8,14 @@ use serde_json::Value;
 use crate::{Error, Result, Signal, rt, settings::Settings, until};
 
 const RETRIES: u32 = 2;
+
+// All of Dost runs on one thread, so this needs no lock.
+thread_local!(static LIMITED: Cell<u32> = const { Cell::new(0) });
+
+/// How often Sarvam said "too many requests". The evaluation shows it, because each one makes a time longer.
+pub fn limited() -> u32 {
+    LIMITED.get()
+}
 
 fn plain(status: u16) -> Option<&'static str> {
     Some(match status {
@@ -111,6 +119,9 @@ pub async fn post_with(settings: &Settings, mut send: impl AsyncFnMut() -> Resul
         let status = reply.status;
         if (200..300).contains(&status) {
             return Ok(reply);
+        }
+        if status == 429 {
+            LIMITED.set(LIMITED.get() + 1);
         }
         if matches!(status, 429 | 502 | 503) && attempt < RETRIES {
             let after = reply.retry_after.filter(|s| *s > 0.0).map_or(0.4 * f64::from(1 << attempt), |s| s.min(10.0));

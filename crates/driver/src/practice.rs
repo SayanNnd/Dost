@@ -1,7 +1,10 @@
 //! An imitation of a computer with four programs, for tests and for work on Mac and Linux. Same commands as on Windows.
 use serde_json::{Value, json};
 
-use crate::{Args, Commands, Result, rules::PRIVATE};
+use crate::{
+    Args, Commands, Result,
+    rules::{PRIVATE, parse_keys},
+};
 
 #[derive(Clone, Copy, PartialEq)]
 enum Item {
@@ -172,6 +175,10 @@ impl Commands for Practice {
             }
             "click" => {
                 let item = self.find(args)?;
+                if !matches!(args.text("button").as_str(), "" | "left") {
+                    self.pressed.push(format!("{} on {}", args.text("button"), item.name()));
+                    return Ok(format!("Clicked \"{}\".", item.name()).into());
+                }
                 self.click(item);
                 format!("Clicked \"{}\".", item.name()).into()
             }
@@ -204,12 +211,22 @@ impl Commands for Practice {
             }
             "private_shown" => false.into(),
             "press" => {
-                self.pressed.push(args.text("keys"));
+                parse_keys(&args.text("keys"))?;
+                let hold = args.number("hold_ms");
+                self.pressed.push(args.text("keys") + &if hold > 0 { format!(" for {hold}") } else { String::new() });
                 format!("Pressed {}.", args.text("keys")).into()
             }
             "picture_place" => {
                 let (_, title, app) = WINDOWS[self.front];
                 json!({ "app": app, "title": title, "box": { "x": 0, "y": 0, "width": 800, "height": 600 } })
+            }
+            "drawing_place" => {
+                let (_, title, app) = WINDOWS[self.front];
+                json!({ "app": app, "title": title, "box": { "x": 0, "y": 0, "width": 800, "height": 600 }, "canvas": { "x": 100, "y": 100, "width": 400, "height": 200 } })
+            }
+            "strokes" => {
+                self.pressed.extend(args.lines("lines").iter().map(|line| format!("line {:?} to {:?}, {} points", line[0], line[line.len() - 1], line.len())));
+                "Drawn.".into()
             }
             "click_at" => {
                 self.pressed.push(format!("click {},{}", args.number("x"), args.number("y")));
@@ -218,6 +235,15 @@ impl Commands for Practice {
             "drag" => {
                 self.pressed.push(format!("drag {},{} to {},{}", args.number("x"), args.number("y"), args.number("to_x"), args.number("to_y")));
                 "Dragged.".into()
+            }
+            // The mouse rests on the button that sends or orders.
+            "under" => {
+                let (_, title, app) = WINDOWS[self.front];
+                json!({ "role": "button", "name": Item::Send.name(), "app": app, "title": title })
+            }
+            "mouse" => {
+                self.pressed.push(format!("mouse {}{},{}", args.text("button"), args.number("move_x"), args.number("move_y")));
+                "Done.".into()
             }
             "scroll" => format!("Scrolled {}.", args.text("direction")).into(),
             "windows" => WINDOWS
@@ -241,7 +267,7 @@ impl Commands for Practice {
                 "Opened.".into()
             }
             "media" => "Done.".into(),
-            // Only for tests: the user moves the mouse.
+            // Only for tests: the user clicks.
             "move" => {
                 crate::takeover::pretend();
                 Value::Null

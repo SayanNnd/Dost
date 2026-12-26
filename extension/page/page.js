@@ -1,6 +1,7 @@
-// Injected into the page the user is looking at. It does two jobs:
+// Injected into the page the user is looking at. It does two jobs there:
 //   view(): turn the page into short numbered text that a language model can read.
 //   act():  click, type, choose or scroll, using those numbers.
+// In a tab behind the others Dost uses only read(): the text and the links of a website, as in crates/app/src/reader.rs.
 // It runs in the extension's isolated world, so the page's own scripts cannot see or change it.
 (() => {
   if (globalThis.__dost) return;
@@ -88,7 +89,11 @@
       }
     }
     if (role === 'dropdown') bits.push(`value="${squash(el.selectedOptions[0]?.text)}" options: ${cut([...el.options].map((o) => squash(o.text)).join(' | '), 300)}`);
-    if (el.checked || el.getAttribute('aria-checked') === 'true') bits.push('(checked)');
+    // The off state is written too: with no mark, the model guessed a switch was already off.
+    const box = el.control ?? el; // a label stands for its hidden input
+    const on = box.checked || box.getAttribute('aria-checked') === 'true';
+    if (role === 'switch') bits.push(on ? '(on)' : '(off)');
+    else if (role === 'checkbox' || role === 'radio') bits.push(on ? '(checked)' : '(not checked)');
     if (el.getAttribute('aria-selected') === 'true') bits.push('(selected)');
     if (el.disabled || el.getAttribute('aria-disabled') === 'true') bits.push('(disabled)');
     return bits.join(' ');
@@ -151,6 +156,22 @@
     let text = out.join('\n');
     for (const value of hidden) text = text.replaceAll(value, '•••');
     return text;
+  }
+
+  function read() {
+    const main = document.querySelector('[data-testid=mainline], .react-results--main, #b_results, main, article, [role=main]');
+    const from = main && main.innerText.length > 300 ? main : document.body;
+    const links = new Map();
+    for (const a of from?.querySelectorAll('a[href^=http]') ?? []) {
+      const name = squash(a.innerText);
+      if (name.length > 11 && !name.startsWith('http') && !links.has(a.href)) links.set(a.href, name);
+      if (links.size > 60) break;
+    }
+    const text = (from?.innerText ?? '').replace(/[ \t]+/g, ' ').replace(/\s*\n\s*/g, '\n').trim();
+    return {
+      url: location.href, title: document.title, done: document.readyState === 'complete', length: text.length,
+      text: text.slice(0, 8000), links: [...links].map(([url, name]) => ({ url, name })),
+    };
   }
 
   function find(ref) {
@@ -236,6 +257,11 @@
       el.dispatchEvent(new PointerEvent('pointerup', at));
       el.dispatchEvent(new MouseEvent('mouseup', at));
       el.click();
+      // Say the new state: older views leave the history, and the model then took its own change for the old state.
+      const control = el.control ?? el;
+      const state = control.type === 'checkbox' || control.type === 'radio' ? control.checked : control.getAttribute('aria-checked');
+      if (state === true || state === 'true') return `Clicked "${nameOf(el)}". It is now on. Save the change if the page has a Save button.`;
+      if (state === false || state === 'false') return `Clicked "${nameOf(el)}". It is now off. Save the change if the page has a Save button.`;
       return `Clicked "${nameOf(el)}".`;
     },
     async type({ ref, text, submit }) {
@@ -283,6 +309,7 @@
 
   globalThis.__dost = {
     view,
+    read,
     describe,
     secret,
     fillSecret,

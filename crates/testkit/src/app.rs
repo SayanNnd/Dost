@@ -30,10 +30,19 @@ impl App {
     /// `built` is the program that cargo made. DOST_APP is the path of an installed Dost, to test that one.
     /// `driver` is "practice" or "windows".
     pub async fn launch(built: &str, settings: Value, driver: &str, later: Value) -> Self {
+        Self::launch_with_web(built, settings, driver, later, "").await
+    }
+
+    /// `web` is the host and port of the practice pages. In the reader of Dost, every name that ends in .example then leads there.
+    pub async fn launch_with_web(built: &str, settings: Value, driver: &str, later: Value, web: &str) -> Self {
         let folder = tempfile::Builder::new().prefix("dost-app-").tempdir().unwrap();
         std::fs::write(folder.path().join("later.json"), later.to_string()).unwrap();
         let program = std::env::var_os("DOST_APP").map_or_else(|| PathBuf::from(built), PathBuf::from);
-        let mut child = Command::new(&program)
+        let mut command = Command::new(&program);
+        if !web.is_empty() {
+            command.env("DOST_TEST_WEB", web);
+        }
+        let mut child = command
             .env("DOST_TEST_FOLDER", folder.path())
             .env("DOST_TEST_SETTINGS", settings.to_string())
             .env("DOST_DRIVER", driver)
@@ -44,9 +53,10 @@ impl App {
             .unwrap_or_else(|e| panic!("{} did not start: {e}", program.display()));
         let pipe = Mutex::new((child.stdin.take().unwrap(), BufReader::new(child.stdout.take().unwrap()).lines()));
         let app = Self { child, pipe, next: Cell::new(1), _folder: folder };
-        // The page is visible before its script runs, and a click before that does nothing.
+        // A cold WebView2 launch on CI can take time. Wait for the click handler,
+        // which is installed after the window opens.
         let ready = "document.readyState === 'complete' && Boolean(document.getElementById('talk')?.onclick)";
-        wait_for("the floating window", 20_000, async || Ok((app.overlay().eval(ready).await? == true).then_some(()))).await;
+        wait_for("the floating window", 45_000, async || Ok((app.overlay().eval(ready).await? == true).then_some(()))).await;
         app
     }
 
@@ -79,8 +89,8 @@ impl App {
         self.call(json!({ "driver": "done" })).await.unwrap()
     }
 
-    /// The user of the practice computer moves the mouse.
-    pub async fn move_mouse(&self) {
+    /// The user of the practice computer clicks.
+    pub async fn user_clicks(&self) {
         self.call(json!({ "driver": "move" })).await.unwrap();
     }
 
@@ -97,6 +107,11 @@ impl App {
     /// The place of the floating window: visible, window and area as [x, y, width, height], and the scale of its screen.
     pub async fn place(&self) -> Value {
         self.call(json!({ "place": "overlay" })).await.unwrap()
+    }
+
+    /// The same for another window. Null while Dost has not made it.
+    pub async fn place_of(&self, window: &str) -> Value {
+        self.call(json!({ "place": window })).await.unwrap()
     }
 
     pub async fn shown(&self, visible: bool) {

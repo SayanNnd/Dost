@@ -6,17 +6,22 @@ use std::{
 use dost_core::{
     Error, LocalBoxFuture, Result, Signal,
     agent::{
+        checklist::Checklist,
         run::{Agent, Chat, Gate, Message, Verdict, close_open_calls, for_model, trim},
-        tool::{Args, Output, Tool},
+        safety::Decide,
+        tool::{Args, Output, Tool, note},
     },
     sarvam::chat::{ChatReply, ChatRequest},
+    settings::Habits,
 };
 use serde_json::{Value, json};
 
-struct Script(RefCell<VecDeque<Value>>, Option<Signal>);
+/// The answers of the model, a signal that it cancels, and for each request: did it have to think longer?
+struct Script(RefCell<VecDeque<Value>>, Option<Signal>, RefCell<Vec<bool>>);
 
 impl Chat for Script {
-    fn chat<'a>(&'a self, _: ChatRequest<'a>) -> LocalBoxFuture<'a, Result<ChatReply>> {
+    fn chat<'a>(&'a self, request: ChatRequest<'a>) -> LocalBoxFuture<'a, Result<ChatReply>> {
+        self.2.borrow_mut().push(request.stuck);
         if let Some(signal) = &self.1 {
             signal.cancel();
         }
@@ -26,7 +31,7 @@ impl Chat for Script {
 }
 
 fn script(answers: impl IntoIterator<Item = Value>) -> Script {
-    Script(RefCell::new(answers.into_iter().collect()), None)
+    Script(RefCell::new(answers.into_iter().collect()), None, RefCell::default())
 }
 
 fn raw(name: &str, arguments: &str) -> Value {
@@ -50,8 +55,12 @@ fn never(name: &'static str, required: &'static [&'static str]) -> Tool {
 }
 
 async fn run(messages: &mut Vec<Message>, tools: &[Tool], chat: &Script, gate: Option<&dyn Gate>) -> Result<String> {
+    run_with(Habits::default(), messages, tools, chat, gate).await
+}
+
+async fn run_with(habits: Habits, messages: &mut Vec<Message>, tools: &[Tool], chat: &Script, gate: Option<&dyn Gate>) -> Result<String> {
     let signal = chat.1.clone().unwrap_or_default();
-    Agent { tools, chat, gate, on_step: &|_| {}, signal: &signal }.run(messages).await
+    Agent { tools, chat, gate, on_step: &|_| {}, signal: &signal, planner: None, habits, trail: &RefCell::default(), check: None }.run(messages).await
 }
 
 fn roles(messages: &[Message]) -> Vec<&str> {
@@ -111,7 +120,7 @@ async fn stops_repeating_the_same_action() {
 
 #[tokio::test]
 async fn an_abort_stops_the_run_before_the_next_action() {
-    let chat = Script(RefCell::new([call("click")].into()), Some(Signal::new()));
+    let chat = Script(RefCell::new([call("click")].into()), Some(Signal::new()), RefCell::default());
     assert_eq!(run(&mut vec![], &[never("click", &[])], &chat, None).await, Err(Error::Aborted));
 }
 
@@ -142,6 +151,254 @@ fn history_is_cut_only_before_a_user_message_and_has_no_open_calls() {
     let mut open = vec![Message::Assistant { content: String::new(), calls: calls("x") }, Message::User("stop".into())];
     close_open_calls(&mut open);
     assert_eq!(roles(&open), ["assistant", "tool", "user"]);
+}
+
+#[tokio::test]
+async fn a_note_stays_word_for_word_when_the_pages_are_gone() {
+    let at = Cell::new(0);
+    let open = Tool::new("open", "", json!({}), &[], move |_| {
+        at.set(at.get() + 1);
+        std::future::ready(Ok(Output::view(format!("Opened.\n\npage {} Rs 1,240", at.get()))))
+    });
+    let fact = "Bill: Rs 1,240, last date 28 December";
+    let pages = (0..40).map(|i| raw("open", &json!({ "page": i }).to_string()));
+    let answers = [raw("open", "{}"), raw("note", &json!({ "text": fact }).to_string())].into_iter().chain(pages).chain([say("ok")]);
+    let mut messages = vec![Message::User("go".into())];
+    run(&mut messages, &[open, note()], &script(answers), None).await.unwrap();
+    let sent: Vec<_> = for_model(&messages).into_iter().filter(|m| m.role == "tool").map(|m| m.content.to_string()).collect();
+    assert_eq!(sent[1], format!("Noted: {fact}"));
+    assert!(!sent[0].contains("1,240"), "the old page is gone");
+}
+
+#[tokio::test]
+async fn only_the_step_after_a_failure_thinks_harder() {
+    let tools = || [tool("boom", &[], || Err(Error::new("no page"))), tool("same", &[], || Ok(Output::view("Clicked.\n\none page"))), note()];
+    let answers = || script([call("same"), call("same"), call("boom"), raw("note", r#"{"text":"x"}"#), say("ok")]);
+    // The first "same" shows a new page. The second one changes nothing.
+    let chat = answers();
+    run(&mut vec![], &tools(), &chat, None).await.unwrap();
+    assert_eq!(*chat.2.borrow(), [false, false, true, true, false]);
+    let chat = answers();
+    run_with(Habits { think_harder: false, ..Habits::default() }, &mut vec![], &tools(), &chat, None).await.unwrap();
+    assert!(chat.2.borrow().iter().all(|harder| !harder));
+}
+
+fn list(items: Value) -> Value {
+    raw("checklist", &json!({ "items": items }).to_string())
+}
+
+fn cart() -> Tool {
+    let at = Cell::new(0);
+    Tool::new("add", "", json!({}), &[], move |args| {
+        at.set(at.get() + 1);
+        std::future::ready(Ok(Output::view(format!("Clicked.\n\n[1] button \"Order\"\nIn cart: {}, {} things", args["name"], at.get()))))
+    })
+}
+
+fn add(name: &str) -> Value {
+    raw("add", &json!({ "name": name }).to_string())
+}
+
+#[tokio::test]
+async fn an_answer_with_an_open_part_goes_back_one_time() {
+    let answers = [
+        list(json!([{ "what": "sugar", "state": "open" }, { "what": "tea", "state": "open" }])),
+        add("Sugar"),
+        // It says "done" for both, but only one was there.
+        list(json!([{ "what": "sugar", "state": "done", "proof": "In cart: \"Sugar\"" }, { "what": "tea", "state": "done", "proof": "In cart: Tea" }])),
+        say("Both are in the cart."),
+        add("Tea"),
+        list(json!([{ "what": "sugar", "state": "done" }, { "what": "tea", "state": "done", "proof": "in cart tea" }])),
+        say("Now both are in the cart."),
+    ];
+    let mut messages = vec![];
+    let tools = [cart(), Checklist::tool()];
+    let text = run(&mut messages, &tools, &script(answers), None).await.unwrap();
+    assert_eq!(text, "Now both are in the cart.");
+    let results = results(&messages);
+    assert_eq!(results[0], "Checklist:\n1. open: sugar\n2. open: tea");
+    assert!(results[2].contains("1. done: sugar\n2. open: tea (these words were not on the screen"), "{}", results[2]);
+    assert_eq!(results[4], "Checklist:\n1. done: sugar\n2. done: tea");
+    let asides: Vec<_> = messages.iter().filter_map(|m| if let Message::Aside(text) = m { Some(text) } else { None }).collect();
+    assert!(asides.len() == 1 && asides[0].contains("open parts: tea."), "{asides:?}");
+}
+
+#[tokio::test]
+async fn an_open_part_never_loops_and_a_no_from_the_user_or_a_question_ends_the_task() {
+    let open = || list(json!([{ "what": "tea", "state": "open" }]));
+    // The second answer counts, whatever the list says.
+    let tools = || [never("send", &[]), Checklist::tool()];
+    let text = run(&mut vec![], &tools(), &script([open(), say("no tea"), say("There is no tea.")]), None).await.unwrap();
+    assert_eq!(text, "There is no tea.");
+    let text = run(&mut vec![], &tools(), &script([open(), say("Which tea?")]), None).await.unwrap();
+    assert_eq!(text, "Which tea?");
+    struct No;
+    impl Gate for No {
+        fn check<'a>(&'a self, tool: &'a Tool, _: &'a Args) -> LocalBoxFuture<'a, Result<Verdict>> {
+            let verdict = if tool.name == "send" { Verdict::Refused("User said no.".into()) } else { Verdict::Go };
+            Box::pin(async { Ok(verdict) })
+        }
+    }
+    let text = run(&mut vec![], &tools(), &script([open(), call("send"), say("I did not send it.")]), Some(&No)).await.unwrap();
+    assert_eq!(text, "I did not send it.");
+}
+
+#[test]
+fn a_checklist_keeps_its_parts_and_wants_new_proof() {
+    let args = |items: Value| json!({ "items": items }).as_object().unwrap().clone();
+    let mut list = Checklist::default();
+    list.saw("[4] button \"Send\" Message sent to nobody");
+    list.update(&args(json!(["mail", { "what": "bill", "state": "open" }])));
+    // This was on the screen only before the list.
+    let text = list.update(&args(json!([{ "what": "mail", "state": "done", "proof": "Message sent" }])));
+    assert!(text.contains("open: mail (") && text.contains("open: bill"), "{text}");
+    list.saw("आशा को मेल: Message sent!");
+    list.update(&args(json!([{ "what": "mail", "state": "done", "proof": "message sent" }, { "what": "bill", "state": "blocked" }])));
+    assert!(list.open().is_empty());
+}
+
+/// Buttons that do nothing, each time another one, so the limit for equal actions does not see it.
+fn dead(n: usize) -> impl Iterator<Item = Value> {
+    (0..n).map(|i| raw("dead", &json!({ "ref": i }).to_string()))
+}
+
+#[tokio::test]
+async fn after_a_stall_it_takes_another_way_and_at_the_end_it_says_what_blocks_it() {
+    let tools = || [tool("dead", &[], || Err(Error::new("nothing happens"))), tool("other", &[], || Ok(Output::view("Clicked.\n\nnew page")))];
+    // Another way works: the count starts again.
+    let mut messages = vec![];
+    let text = run(&mut messages, &tools(), &script(dead(3).chain([call("other")]).chain(dead(3)).chain([say("ok")])), None).await.unwrap();
+    assert_eq!(text, "ok");
+    let hints: Vec<_> = results(&messages).iter().map(|r| r.starts_with("This is the wrong way")).collect();
+    assert_eq!(hints, [false, true, true, false, false, true, true]);
+    // No way works: it ends long before the limit, with the words of the model.
+    let mut messages = vec![];
+    let text = run(&mut messages, &tools(), &script(dead(8).chain([say("The button is broken.")])), None).await.unwrap();
+    assert_eq!(text, "The button is broken.");
+    assert!(results(&messages)[7].starts_with("No more actions are possible") && !results(&messages)[6].contains("No more"));
+    // A model that does not listen ends too, and nothing more happens.
+    let chat = script(dead(20));
+    assert!(run(&mut vec![], &tools(), &chat, None).await.unwrap().contains("not done"));
+    assert_eq!(chat.2.borrow().len(), 9);
+}
+
+/// Prism gives this number to every question, and counts them.
+struct Prism(f64, Cell<usize>);
+
+impl Decide for Prism {
+    fn decide(&self, _: Value, _: Value) -> LocalBoxFuture<'_, Result<Value>> {
+        self.1.set(self.1.get() + 1);
+        Box::pin(async { Ok(json!({ "worked": { "noul": self.0 } })) })
+    }
+}
+
+#[tokio::test]
+async fn an_answer_that_the_screen_does_not_show_goes_back_one_time() {
+    for (sure, verify, acts, questions, answer) in [
+        (0.05, true, true, 1, "second"),
+        (0.5, true, true, 1, "first"),
+        (0.95, true, true, 1, "first"),
+        (0.05, false, true, 0, "first"),
+        (0.05, true, false, 0, "first"),
+    ] {
+        let open = tool(if acts { "open_app" } else { "read_screen" }, &[], || Ok(Output::view("Opened.\n\na window")));
+        let chat = script([call(open.name), say("first"), say("second")]);
+        let (prism, trail, signal) = (Prism(sure, Cell::new(0)), RefCell::default(), Signal::new());
+        let habits = Habits { verify, ..Habits::default() };
+        let agent = Agent {
+            tools: &[open],
+            chat: &chat,
+            gate: None,
+            on_step: &|_| {},
+            signal: &signal,
+            planner: None,
+            habits,
+            trail: &trail,
+            check: Some((&prism, "open it")),
+        };
+        assert_eq!(agent.run(&mut vec![]).await.unwrap(), answer, "{sure} {verify} {acts}");
+        assert_eq!(prism.1.get(), questions, "{sure} {verify} {acts}");
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn it_circles_what_the_user_looks_for_and_waits_for_a_program_that_still_starts() {
+    for (request, view, answers) in [
+        ("Compose button kidhar hai?", "a mail page", 2),
+        ("मेल कहाँ है?", "a mail page", 2),
+        ("mera bag kaha hai", "a mail page", 2),
+        ("Ravi ne kaha hai ki mail kholo", "a mail page", 1),
+        ("start it", "text \"Preparing to launch Hades...\"", 2),
+        ("start it", "text \"Loading bay for rent\"", 1),
+    ] {
+        let open = tool("open_app", &[], move || Ok(Output::view(format!("Opened.\n\n{view}"))));
+        let chat = script([call("open_app"), say("first"), say("second"), say("third")]);
+        let (prism, trail, signal) = (Prism(0.5, Cell::new(0)), RefCell::default(), Signal::new());
+        let agent = Agent {
+            tools: &[open, never("draw", &[])],
+            chat: &chat,
+            gate: None,
+            on_step: &|_| {},
+            signal: &signal,
+            planner: None,
+            habits: Habits::default(),
+            trail: &trail,
+            check: Some((&prism, request)),
+        };
+        let mut messages = vec![];
+        agent.run(&mut messages).await.unwrap();
+        assert_eq!(chat.2.borrow().len(), answers + 1, "{request} {view}");
+        assert_eq!(results(&messages)[0].contains("Do not click it again"), view.contains("Preparing"), "{view}");
+    }
+}
+
+#[tokio::test]
+async fn the_model_hears_at_once_that_an_action_changed_nothing() {
+    let click = tool("click", &[], || Ok(Output::view("Clicked.\n\nthe same page")));
+    let mut messages = vec![];
+    run(&mut messages, &[click], &script([raw("click", r#"{"ref":1}"#), raw("click", r#"{"ref":2}"#), say("ok")]), None).await.unwrap();
+    let results = results(&messages);
+    assert!(results[0].starts_with("Clicked.") && results[1].starts_with("Nothing changed on the screen"), "{results:?}");
+}
+
+#[tokio::test]
+async fn keys_in_a_game_are_no_stall() {
+    let key = tool("press_key", &[], || Ok(Output::view("Pressed.\n\na game")));
+    let keys = (0..20).map(|i| raw("press_key", &json!({ "keys": i }).to_string()));
+    let mut messages = vec![];
+    assert_eq!(run(&mut messages, &[key], &script(keys.chain([say("won")])), None).await.unwrap(), "won");
+    assert!(results(&messages).iter().all(|r| r.starts_with("Pressed.")));
+}
+
+#[tokio::test]
+async fn the_budget_is_bounded_with_and_without_the_habit() {
+    for (step_budget, limit) in [(true, 60), (false, 25)] {
+        let at = Cell::new(0);
+        let new = tool("new", &[], move || {
+            at.set(at.get() + 1);
+            Ok(Output::view(format!("Clicked.\n\npage {}", at.get())))
+        });
+        let chat = script((0..100).map(|i| raw("new", &json!({ "ref": i }).to_string())));
+        let mut messages = vec![];
+        let text = run_with(Habits { step_budget, ..Habits::default() }, &mut messages, &[new], &chat, None).await.unwrap();
+        assert!(text.contains("not done"));
+        assert_eq!((chat.2.borrow().len(), results(&messages).len()), (limit, limit - 1));
+    }
+}
+
+#[tokio::test]
+async fn asking_to_continue_goes_back_one_time_and_other_questions_do_not() {
+    let answers = |first: &str| script([say(first), say("ok"), say("never")]);
+    for question in ["It is slow. Should I continue?", "Kya main aage badhun?", "क्या मैं जारी रखूँ?"] {
+        assert_eq!(run(&mut vec![], &[], &answers(question), None).await.unwrap(), "ok", "{question}");
+        let off = Habits { step_budget: false, ..Habits::default() };
+        assert_eq!(run_with(off, &mut vec![], &[], &answers(question), None).await.unwrap(), question);
+    }
+    for other in ["Which Asha?", "Press Continue in the window. Which card?", "I will continue."] {
+        assert_eq!(run(&mut vec![], &[], &answers(other), None).await.unwrap(), other);
+    }
+    // It asks again: then the user hears it.
+    assert_eq!(run(&mut vec![], &[], &script([say("Continue?"), say("Continue?")]), None).await.unwrap(), "Continue?");
 }
 
 /// A page of some screens. The tool scrolls through them, and the output says how often it ran.

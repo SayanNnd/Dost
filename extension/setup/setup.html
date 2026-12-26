@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width">
+  <link rel="icon" href="/app/icons/48.png">
   <title>Dost settings</title>
   <link rel="stylesheet" href="../../ui/look.css">
   <link rel="stylesheet" href="../../ui/mascots.css">
@@ -32,14 +33,25 @@
       <section class="box">
         <h2>5. AI models</h2>
         <p>Dost uses these models of Sarvam. A model that is off gets nothing from Dost.</p>
+        <label>Reasoning <select class="field" name="reasoning"><option value="low">Low: faster</option><option value="medium">Medium</option><option value="high">High: slower, for hard tasks</option></select></label>
+        <label class="check"><input name="planning" type="checkbox"> <span>Multi-agent planning<small>A second Sarvam 105B request plans long tasks while Dost already works. It only thinks: every click still goes through the same checks. Off: Dost works alone.</small></span></label>
         <label class="check"><input name="tasks" type="checkbox"> <span>Tasks, with Sarvam 105B<small>Off: Dost does no tasks until you turn it on again.</small></span></label>
         <label class="check"><input name="speechInput" type="checkbox"> <span>Speech input, with Saaras v4<small>Off: the microphone stays closed and you type.</small></span></label>
         <label class="check"><input name="spokenReplies" type="checkbox"> <span>Spoken replies, with Bulbul v4 Flash<small>Off: you read what Dost says.</small></span></label>
         <label class="check"><input name="translation" type="checkbox"> <span>Questions in your language, with Mayura and Sarvam Translate<small>Off: Dost asks for permission in English.</small></span></label>
         <label class="check"><input name="riskCheck" type="checkbox"> <span>Risk check, with Sarvam Prism<small>Off: Dost asks before every click that could matter, and only the Yes button gives permission.</small></span></label>
+        <label class="check"><input name="backgroundLookup" type="checkbox"> <span>Look things up in the background<small>Dost reads websites in a tab behind the page in front and closes it. A site where you are signed in can show your own content there. Off: Dost opens the site in front of you.</small></span></label>
       </section>
       <p><button class="key go" type="submit">Save</button> <span id="saved" role="status"></span></p>
     </form>
+    <section id="memory" class="box">
+      <h2>Memory</h2>
+      <p>It stays on this computer, and you can change or delete each entry. What fits your request goes to Sarvam together with it.</p>
+      <label class="check"><input id="memory-on" type="checkbox"> <span><b>Remember what I tell Dost</b><small>Dost remembers your preferences, your corrections and the steps of tasks that worked. It asks before it saves a preference or a correction. It never keeps passwords, codes or pictures, and a memory never gives a permission.</small></span></label>
+      <div id="memory-list"></div>
+      <p id="memory-note" role="status"></p>
+      <button id="memory-clear" class="key" type="button" hidden>Delete everything</button>
+    </section>
     <section id="guards" class="box">
       <h2>Privacy guardrails</h2>
       <p>Dost refuses these things. Each switch turns one refusal off.</p>

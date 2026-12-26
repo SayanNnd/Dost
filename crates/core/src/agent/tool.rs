@@ -37,7 +37,7 @@ type Risky = Box<dyn Fn(Args) -> LocalBoxFuture<'static, Result<Option<Facts>>>>
 
 pub struct Tool {
     pub name: &'static str,
-    description: &'static str,
+    pub(super) description: &'static str,
     parameters: Value,
     pub required: &'static [&'static str],
     /// The model is told that it must give this too. The tool also works without it.
@@ -93,6 +93,17 @@ impl Tool {
             None => Ok(None),
         }
     }
+}
+
+/// A notepad for long tasks. The result stays in the history, unlike an old view of the screen.
+pub fn note() -> Tool {
+    Tool::new(
+        "note",
+        "Write down something to remember during this task: a fact from the screen that you need on another page, exactly as it is there, such as a price, a date or a name. Never a password, OTP, PIN or card number.",
+        json!({ "text": { "type": "string" } }),
+        &["text"],
+        |args| std::future::ready(Ok(Output::text(format!("Noted: {}", cut(&text(&args, "text"), 1000))))),
+    )
 }
 
 /// The shape Sarvam's chat API expects.

@@ -1,0 +1,14 @@
+<!doctype html><meta charset="utf-8"><title>Dost</title>
+<!-- Dost's own cursor. The tip is exactly in the middle of the window, and the app moves the window. -->
+<style>
+.bird{fill:var(--bird,#ff7a1a)}
+html,body{margin:0;height:100%;background:transparent;overflow:hidden}
+svg{display:block;width:100vw;height:100vh}
+#pulse{fill:none;stroke:var(--bird,#ff7a1a);stroke-width:3;opacity:0;animation:pulse .45s ease-out}
+@keyframes pulse{from{r:3px;opacity:.95}to{r:21px;opacity:0}}
+@media (prefers-reduced-motion:reduce){#pulse{animation:none;opacity:.8;r:20px;stroke-width:2}}
+</style>
+<svg viewBox="-24 -24 48 48"><circle id="pulse" r="3"/>
+<path d="M0 0V19.5L5.2 15.1L8.6 22.6L12.7 20.8L9.4 13.4L16 12.8Z" class="bird" stroke="#1b1b1b" stroke-width="3.4" stroke-linejoin="round"/>
+<path d="M0 0V19.5L5.2 15.1L8.6 22.6L12.7 20.8L9.4 13.4L16 12.8Z" class="bird" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg>
+<script src="plumage.js"></script>

@@ -1,38 +1,68 @@
 //! The agent loop: ask the model, run the tool it picks, show it the result, until it answers in words.
 use std::{
     borrow::Cow,
+    cell::RefCell,
     collections::HashSet,
     hash::{DefaultHasher, Hash, Hasher},
 };
 
 use serde::Serialize;
 
-use super::tool::{Args, Output, Tool, to_schema};
+use super::{
+    checklist::{CHECKLIST, Checklist},
+    computer_tools::{SAME_PICTURE, click_word},
+    planner::{PLAN, Planner, Planning, Trace},
+    safety::{Decide, did_work},
+    tool::{Args, Output, Tool, cut, text, to_schema, yes},
+};
 use crate::{
     Error, LocalBoxFuture, Result, Signal,
+    rt::{ms, sleep},
     sarvam::chat::{ChatReply, ChatRequest, Outgoing, ToolCall},
+    settings::Habits,
 };
 
-const MAX_STEPS: usize = 25;
+const MAX_STEPS: usize = 60;
+/// The limit without the habit `step_budget`, as it was before.
+const FEW_STEPS: usize = 25;
 const MAX_REPEATS: usize = 3;
 const KEEP_MESSAGES: usize = 60;
 /// Scrolls without progress before the model gets a hint, and before the work stops.
 const LOST_HINT: usize = 3;
 const LOST_LIMIT: usize = 6;
+/// Steps in a row that changed nothing, before the planner looks again.
+const STALLED: usize = 2;
+/// Steps in a row that changed nothing, before the model has to say what blocks it.
+const BLOCKED: usize = 8;
+/// How long a program that still starts gets, before Dost looks again.
+const START_TIME: u64 = 3000;
+/// How often an action can get that time in one task.
+const MAX_WAITS: usize = 2;
+const STUCK: &str = "I got stuck: I tried many steps and could not finish. The task is not done.";
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Message {
     System(String),
     User(String),
-    Assistant { content: String, calls: Vec<ToolCall> },
-    Tool { id: String, content: String, view: bool },
+    Assistant {
+        content: String,
+        calls: Vec<ToolCall>,
+    },
+    Tool {
+        id: String,
+        content: String,
+        view: bool,
+    },
+    /// Words from Dost itself for the model, such as a plan. They count only for the present task.
+    Aside(String),
 }
 
 impl Message {
     pub fn role(&self) -> &'static str {
         match self {
             Self::System(_) => "system",
-            Self::User(_) => "user",
+            // Sarvam knows no better role. The text says that it is not from the user.
+            Self::User(_) | Self::Aside(_) => "user",
             Self::Assistant { .. } => "assistant",
             Self::Tool { .. } => "tool",
         }
@@ -47,7 +77,7 @@ pub fn for_model(messages: &[Message]) -> Vec<Outgoing<'_>> {
 
 fn outgoing(message: &Message, newest: bool) -> Outgoing<'_> {
     let (content, tool_calls, tool_call_id): (Cow<'_, str>, &[ToolCall], Option<&str>) = match message {
-        Message::System(text) | Message::User(text) => (text.into(), &[], None),
+        Message::System(text) | Message::User(text) | Message::Aside(text) => (text.into(), &[], None),
         Message::Assistant { content, calls } => (content.into(), calls, None),
         Message::Tool { id, content, view: true } if !newest => {
             (format!("{} (old screen view removed)", content.lines().next().unwrap_or_default()).into(), &[], Some(id))
@@ -101,6 +131,21 @@ pub struct Step {
     pub text: Option<String>,
 }
 
+/// Tools that only look or remember. The same view after one of them is no problem.
+fn only_looks(name: &str) -> bool {
+    ["note", CHECKLIST].contains(&name) || ["read_", "look_", "list_"].iter().any(|start| name.starts_with(start))
+}
+
+/// The text of a window can stay the same after these, also when they worked: a game, a volume, a drawing.
+fn may_work_unseen(name: &str) -> bool {
+    ["press_key", "mouse", "drag", "media", "click_picture", "paint"].contains(&name)
+}
+
+/// The call itself was wrong, so nothing ran.
+fn never_ran(text: &str) -> bool {
+    ["Missing: ", "There is no tool named", "The tool arguments were not"].iter().any(|start| text.starts_with(start))
+}
+
 /// Watches the scrolling. Each call differs from the one before when a model scrolls up and down in turn,
 /// so the limit for repeated calls does not see that nothing happens.
 #[derive(Default)]
@@ -134,13 +179,81 @@ impl Scrolls {
                 self.way.clone_from(&call.function.arguments);
             }
             // To look again is not progress.
-            name if name.starts_with("read_") || name.starts_with("look_") || name.starts_with("list_") => {}
+            name if only_looks(name) => {}
             _ if new => *self = Self { seen: std::mem::take(&mut self.seen), ..Self::default() },
             _ => {}
         }
         self.last = view.or(self.last);
         self.lost
     }
+}
+
+/// "Should I continue?" is no answer: the user already asked for the task.
+fn asks_to_go_on(text: &str) -> bool {
+    const GO_ON: [&str; 8] = ["continue", "go on", "keep going", "keep trying", "aage badh", "jaari rakh", "आगे बढ़", "जारी रख"];
+    let text = text.trim_end().to_lowercase();
+    let last = text.trim_end_matches(['?', '？']);
+    let question = last.rsplit(['.', '!', '।', '\n']).next().unwrap_or_default();
+    last.len() < text.len() && GO_ON.iter().any(|words| question.contains(words))
+}
+
+/// "Compose button kidhar hai?" The user wants to see the place.
+fn asks_where(request: &str) -> bool {
+    const PLACE: [&str; 9] = ["kahan", "kahaan", "kidhar", "kidar", "where", "where's", "कहाँ", "कहां", "किधर"];
+    let request = request.to_lowercase();
+    let words: Vec<_> = request.split(|c: char| c.is_whitespace() || "?!.,।".contains(c)).filter(|w| !w.is_empty()).collect();
+    words.iter().any(|w| PLACE.contains(w)) || words.ends_with(&["kaha", "hai"]) || words.ends_with(&["kaha", "hain"])
+}
+
+/// The line of a view that says that something still starts, such as "Preparing to launch...".
+fn still_starts(view: &str) -> Option<&str> {
+    const WAIT: [&str; 8] = ["launching", "preparing", "loading", "starting", "updating", "connecting", "opening", "please wait"];
+    view.lines().map(str::trim).find(|line| {
+        let small = line.to_lowercase();
+        (small.contains("...") || small.contains('…') || small.contains("please wait")) && WAIT.iter().any(|word| small.contains(word))
+    })
+}
+
+/// What the memory can learn from a run.
+#[derive(Debug, Default)]
+pub struct Trail {
+    /// The steps that changed something. Never what Dost typed.
+    pub steps: Vec<String>,
+    /// The last view of the screen.
+    pub view: String,
+    /// The model gave its answer by itself, and the user stopped nothing.
+    pub ended: bool,
+    /// The run got stuck, or a part of the request is open.
+    pub stuck: bool,
+    /// What Prism said about the last view, when it was asked: did the task work?
+    pub worked: Option<Option<bool>>,
+}
+
+/// A step for the memory: what was used, without the text that Dost typed there.
+fn way(call: &ToolCall) -> Option<String> {
+    let args: Args = serde_json::from_str(&call.function.arguments).ok()?;
+    let word = |key: &str| cut(text(&args, key).lines().next().unwrap_or_default(), 60);
+    Some(match call.function.name.as_str() {
+        "scroll" | "remember" | "forget" | "do_later" | "cancel_later" | "wait_for_user" => return None,
+        "click" if word("name").is_empty() => return None,
+        "click" => format!("{} \"{}\"", click_word(&args), word("name")),
+        "type" if yes(&args, "submit") => "type the text and press Enter".into(),
+        "type" => "type the text".into(),
+        "choose" => "choose the option".into(),
+        "open_app" => format!("open_app {}", word("name")),
+        "open_website" | "open_url" => format!("{} {}", call.function.name, url::Url::parse(&text(&args, "url")).ok()?.host_str()?),
+        "press_key" => format!("press {}", word("keys")),
+        "click_picture" => format!("click in the picture: {}", word("target")),
+        "draw" => "draw on the screen (a view never shows this)".into(),
+        "paint" => "paint the shapes".into(),
+        "drag" => format!("drag {} to {}", word("from"), word("to")),
+        name => name.to_owned(),
+    })
+}
+
+/// One step in one line, for the planner.
+fn line(call: &ToolCall, result: &str) -> String {
+    format!("{} {}: {}", call.function.name, cut(&call.function.arguments, 120), cut(result.lines().next().unwrap_or_default(), 160))
 }
 
 pub enum Verdict {
@@ -168,11 +281,26 @@ pub struct Agent<'a> {
     pub gate: Option<&'a dyn Gate>,
     pub on_step: &'a dyn Fn(Step),
     pub signal: &'a Signal,
+    /// Without one, the agent works alone.
+    pub planner: Option<&'a Planner<'a>>,
+    pub habits: Habits,
+    pub trail: &'a RefCell<Trail>,
+    /// Who looks at the result, and the request of the user.
+    pub check: Option<(&'a dyn Decide, &'a str)>,
 }
 
 impl Agent<'_> {
     fn go_on(&self) -> Result<()> {
         if self.signal.is_cancelled() { Err(Error::Aborted) } else { Ok(()) }
+    }
+
+    /// Gives a program time to start. A stop ends it at once.
+    async fn wait(&self) -> Result<()> {
+        crate::until(self.signal, async {
+            sleep(ms(START_TIME)).await;
+            Ok(())
+        })
+        .await
     }
 
     /// Appends the new messages to the conversation, and returns the text to say to the user.
@@ -181,11 +309,34 @@ impl Agent<'_> {
         let mut last = (String::new(), String::new());
         let mut repeats = 0;
         let mut scrolls = Scrolls::default();
+        let mut stuck = false;
+        let mut idle = 0;
+        let mut trace = Trace::default();
+        let mut checklist = Checklist::default();
+        let mut reminded = false;
+        let mut refused = false;
+        let mut told = false;
+        let mut checked = false;
+        let mut waited = false;
+        let mut waits = 0;
+        let mut shown = false;
+        // The next answer is the last one.
+        let mut closing = false;
+        let max = if self.habits.step_budget { MAX_STEPS } else { FEW_STEPS };
+        let mut planning = Planning::start(self.planner);
 
-        for _ in 0..MAX_STEPS {
+        for step in 0..max {
             self.go_on()?;
-            let request = ChatRequest { messages: for_model(messages), tools: &schema, signal: self.signal };
-            let ChatReply { message, finish } = crate::until(self.signal, self.chat.chat(request)).await?;
+            if let Some(plan) = planning.take(trace.progress) {
+                messages.retain(|m| !matches!(m, Message::Aside(text) if text.contains("<plan>"))); // A new plan replaces the old one.
+                messages.push(Message::Aside(plan.advice()));
+                let args = Args::from_iter([("again".to_owned(), plan.again.into()), ("ms".to_owned(), plan.ms.into())]);
+                for (state, text) in [(StepState::Running, None), (StepState::Done, Some(plan.text))] {
+                    (self.on_step)(Step { name: PLAN.into(), args: args.clone(), state, text });
+                }
+            }
+            let request = ChatRequest { messages: for_model(messages), tools: &schema, signal: self.signal, stuck: stuck && self.habits.think_harder };
+            let ChatReply { message, finish } = planning.beside(crate::until(self.signal, self.chat.chat(request))).await?;
             let content = message.content.unwrap_or_default();
             let calls = message.tool_calls.unwrap_or_default();
 
@@ -198,41 +349,169 @@ impl Agent<'_> {
                         "Sarvam 105B sent an empty answer."
                     }));
                 }
+                // After a no from the user, an open part is no mistake. A question to the user is no "done".
+                let open = checklist.open();
+                if !(open.is_empty() || reminded || refused || text.ends_with(['?', '？']) || closing) {
+                    reminded = true;
+                    messages.push(Message::Aside(format!(
+                        "(Not from the user: a check by Dost. Nobody heard your answer yet.) Your checklist has open parts: {}. \
+                         Look at the screen. Do what is missing, or send the checklist with the proof. If a part cannot be done, tell the user which one and why. Do not say that it is done.",
+                        open.join("; ")
+                    )));
+                    continue;
+                }
+                if self.habits.step_budget && asks_to_go_on(text) && !(told || refused || closing) {
+                    told = true;
+                    messages.push(Message::Aside(
+                        "(Not from the user: a check by Dost. Nobody heard your answer yet.) Do not ask whether to continue. \
+                         Go on in a safe way. If no way works, say what blocks you, what is done and what is not."
+                            .into(),
+                    ));
+                    continue;
+                }
+                if let Some((decide, request)) = self.check.filter(|_| self.habits.verify && !(checked || refused || closing || text.ends_with(['?', '？']))) {
+                    let (steps, view) = {
+                        let trail = self.trail.borrow();
+                        (trail.steps.clone(), trail.view.clone())
+                    };
+                    // The words alone do not show the place.
+                    let can_draw = self.tools.iter().any(|tool| tool.name == "draw");
+                    if can_draw && !shown && !view.is_empty() && asks_where(request) && !steps.iter().any(|step| step.starts_with("draw ")) {
+                        shown = true;
+                        messages.push(Message::Aside(
+                            "(Not from the user: a check by Dost. Nobody heard your answer yet.) The user asked where something is. If it is in the view, \
+                             circle it with draw now, and then answer. Do not click it. If the question is not about the screen, give your answer again."
+                                .into(),
+                        ));
+                        continue;
+                    }
+                    if let Some(line) = still_starts(&view).filter(|_| !waited && !steps.is_empty()) {
+                        waited = true;
+                        self.wait().await?;
+                        messages.push(Message::Aside(format!(
+                            "(Not from the user: a check by Dost. Nobody heard your answer yet.) The last view said \"{}\". Some seconds passed. \
+                             Look again with read_screen or read_page, and tell the user what is true now. If it still starts, say that it is not open yet.",
+                            cut(line, 80)
+                        )));
+                        continue;
+                    }
+                    if !steps.is_empty() {
+                        checked = true;
+                        let worked = did_work(decide, request, &steps, text, &view).await;
+                        self.go_on()?;
+                        if worked == Some(false) {
+                            messages.push(Message::Aside(
+                                "(Not from the user: a check by Dost. Nobody heard your answer yet.) The last view does not seem to show the result. This check can be wrong. \
+                                 Compare the view with the request. If a part is missing, do it now. If it cannot be done, say what is not done. If all of it is done, give your answer again."
+                                    .into(),
+                            ));
+                            continue;
+                        }
+                        self.trail.borrow_mut().worked = Some(worked);
+                    }
+                }
+                let mut trail = self.trail.borrow_mut();
+                (trail.ended, trail.stuck) = (!refused, closing || !checklist.open().is_empty());
                 return Ok(answer(messages, text));
+            }
+            if closing {
+                self.trail.borrow_mut().stuck = true;
+                return Ok(answer(messages, STUCK));
             }
 
             messages.push(Message::Assistant { content, calls: calls.clone() });
+            stuck = false;
             for call in calls {
                 self.go_on()?;
                 let signature = (call.function.name.clone(), call.function.arguments.clone());
                 repeats = if signature == last { repeats + 1 } else { 1 };
                 last = signature;
                 // A long page needs many equal scrolls. They have their own limit.
-                let mut output = if repeats > MAX_REPEATS && call.function.name != "scroll" {
+                let repeated = repeats > MAX_REPEATS && call.function.name != "scroll";
+                let mut output = if repeated {
                     Output::text("You did the same action many times and nothing changed. Try another way or tell the user.")
                 } else {
-                    self.run_tool(&call).await?
+                    planning.beside(self.run_tool(&call)).await?
                 };
                 if let Some(gate) = self.gate.filter(|_| output.view) {
                     gate.saw(&output.text);
                 }
+                if call.function.name == CHECKLIST && self.habits.checklist {
+                    if let Ok(args) = serde_json::from_str(&call.function.arguments) {
+                        output.text = checklist.update(&args);
+                    }
+                } else if call.function.name != "note" {
+                    checklist.saw(&output.text); // The own words of the model are no proof.
+                }
+                if output.view {
+                    trace.saw(&output.text);
+                    self.trail.borrow_mut().view.clone_from(&output.text);
+                }
+                let unchanged =
+                    output.view && !only_looks(&call.function.name) && !may_work_unseen(&call.function.name) && scrolls.last == Some(view_id(&output.text));
                 let lost = scrolls.after(&call, &output);
-                if call.function.name == "scroll" && lost >= LOST_HINT {
-                    output.text.insert_str(
-                        0,
-                        "Scrolling shows nothing new. What you look for is not here. Take another way: a link, a search, another page, or ask the user. ",
+                let starts = output.view && !only_looks(&call.function.name) && still_starts(&output.text).is_some();
+                let failed = repeated
+                    || unchanged
+                    || lost >= LOST_HINT
+                    || output.text.lines().next().is_some_and(|line| line.ends_with(SAME_PICTURE))
+                    || output.text.starts_with("Failed:");
+                stuck |= failed;
+                if failed {
+                    idle += 1;
+                    trace.failed(line(&call, &output.text));
+                } else if output.text.starts_with("Not done.") {
+                    refused = true;
+                    trace.failed(line(&call, &output.text)); // The user or a rule said no. Another plan must not try it again.
+                } else if ["note", CHECKLIST].contains(&call.function.name.as_str()) {
+                    trace.noted(&output.text);
+                } else if !only_looks(&call.function.name) && !never_ran(&output.text) {
+                    idle = 0;
+                    trace.worked(line(&call, &output.text));
+                    let mut trail = self.trail.borrow_mut();
+                    if let Some(step) = way(&call).filter(|step| trail.steps.last() != Some(step)) {
+                        trail.steps.push(step);
+                    }
+                }
+                if starts {
+                    // A model that looks at once sees the same words and starts the game a second time.
+                    if waits < MAX_WAITS {
+                        waits += 1;
+                        self.wait().await?;
+                    }
+                    output.text.push_str(
+                        "\n\nSomething was still starting. Some seconds passed. Do not click it again, and do not choose it again. Look with read_screen or read_page.",
                     );
+                }
+                if call.function.name == "scroll" && lost >= LOST_HINT {
+                    output
+                        .text
+                        .insert_str(0, "Scrolling shows nothing new. What you look for is not here. Take another way: a link, a search or another page. ");
+                }
+                let blocked = self.habits.step_budget && idle >= BLOCKED;
+                if self.habits.step_budget && failed && !blocked && idle >= STALLED && call.function.name != "scroll" {
+                    output.text.insert_str(0, "This is the wrong way: the last steps changed nothing. Take another safe one: another item, a direct address, a search or another page. ");
+                }
+                if unchanged && idle < STALLED {
+                    output.text.insert_str(0, "Nothing changed on the screen after this. It may need a moment, or it was the wrong item. ");
+                }
+                // The next request is the last one. The model says itself where it got stuck, in the user's language.
+                if blocked || step + 2 >= max {
+                    closing = true;
+                    output.text.insert_str(0, "No more actions are possible. Use no tool. Say what blocks you, what is done and what is not. ");
+                }
+                if idle >= STALLED {
+                    planning.again(&trace);
                 }
                 messages.push(Message::Tool { id: call.id, content: output.text, view: output.view });
                 if lost >= LOST_LIMIT {
-                    return Ok(answer(
-                        messages,
-                        "I scrolled up and down and found nothing new, so I stopped. The task is not done. Tell me where to look or what to try.",
-                    ));
+                    self.trail.borrow_mut().stuck = true;
+                    return Ok(answer(messages, "I got stuck: I scrolled up and down and found nothing new. The task is not done."));
                 }
             }
         }
-        Ok(answer(messages, "This is taking too many steps, so I stopped. Tell me how to continue."))
+        self.trail.borrow_mut().stuck = true;
+        Ok(answer(messages, STUCK))
     }
 
     /// Fails only when the user stopped the work. Every other problem goes back to the model as text.

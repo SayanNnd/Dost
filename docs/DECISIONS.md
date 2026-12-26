@@ -22,7 +22,7 @@ Each decision has a number that never changes. To add one, copy the template at 
 | [D-12](#d-12-plain-javascript-with-no-build-step) | Plain JavaScript with no build step | All |
 | [D-13](#d-13-fine-tune-one-small-job-not-the-planner) | Fine-tune one small job, not the planner | Model |
 | [D-14](#d-14-rust-and-tauri) | Rust and Tauri | All |
-| [D-15](#d-15-a-native-app-on-the-phone) | A native app on the phone | Mobile |
+| [D-24](#d-24-a-native-app-on-the-phone) | A native app on the phone | Mobile |
 
 ## D-01: One core, several front ends
 
@@ -142,7 +142,88 @@ Each decision has a number that never changes. To add one, copy the template at 
 - **Gain:** the program is about 10 MB and one file. The compiler finds mistakes that only tests could find before.
 - **Proof:** `Cargo.toml`, `crates/app`, `crates/extension`.
 
-## D-15: A native app on the phone
+## D-15: A planner beside the agent
+
+- **Decision:** for a request with several parts, a second Sarvam 105B request writes a short plan with "Done when", while the agent already works. It has no tools. The agent gets the plan between two steps, as advice, and only when it is not too old. After a stall there is one new plan. "Multi-agent planning" in the settings turns it off.
+- **Other choice:** plan first and then act. Then every task starts later.
+- **Price:** one Prism question for each request of five words or more, and one or two more requests to Sarvam 105B for a complex task.
+- **Gain:** not measured yet. `dost-eval --compare planning` does each task with and without it.
+- **Limit:** the planner does not see the screen for its first plan. It can only advise: every click and every question to the user stay in the agent and its safety gate.
+- **Proof:** `crates/core/src/agent/planner.rs`, `crates/core/tests/planner.rs`.
+
+## D-16: Four habits for long tasks, each with a switch
+
+- **Decision:** the agent has a notepad for exact facts, thinks one level longer after a failure, checks each part of a request before it answers, and looks for another way after a stall. Each one is a switch in `Habits`, which only the evaluation changes.
+- **Other choice:** one large change to the prompt. The branch had one, and nobody could say which part made Dost worse.
+- **Price:** three more rules in the prompt and two more tools. An answer with an open part costs one more request.
+- **Gain:** not measured yet. `dost-eval --compare all` leaves out one part at a time.
+- **Limit:** the proof of a part is only text that was on the screen. It cannot show that it is the right text.
+- **Proof:** `crates/core/src/agent/checklist.rs`, `crates/core/src/agent/run.rs`, `crates/core/tests/agent.rs`.
+
+## D-17: A small memory, on by default
+
+- **Decision:** Dost can keep preferences, corrections and the steps of tasks that worked. They are a plain list on this computer, and the settings show, change and delete each one. The user says yes to the exact words of each preference and correction. A way is learned only when Prism is sure that the last screen shows the result, and it is dropped after two failures in a row.
+- **Default:** on since 26 December 2026. Preferences and corrections still need a yes each time, so nothing personal is saved in silence. The settings turn it off.
+- **Other choice:** a search over all old conversations. It keeps far more private text, and nobody can check it.
+- **Price:** some more words in each request, and one Prism question after a task with an action. Similar requests are found by their words, so the same request in another language is a new one.
+- **Gain:** not measured yet.
+- **Limit:** a memory is a hint. It goes to the model after the request, says that the request comes first, and changes nothing in the safety gate. The check for secrets finds words such as "password", long numbers and keys, but not every secret.
+- **Proof:** `crates/core/src/memory.rs`, `crates/core/tests/memory.rs`, `crates/core/tests/session.rs`.
+
+## D-18: A cursor of its own
+
+- **Decision:** Dost has a cursor in the colour of its bird that glides to the next target and shows a short wave when the action worked. It is a small window that lets clicks through. The mouse of the user is not part of it: most actions go through UI Automation and move no mouse.
+- **Other choice:** move the real mouse slowly to each target. The user then loses it, and the watch for a takeover cannot tell who moves it.
+- **Price:** one more window, and at most 400 ms before a click. The frame before took 260 ms.
+- **Gain:** the user sees where Dost will act, in time to stop it.
+- **Limit:** Windows has only one real mouse. Where UI Automation cannot click, Dost borrows it for one call and puts it back. On the machines of GitHub it was away for about 9 ms at each click, which is less than one picture of the screen. In a game, for a long press and for a drag it is away for as long as the action takes, and then it comes back.
+- **Proof:** `crates/desktop/src/glide.rs`, `crates/desktop/tests/glide.rs`, `crates/app/src/windows.rs`.
+
+## D-19: All keys and all mouse buttons
+
+- **Decision:** Dost can press every key, hold keys and buttons, use the right, middle and side buttons, scroll sideways and move the mouse from where it is. After a right click the view also shows the open menu.
+- **Other choice:** a short list of allowed keys. It refused harmless ones, such as Caps Lock.
+- **Price:** one more tool, and more ways to make a mistake.
+- **Gain:** what a person can do with a mouse and a keyboard works in ordinary programs and in games that accept input from programs.
+- **Limit:** the gate still sees every key and button that can do something, with the item under the mouse. Still refused: private fields, also letter by letter, all input in terminals, and Win+R and Win+X, which open a command line. Windows itself allows Ctrl+Alt+Delete only to the user, and a program that runs as administrator accepts nothing from Dost.
+- **Proof:** `crates/driver/src/rules.rs`, `crates/driver/src/windows/input.rs`, `presses_every_mouse_button_and_the_keys_that_are_not_letters` in `crates/driver/tests/windows.rs`.
+
+## D-20: Drawings over the screen
+
+- **Decision:** a tool `draw` marks items or draws freely over all windows, in a window that lets clicks through. It has no question before it, because it changes nothing.
+- **Other choice:** Dost only says where something is. That is hard to follow, above all by voice.
+- **Price:** one more tool in each request, and one more window after the first drawing.
+- **Gain:** "show me where" has an answer that the user can see, and the user does the step.
+- **Limit:** a mark does not move with its item. When the user scrolls, it is at the wrong place until its time is over. The words in its description say that it never does a task, because an earlier version of "show me where" made Dost point instead of click.
+- **Proof:** `crates/desktop/src/draw.rs`, `ui/drawing.js`, `draws_over_the_screen_and_takes_the_drawing_away` in `crates/app/tests/app.rs`.
+
+## D-21: A look at the result before "done"
+
+- **Decision:** after a task with actions, Prism compares the request with the last view before the user hears the answer. Only a clear no (0.2 or less) goes back to the model, one time.
+- **Other choice:** a stricter rule in the prompt. A rule for each claim was tried before and made Dost doubt the user.
+- **Two checks without a model** come first, each one time: a request with "kahan", "kidhar" or "where" that ends without a drawing, and a view that still says "Preparing..." or "Loading...". The second one waits three seconds and looks again.
+- **Price:** one Prism request before the answer of each task with an action. With the memory on, that request was there already, after the answer.
+- **Gain:** `dost-eval --compare verify` measures it.
+- **Limit:** the check sees only the last view. A sound or a drawing is not in it, so an unsure answer changes nothing.
+- **Proof:** `crates/core/src/agent/run.rs`, `an_answer_that_the_screen_does_not_show_goes_back_one_time` in `crates/core/tests/agent.rs`.
+
+## D-22: Lookups in a window that nobody sees
+
+- **Decision:** for a fact, Dost opens the page in a WebView2 window that is never shown, with a folder of its own, and only reads it.
+- **Other choice:** Edge with `--headless=new`, or a search API with a key.
+- **Price:** each page takes 2 to 6 seconds, and a site that wants to see a human gives nothing.
+- **Gain:** no tab opens, no account is used, and a page that gives orders finds no click and no text field. A headless browser got a CAPTCHA from every search page.
+- **Proof:** `crates/app/src/reader.rs`, `crates/desktop/src/web.rs`, test `reads_a_website_out_of_sight_and_still_asks_before_it_sends`.
+
+## D-23: Own pages in the normal installer
+
+- **Decision:** the installer stays NSIS from Tauri, and one included file replaces its pages.
+- **Other choice:** a small program of our own that shows the pages and starts a silent installer, or a copy of Tauri's whole template.
+- **Price:** a file in the language of NSIS, and a new version of Tauri can change the names of the pages. GitHub then fails at the look test.
+- **Gain:** one file to download, no second program, and the silent, passive and update modes are the tested ones of Tauri.
+- **Proof:** `crates/app/installer/look.nsh`, `.github/installer-look.ps1`.
+
+## D-24: A native app on the phone
 
 - **Decision:** the Android app is Kotlin around the same Rust engine. It has no web view and no libraries of other people except those of the engine.
 - **Other choice:** the engine in a Capacitor web view, as the first plan said.

@@ -1,13 +1,15 @@
 // The settings page of the app window.
 import { choose, chosen, find, list, onChange } from './audio/devices.js';
-import { openMic } from './audio/mic.js';
+import { openMic, micProblem } from './audio/mic.js';
 import { Speaker } from './audio/speaker.js';
 import { ask, plain } from './bridge.js';
 import { guards } from './guards.js';
 import { mascots } from './mascots.js';
+import { memory } from './memory.js';
 import { cookie } from './shape.js';
 
-const form = document.getElementById('form');
+const $ = (id) => document.getElementById(id);
+const form = $('form');
 const fields = form.elements;
 const say = (text) => { document.getElementById('saved').textContent = text; };
 
@@ -20,7 +22,9 @@ document.body.classList.toggle('new', !settings.hasKey);
 
 fields.language.replaceChildren(...settings.languages.map(([code, name]) => new Option(name, code)));
 fields.language.value = settings.language;
+fields.userName.value = settings.userName ?? '';
 guards(settings, (change) => ask('save_settings', change));
+memory(settings, (change) => ask('save_settings', change), (change) => ask('memory', change));
 document.getElementById('terminals').hidden = document.getElementById('screens').hidden = !settings.windows;
 
 const switches = [...form.querySelectorAll('input[type=checkbox][name]')];
@@ -35,6 +39,8 @@ const hotkey = settings.hotkey.replace('Control', 'Ctrl');
 for (const key of document.querySelectorAll('.hotkey')) key.textContent = hotkey;
 fields.size.value = settings.size;
 if (!fields.size.value) fields.size.value = 'medium';
+fields.reasoning.value = settings.reasoning;
+if (!fields.reasoning.value) fields.reasoning.value = 'low';
 fields.holdToTalk.value = settings.holdToTalk ? 'yes' : '';
 const showHow = () => {
   document.getElementById('how-toggle').hidden = Boolean(fields.holdToTalk.value);
@@ -120,7 +126,7 @@ async function startTest() {
   } catch (error) {
     if (testing !== mine) return;
     endTest();
-    note(error.name === 'NotFoundError' ? 'No microphone found.' : 'Dost cannot use the microphone. Allow it in the Windows privacy settings.');
+    note(micProblem(error));
   }
 }
 
@@ -173,8 +179,8 @@ form.onsubmit = async (event) => {
   document.getElementById('save').classList.remove('done');
   try {
     await ask('save_settings', {
-      apiKey: fields.apiKey.value.trim(), language: fields.language.value, ...picker.choice(), size: fields.size.value,
-      holdToTalk: Boolean(fields.holdToTalk.value),
+      apiKey: fields.apiKey.value.trim(), userName: fields.userName.value.trim(), language: fields.language.value, ...picker.choice(), size: fields.size.value,
+      holdToTalk: Boolean(fields.holdToTalk.value), reasoning: fields.reasoning.value,
       ...Object.fromEntries(switches.map((box) => [box.name, box.checked])),
     });
     choose({ ...chosen(), ...(offered && { mic: picked(fields.mic), speaker: picked(fields.speaker) }), ignoreSound: ignoreSound.checked });
@@ -191,4 +197,13 @@ form.onsubmit = async (event) => {
   } catch (error) {
     say(plain(error));
   }
+};
+
+$('report-show').onclick = async () => {
+  const box = $('report');
+  box.value = await ask('report');
+  box.hidden = false;
+  box.select();
+  // The new way to copy asks for a permission, and Dost gives its pages only the microphone.
+  $('report-note').textContent = document.execCommand('copy') ? 'Copied. Read it before you send it.' : 'Press Ctrl+C to copy it.';
 };

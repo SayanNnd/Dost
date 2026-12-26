@@ -22,7 +22,12 @@ async fn hears_a_request_writes_a_mail_in_edge_asks_and_sends_it_after_a_spoken_
     let (tell, first) = std::sync::mpsc::channel();
     mock.plan([
         step(|_| Say::Tool("read_screen", json!({}))),
-        step(|v| Say::Tool("click", json!({ "ref": v.item("Compose") }))),
+        step(|v| {
+            if !v.has("Compose") {
+                println!("Edge did not show the page yet: {}", v.0);
+            }
+            Say::Tool("click", json!({ "ref": v.item("Compose") }))
+        }),
         step(move |v| {
             tell.send(v.0.clone()).unwrap();
             Say::Tool("type", json!({ "ref": v.item("textbox \"To"), "text": "asha@example.in" }))
@@ -37,7 +42,7 @@ async fn hears_a_request_writes_a_mail_in_edge_asks_and_sends_it_after_a_spoken_
             }
         }),
     ]);
-    sleep(2500).await; // Edge opens.
+    sleep(6000).await; // Edge opens, and a cold start on a runner is slow.
     mock.hear("Asha ko mail karo ki kal 5 baje milte hain");
     let started = Instant::now();
     dost.overlay().click("#talk").await;

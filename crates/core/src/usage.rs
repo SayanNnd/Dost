@@ -21,17 +21,21 @@ pub struct Count {
     pub letters: u64,
     /// Milliseconds of sound from the microphone.
     pub ms: u64,
+    /// Requests whose answer had no numbers. The tokens and the price are too low by these.
+    pub unknown: u64,
 }
 
 impl Count {
     /// Reads the `usage` of an answer. Prism has other names for the same numbers.
     pub fn tokens(usage: &Value) -> Self {
-        let number = |names: [&str; 2]| names.iter().find_map(|name| usage[*name].as_u64()).unwrap_or_default();
+        let known = |names: [&str; 2]| names.iter().find_map(|name| usage[*name].as_u64());
+        let (input, output) = (known(["prompt_tokens", "input_tokens"]), known(["completion_tokens", "output_tokens"]));
         Self {
             requests: 1,
-            input: number(["prompt_tokens", "input_tokens"]),
+            input: input.unwrap_or_default(),
             cached: usage["prompt_tokens_details"]["cached_tokens"].as_u64().unwrap_or_default(),
-            output: number(["completion_tokens", "output_tokens"]),
+            output: output.unwrap_or_default(),
+            unknown: u64::from(input.is_none()),
             ..Self::default()
         }
     }
@@ -47,6 +51,7 @@ impl Count {
         self.output += more.output;
         self.letters += more.letters;
         self.ms += more.ms;
+        self.unknown += more.unknown;
     }
 
     /// The price from the public list, without tax. The real bill can differ: a plan has other prices.
@@ -114,7 +119,8 @@ mod tests {
     }
 
     #[test]
-    fn an_answer_without_usage_still_counts_as_a_request() {
-        assert_eq!(Count::tokens(&Value::Null), Count { requests: 1, ..Count::default() });
+    fn an_answer_without_usage_counts_as_a_request_without_numbers() {
+        assert_eq!(Count::tokens(&Value::Null), Count { requests: 1, unknown: 1, ..Count::default() });
+        assert_eq!(Count::tokens(&json!({ "input_tokens": 0 })).unknown, 0);
     }
 }

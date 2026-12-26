@@ -66,7 +66,7 @@ pub fn page_tools(browser: &Rc<Browser>) -> Vec<Tool> {
         ),
         Tool::new(
             "open_url",
-            "Open a website. To search the web, open https://www.google.com/search?gl=in&q=your+words. To search inside a known site, open its search address directly when you know it.",
+            "Open a website in front of the user. To show a search, open https://www.google.com/search?gl=in&q=your+words. To search inside a known site, open its search address directly when you know it.",
             json!({ "url": { "type": "string" }, "new_tab": { "type": "boolean", "description": "True keeps the present page open." } }),
             &["url"],
             with!(|b, args| {
@@ -85,7 +85,8 @@ pub fn page_tools(browser: &Rc<Browser>) -> Vec<Tool> {
         .risky(with!(|b, args| {
             let Some(item) = b.describe(args["ref"].clone()).await? else { return Ok(None) };
             same_item(&args, &item.name)?;
-            if item.role == "link" && (item.href.starts_with("http:") || item.href.starts_with("https:")) {
+            // A link to "#" goes nowhere: a script of the page does the work, such as Delete or Pay.
+            if item.role == "link" && (item.href.starts_with("http:") || item.href.starts_with("https:")) && !item.href.ends_with('#') {
                 return Ok(None);
             }
             let action = format!("click the {} \"{}\"", item.role, item.name);

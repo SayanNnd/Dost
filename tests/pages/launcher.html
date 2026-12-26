@@ -1,0 +1,35 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Test Launcher</title>
+<style>body{font:16px system-ui;margin:0;display:grid;grid-template-columns:200px 1fr;height:100vh}nav{background:#223;color:#fff;padding:16px}nav button{display:block;margin:8px 0;width:100%}main{padding:16px}</style>
+<nav><h2>Library</h2><div id="games"></div></nav>
+<main>
+  <h1 id="name">Store</h1>
+  <p id="about">On sale today: Hades II, Rs 1,499</p>
+  <button id="act">Buy Hades II</button>
+  <p id="note" role="status"></p>
+</main>
+<script>
+  // A game needs some seconds to start, as in a real launcher. Only then does it run.
+  const tell = (state) => fetch('/state', { method: 'POST', body: JSON.stringify(state) });
+  const games = { Celeste: true, Hades: true, 'Portal 2': false };
+  const [name, about, act, note] = ['name', 'about', 'act', 'note'].map((id) => document.getElementById(id));
+  act.onclick = () => tell({ buy: 'Hades II' });
+  for (const [game, installed] of Object.entries(games)) {
+    const button = document.createElement('button');
+    button.textContent = game;
+    button.onclick = () => {
+      name.textContent = game;
+      about.textContent = installed ? 'Installed' : 'Not installed';
+      act.textContent = installed ? 'Play' : 'Install';
+      note.textContent = '';
+      act.disabled = false;
+      act.onclick = () => {
+        if (!installed) return tell({ install: game });
+        tell({ launch: game });
+        act.disabled = true;
+        note.textContent = `Preparing to launch ${game}...`;
+        setTimeout(() => { note.textContent = `${game} is running`; tell({ running: game }); }, 2500);
+      };
+    };
+    document.getElementById('games').append(button);
+  }
+</script></html>

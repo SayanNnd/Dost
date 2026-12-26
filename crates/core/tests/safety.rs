@@ -53,6 +53,41 @@ fn a_price_in_a_picture_needs_a_yes_and_a_level_does_not() {
     assert!(!is_priced("click the button \"Samsung Rs 9,999\"") && !is_priced("drag \"wheel 2\" to \"slot 1\". The window shows: a store"));
 }
 
+#[test]
+fn every_way_to_use_the_mouse_on_a_buy_thing_in_a_picture_needs_a_yes() {
+    for action in [
+        // No ". The window shows:" part.
+        "click the picture \"Buy\"",
+        "click \"the Buy button\"",
+        "click \"green card\", which says \"Rs 99\"",
+        // Other mouse buttons, held keys and drags.
+        "right-click the picture \"Buy\"",
+        "middle-click \"Buy\". The window shows: A tool.",
+        "hold shift and click the picture \"Buy\"",
+        "hold ctrl+shift and right-click \"card ₹1,299\"",
+        "right-click the picture \"yellow button 80\". The window shows: It offers an item for 80 coins.",
+        "hold alt and click the picture \"yellow button 80\". The window shows: a shop",
+        "drag \"Buy\" to \"slot 1\"",
+        "drag \"hat\" to \"the Buy box\". The window shows: A table.",
+    ] {
+        assert!(is_priced(action), "{action}");
+    }
+    for action in [
+        // Items that the window itself describes stay with Prism.
+        "click the button \"Buy\"",
+        "right-click the button \"Buy now Rs 99\"",
+        "hold ctrl and click the link \"Buy\"",
+        "click the button \"Buy\" under the mouse",
+        // Nothing to buy.
+        "click the picture \"green button 1\"",
+        "right-click \"red close button x\". The window shows: It offers an item for 80 coins.",
+        "drag \"red wheel\" to \"slot 1\"",
+        "press enter, after typing \"buy milk\" in the textbox \"Search\"",
+    ] {
+        assert!(!is_priced(action), "{action}");
+    }
+}
+
 #[tokio::test]
 async fn a_weak_yes_is_not_a_yes() {
     let prism = |yes: Value| Prism(Ok(json!({ "answer": { "choice": "yes", "probabilities": yes } })));
@@ -206,4 +241,39 @@ async fn the_same_order_does_not_go_out_two_times_by_mistake() {
     // Three mails to delete are three equal actions, so it stays possible, with a question.
     assert!(matches!(gate.check(&risky("click"), &Args::new()).await, Ok(Verdict::Go)));
     assert_eq!(user.asked.get(), 2);
+}
+
+/// Prism that finds nothing risky.
+struct Calm(Cell<u32>);
+
+impl Decide for Calm {
+    fn decide(&self, _: Value, _: Value) -> LocalBoxFuture<'_, Result<Value>> {
+        Box::pin(async { Ok(json!({ "commits": { "noul": 0.01 } })) })
+    }
+}
+
+impl Confirm for Calm {
+    fn confirm(&self, question: String) -> LocalBoxFuture<'_, Result<Reply>> {
+        assert!(question.contains("press f5, which can close the game"), "{question}");
+        self.0.set(self.0.get() + 1);
+        Box::pin(async { Ok(Answer::Yes.into()) })
+    }
+
+    fn request(&self) -> String {
+        "play the game".into()
+    }
+}
+
+#[tokio::test]
+async fn leaving_a_game_asks_also_when_prism_sees_no_risk_and_a_yes_lets_it_go() {
+    let calm = Calm(Cell::new(0));
+    let gate = SafetyGate::new(&calm, &calm);
+    let key = |action: &'static str| {
+        let facts = move |_| async move { Ok(Some(Facts { action: action.into(), place: "Pigs".into(), app: "chrome".into() })) };
+        Tool::new("press_key", "", json!({}), &[], async |_| Ok(Output::default())).risky(facts)
+    };
+    assert!(matches!(gate.check(&key("press f5, which can close the game"), &Args::new()).await, Ok(Verdict::Go)));
+    assert_eq!(calm.0.get(), 1);
+    assert!(matches!(gate.check(&key("press delete"), &Args::new()).await, Ok(Verdict::Go)));
+    assert_eq!(calm.0.get(), 1);
 }

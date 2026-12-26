@@ -9,10 +9,11 @@ use std::{
 use dost_core::{
     Error, Result,
     agent::{
-        computer_tools::{Computer, Item},
+        computer_tools::{Computer, Item, NEW_PICTURE, SAME_PICTURE, click_word},
         tool::{Args, Facts, Output, Tool, cut, same_item, yes},
     },
     rt::{ms, sleep},
+    timing::{ACTION, PICTURE, STILL, part},
 };
 use serde_json::{Value, json};
 
@@ -20,10 +21,19 @@ use crate::{Desktop, World};
 
 /// A picture is old after this time, for example when the user thought about a question. Then Dost looks again.
 const FRESH: Duration = Duration::from_secs(4);
-/// The world in a game needs a moment to react.
+/// The world in a game needs a moment to react. This is for a computer that gives no small copies of the picture.
 const SETTLE_MS: u64 = 600;
+/// A game reacts within this time, so a picture that is still before it says nothing.
+const REACT_MS: u64 = 250;
+/// Between two small copies of the picture.
+const GLANCE_MS: u64 = 100;
+/// A game that always moves gets no more time than this.
+const LONGEST_MS: u64 = 1000;
 /// After this time a numbered thing in a moving picture may be somewhere else.
 const OLD: Duration = Duration::from_secs(8);
+
+/// After so many actions in a row that changed nothing, the list of things can be wrong, so Dost makes a new one.
+const USELESS: u32 = 2;
 
 /// A thing in the picture. The place is in real pixels of the screen.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -115,13 +125,14 @@ struct Plan {
 }
 
 impl Plan {
-    fn action(&self) -> String {
+    /// `click` is the word for the kind of click.
+    fn action(&self, click: &str) -> String {
         let name = |i: usize| {
             let words = &self.found[i].words;
             let known = words.is_empty() || self.names[i].to_lowercase().contains(&words.to_lowercase());
             if known { format!("\"{}\"", self.names[i]) } else { format!("\"{}\", which says \"{}\"", self.names[i], cut(words, 60)) }
         };
-        if self.names.len() == 1 { format!("click {}", name(0)) } else { format!("drag {} to {}", name(0), name(1)) }
+        if self.names.len() == 1 { format!("{click} {}", name(0)) } else { format!("drag {} to {}", name(0), name(1)) }
     }
 
     fn words(&self) -> Vec<&str> {
@@ -134,7 +145,43 @@ pub fn differs(before: &[u8], after: &[u8]) -> bool {
     before.len() != after.len() || before.iter().zip(after).filter(|(a, b)| a.abs_diff(**b) > 12).count() >= 4
 }
 
+/// Waits until two small copies in a row are the same, and gives the last one. A picture that always moves ends the wait too.
+pub async fn settle(mut glance: impl AsyncFnMut() -> Result<Vec<u8>>) -> Result<Vec<u8>> {
+    sleep(ms(REACT_MS)).await;
+    let mut last = glance().await?;
+    let mut waited = REACT_MS;
+    while waited < LONGEST_MS {
+        sleep(ms(GLANCE_MS)).await;
+        waited += GLANCE_MS;
+        let now = glance().await?;
+        if !differs(&last, &now) {
+            return Ok(now);
+        }
+        last = now;
+    }
+    Ok(last)
+}
+
+/// Dost's own window lets clicks through for a moment, also when a stop drops this work.
+pub(crate) struct Through<'a, W: World>(pub &'a W);
+
+impl<W: World> Drop for Through<'_, W> {
+    fn drop(&mut self) {
+        self.0.let_through(false);
+    }
+}
+
+/// What tells one window from another, also when it moved.
+fn window(place: &Value) -> Value {
+    json!([place["app"], place["title"]])
+}
+
 impl<W: World> Desktop<W> {
+    /// The window in front, when a picture shows what is in it.
+    pub(crate) fn window_of_picture(&self) -> Option<Value> {
+        self.scene.borrow().as_ref().map(|known| window(&known.place))
+    }
+
     /// The lines that a picture adds to the view of a window: what it shows, and its things with numbers.
     pub(crate) async fn picture_lines(&self, view: &Value) -> String {
         if !self.pictures.get() || !view["picture"].is_object() || self.may_take_picture().await.is_err() {
@@ -143,7 +190,11 @@ impl<W: World> Desktop<W> {
         }
         let (area, place) = (view["picture"].clone(), json!({ "app": view["app"], "title": view["title"], "box": view["box"] }));
         let old = self.scene.take().filter(|old| old.area == area && old.place == place);
-        let known = old.as_ref().map(|old| old.scene.small.clone()).unwrap_or_default();
+        let again = self.useless.get() >= USELESS;
+        if again {
+            self.useless.set(0);
+        }
+        let known = old.as_ref().filter(|_| !again).map(|old| old.scene.small.clone()).unwrap_or_default();
         let mut note = "";
         let scene = match (self.world.scene(area.clone(), known).await, old) {
             (Ok(Seen::New(scene)), _) => scene,
@@ -181,6 +232,15 @@ impl<W: World> Desktop<W> {
                 around: known.scene.shows.clone(),
                 ..Item::default()
             })
+        })
+    }
+
+    /// The box of a numbered thing in the picture. None when the target is not from a picture.
+    pub(crate) fn picture_box(&self, target: &Value) -> Option<Result<Value>> {
+        is_picture(target).then(|| {
+            let known = self.scene.borrow();
+            let thing = known.as_ref().map(|known| known.thing(target)).transpose()?.flatten();
+            Ok(thing.ok_or_else(|| Error::new("That picture is gone. Read the screen again."))?.area.clone())
         })
     }
 
@@ -227,11 +287,11 @@ impl<W: World> Desktop<W> {
     }
 
     /// Clicks a numbered thing in the picture.
-    pub(crate) async fn click_picture(&self, number: Value, double: bool) -> Result<String> {
-        self.do_plan(None, vec![number], double).await
+    pub(crate) async fn click_picture(&self, number: Value, how: Args) -> Result<String> {
+        self.do_plan(None, vec![number], &how).await
     }
 
-    async fn do_plan(&self, old: Option<Plan>, targets: Vec<Value>, double: bool) -> Result<String> {
+    async fn do_plan(&self, old: Option<Plan>, targets: Vec<Value>, how: &Args) -> Result<String> {
         let plan = match old.filter(|p| p.targets == targets) {
             Some(plan) if plan.at.elapsed() < FRESH => plan,
             Some(old) => {
@@ -244,24 +304,44 @@ impl<W: World> Desktop<W> {
             }
             None => self.plan(targets).await?,
         };
-        /// Dost's own window lets clicks through for a moment, also when a stop drops this work.
-        struct Through<'a, W: World>(&'a W);
-        impl<W: World> Drop for Through<'_, W> {
-            fn drop(&mut self) {
-                self.0.let_through(false);
-            }
-        }
+        let area = plan.place["box"].clone();
+        let before = part(PICTURE, self.world.glance(area.clone())).await;
         self.world.let_through(true);
         let through = Through(&self.world);
-        self.world.ring(plan.found[0].area.clone()).await;
         let from = &plan.found[0];
+        self.world.ring(from.area.clone(), (from.x, from.y)).await;
+        // The driver clicks only when the same window is still at the same place.
         match plan.found.get(1) {
-            None => self.driver.call("click_at", json!({ "x": from.x, "y": from.y, "double": double })).await?,
-            Some(to) => self.driver.call("drag", json!({ "x": from.x, "y": from.y, "to_x": to.x, "to_y": to.y })).await?,
+            None => {
+                let click = json!({ "x": from.x, "y": from.y, "double": yes(how, "double"), "button": how.get("button"), "hold_keys": how.get("hold_keys") });
+                part(ACTION, self.driver.call("click_at", click)).await?
+            }
+            Some(to) => {
+                let drag = part(ACTION, self.driver.call("drag", json!({ "x": from.x, "y": from.y, "to_x": to.x, "to_y": to.y })));
+                // Dost's own cursor goes along with the thing that it drags.
+                tokio::select! {
+                    dragged = drag => dragged?,
+                    () = self.world.follow() => Value::Null,
+                }
+            }
         };
+        self.world.landed();
         drop(through);
-        sleep(ms(SETTLE_MS)).await;
-        Ok(format!("Done: {}.", plan.action()))
+        self.played.replace(window(&plan.place));
+        let after = part(STILL, settle(async || self.world.glance(area.clone()).await)).await;
+        let news = match (before, after) {
+            (Ok(before), Ok(after)) => {
+                self.settled.set(true);
+                let same = !differs(&before, &after);
+                self.useless.set(if same { self.useless.get() + 1 } else { 0 });
+                if same { SAME_PICTURE } else { NEW_PICTURE }
+            }
+            _ => {
+                sleep(ms(SETTLE_MS)).await;
+                ""
+            }
+        };
+        Ok(format!("Done: {}.{news}", plan.action(&click_word(how))))
     }
 }
 
@@ -274,7 +354,7 @@ pub fn picture_tools<W: World + 'static>(desk: &Rc<Desktop<W>>) -> Vec<Tool> {
         Tool::new(name, about, parameters, keys, move |args| {
             let (desk, plan) = (acting.clone(), plans.take());
             async move {
-                let done = desk.do_plan(plan, targets(&args), yes(&args, "double")).await?;
+                let done = desk.do_plan(plan, targets(&args), &args).await?;
                 Ok(Output::view(format!("{done}\n\n{}", desk.view_after().await?)))
             }
         })
@@ -284,7 +364,7 @@ pub fn picture_tools<W: World + 'static>(desk: &Rc<Desktop<W>>) -> Vec<Tool> {
                 let plan = desk.plan(targets(&args)).await?;
                 let word = |key: &str| plan.place[key].as_str().unwrap_or_default().to_owned();
                 let around = if plan.shows.is_empty() { String::new() } else { format!(". The window shows: {}", cut(&plan.shows, 200)) };
-                let facts = Facts { action: plan.action() + &around, app: word("app"), place: cut(&word("title"), 60) };
+                let facts = Facts { action: plan.action(&click_word(&args)) + &around, app: word("app"), place: cut(&word("title"), 60) };
                 made.replace(Some(plan));
                 Ok(Some(facts))
             }
@@ -303,7 +383,7 @@ pub fn picture_tools<W: World + 'static>(desk: &Rc<Desktop<W>>) -> Vec<Tool> {
         tool(
             "click_picture",
             "Click something that has no number in the view. For everything with a number use click.",
-            json!({ "target": { "type": "string", "description": "What to click, in English, by its colour, shape, words and place, for example: the orange PLAY button in the middle." }, "double": { "type": "boolean" } }),
+            json!({ "target": { "type": "string", "description": "What to click, in English, by its colour, shape, words and place, for example: the orange PLAY button in the middle." }, "double": { "type": "boolean" }, "button": { "type": "string", "enum": ["left", "right", "middle"] }, "hold_keys": { "type": "string", "description": "Keys to hold during the click." } }),
             &["target"],
         ),
     ]
