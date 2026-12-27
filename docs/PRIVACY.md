@@ -81,7 +81,9 @@ When you describe how your own Dost talks, these words go to Sarvam 105B with ea
 
 - The key is encrypted with a key in the secure hardware of the phone. Dost is not in the backups of the phone.
 - Dost uses the Accessibility service of Android to read the app in front and to tap in it. It does this only while it works on a task that you gave it. You can turn it off in the settings of the phone.
-- The microphone is on only while the face is orange. A notification with a stop button shows that Dost is with you.
+- The token of GitHub is encrypted in the same way.
+- To read a website, Dost opens it in a web view that you do not see. It keeps no cookies, knows no account of yours, and does not open addresses in your home network.
+- The microphone is on only while its button is orange. A notification with a stop button shows that Dost is with you.
 
 **Refuses**
 

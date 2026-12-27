@@ -23,6 +23,7 @@ Each decision has a number that never changes. To add one, copy the template at 
 | [D-13](#d-13-fine-tune-one-small-job-not-the-planner) | Fine-tune one small job, not the planner | Model |
 | [D-14](#d-14-rust-and-tauri) | Rust and Tauri | All |
 | [D-37](#d-37-a-native-app-on-the-phone) | A native app on the phone | Mobile |
+| [D-38](#d-38-the-android-app-shows-the-pages-of-the-desktop-app-and-the-rest-is-native) | The Android app shows the pages of the desktop app, and the rest is native | Mobile |
 
 ## D-01: One core, several front ends
 
@@ -334,11 +335,22 @@ Each decision has a number that never changes. To add one, copy the template at 
 
 ## D-37: A native app on the phone
 
+**Replaced by [D-38](#d-38-the-android-app-shows-the-pages-of-the-desktop-app-and-the-rest-is-native).**
+
 - **Decision:** the Android app is Kotlin around the same Rust engine. It has no web view and no libraries of other people except those of the engine.
 - **Other choice:** the engine in a Capacitor web view, as the first plan said.
 - **Price:** the screens are written a second time. A person who builds it needs the Android NDK.
 - **Gain:** Android pauses a web view when another app opens, and Dost must hear and work exactly then.
 - **Proof:** `mobile/`, `crates/android`, test `hears_the_user_while_another_app_is_in_front`.
+
+## D-38: The Android app shows the pages of the desktop app, and the rest is native
+
+- **Decision:** the window of the Android app is a web view with the files of `ui/`. The engine, the microphone, the speaker, the panel over other apps and the accessibility service are native. `mobile/page/` holds the few differences.
+- **Other choice:** draw every page again in Kotlin (as in the first preview, with one screen and a list of settings), or use Tauri for Android too.
+- **Price:** a change in `ui/` can break the phone, so look at the phone page of the preview too. The panel draws the bird a second time, in Kotlin.
+- **Gain:** the phone has the tour, Home, Chat, the birds, the memory, the bills and all settings, with one design. A new setting comes to both at once.
+- **Limit:** a web view stops when another app opens, so nothing that Dost needs during a task may live in the pages.
+- **Proof:** `mobile/`, `crates/android`, `takes_a_task_that_the_user_types_in_the_pages` and `hears_the_user_while_another_app_is_in_front` in `crates/android/tests/emulator.rs`.
 
 ## Template
 
