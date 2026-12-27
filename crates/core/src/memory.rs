@@ -102,6 +102,38 @@ pub fn is_secret(text: &str) -> bool {
     named || long || key
 }
 
+/// An answer goes to the screen and to the loudspeaker. The model once read an OTP out although its rules forbid it, so in an answer
+/// about a code or a password, Dost hides each number that can be one. An amount after ₹ stays.
+/// shortcut: a password made of letters stays, because nothing tells it from a normal word.
+pub fn hide_codes(text: &str) -> String {
+    let lower = text.to_lowercase();
+    let named = ["otp", "password", "passcode", "cvv", "ओटीपी", "पासवर्ड", "सीवीवी"].iter().any(|w| lower.contains(w))
+        || lower.split(|c: char| !c.is_alphanumeric()).any(|w| matches!(w, "pin" | "mpin" | "code"))
+        || lower.contains("कोड");
+    if !named {
+        return text.to_owned();
+    }
+    let all: Vec<char> = text.chars().collect();
+    let (mut out, mut at) = (String::new(), 0);
+    while at < all.len() {
+        // "482913", "482 913" and "4-8-2-9-1-3" are one number.
+        let (mut end, mut digits) = (at, 0);
+        while end < all.len() && (all[end].is_numeric() || (digits > 0 && matches!(all[end], ' ' | '-') && all.get(end + 1).is_some_and(|c| c.is_numeric()))) {
+            digits += usize::from(all[end].is_numeric());
+            end += 1;
+        }
+        let before = out.trim_end().to_lowercase();
+        let money = before.ends_with('₹') || before.ends_with("rs") || before.ends_with("rs.");
+        if (3..=8).contains(&digits) && !money {
+            out.push_str("••••");
+        } else {
+            out.extend(&all[at..end.max(at + 1)]);
+        }
+        at = end.max(at + 1);
+    }
+    out
+}
+
 fn words(text: &str) -> HashSet<String> {
     text.to_lowercase().split(|c: char| c.is_whitespace() || c.is_ascii_punctuation() || c == '।').filter(|w| !w.is_empty()).map(str::to_owned).collect()
 }

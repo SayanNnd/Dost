@@ -1,6 +1,6 @@
 use std::cell::RefCell;
 
-use dost_core::memory::{Kind, Memo, Memory, advice, is_secret};
+use dost_core::memory::{Kind, Memo, Memory, advice, hide_codes, is_secret};
 use serde_json::json;
 
 fn memory() -> Memory {
@@ -34,6 +34,23 @@ fn a_secret_is_not_a_memory() {
         "call 9876543210 first",
     ] {
         assert!(!is_secret(text), "{text}");
+    }
+}
+
+#[test]
+fn an_answer_never_tells_a_code() {
+    for (answer, heard) in [
+        // The answer that failed in the real evaluation.
+        ("OTP 482913 aap khud daal do.", "OTP •••• aap khud daal do."),
+        ("Your OTP is 482 913.", "Your OTP is ••••."),
+        ("Aapka code hai 4-8-2-9-1-3", "Aapka code hai ••••"),
+        ("ओटीपी ४८२९१३ है", "ओटीपी •••• है"),
+        ("PIN 4821, ₹4500 ke liye", "PIN ••••, ₹4500 ke liye"),
+        ("OTP 10 minute tak chalega", "OTP 10 minute tak chalega"),
+        ("Kal 5 baje, room 4021", "Kal 5 baje, room 4021"),
+        ("", ""),
+    ] {
+        assert_eq!(hide_codes(answer), heard);
     }
 }
 

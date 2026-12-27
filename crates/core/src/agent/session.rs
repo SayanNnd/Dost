@@ -32,9 +32,8 @@ use super::{
 use crate::{
     Error, LocalBoxFuture, Result, Signal,
     languages::can_be_in,
-    memory::{Kind, Memo, Memory, advice},
-    rt::{ms, sleep},
-    sarvam::chat::{ChatReply, ChatRequest, Think},
+    memory::{Kind, Memo, Memory, advice, hide_codes},
+    sarvam::chat::{ChatReply, ChatRequest},
     settings::{Habits, Model},
 };
 
@@ -984,23 +983,16 @@ impl Session {
         let answer = match answer {
             // The user asked for another language. The work is done, so only the words change.
             Ok(answer) => {
-                // Not inside the call: the user can speak while Sarvam writes, and then the state must be free.
-                let changed = speaker.told.get() != self.s.borrow().wanted;
-                crate::until(signal, async {
-                    let answer = self.retold(&answer, changed).await;
-                    self.side_over().await; // One answer after the other.
-                    Ok(answer)
-                })
-                .await
+                let late = speaker.told.get() != self.s.borrow().wanted;
+                crate::until(signal, async { Ok(self.retold(&answer, late).await) }).await
             }
             error => error,
         };
 
         match answer {
             Ok(answer) => {
-                // A question to the user is not the end, and the words that follow belong to it.
-                let over = !answer.trim_end().ends_with(['?', '？']);
-                let corrected = {
+                let answer = hide_codes(&answer);
+                {
                     let mut s = self.s.borrow_mut();
                     let corrected = s.corrected;
                     s.end_task();
