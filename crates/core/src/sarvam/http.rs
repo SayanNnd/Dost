@@ -85,16 +85,30 @@ pub(super) fn client() -> reqwest::Client {
 
 pub async fn post(settings: &Settings, path: &str, body: &impl Serialize, signal: Option<&Signal>, session: Option<&str>) -> Result<Reply> {
     let body = serde_json::to_vec(body)?;
-    let send = || async {
-        let mut request = client()
-            .post(format!("{}{path}", settings.api_base))
-            .header("api-subscription-key", &settings.api_key)
-            .header("content-type", "application/json")
-            .body(body.clone());
-        if let Some(session) = session {
-            request = request.header("x-session-affinity", session);
+    let build = || {
+        let request = client().post(format!("{}{path}", settings.api_base)).header("content-type", "application/json").body(body.clone());
+        match session {
+            Some(session) => request.header("x-session-affinity", session),
+            None => request,
         }
-        let response = request.send().await.map_err(network)?;
+    };
+    request(settings, build, signal).await
+}
+
+/// A body that is not JSON, such as a form with a file.
+pub async fn post_as(settings: &Settings, path: &str, content_type: &str, body: Vec<u8>) -> Result<Reply> {
+    let build = || client().post(format!("{}{path}", settings.api_base)).header("content-type", content_type).body(body.clone());
+    request(settings, build, None).await
+}
+
+pub async fn get(settings: &Settings, path: &str) -> Result<Reply> {
+    let build = || client().get(format!("{}{path}", settings.api_base));
+    request(settings, build, None).await
+}
+
+async fn request(settings: &Settings, build: impl Fn() -> reqwest::RequestBuilder, signal: Option<&Signal>) -> Result<Reply> {
+    let send = || async {
+        let response = build().header("api-subscription-key", &settings.api_key).send().await.map_err(network)?;
         Ok(Reply {
             status: response.status().as_u16(),
             retry_after: response.headers().get("retry-after").and_then(|v| v.to_str().ok()?.trim().parse().ok()),

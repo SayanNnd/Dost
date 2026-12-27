@@ -11,8 +11,10 @@ use serde_json::{Value, json};
 
 use super::{
     computer_tools::LEAVES,
+    guide::{GUIDE, Lesson, Screen, Taught, may_teach},
     handoff::{WAIT_FOR_USER, own_words},
     run::{Gate, Verdict},
+    session::words,
     tool::{Args, Facts, Tool, text},
 };
 use crate::{
@@ -29,6 +31,10 @@ const WORKED_ABOVE: f64 = 0.8;
 
 pub trait Decide {
     fn decide(&self, state: Value, questions: Value) -> LocalBoxFuture<'_, Result<Value>>;
+    /// The answer of a model on this computer, if the user chose one and it answers in time. None: ask `decide`.
+    fn read_here<'a>(&'a self, _question: &'a str, _reply: &'a str) -> LocalBoxFuture<'a, Option<Answer>> {
+        Box::pin(async { None })
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -67,8 +73,17 @@ pub async fn is_risky(decide: &dyn Decide, request: &str, facts: &Facts) -> bool
     judge(decide, request, facts, "").await.0
 }
 
-/// Does this click or drag on a thing in a picture look like a purchase? A button in a game often shows only a price, such as "80", and Prism lets that pass.
+/// Between the moves of one call.
+pub const NEXT_MOVE: &str = ", then ";
+
+/// Does a click or a drag on a thing in a picture look like a purchase? A button in a game often shows only a price, such as "80", and Prism lets
+/// that pass. When there are several moves, one is enough.
 pub fn is_priced(action: &str) -> bool {
+    let (moves, shows) = action.split_once(". The window shows: ").unwrap_or((action, ""));
+    is_move_priced(action) || moves.split(NEXT_MOVE).skip(1).any(|one| is_move_priced(&format!("{one}. The window shows: {shows}")))
+}
+
+fn is_move_priced(action: &str) -> bool {
     // A click with any mouse button, also with keys held, or a drag.
     static POINTER: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(?:(?:hold .*? and )?(?:\S+-)?click|(drag)) ").unwrap());
     static MONEY: LazyLock<Regex> =
@@ -167,10 +182,98 @@ async fn is_authorized(decide: &dyn Decide, request: &str, facts: &Facts, view: 
     answers.await.ok().and_then(|a| a["authorized"]["noul"].as_f64()).is_some_and(|p| p >= AUTHORIZED_ABOVE)
 }
 
+/// "Yes, but ..." and "yes, and ..." are not a yes to exactly what Dost asked, and the models often read them as one. This only takes a yes away:
+/// a wrong guess here costs one more question. The words come from the replies in `training/data`.
+pub fn adds_a_wish(reply: &str) -> bool {
+    const WISH: [&str; 63] = [
+        "but",
+        "first",
+        "and", // English
+        "lekin",
+        "magar",
+        "par",
+        "pehle",
+        "aur",
+        "bas",
+        "लेकिन",
+        "मगर",
+        "पर",
+        "पहले",
+        "और",
+        "बस",
+        "किंतु",
+        "परंतु", // Hindi
+        "pan",
+        "aadhi",
+        "पण",
+        "आधी", // Marathi, and "pan" also Gujarati
+        "pehla",
+        "પણ",
+        "પહેલા",
+        "પહેલાં", // Gujarati
+        "kintu",
+        "age",
+        "কিন্তু",
+        "আগে",
+        "তবে", // Bengali, and "kintu" also Odia
+        "pehlan",
+        "ਪਰ",
+        "ਪਹਿਲਾਂ", // Punjabi
+        "aana",
+        "aanaal",
+        "ஆனா",
+        "ஆனால்",
+        "முதலில்", // Tamil
+        "kani",
+        "kaani",
+        "mundu",
+        "కానీ",
+        "కాని",
+        "ముందు", // Telugu
+        "adare",
+        "aadare",
+        "modalu",
+        "ಆದರೆ",
+        "ಮೊದಲು", // Kannada
+        "pakshe",
+        "aadyam",
+        "പക്ഷേ",
+        "പക്ഷെ",
+        "ആദ്യം", // Malayalam
+        "prathame",
+        "କିନ୍ତୁ",
+        "ପ୍ରଥମେ", // Odia
+        "except",
+        "instead",
+        "baaki",
+        "siwaye",
+        "सिवाय",
+        "बाकी",
+    ];
+    let words = words(reply);
+    // "Go ahead and send it" adds nothing.
+    words.iter().enumerate().any(|(i, word)| WISH.contains(&word.as_str()) && !(word == "and" && i > 0 && words[i - 1] == "ahead"))
+}
+
 /// Reads a spoken reply in any language as yes, no or a change of plan.
 pub async fn read_reply(decide: &dyn Decide, question: &str, reply: &str) -> Result<Answer> {
+    let answer = read_permission(decide, question, reply).await?;
+    Ok(if answer == Answer::Yes && adds_a_wish(reply) { Answer::Change } else { answer })
+}
+
+async fn read_permission(decide: &dyn Decide, question: &str, reply: &str) -> Result<Answer> {
     let ask = "The assistant asked the user for permission. What does the reply mean? The reply can be in any Indian language or in English.";
-    read(decide, question, reply, ask, "Clear permission to go ahead, exactly as asked.").await
+    let prism = read(decide, question, reply, ask, "Clear permission to go ahead, exactly as asked.");
+    let (prism, here) = tokio::join!(prism, decide.read_here(question, reply));
+    match here {
+        Some(here) => Ok(agree(prism.unwrap_or(Answer::Unclear), here)),
+        None => prism,
+    }
+}
+
+/// Prism and the model on this computer read the same reply. A yes needs both, so that model can never add a permission.
+pub fn agree(prism: Answer, here: Answer) -> Answer {
+    if here == Answer::Yes && prism != Answer::Yes { Answer::Unclear } else { here }
 }
 
 /// The same after the user had to do a step. "Done" means yes here, and only here.
@@ -223,6 +326,14 @@ pub trait Confirm {
     }
     /// What the user asked for, in their words.
     fn request(&self) -> String;
+    /// True when the user asked to learn, so Dost only teaches.
+    fn lesson(&self) -> bool {
+        false
+    }
+    /// Teaches one step, and waits until the user has done it.
+    fn guide<'a>(&'a self, _lesson: &'a Lesson, _screen: &'a dyn Screen) -> LocalBoxFuture<'a, Result<Taught>> {
+        Box::pin(async { Err(Error::new("Dost cannot teach here.")) })
+    }
 }
 
 /// The gate for the agent loop.
@@ -239,11 +350,50 @@ impl<'a> SafetyGate<'a> {
     pub fn new(decide: &'a dyn Decide, user: &'a dyn Confirm) -> Self {
         Self { decide, user, told: Cell::new(false), done: RefCell::default() }
     }
+
+    /// The user does the step, and Dost waits for it.
+    async fn guide(&self, tool: &Tool, args: &Args) -> Result<Verdict> {
+        if !self.user.lesson() {
+            return Ok(Verdict::Look(
+                "Failed: the user did not ask to learn. Do the task yourself. When they only ask where something is, circle it with draw.".into(),
+            ));
+        }
+        let Some(screen) = tool.screen() else { return Ok(Verdict::Look("Failed: Dost cannot teach here.".into())) };
+        let lesson = match Lesson::read(args) {
+            Ok(lesson) => lesson,
+            Err(error) => return Ok(Verdict::Look(format!("Failed: {error}"))),
+        };
+        Ok(match self.user.guide(&lesson, screen).await? {
+            Taught::Done => Verdict::Answered(format!(
+                "The user did step {} of {}: the screen shows what was wanted. {}This is the screen now.",
+                lesson.step,
+                lesson.steps,
+                if lesson.step == lesson.steps { "That was the last step, so tell them in one short sentence that they did it. " } else { "" },
+            )),
+            Taught::Already => Verdict::Look(
+                "Failed: nothing was shown, because what you gave as the goal is true already. It cannot show that the user did the step. Name something that is not on the screen yet."
+                    .into(),
+            ),
+            Taught::GaveUp => Verdict::Refused(
+                "The user did not do this step for a long time. Tell them in one short sentence that the lesson stops here, and they can ask again.".into(),
+            ),
+        })
+    }
 }
 
 impl Gate for SafetyGate<'_> {
     fn check<'a>(&'a self, tool: &'a Tool, args: &'a Args) -> LocalBoxFuture<'a, Result<Verdict>> {
         Box::pin(async move {
+            // Before all else: in a lesson nothing is clicked, typed or sent, also not after a yes.
+            if self.user.lesson() && !may_teach(tool.name) {
+                return Ok(Verdict::Refused(
+                    "Dost teaches now, so it does not click, type, open or send anything. The user does each step: use guide. If they want you to do it, they can say \"tum kar do\"."
+                        .into(),
+                ));
+            }
+            if tool.name == GUIDE {
+                return self.guide(tool, args).await;
+            }
             if tool.name == WAIT_FOR_USER {
                 let reply = self.user.wait_for_step(text(args, "need")).await?;
                 return Ok(match reply.answer {
@@ -254,7 +404,7 @@ impl Gate for SafetyGate<'_> {
             }
             let Some(facts) = tool.facts(args).await? else { return Ok(Verdict::Go) };
             let reply = if tool.always_ask {
-                self.user.confirm_exact(format!("I am about to enter this in {}. Should I go ahead?", facts.place), facts.action).await?
+                self.user.confirm_exact(format!("I am about to {} {}. Should I go ahead?", tool.asks, facts.place), facts.action).await?
             } else {
                 let request = self.user.request();
                 let view = if self.told.get() { String::new() } else { self.user.view() };
@@ -299,5 +449,9 @@ impl Gate for SafetyGate<'_> {
 
     fn saw(&self, view: &str) {
         self.user.saw(view);
+    }
+
+    fn lesson(&self) -> bool {
+        self.user.lesson()
     }
 }

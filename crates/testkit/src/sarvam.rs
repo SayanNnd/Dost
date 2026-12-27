@@ -81,6 +81,14 @@ pub struct State {
     pub prism_down: bool,
     /// Prism is sure that the task did not work.
     pub task_failed: bool,
+    /// What Document AI finds in a file: the whole answer with the results.
+    pub bill: Value,
+    /// How a job of Document AI ends. Empty is "completed", and "running" never ends.
+    pub job_status: String,
+    /// How often the status is "running" before the end.
+    pub job_waits: usize,
+    /// The content type and the body of each file that came.
+    pub uploads: Vec<(String, Vec<u8>)>,
     calls: usize,
 }
 
@@ -224,6 +232,22 @@ fn answer(request: &Request, state: &mut State) -> Response {
             state.spoken.push(body);
             Response { status: 200, kind: "audio/pcm", body: vec![0; if state.voice_seconds == 0 { 4800 } else { 48_000 * state.voice_seconds }] }
         }
+        "/doc-ai/v1/job/extract" => {
+            state.uploads.push((request.headers.get("content-type").cloned().unwrap_or_default(), request.body.clone()));
+            reply(200, &json!({ "job_id": "job-1" }))
+        }
+        "/doc-ai/v1/job/job-1/status" => {
+            let status = if state.job_waits > 0 {
+                state.job_waits -= 1;
+                "running"
+            } else if state.job_status.is_empty() {
+                "completed"
+            } else {
+                &state.job_status
+            };
+            reply(200, &json!({ "status": status }))
+        }
+        "/doc-ai/v1/job/job-1/results" => reply(200, &state.bill),
         _ => reply(404, &json!({ "error": { "message": "no route" } })),
     }
 }

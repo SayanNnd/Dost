@@ -49,8 +49,18 @@ pub fn listen(app: AppHandle) {
                 app.state::<Mail>().send(Ask::Drive(id, command.to_owned()));
                 continue;
             }
+            if let Some(places) = request["glide"].as_array() {
+                let places = places.iter().map(|at| (at[0].as_i64().unwrap_or(0) as i32, at[1].as_i64().unwrap_or(0) as i32)).collect();
+                app.state::<Mail>().send(Ask::Glide(id, places));
+                continue;
+            }
             if let Some(down) = request["key"].as_bool() {
                 app.state::<Mail>().send(Ask::Key(down));
+                answer(&json!({ "id": id, "ok": true }));
+                continue;
+            }
+            if let Some(down) = request["dictate"].as_bool() {
+                app.state::<Mail>().send(Ask::DictateKey(down));
                 answer(&json!({ "id": id, "ok": true }));
                 continue;
             }

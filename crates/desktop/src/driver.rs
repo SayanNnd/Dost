@@ -8,7 +8,11 @@ use std::{
     time::Duration,
 };
 
-use dost_core::{Error, Result, rt};
+use dost_core::{
+    Error, LocalBoxFuture, Result,
+    dictation::{Field, Keys},
+    rt,
+};
 use serde_json::{Value, json};
 use tokio::{
     io::{AsyncBufReadExt, AsyncWriteExt, BufReader},
@@ -155,5 +159,25 @@ impl Driver {
 
     pub fn stop(&self) {
         self.running.borrow_mut().take();
+    }
+}
+
+impl Keys for Driver {
+    fn field(&self) -> LocalBoxFuture<'_, Result<Field>> {
+        Box::pin(async {
+            let field = self.call("field", json!({})).await?;
+            Ok::<_, Error>(serde_json::from_value(field)?)
+        })
+    }
+
+    fn insert<'a>(&'a self, field: &'a Field, text: &'a str) -> LocalBoxFuture<'a, Result<()>> {
+        Box::pin(async move { self.call("dictate", json!({ "window": field.window, "field": field.field, "text": text })).await.map(drop) })
+    }
+
+    /// Also without a task: `watch` only tells the driver about a change.
+    fn halt(&self) {
+        if let Some(running) = &*self.running.borrow() {
+            let _ = running.requests.send(watch_line(false));
+        }
     }
 }

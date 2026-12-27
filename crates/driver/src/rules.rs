@@ -1,5 +1,5 @@
 //! The rules that do not depend on a model, and the names that people and models use. No system calls here.
-use std::sync::LazyLock;
+use std::{sync::LazyLock, time::Duration};
 
 use regex_lite::Regex;
 
@@ -215,6 +215,26 @@ pub fn how_long(hold_ms: i32, times: i32) -> Result<(u64, u32)> {
     }
 }
 
+/// A place for `SendInput`, which counts the whole desktop from 0 to 65535. `at` starts at the left or top edge of all displays together, so it is
+/// never below zero, also for a display left of the main one. The half pixel makes Windows round to this pixel and not to the one before.
+pub fn on_desk(at: i32, size: i32) -> i32 {
+    ((f64::from(at) + 0.5) * 65536.0 / f64::from(size.max(1))) as i32
+}
+
+/// How long a drag takes: longer for a longer way, with a limit.
+pub fn drag_time(from: (i32, i32), to: (i32, i32)) -> Duration {
+    let far = f64::from(to.0 - from.0).hypot(f64::from(to.1 - from.1));
+    Duration::from_millis((240.0 + 240.0 * (far / 1600.0).min(1.0).sqrt()) as u64)
+}
+
+/// Where the mouse is after this part of a drag, from 0 to 1. The speed is zero at both ends, and the end is exact.
+pub fn on_the_way(from: (i32, i32), to: (i32, i32), part: f64) -> (i32, i32) {
+    let t = part.clamp(0.0, 1.0);
+    let way = t * t * t * (t * (t * 6.0 - 15.0) + 10.0);
+    let between = |a: i32, b: i32| (f64::from(a) + f64::from(b - a) * way).round() as i32;
+    (between(from.0, to.0), between(from.1, to.1))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -266,5 +286,26 @@ mod tests {
         assert_eq!(how_long(2000, 1), Ok((2000, 1)));
         assert!(how_long(5000, 5).is_err());
         assert!(writes(&[], 0x41) && writes(&[SHIFT], 0x31) && !writes(&[CTRL], 0x41) && !writes(&[], ENTER) && !writes(&[], 0x14));
+    }
+
+    #[test]
+    fn the_mouse_lands_on_the_exact_pixel_of_every_desktop() {
+        // One display, one at 150 %, two next to each other, and three with different sizes.
+        for size in [768, 1080, 1600, 2560, 3840, 1920 + 2560, 2560 + 3840, 1920 + 2560 + 3840] {
+            for at in 0..size {
+                let sent = on_desk(at, size);
+                assert!((0..65536).contains(&sent) && i64::from(sent) * i64::from(size) / 65536 == i64::from(at), "{at} of {size}: {sent}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_drag_starts_and_ends_exactly_and_is_soft_at_both_ends() {
+        let (from, to) = ((-900, 700), (700, -20));
+        assert_eq!((on_the_way(from, to, 0.0), on_the_way(from, to, 1.0), on_the_way(from, to, 7.0)), (from, to, to));
+        let step = |i: i32| (on_the_way(from, to, f64::from(i + 1) / 60.0).0 - on_the_way(from, to, f64::from(i) / 60.0).0).abs();
+        assert!((0..60).all(|i| on_the_way(from, to, f64::from(i + 1) / 60.0).0 >= on_the_way(from, to, f64::from(i) / 60.0).0), "never back");
+        assert!(step(0) * 10 < step(30) && step(59) * 10 < step(30), "{} {} {}", step(0), step(30), step(59));
+        assert!(drag_time(from, to).as_millis() <= 480 && drag_time(from, from).as_millis() >= 240);
     }
 }

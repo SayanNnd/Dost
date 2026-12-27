@@ -27,7 +27,8 @@
         tell({ launch: game });
         act.disabled = true;
         note.textContent = `Preparing to launch ${game}...`;
-        setTimeout(() => { note.textContent = `${game} is running`; tell({ running: game }); }, 2500);
+        // ?slow: the game does not come while somebody waits for it.
+        setTimeout(() => { note.textContent = `${game} is running`; tell({ running: game }); }, location.search === '?slow' ? 600000 : 2500);
       };
     };
     document.getElementById('games').append(button);

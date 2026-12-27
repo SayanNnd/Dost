@@ -59,10 +59,11 @@ const still = matchMedia('(prefers-reduced-motion: reduce)');
 const parts = (color) => [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16));
 const mix = (a, b, share) => `rgb(${parts(a).map((v, i) => Math.round(v + (parts(b)[i] - v) * share)).join(' ')})`;
 
-function paint({ head, wing, chest, beak, face, extra }) {
+export function paint({ head, wing, chest, beak, face, extra }) {
   return {
     H: head, h: mix(head, INK, 0.35), i: mix(head, '#fffaf0', 0.3), W: wing, w: mix(wing, '#fffaf0', 0.4), v: mix(wing, INK, 0.35),
     C: chest, c: mix(chest, '#be5a14', 0.35), l: mix(chest, '#fffaf0', 0.35), B: beak, b: mix(beak, INK, 0.3), F: face, T: extra, k: INK, m: '#8f2f14', j: WOOD.l,
+    y: mix(beak, '#fffaf0', 0.45), p: mix(beak, INK, 0.6),
   };
 }
 const WOOD = { l: '#8a5230', x: '#7a4a2b', D: '#56311c', L: '#9a6238', n: '#4fae5a', N: '#2f7f44' };

@@ -3,12 +3,14 @@ use std::{
     cell::{Cell, RefCell},
     path::PathBuf,
     rc::Rc,
+    sync::Arc,
     time::Duration,
 };
 
 use dost_core::{
     Error, LocalBoxFuture, Result, Signal,
     agent::{prompt::conversation, run::StepState, safety::Answer},
+    dictation::Dictation,
     engine::{Emit, Engine, Event},
     languages::{LANGUAGES, sample, voices},
     later::{Later, Store, local},
@@ -16,6 +18,7 @@ use dost_core::{
     rt,
     sarvam::{
         chat::{Line, converse},
+        local as readers,
         look::look,
         tts::open_speech,
     },
@@ -27,9 +30,12 @@ use dost_desktop::{
     Desktop, Driver, World,
     draw::Drawing,
     eyes::{self, Shot},
+    github::{GITHUB, Github, Repo, check_token, github_tools},
+    mcp::McpGate,
     pictures::{Seen, Sight},
+    reply::{self, ReplyReader},
     shots,
-    store::{ListStore, MemoStore, SettingsStore, UsageStore, system_vault},
+    store::{ConnectionStore, GithubAccount, ListStore, MemoStore, SettingsStore, UsageStore, system_vault},
     web::is_public,
 };
 use serde_json::{Value, json};
@@ -38,15 +44,16 @@ use tauri::{
     ipc::{Channel, InvokeResponseBody},
 };
 use tauri_plugin_autostart::ManagerExt;
+use tauri_plugin_global_shortcut::GlobalShortcutExt;
 use tauri_plugin_notification::NotificationExt;
 use tauri_plugin_opener::OpenerExt;
 use tokio::{
     sync::{mpsc, oneshot},
-    task::{LocalSet, spawn_local},
+    task::{LocalSet, spawn_blocking, spawn_local},
 };
 
 use crate::{
-    HOTKEY, reader,
+    DICTATE, HOTKEY, reader,
     report::Report,
     screen,
     testing::{self, Test},
@@ -67,6 +74,10 @@ pub enum Ask {
     Talk,
     /// The shortcut goes down (true) or up.
     Key(bool),
+    /// The shortcut for dictation goes down (true) or up.
+    DictateKey(bool),
+    /// The user closed the words that Dost did not type.
+    DictationDone,
     Audio(Vec<u8>),
     MicFailed(String),
     Submit(String),
@@ -74,6 +85,10 @@ pub enum Ask {
     /// The user filled the local field for a private value, or closed it.
     Secret(Option<String>),
     RemoveLater(String),
+    /// A bill that the user chose in the app window.
+    ReadBill(Vec<u8>, oneshot::Sender<Result<Value, String>>),
+    /// The user pressed "Save reminder" under a bill.
+    SaveReminder(Value, oneshot::Sender<Result<Value, String>>),
     /// The user wants to see the website behind an answer.
     OpenSource(String),
     /// The user closed the floating window: stop everything and go away.
@@ -84,16 +99,22 @@ pub enum Ask {
     Save(Value, oneshot::Sender<Result<(), String>>),
     /// Reads or changes what Dost remembers.
     Memory(Value, oneshot::Sender<Result<Value, String>>),
+    /// Shows, makes or ends the connections to other services.
+    Connections(Value, oneshot::Sender<Result<Value, String>>),
     Voice(Value, oneshot::Sender<Value>),
     Sample(Value, oneshot::Sender<Result<Vec<u8>, String>>),
     /// The report about problems, for the user to copy.
     Report(oneshot::Sender<String>),
+    /// Tries a model for a yes or a no.
+    ReplyReader(String, oneshot::Sender<Value>),
     /// The app window wants its first page.
     Home(oneshot::Sender<Result<Value, String>>),
     Chat(Vec<Line>, Channel<String>, oneshot::Sender<Result<(), String>>),
     ChatStop,
     /// Only in tests: a command for the driver.
     Drive(u64, String),
+    /// Only in tests: Dost's own cursor goes along these places. No places: it goes away.
+    Glide(u64, Vec<(i32, i32)>),
 }
 
 /// The way to the engine, from any thread.
@@ -126,6 +147,8 @@ struct Dost {
     fixed: Value,
     testing: bool,
     store: SettingsStore,
+    connections: ConnectionStore,
+    mcp_gate: Rc<McpGate>,
     settings: RefCell<Settings>,
     driver: Rc<Driver>,
     usage: Rc<UsageStore>,
@@ -136,13 +159,21 @@ struct Dost {
     /// The key for the cache of Sarvam: the same for all requests of one chat window.
     chat_id: String,
     engine: RefCell<Option<Rc<Engine>>>,
+    /// Hold to dictate. It does not know the engine, so its words start nothing.
+    dictation: RefCell<Option<Rc<Dictation>>>,
+    /// Words that the user can copy are on the screen, so the floating window stays.
+    copying: Cell<bool>,
     screen: RefCell<Option<Channel<InvokeResponseBody>>>,
     hiding: RefCell<Signal>,
     report: RefCell<Report>,
+    /// The reader of a yes or a no, when the user chose it and its file is in the folder.
+    reply_reader: RefCell<Option<Arc<ReplyReader>>>,
     /// Ends the wait after which a drawing goes away.
     drawing: RefCell<Signal>,
     /// The user closed the window. What still arrives from the old work does not open it again.
     closed: Cell<bool>,
+    /// A step of a lesson is on the screen, so the floating window stays.
+    guiding: Cell<bool>,
     /// The tool that waits for a private value.
     secret: RefCell<Option<oneshot::Sender<Option<String>>>>,
     /// How long the user needs to read what is on the screen now.
@@ -164,6 +195,7 @@ async fn run(app: AppHandle, mut inbox: mpsc::UnboundedReceiver<Ask>, test: Opti
     let (folder, fixed) = test.map_or_else(|| (dirs::config_dir().unwrap_or_default().join("Dost"), json!({})), |t| (t.folder, t.settings));
     let _ = tokio::fs::create_dir_all(&folder).await;
     let store = SettingsStore::new(&folder, if testing { None } else { system_vault() });
+    let connections = ConnectionStore::new(&folder, if testing { None } else { system_vault() });
     let settings = RefCell::new(fix(store.load().await, &fixed));
     let counts = Rc::new(UsageStore::load(&folder).await);
     let counter = counts.clone();
@@ -182,17 +214,23 @@ async fn run(app: AppHandle, mut inbox: mpsc::UnboundedReceiver<Ask>, test: Opti
         fixed,
         testing,
         store,
+        connections,
+        mcp_gate: Rc::default(), // It asks until the settings say more.
         settings,
         driver: Rc::new(make_driver()),
         usage: counts,
         chatting: RefCell::default(),
         chat_id: format!("chat-{}", rt::now_ms()),
         engine: RefCell::default(),
+        dictation: RefCell::default(),
+        copying: Cell::default(),
         screen: RefCell::default(),
         hiding: RefCell::default(),
         report: RefCell::default(),
+        reply_reader: RefCell::default(),
         drawing: RefCell::default(),
         closed: Cell::default(),
+        guiding: Cell::default(),
         reading: Cell::new(HIDE_AFTER),
         secret: RefCell::default(),
     });
@@ -247,7 +285,32 @@ impl Dost {
 
     /// Never waits, because the next mail can be the user who stops the work of this one.
     fn handle(self: Rc<Self>, ask: Ask) {
+        let dictation = self.dictation.borrow().clone();
+        if let Some(dictation) = dictation.as_ref().filter(|d| d.active()) {
+            match &ask {
+                // The shortcut and the main button stop, as they always do.
+                Ask::Talk | Ask::Key(true) => return dictation.cancel(),
+                Ask::Submit(_) | Ask::Hide => dictation.cancel(),
+                Ask::MicFailed(message) => {
+                    self.emit(Event::Error(message.clone()));
+                    return dictation.cancel();
+                }
+                _ => {}
+            }
+        }
         let ask = match ask {
+            Ask::Audio(pcm) if dictation.as_ref().is_some_and(|d| d.recording()) => {
+                if let Some(dictation) = dictation {
+                    dictation.audio(pcm);
+                }
+                return;
+            }
+            Ask::DictateKey(down) => {
+                if let Some(dictation) = dictation {
+                    self.dictate(dictation, down);
+                }
+                return;
+            }
             Ask::Key(down) if self.settings.borrow().hold_to_talk && self.has_key() => {
                 if let Some(engine) = self.engine.borrow().clone() {
                     if down {
@@ -316,8 +379,36 @@ impl Dost {
                     }
                 });
             }
+            (Ask::ReadBill(file, reply), Some(engine)) => {
+                spawn_local(async move {
+                    match engine.read_bill(&file).await {
+                        Ok((bill, words)) => {
+                            // The window shows the values at once, and does not wait for the voice.
+                            let _ = reply.send(Ok(json!({ "bill": bill, "words": words })));
+                            self.open_overlay();
+                            engine.announce(&words).await;
+                        }
+                        Err(error) => {
+                            let _ = reply.send(Err(error.to_string()));
+                        }
+                    }
+                });
+            }
+            (Ask::SaveReminder(bill, reply), Some(engine)) => {
+                spawn_local(async move {
+                    let saved = engine.remind_bill(&text(&bill, "issuer"), &text(&bill, "amount"), &text(&bill, "date")).await;
+                    reply.send(saved.map(|task| json!(task)).map_err(|e| e.to_string()))
+                });
+            }
+            (Ask::DictationDone, _) => {
+                self.copying.set(false);
+                windows::let_type(&self.app, false);
+                self.hide_soon();
+            }
             (Ask::Hide, engine) => {
                 self.closed.set(true);
+                self.copying.set(false);
+                self.tell_overlay(&json!({ "type": "dictated", "payload": null }));
                 self.hiding.borrow().cancel();
                 windows::hide_overlay(&self.app);
                 self.drawing.borrow().cancel();
@@ -348,6 +439,9 @@ impl Dost {
             (Ask::Memory(change, reply), _) => {
                 spawn_local(async move { reply.send(self.memory.change(&change).await.map(|list| json!(list)).map_err(|e| e.to_string())) });
             }
+            (Ask::Connections(change, reply), _) => {
+                spawn_local(async move { reply.send(self.connect(&change).await.map_err(|e| e.to_string())) });
+            }
             (Ask::Voice(wanted, reply), _) => {
                 let _ = reply.send(self.with(&wanted).voice_shown());
             }
@@ -356,6 +450,15 @@ impl Dost {
             }
             (Ask::Report(reply), _) => {
                 let _ = reply.send(self.report.borrow().text(&self.app, &self.settings.borrow()));
+            }
+            (Ask::ReplyReader(model, reply), _) => {
+                spawn_local(async move {
+                    // One real answer is the only proof that it runs.
+                    let chosen = Settings { reply_reader: model, ..self.settings.borrow().clone() };
+                    self.open_reply_reader(&chosen).await;
+                    let runs = readers::read_reply(&chosen, Some(&self.reader()), "Should I go ahead?", "haan").await.is_some();
+                    reply.send(json!({ "runs": runs, "riskCheck": chosen.allows(Model::Prism), "file": self.folder.join(reply::FILE) }))
+                });
             }
             (Ask::Home(reply), _) => {
                 spawn_local(async move { reply.send(self.home().await.map_err(|e| e.to_string())) });
@@ -377,6 +480,18 @@ impl Dost {
                 });
             }
             (Ask::ChatStop, _) => self.chatting.borrow().cancel(),
+            (Ask::Glide(id, places), _) => {
+                spawn_local(async move {
+                    for (x, y) in &places {
+                        windows::point_at(&self.app, &json!({ "x": x - 40, "y": y - 20, "width": 80, "height": 40 }), (*x, *y)).await;
+                        windows::pulse(&self.app);
+                    }
+                    if places.is_empty() {
+                        windows::hide_cursor(&self.app);
+                    }
+                    testing::answer(&json!({ "id": id, "ok": true }));
+                });
+            }
             (Ask::Drive(id, name), _) => {
                 spawn_local(async move {
                     testing::answer(&match self.driver.call(&name, json!({})).await {
@@ -385,8 +500,66 @@ impl Dost {
                     });
                 });
             }
-            (Ask::Key(_), _) | (_, None) => {} // Dost still starts.
+            (Ask::Key(_) | Ask::DictateKey(_), _) | (_, None) => {} // Dost still starts.
         }
+    }
+
+    /// The shortcut for dictation. Its words go from the microphone to the field, and never to the engine.
+    fn dictate(self: &Rc<Self>, dictation: Rc<Dictation>, down: bool) {
+        if !down {
+            spawn_local(async move { dictation.release().await });
+            return;
+        }
+        if !self.has_key() {
+            return windows::open_app(&self.app, "welcome");
+        }
+        if !self.settings.borrow().dictation || dictation.active() {
+            return;
+        }
+        let engine = self.engine.borrow().clone();
+        let Some(engine) = engine else { return };
+        if engine.busy() {
+            return self.emit(Event::Error("Dost is working. Stop it first, then dictate.".into()));
+        }
+        engine.quiet();
+        self.open_overlay();
+        dictation.press();
+    }
+
+    /// Takes the shortcut for dictation, or gives it back. A program that has it already must not stop Dost.
+    fn set_dictation_key(&self) {
+        // Tests run many copies of the app, and only one of them can have the key.
+        if self.testing {
+            return;
+        }
+        let wanted = self.settings.borrow().dictation;
+        let keys = self.app.global_shortcut();
+        if wanted == keys.is_registered(DICTATE) {
+            return;
+        }
+        let changed = if wanted { keys.register(DICTATE) } else { keys.unregister(DICTATE) };
+        if wanted && changed.is_err() {
+            self.show(&Event::Error(format!("Another program uses {DICTATE}, so Dost cannot dictate with it.")));
+        }
+    }
+
+    /// Opens the file for the model inside Dost. It takes about 400 MB of memory, so only when the user wants this model.
+    async fn open_reply_reader(&self, settings: &Settings) {
+        let file = self.folder.join(reply::FILE);
+        if settings.reply_reader != readers::INSIDE || self.reply_reader.borrow().is_some() || !file.is_file() {
+            return;
+        }
+        if let Ok(Ok(reader)) = spawn_blocking(move || ReplyReader::open(&file)).await {
+            self.reply_reader.replace(Some(Arc::new(reader)));
+        }
+    }
+
+    fn reader(self: &Rc<Self>) -> readers::Reader {
+        let dost = self.clone();
+        Rc::new(move |question, reply| {
+            let reader = dost.reply_reader.borrow().clone();
+            Box::pin(async move { spawn_blocking(move || reader?.read(&question, &reply).ok()).await.ok()? })
+        })
     }
 
     async fn start_engine(self: &Rc<Self>) {
@@ -394,13 +567,64 @@ impl Dost {
         if let Some(old) = old {
             old.close().await;
         }
+        if let Some(old) = self.dictation.take() {
+            old.cancel();
+        }
         let dost = self.clone();
         let emit: Emit = Rc::new(move |event| dost.emit(event));
-        let hands = Desktop::new(self.driver.clone(), Computer(self.clone())).hands(&self.settings.borrow());
+        self.dictation.replace(Some(Dictation::new(self.settings.borrow().clone(), self.driver.clone(), emit.clone())));
+        self.set_dictation_key();
+        self.mcp_gate.set(self.settings.borrow().mcp_gate.as_str().into());
+        let mut hands = Desktop::new(self.driver.clone(), Computer(self.clone())).hands(&self.settings.borrow());
+        // Without a connection there is no tool, and nothing goes to GitHub.
+        if let Some(github) = self.github().await {
+            hands.tools.extend(github_tools(&Rc::new(github)));
+        }
         let later = Rc::new(Later::new(ListStore::new(&self.folder, "later")));
         let engine = Engine::new(self.settings.borrow().clone(), hands, later, self.memory.clone(), emit);
+        engine.set_reader(self.reader());
+        if self.settings.borrow().reply_reader != readers::INSIDE {
+            self.reply_reader.take();
+        }
+        let dost = self.clone();
+        spawn_local(async move {
+            let settings = dost.settings.borrow().clone();
+            dost.open_reply_reader(&settings).await;
+        });
         self.engine.replace(Some(engine.clone()));
         engine.start().await;
+    }
+
+    fn open_github(&self, repo: Repo, token: String) -> Result<Github> {
+        // A test has an imitation of GitHub. The real token goes only to GitHub.
+        let url = self.fixed["githubUrl"].as_str().filter(|_| self.testing).unwrap_or(GITHUB);
+        Github::new(url, repo, token, self.mcp_gate.clone())
+    }
+
+    async fn github(&self) -> Option<Github> {
+        let saved = self.connections.github().await?;
+        self.open_github(Repo::parse(&saved.repo).ok()?, saved.token).ok()
+    }
+
+    /// The answer says what is connected, without the token.
+    async fn connect(self: &Rc<Self>, change: &Value) -> Result<Value> {
+        if change["disconnect"] == true {
+            self.connections.disconnect_github().await?;
+            self.start_engine().await; // The old engine ends its calls, and forgets what it read.
+        } else if let Some(repo) = change["repo"].as_str() {
+            let repo = Repo::parse(repo)?;
+            let mut token = text(change, "token").trim().to_owned();
+            if token.is_empty() {
+                // The user changes only the repository.
+                token = self.connections.github().await.map(|saved| saved.token).unwrap_or_default();
+            }
+            check_token(&token)?;
+            let account = self.open_github(repo.clone(), token.clone())?.account().await?;
+            self.connections.connect_github(&GithubAccount { repo: repo.full(), account, token }).await?;
+            self.start_engine().await;
+        }
+        let github = self.connections.github().await.map(|saved| json!({ "repo": saved.repo, "account": saved.account }));
+        Ok(json!({ "github": github, "requests": self.mcp_gate.seen() }))
     }
 
     async fn save(self: &Rc<Self>, change: &Value) -> Result<()> {
@@ -513,7 +737,16 @@ impl Dost {
         self.show(&event);
         self.note(&event);
         self.report.borrow_mut().add(&event);
+        if let Event::Guide(card) = &event {
+            self.guiding.set(card.is_some());
+        }
+        match &event {
+            Event::Dictated(card) => self.copying.set(card.is_some()),
+            Event::User(_) => self.copying.set(false),
+            _ => {}
+        }
         // Dost uses the mouse and the keyboard only in the state "thinking". New words end what still runs.
+        // In a lesson the state is "guiding": the driver refuses to act, and the clicks of the user pause nothing.
         match &event {
             Event::State(state) => self.driver.watch(*state == "thinking"),
             Event::User(_) => self.driver.watch(false),
@@ -535,7 +768,14 @@ impl Dost {
                 let _ = self.app.notification().builder().title("Dost: it is time").body(task).silent().show();
             }
             Event::State("idle") | Event::Listening(false) => self.hide_soon(),
-            Event::State(_) | Event::Listening(true) | Event::User(_) | Event::Ask(Some(_)) | Event::Dost(_) | Event::Error(_) => self.show_overlay(),
+            Event::State(_)
+            | Event::Listening(true)
+            | Event::User(_)
+            | Event::Ask(Some(_))
+            | Event::Guide(Some(_))
+            | Event::Dictated(Some(_))
+            | Event::Dost(_)
+            | Event::Error(_) => self.show_overlay(),
             _ => {}
         }
     }
@@ -565,7 +805,7 @@ impl Dost {
                 () = tokio::time::sleep(reading) => {}
             }
             let listening = dost.engine.borrow().as_ref().is_some_and(|e| e.listening());
-            if !listening && !windows::is_typing(&dost.app) {
+            if !listening && !dost.guiding.get() && !dost.copying.get() && !windows::is_typing(&dost.app) {
                 windows::hide_overlay(&dost.app);
             }
         });
@@ -580,7 +820,8 @@ impl Computer {
     async fn window(&self, area: &Value) -> Result<Shot> {
         let area = eyes::numbers(area);
         if self.0.testing {
-            let picture = image::RgbImage::from_fn(area[2] as u32, area[3] as u32, |x, _| image::Rgb([(x % 256) as u8; 3]));
+            // By the place on the screen, so that a part of a picture is the same as a picture of that part.
+            let picture = image::RgbImage::from_fn(area[2] as u32, area[3] as u32, |x, _| image::Rgb([(x as i32 + area[0]).rem_euclid(256) as u8; 3]));
             return Ok(Shot { picture, left: area[0], top: area[1] });
         }
         screen::window(&self.0.app, area).await
@@ -635,7 +876,11 @@ impl World for Computer {
         Box::pin(async move {
             let settings = self.0.settings.borrow().clone();
             settings.need(Model::Gemma)?;
-            eyes::scene(&settings, part(PICTURE, self.window(&area)).await?, &known).await
+            let shot = match shots::again(eyes::numbers(&area)) {
+                Some(shot) => shot,
+                None => part(PICTURE, self.window(&area)).await?,
+            };
+            eyes::scene(&settings, shot, &known).await
         })
     }
 
@@ -648,7 +893,12 @@ impl World for Computer {
     }
 
     fn glance(&self, area: Value) -> LocalBoxFuture<'_, Result<Vec<u8>>> {
-        Box::pin(async move { Ok(eyes::tiny(&self.window(&area).await?.picture)) })
+        Box::pin(async move {
+            let shot = self.window(&area).await?;
+            let small = eyes::tiny(&shot.picture);
+            shots::keep(eyes::numbers(&area), shot);
+            Ok(small)
+        })
     }
 
     fn let_through(&self, on: bool) {
@@ -706,6 +956,11 @@ impl World for Computer {
             });
             Ok(())
         })
+    }
+
+    fn erase(&self) {
+        self.0.drawing.replace(Signal::new()).cancel();
+        windows::hide_drawing(&self.0.app);
     }
 
     fn follow(&self) -> LocalBoxFuture<'_, ()> {

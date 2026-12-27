@@ -1,0 +1,29 @@
+{
+ "base": "sarvamai/sarvam-1",
+ "revision": "e9607337286ddf496d4a2562b194e489dcf3feea",
+ "training replies": 3678,
+ "epochs": 2,
+ "steps": 460,
+ "batch": 16,
+ "learning rate": 0.0002,
+ "training minutes": 21.0,
+ "threads": 16,
+ "reply seconds median": 0.0944,
+ "reply seconds p90": 0.1004,
+ "where": "the build machine: 16 threads of a 64-core x86_64 server processor, shared, no GPU",
+ "torch": "2.16.0+cpu",
+ "lora": {
+  "r": 16,
+  "lora_alpha": 32,
+  "lora_dropout": 0.05,
+  "target_modules": [
+   "q_proj",
+   "k_proj",
+   "v_proj",
+   "o_proj"
+  ]
+ },
+ "weights": {
+  "adapter.safetensors": 25720088
+ }
+}

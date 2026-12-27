@@ -80,6 +80,9 @@ pub struct Settings {
     pub chat_model: String,
     /// How long Sarvam 105B thinks: none, low, medium or high. Everything else counts as low. The settings do not offer "none".
     pub reasoning: String,
+    /// Who reads a spoken yes or no: prism, sarvam-1, sarvam-1-lora, muril, or version 2 of the last two with -v2.
+    /// Everything else counts as prism. See `sarvam::local`.
+    pub reply_reader: String,
     /// "Multi-agent planning": a second request to Sarvam 105B plans beside the one that acts.
     pub planning: bool,
     pub habits: Habits,
@@ -93,6 +96,10 @@ pub struct Settings {
     pub tasks: bool,
     /// Hold the shortcut to talk, instead of one press to start and one to stop.
     pub hold_to_talk: bool,
+    /// Hold Ctrl+Shift+D in the desktop app to dictate into the field that has the cursor. See `dictation`.
+    pub dictation: bool,
+    /// Dost may run PowerShell commands out of sight. It asks before each one that does more than look.
+    pub run_commands: bool,
     /// The three below make Dost less careful. They are off until the user reads a warning and confirms.
     pub fill_private: bool,
     pub use_terminals: bool,
@@ -101,6 +108,10 @@ pub struct Settings {
     pub screens: bool,
     /// Dost looks facts up where the user does not see it. When it is off, a search opens in the user's browser.
     pub background_lookup: bool,
+    /// What may go to a connected service such as GitHub: read, ask or closed. See `McpGate` in the desktop crate.
+    pub mcp_gate: String,
+    /// "Freefall": the screen goes with the first request, and Dost goes on as soon as a window is still.
+    pub freefall: bool,
 }
 
 impl Default for Settings {
@@ -118,6 +129,7 @@ impl Default for Settings {
             api_base: "https://api.sarvam.ai".into(),
             chat_model: "sarvam-105b".into(),
             reasoning: "low".into(),
+            reply_reader: "prism".into(),
             planning: true,
             habits: Habits::default(),
             memory: true,
@@ -128,11 +140,15 @@ impl Default for Settings {
             risk_check: true,
             tasks: true,
             hold_to_talk: false,
+            dictation: true,
+            run_commands: true,
             fill_private: false,
             use_terminals: false,
             trust_requests: false,
             screens: false,
             background_lookup: true,
+            mcp_gate: "read".into(),
+            freefall: false,
         }
     }
 }

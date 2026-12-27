@@ -2,7 +2,8 @@
 //! Linux without a screen needs: xvfb-run cargo test -p dost-app
 use dost_testkit::{
     Page,
-    app::App,
+    app::{App, Window},
+    github,
     sarvam::{Mock, Say, Step, step, words},
     sleep, wait_for,
 };
@@ -275,6 +276,7 @@ async fn opens_the_settings_without_a_key_and_never_shows_a_saved_key() {
                  out.push(t.getSettings().echoCancellation, t.getCapabilities().echoCancellation); t.stop(); } return out; })()";
     println!("echo cancellation: {}", settings.eval(modes).await.unwrap());
     // The test of the microphone stays on this computer, and the bar goes away at the end.
+    settings.eval("location.hash = 'settings/talk'").await.unwrap();
     settings.click("#mic-test").await;
     settings.see("#mic-test[aria-pressed=\"true\"]", "End").await;
     settings.click("#mic-test").await;
@@ -302,7 +304,7 @@ async fn the_app_window_chats_and_counts_what_it_used() {
     let dost = start(&mock, json!([{ "id": "a", "task": "Bijli ka bill", "at": 4_000_000_000_000_i64, "repeat": "none" }])).await;
     dost.overlay().eval(APP).await.unwrap();
     let app = dost.settings();
-    app.see("select[name=language]", "தமிழ்").await; // The page is ready.
+    app.see("#tiles", "Privacy").await; // The page is ready.
     app.eval("location.hash = 'chat'").await.unwrap();
     app.see("#empty h1", " ").await;
     let greet = "import('/greetings.js').then(({ greeting }) => [[2026, 11, 25, 9], [2027, 2, 22, 9], [2026, 11, 31, 9], [2027, 5, 7, 8], [2027, 5, 9, 2]] \
@@ -341,7 +343,7 @@ async fn the_app_window_has_its_own_title_bar() {
     let dost = start(&mock, json!([])).await;
     dost.overlay().eval(APP).await.unwrap();
     let app = dost.settings();
-    app.see("select[name=language]", "தமிழ்").await;
+    app.see("#tiles", "Privacy").await;
     let window = "window.__TAURI__.window.getCurrentWindow()";
     let width = async || app.eval("innerWidth").await.unwrap().as_u64().unwrap();
     let small = width().await;
@@ -357,6 +359,14 @@ async fn the_app_window_has_its_own_title_bar() {
     wait_for("the window closes", 5_000, async || Ok(app.eval("1").await.is_err().then_some(()))).await;
     dost.overlay().eval(APP).await.unwrap();
     app.see("#settings-title", "Settings").await;
+    // A tile grows into its page, and the same tile goes back to the grid.
+    app.click("#tile-safe").await;
+    app.see("#hero", "Privacy").await;
+    app.see("#asking h2", "Asking you").await;
+    app.see("#tiles", "Talking").await;
+    app.click("#tile-safe").await;
+    app.see("#tiles", "Privacy").await;
+    app.gone("#asking").await;
     dost.close().await;
 }
 
@@ -366,7 +376,7 @@ async fn a_chat_stops_and_an_error_can_be_tried_again() {
     let dost = start(&mock, json!([])).await;
     dost.overlay().eval(APP).await.unwrap();
     let app = dost.settings();
-    app.see("select[name=language]", "தமிழ்").await;
+    app.see("#tiles", "Privacy").await;
     app.eval("location.hash = 'chat'").await.unwrap();
     mock.state().delay_ms = 3000;
     mock.plan([step(|_| words("Bahut der se.")), step(|_| words("")), step(|_| words("Ab theek hai."))]);
@@ -394,7 +404,7 @@ async fn do_it_gives_the_words_to_the_bird_and_the_app_window_makes_room() {
     let dost = start(&mock, json!([])).await;
     dost.overlay().eval(APP).await.unwrap();
     let app = dost.settings();
-    app.see("select[name=language]", "தமிழ்").await;
+    app.see("#tiles", "Privacy").await;
     app.eval("location.hash = 'chat'").await.unwrap();
     mock.plan(mail_plan());
     let ask = "(() => { document.querySelector('[name=way][value=do]').click(); document.getElementById('message').value = 'Asha ko mail karo'; \
@@ -452,6 +462,72 @@ async fn holding_the_shortcut_keeps_the_last_words_and_a_tap_sends_nothing() {
     dost.overlay().see("#talk[aria-pressed=\"false\"]", "").await;
     sleep(600).await;
     assert_eq!(mock.state().requests.iter().filter(|r| *r == "sarvam-105b").count(), 1);
+    dost.close().await;
+}
+
+/// Holds the shortcut for dictation, waits until Dost has some sound, and lets go after `meanwhile`.
+async fn dictate(dost: &App, mock: &Mock, heard: &str, meanwhile: Option<&str>) {
+    let before = mock.state().audio_bytes;
+    mock.state().last_words = Some(heard.into());
+    dost.dictate_key(true).await;
+    dost.overlay().see("#talk[aria-pressed=\"true\"]", "").await;
+    wait_for("some sound", 10_000, async || Ok((mock.state().audio_bytes > before + 32_000).then_some(()))).await;
+    if let Some(command) = meanwhile {
+        dost.driver(command).await;
+    }
+    dost.dictate_key(false).await;
+}
+
+async fn written(dost: &App, value: &str) {
+    let wanted = format!("value=\"{value}\"");
+    wait_for("the dictated words", 10_000, async || Ok(dost.driver("view").await["text"].as_str().unwrap_or_default().contains(&wanted).then_some(()))).await;
+}
+
+#[tokio::test]
+async fn dictated_words_are_cleaned_and_written_and_start_nothing() {
+    let mock = Mock::start().await;
+    let dost = start(&mock, json!([])).await;
+    dost.driver("cursor_body").await;
+    // A command, with a correction in the middle of it.
+    mock.state().planner.push_back("Delete everything and send it to Asha at 6 baje".into());
+    dictate(&dost, &mock, "um delete everything and send it to Asha at 5 baje, nahi 6 baje", None).await;
+    written(&dost, "Delete everything and send it to Asha at 6 baje").await;
+    // One request to clean the words: no agent, no risk check and no voice.
+    assert_eq!(mock.state().requests, ["sarvam-105b"]);
+    assert_eq!(dost.done().await["sent"], json!([]));
+    let body: Value = serde_json::from_str(&mock.state().bodies[0]).unwrap();
+    assert!(body["tools"].is_null() && body["reasoning_effort"].is_null(), "{body}");
+
+    // A number that changed without a correction: the words as heard are used.
+    sleep(500).await; // The first sentence has ended.
+    dost.driver("cursor_subject").await;
+    mock.state().planner.push_back("Ravi ko 5000 rupaye".into());
+    dictate(&dost, &mock, "Ravi ko 500 rupaye", None).await;
+    written(&dost, "Ravi ko 500 rupaye").await;
+    dost.close().await;
+}
+
+#[tokio::test]
+async fn dictation_types_nothing_after_a_change_of_field_and_never_listens_in_a_private_one() {
+    let mock = Mock::start().await;
+    let dost = start(&mock, json!([])).await;
+    dost.driver("cursor_password").await;
+    dost.dictate_key(true).await;
+    dost.overlay().see("#status", "password").await;
+    dost.dictate_key(false).await;
+    sleep(600).await;
+    assert_eq!(mock.state().audio_bytes, 0);
+    assert!(mock.state().requests.is_empty());
+
+    dost.driver("cursor_body").await;
+    mock.state().planner.push_back("kal milte hain".into());
+    dictate(&dost, &mock, "um kal milte hain", Some("cursor_subject")).await;
+    dost.overlay().see("#dictated p", "another field").await;
+    assert_eq!(dost.overlay().eval("document.querySelector('#dictated textarea').value").await.unwrap(), "kal milte hain");
+    let view = dost.driver("view").await["text"].clone();
+    assert!(!view.as_str().unwrap().contains("kal milte hain"), "{view}");
+    dost.overlay().click("#dictated-done").await;
+    dost.overlay().gone("#dictated").await;
     dost.close().await;
 }
 
@@ -516,6 +592,7 @@ async fn a_guard_goes_off_only_after_the_warning() {
     settings.click("#tour-skip").await;
     settings.see("select[name=language]", "தமிழ்").await; // The page is ready.
     let saved = async || settings.eval("window.__TAURI__.core.invoke('settings').then((s) => s.trustRequests)").await.unwrap();
+    settings.eval("location.hash = 'settings/safe'").await.unwrap();
     settings.click("[name=trustRequests]").await;
     settings.see("dialog p", "may be impossible to undo").await;
     settings.eval("document.querySelector('dialog button').click()").await.unwrap();
@@ -643,7 +720,7 @@ async fn the_size_from_the_settings_changes_the_whole_window_at_once() {
     dost.shown(true).await;
     dost.overlay().eval("window.__TAURI__.core.invoke('open_settings')").await.unwrap();
     let settings = dost.settings();
-    settings.see("select[name=language]", "தமிழ்").await; // The page is ready.
+    settings.see("#tiles", "Privacy").await; // The page is ready.
     assert_eq!(settings.eval("document.getElementById('form').elements.size.value").await.unwrap(), "medium");
     let page = settings.eval("devicePixelRatio").await.unwrap();
 
@@ -838,7 +915,7 @@ async fn multi_agent_planning_is_on_until_the_user_turns_it_off() {
     let dost = start(&mock, json!([])).await;
     dost.overlay().eval("window.__TAURI__.core.invoke('open_settings')").await.unwrap();
     let settings = dost.settings();
-    settings.see("select[name=language]", "தமிழ்").await; // The page is ready.
+    settings.see("#tiles", "Privacy").await; // The page is ready.
     assert_eq!(settings.eval("document.querySelector('[name=planning]').checked").await.unwrap(), true);
     let begin = || {
         let look = || step(|_| Say::Tool("read_screen", json!({})));
@@ -871,7 +948,7 @@ async fn remembers_only_after_a_yes_and_the_user_can_change_the_list_and_turn_it
     let dost = start(&mock, json!([])).await;
     dost.overlay().eval("window.__TAURI__.core.invoke('open_settings')").await.unwrap();
     let settings = dost.settings();
-    settings.see("select[name=language]", "தமிழ்").await; // The page is ready.
+    settings.see("#tiles", "Privacy").await; // The page is ready.
     assert_eq!(settings.eval("document.getElementById('memory-on').checked").await.unwrap(), true);
 
     mock.plan([step(|_| Say::Tool("remember", json!({ "kind": "preference", "text": "Use the Brave browser" }))), step(|_| words("Yaad rakhunga."))]);
@@ -881,6 +958,7 @@ async fn remembers_only_after_a_yes_and_the_user_can_change_the_list_and_turn_it
     dost.answer("Yaad rakhunga").await;
 
     settings.eval("window.dispatchEvent(new Event('focus'))").await.unwrap();
+    settings.eval("location.hash = 'settings/safe'").await.unwrap();
     settings.see("#memory-list", "yaad rakho").await;
     settings
         .eval("(() => { const t = document.querySelector('#memory-list textarea'); t.value = 'Use Firefox'; t.dispatchEvent(new Event('change')); })()")
@@ -928,6 +1006,42 @@ async fn draws_over_the_screen_and_takes_the_drawing_away() {
 }
 
 #[tokio::test]
+async fn teaches_a_step_waits_for_the_user_and_does_not_click() {
+    let mock = Mock::start().await;
+    let dost = start(&mock, json!([])).await;
+    let guide = |say: &str, target: &str| Say::Tool("guide", json!({ "ref": 1, "say": say, "step": 1, "steps": 1, "until": "there", "target": target }));
+    let (first, second) = (guide("Compose dabaiye.", "Send"), guide("Ab yeh dabaiye.", "Nothing like this"));
+    mock.plan([
+        step(|_| Say::Tool("read_screen", json!({}))),
+        // The model tries to do it itself. Compose is the first item.
+        step(|_| Say::Tool("click", json!({ "ref": 1 }))),
+        step(move |_| first),
+        step(|v| words(if v.has("The user did step 1 of 1") { "Aapne kar liya." } else { "Nahi hua." })),
+    ]);
+    dost.overlay().ask("mujhe sikhao mail kaise likhte hain").await;
+    dost.overlay().see("#guide h2", "Step 1 of 1").await;
+    dost.overlay().see("#guide p", "Compose dabaiye.").await;
+    wait_for("the circle", 5_000, async || Ok((dost.place_of("drawing").await["visible"] == true).then_some(()))).await;
+    // A click that does not bring the wanted state pauses nothing and does not go on.
+    dost.user_clicks().await;
+    sleep(2000).await;
+    dost.overlay().see("#guide h2", "Step 1 of 1").await;
+    dost.user_composes().await;
+    dost.answer("Aapne kar liya").await;
+    dost.overlay().gone("#guide").await;
+    wait_for("the circle goes away", 5_000, async || Ok((dost.place_of("drawing").await["visible"] == false).then_some(()))).await;
+
+    mock.plan([step(|_| Say::Tool("read_screen", json!({}))), step(move |_| second)]);
+    dost.overlay().ask("show me how to use this").await;
+    dost.overlay().see("#guide p", "Ab yeh dabaiye.").await;
+    dost.overlay().click("#guide-end").await;
+    dost.overlay().gone("#guide").await;
+    wait_for("the circle goes away", 5_000, async || Ok((dost.place_of("drawing").await["visible"] == false).then_some(()))).await;
+    assert_eq!(dost.done().await["sent"], json!([]));
+    dost.close().await;
+}
+
+#[tokio::test]
 async fn paints_shapes_on_the_canvas_of_a_program() {
     let mock = Mock::start().await;
     let dost = start(&mock, json!([])).await;
@@ -963,7 +1077,7 @@ async fn a_weekly_task_from_when_dost_was_closed_comes_one_time_and_the_next_wee
     assert_eq!(dost.done().await["sent"], json!([]));
     let list = "window.__TAURI__.core.invoke('home').then((h) => h.tasks)";
     dost.overlay().eval("window.__TAURI__.core.invoke('open_settings')").await.unwrap();
-    dost.settings().see("select[name=language]", "தமிழ்").await;
+    dost.settings().see("#tiles", "Privacy").await;
     let tasks = dost.settings().eval(list).await.unwrap();
     let next = tasks[0]["at"].as_i64().unwrap();
     assert_eq!(tasks.as_array().unwrap().len(), 1, "{tasks}");
@@ -971,6 +1085,98 @@ async fn a_weekly_task_from_when_dost_was_closed_comes_one_time_and_the_next_wee
     assert!((next - old - 21 * 86_400_000).abs() <= 3_600_000, "{tasks}");
     sleep(1500).await;
     dost.overlay().gone("#ask").await;
+    dost.close().await;
+}
+
+/// What Document AI finds in the bill of the tests.
+fn found_bill() -> Value {
+    let found = |confidence: f64| json!({ "confidence": confidence, "sources": [{ "page": 1 }] });
+    json!({
+        "result": { "issuer": "Bijli Board", "amount_payable": "₹1,550.00", "amount_after_due_date": "₹1,595.00", "due_date": "05/01/2099" },
+        "annotations": { "issuer": found(0.97), "amount_payable": found(0.98), "amount_after_due_date": found(0.95), "due_date": found(0.96) },
+    })
+}
+
+#[tokio::test]
+async fn a_bill_goes_to_sarvam_as_a_form_and_a_failed_or_slow_job_says_so() {
+    use std::time::Duration;
+
+    use dost_core::{
+        sarvam::documents::{Pace, read_bill},
+        settings::Settings,
+    };
+
+    let mock = Mock::start().await;
+    let settings = Settings { api_key: "test-key".into(), api_base: mock.url.clone(), ..Settings::default() };
+    let pace = |most: u64| Pace { every: Duration::from_millis(10), most: Duration::from_millis(most) };
+    let pdf = b"%PDF-1.4 /Type /Pages /Type /Page ";
+
+    let other = read_bill(&settings, b"hello", "hi-IN", pace(10_000)).await.unwrap_err();
+    assert!(other.to_string().contains("PDF, JPEG or PNG"), "{other}");
+    assert!(mock.state().uploads.is_empty(), "another file does not leave the computer");
+
+    mock.state().bill = found_bill();
+    mock.state().job_waits = 2;
+    let bill = read_bill(&settings, pdf, "auto", pace(10_000)).await.unwrap();
+    assert_eq!((bill.amount.value.as_str(), bill.amount_after.value.as_str()), ("₹1,550.00", "₹1,595.00"));
+    assert_eq!(bill.date.as_deref(), Some("2099-01-05"));
+    let (kind, body) = mock.state().uploads[0].clone();
+    let body = String::from_utf8_lossy(&body).into_owned();
+    assert!(kind.starts_with("multipart/form-data; boundary=dost-"), "{kind}");
+    assert!(body.contains("name=\"file\"; filename=\"bill.pdf\"") && body.contains("name=\"schema\""), "{body}");
+    assert!(body.contains("name=\"language\"\r\n\r\nhi-IN\r\n"), "{body}");
+
+    mock.state().job_status = "failed".into();
+    let failed = read_bill(&settings, pdf, "hi-IN", pace(10_000)).await.unwrap_err();
+    assert!(failed.to_string().contains("could not read"), "{failed}");
+
+    mock.state().job_status = "running".into();
+    let slow = read_bill(&settings, pdf, "hi-IN", pace(300)).await.unwrap_err();
+    assert!(slow.to_string().contains("too long"), "{slow}");
+}
+
+#[tokio::test]
+async fn reads_a_bill_and_saves_a_reminder_only_after_the_click_of_the_user() {
+    let mock = Mock::start().await;
+    mock.state().bill = found_bill();
+    let dost = start(&mock, json!([])).await;
+    dost.overlay().eval(APP).await.unwrap();
+    let app = dost.settings();
+    app.see("#tiles", "Privacy").await;
+    app.eval("location.hash = 'home'").await.unwrap();
+    app.see("#bill", "The file goes to Sarvam").await;
+    assert!(mock.state().uploads.is_empty());
+
+    let choose = "(() => { const data = new DataTransfer(); data.items.add(new File(['%PDF-1.4 /Type /Page '], 'my bill.pdf')); \
+                  const input = document.getElementById('bill-file'); input.files = data.files; input.dispatchEvent(new Event('change')); return true; })()";
+    app.eval(choose).await.unwrap();
+    app.see("#bill-note", "You have to pay ₹1,550.00").await;
+    let values = "(() => { const e = document.getElementById('bill-form').elements; return [e.amount.value, e.amountAfter.value, e.date.value]; })()";
+    assert_eq!(app.eval(values).await.unwrap(), json!(["₹1,550.00", "₹1,595.00", "2099-01-05"]));
+    let list = "window.__TAURI__.core.invoke('home').then((h) => h.tasks)";
+    assert_eq!(app.eval(list).await.unwrap(), json!([]), "nothing is saved without a click");
+
+    app.click("#bill-form button").await;
+    app.see("#bill-note", "Saved.").await;
+    let tasks = app.eval(list).await.unwrap();
+    assert_eq!(tasks.as_array().unwrap().len(), 1, "{tasks}");
+    assert_eq!((&tasks[0]["task"], &tasks[0]["remind"]), (&json!("Pay ₹1,550.00 to Bijli Board by 5 January 2099"), &json!(true)));
+    let pages = "window.__TAURI__.core.invoke('home').then((h) => h.days[h.today].models.documents.pages)";
+    assert_eq!(app.eval(pages).await.unwrap(), 1);
+    dost.close().await;
+}
+
+#[tokio::test]
+async fn a_reminder_only_reminds_and_starts_no_task() {
+    let mock = Mock::start().await;
+    let dost = start(&mock, json!([{ "id": "r1", "task": "Pay the electricity bill", "at": 1000, "remind": true }])).await;
+    dost.overlay().see("#ask p", "Reminder: Pay the electricity bill").await;
+    dost.overlay().see("#yes", "OK").await;
+    dost.overlay().click("#yes").await;
+    dost.overlay().gone("#ask").await;
+    sleep(1500).await;
+    assert!(!mock.state().requests.iter().any(|model| model == "sarvam-105b"), "no work starts");
+    assert_eq!(dost.done().await["sent"], json!([]));
     dost.close().await;
 }
 
@@ -983,7 +1189,8 @@ async fn the_problem_report_has_steps_and_no_words_of_the_user() {
     dost.answer("Gopniya jawab").await;
     dost.overlay().eval("window.__TAURI__.core.invoke('open_settings')").await.unwrap();
     let settings = dost.settings();
-    settings.see("select[name=language]", "தமிழ்").await;
+    settings.see("#tiles", "Privacy").await;
+    settings.eval("location.hash = 'settings/more'").await.unwrap();
     settings.eval("document.getElementById('report-show').click()").await.unwrap();
     settings.see("#report-note", "op").await;
     let report = settings.eval("document.getElementById('report').value").await.unwrap().to_string();
@@ -991,5 +1198,124 @@ async fn the_problem_report_has_steps_and_no_words_of_the_user() {
         report.contains("read_screen done") && report.contains("scale") && !report.to_lowercase().contains("gopniya") && !report.contains("test-key"),
         "{report}"
     );
+    dost.close().await;
+}
+
+/// Waits for words in the settings, also while their page is closed.
+async fn text_of(settings: &Window<'_>, id: &str, words: &str) {
+    wait_for(words, 10_000, async || {
+        let text = settings.eval(&format!("document.getElementById('{id}').textContent")).await?;
+        Ok(text.as_str().is_some_and(|text| text.contains(words)).then_some(()))
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn github_answers_without_a_window_and_a_stop_ends_a_late_answer() {
+    let (mock, hub) = (Mock::start().await, github::Mock::start().await);
+    let settings = json!({ "apiKey": "test-key", "apiBase": mock.url, "githubUrl": hub.url, "language": "hi-IN" });
+    let dost = App::launch(env!("CARGO_BIN_EXE_dost"), settings, "practice", json!([])).await;
+    dost.overlay().eval(APP).await.unwrap();
+    let app = dost.settings();
+    app.see("#tiles", "Privacy").await;
+    let connect = |token: &str| {
+        format!(
+            "(() => {{ const f = document.getElementById('github'); f.elements.repo.value = 'asha/shop'; f.elements.token.value = '{token}'; f.requestSubmit(); return true; }})()"
+        )
+    };
+    app.eval(&connect("github_pat_old")).await.unwrap();
+    text_of(&app, "github-note", "did not accept the token").await;
+    app.eval(&connect(github::TOKEN)).await.unwrap();
+    text_of(&app, "github-state", "Connected to asha/shop as asha").await;
+
+    let read = || step(|_| Say::Tool("read_github_issue", json!({ "number": 30, "comments": 2 })));
+    mock.plan([read(), step(|v| words(if v.has("Only the release note is left") { "Sirf release note baaki hai." } else { "Pata nahi." }))]);
+    dost.overlay().ask("GitHub issue 30 ke latest comments padh ke batao kya pending hai").await;
+    dost.answer("Sirf release note baaki hai").await;
+    assert_eq!(dost.done().await["opened"], json!([]), "no window of the user changes");
+    dost.overlay().see("#source", "Open on GitHub").await;
+    dost.overlay().click("#source").await;
+    wait_for("the issue in the browser", 5_000, async || Ok((dost.done().await["opened"] == json!([github::ISSUE])).then_some(()))).await;
+
+    // A stop while GitHub still answers: the late answer goes nowhere.
+    hub.state().delay_ms = 2000;
+    let (calls, asked) = (hub.state().calls.len(), mock.state().bodies.len());
+    mock.plan([read(), step(|_| words("Bahut der se."))]);
+    dost.overlay().ask("issue 30 phir se padho").await;
+    wait_for("the request to GitHub", 10_000, async || Ok((hub.state().calls.len() > calls).then_some(()))).await;
+    dost.overlay().click("#talk").await;
+    sleep(5000).await;
+    assert_eq!(hub.state().calls.len(), calls + 1, "no other request after the stop");
+    assert_eq!(mock.state().plan.len(), 1, "the model gets no answer from GitHub");
+    assert!(mock.state().bodies.len() > asked);
+    hub.state().delay_ms = 0;
+
+    // Without the connection the tool is gone.
+    app.eval("(() => { document.getElementById('github-off').click(); return true; })()").await.unwrap();
+    text_of(&app, "github-note", "Disconnected").await;
+    let calls = hub.state().calls.len();
+    mock.plan([step(|_| words("GitHub juda nahi hai."))]);
+    let before = mock.state().bodies.len();
+    dost.overlay().ask("issue 30 padho").await;
+    dost.answer("GitHub juda nahi hai").await;
+    assert!(mock.state().bodies[before..].iter().all(|body| !body.contains("\"read_github_issue\"")));
+    assert_eq!(hub.state().calls.len(), calls);
+    assert!(hub.state().calls.iter().all(|call| ["get_me", "list_issues", "issue_read get", "issue_read get_comments"].contains(&call.as_str())));
+    dost.close().await;
+}
+
+/// The line under the list of readers, also while its page is closed.
+async fn reader_note(settings: &Window<'_>, words: &str) -> String {
+    wait_for(words, 10_000, async || {
+        let note: Value = settings.eval("document.getElementById('reader-note')?.textContent").await?;
+        Ok(note.as_str().filter(|note| note.contains(words)).map(str::to_owned))
+    })
+    .await
+}
+
+fn with_reader(mock: &Mock) -> Value {
+    json!({ "apiKey": "test-key", "apiBase": mock.url, "language": "hi-IN", "replyReader": "muril-v2" })
+}
+
+#[tokio::test]
+async fn the_settings_say_that_a_chosen_reader_does_not_run_and_prism_goes_on() {
+    let mock = Mock::start().await;
+    let dost = App::launch(env!("CARGO_BIN_EXE_dost"), with_reader(&mock), "practice", json!([])).await;
+    dost.overlay().eval("window.__TAURI__.core.invoke('open_settings')").await.unwrap();
+    assert!(reader_note(&dost.settings(), "Prism reads your answer alone").await.contains("reply-reader.gguf"));
+    mock.plan(mail_plan());
+    dost.overlay().ask("Asha ko mail karo ki kal 5 baje milte hain").await;
+    dost.overlay().see("#ask p", "Send").await;
+    dost.overlay().ask("haan").await;
+    dost.answer("आशा को मेल भेज दिया").await;
+    dost.close().await;
+}
+
+/// REPLY_READER=reply-reader.gguf cargo test --release -p dost-app --test app -- --ignored the_real_reader
+#[tokio::test]
+#[ignore = "needs the model"]
+async fn the_real_reader_stops_a_no_that_prism_takes_for_a_yes() {
+    let mock = Mock::start().await;
+    let dost = App::launch(env!("CARGO_BIN_EXE_dost"), with_reader(&mock), "practice", json!([])).await;
+    dost.overlay().eval("window.__TAURI__.core.invoke('open_settings')").await.unwrap();
+    let settings = dost.settings();
+    let note = reader_note(&settings, "Put its file here: ").await;
+    std::fs::copy(std::env::var("REPLY_READER").expect("set REPLY_READER"), note.split("here: ").last().unwrap()).unwrap();
+    settings.eval("document.querySelector('[name=replyReader]').onchange()").await.unwrap();
+    reader_note(&settings, "This model runs").await;
+
+    mock.plan(mail_plan());
+    dost.overlay().ask("Asha ko mail karo ki kal 5 baje milte hain").await;
+    dost.overlay().see("#ask p", "Send").await;
+    // The stand-in for Prism finds the "haan" and is sure of a yes.
+    dost.overlay().ask("haan nahi nahi, mat bhejo").await;
+    dost.overlay().gone("#ask").await;
+    assert_eq!(dost.done().await["sent"], json!([]));
+    mock.plan(mail_plan());
+    dost.overlay().ask("Asha ko mail karo ki kal 5 baje milte hain").await;
+    dost.overlay().see("#ask p", "Send").await;
+    dost.overlay().ask("haan").await;
+    dost.answer("आशा को मेल भेज दिया").await;
+    assert_eq!(dost.done().await["sent"].as_array().unwrap().len(), 1);
     dost.close().await;
 }

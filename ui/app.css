@@ -4,7 +4,7 @@
 @font-face { font-family: "Rozha"; src: url("fonts/rozha-devanagari.woff2") format("woff2"); unicode-range: U+0900-097F, U+200C-200D, U+25CC; }
 :root {
   --base: #f5f5f4; --panel: #ffffff; --raised: #f3f3f2; --hover: rgb(0 0 0 / .045); --chosen: rgb(0 0 0 / .075); --line: rgb(0 0 0 / .1); --line-soft: rgb(0 0 0 / .065);
-  --ink: #171717; --text: #3b3b3a; --soft: #6b6b69; --alarm: #c2352a; --bold: #171717; --on-bold: #ffffff; --shade: 0 1px 2px rgb(0 0 0 / .05); --float: 0 8px 28px rgb(0 0 0 / .14);
+  --ink: #171717; --text: #3b3b3a; --soft: #666664; --alarm: #c2352a; --bold: #171717; --on-bold: #ffffff; --shade: 0 1px 2px rgb(0 0 0 / .05); --float: 0 8px 28px rgb(0 0 0 / .14);
   --mark: color-mix(in oklab, var(--accent) 88%, #000); --mark-two: color-mix(in oklab, var(--second) 95%, #000);
   --words: "Inter", "Segoe UI", "Nirmala UI", "Noto Sans", system-ui, sans-serif; --title: "Rozha", "Nirmala UI", "Noto Serif", serif;
   color-scheme: light;
@@ -52,14 +52,14 @@ legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-pat
 #brand canvas { width: 30px; margin-top: -5px; }
 #brand kbd { font-size: 10.5px; }
 #nav, #sections { display: flex; flex-direction: column; gap: 1px; }
-#nav a, #sections button, #chats .open { display: flex; align-items: center; gap: 9px; min-height: 28px; padding: 0 8px; border-radius: 6px; text-decoration: none; font-weight: 500; color: var(--text); text-align: left; }
-#nav a:hover, #sections button:hover { background: var(--hover); }
+#nav a, #sections a, #chats .open { display: flex; align-items: center; gap: 9px; min-height: 28px; padding: 0 8px; border-radius: 6px; text-decoration: none; font-weight: 500; color: var(--text); text-align: left; }
+#nav a:hover, #sections a:hover { background: var(--hover); }
 #nav a[aria-current] { background: var(--chosen); color: var(--ink); }
 #nav .icon { color: var(--soft); }
 #nav a[aria-current] .icon { color: var(--ink); }
 #sections { margin: 14px 0 0 15px; padding-left: 9px; border-left: 1px solid var(--line); overflow: auto; }
-#sections button { font-weight: 400; }
-#sections [data-now] { background: var(--chosen); color: var(--ink); }
+#sections a { font-weight: 400; }
+#sections a[aria-current] { background: var(--chosen); color: var(--ink); }
 #past { flex: 1; min-height: 0; margin-top: 20px; display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) auto; align-items: center; }
 #past h2 { padding-left: 8px; font-size: 12px; font-weight: 500; letter-spacing: 0; color: var(--soft); }
 #new-chat { width: 26px; height: 26px; display: grid; place-items: center; border-radius: 6px; color: var(--soft); }
@@ -163,6 +163,12 @@ kbd { display: inline-block; padding: 1px 5px; border: 1px solid var(--line); bo
 #models .none, #models .none th { color: var(--soft); }
 #basis { margin-top: 10px; font-size: 12px; color: var(--soft); max-width: 78ch; }
 
+#bill { grid-column: 1 / -1; padding: 24px 28px; border-radius: 28px; background: var(--raised); }
+#bill h2 { font: 400 27px/1.2 var(--title); letter-spacing: 0; }
+#bill > p { margin: 8px 0; }
+#bill-note:empty { display: none; }
+#bill-form button { margin-top: 12px; }
+
 /* ---------------------------------------------------------------- chat */
 
 #chat { --column: min(760px, 100% - 48px); container-type: size; display: grid; grid-template: minmax(0, 1fr) auto auto auto minmax(0, 1fr) / minmax(0, 1fr); justify-items: center; overflow: hidden; }
@@ -229,10 +235,59 @@ pre code { padding: 0; background: none; }
 
 /* ---------------------------------------------------------------- settings */
 
-#settings { container-type: inline-size; overflow-x: hidden; }
-#settings .top { border: 0; }
+#settings { container: page / inline-size; overflow-x: hidden; }
+#settings .top { border: 0; justify-content: flex-start; gap: 0; }
 #settings .body { max-width: 1160px; margin: 0 auto; padding: 10px 16px 16px; }
 /* The colour is on the titles, and the rows are plain. One column, in the order of the list on the left. */
+#settings [data-away] { display: none; }
+#settings-title { text-decoration: none; }
+/* One tile for each page. A tile keeps its place in the grid, and only its skin moves: see tiles.js. All sizes in a skin follow the size of the skin. */
+#tiles { display: grid; gap: 12px; }
+#hero:empty ~ #tiles {
+  height: calc(100vh / 1.12 - 126px); min-height: 480px; grid-template: repeat(6, minmax(0, 1fr)) / repeat(12, minmax(0, 1fr));
+  grid-template-areas: "you you you you you you you talk talk talk talk talk" "you you you you you you you talk talk talk talk talk"
+    "you you you you you you you safe safe safe more more" "you you you you you you you safe safe safe more more"
+    "sarvam sarvam sarvam sarvam can can can can can can can can" "sarvam sarvam sarvam sarvam can can can can can can can can";
+}
+#hero:not(:empty) { margin-bottom: 12px; }
+#hero .tile { height: 148px; }
+#hero:not(:empty) ~ #tiles { margin-top: 28px; grid-template-columns: repeat(12, minmax(0, 1fr)); }
+#hero:not(:empty) ~ #tiles .tile { grid-area: auto; grid-column: span 2; height: 112px; }
+#hero:not(:empty) ~ #tiles .tile:nth-child(3n + 1) { grid-column: span 3; }
+.tile { position: relative; display: block; min-width: 0; text-decoration: none; outline-offset: 4px; border-radius: 28px; --big: 130px; }
+#hero .tile { --big: 74px; }
+#hero:not(:empty) ~ #tiles .tile { --big: 48px; }
+.skin { position: absolute; inset: 0; container: tile / size; overflow: hidden; background: var(--tile); color: var(--on); border-radius: calc(28px + var(--tl, 0) * var(--big)) calc(28px + var(--tr, 0) * var(--big)) calc(28px + var(--br, 0) * var(--big)) 28px; }
+.name { position: absolute; left: clamp(16px, 5cqmin, 28px); right: 12px; bottom: clamp(12px, 5cqmin, 26px); }
+.name b { display: block; font: 400 clamp(17px, min(13cqi, 30cqb), 66px)/1 var(--title); letter-spacing: -.01em; }
+.name small { display: block; margin-top: 6px; font-size: 13px; font-weight: 500; }
+@container tile (max-height: 124px) { .name small { display: none; } }
+/* Each picture has a place that fits the corners of its tile, with the same air to the edge and to the words. */
+.art { position: absolute; top: var(--t); right: var(--r); width: var(--w); aspect-ratio: 1; }
+.art svg { width: 100%; height: 100%; overflow: visible; fill: var(--art); transition: rotate 1s cubic-bezier(.2, .9, .2, 1), scale .5s cubic-bezier(.2, .9, .2, 1); }
+.art .stroke { fill: none; stroke: var(--art); stroke-width: 11; stroke-linecap: round; stroke-linejoin: round; }
+.art canvas { position: absolute; inset: 0; margin: auto; width: 66%; translate: var(--middle); }
+#tile-can b { max-width: 62cqi; text-wrap: balance; }
+.tile:hover .shape { rotate: 45deg; }
+.tile:hover .art svg:not(.shape) { scale: 1.12; }
+#hero:empty ~ #tiles #tile-you { --w: min(42cqi, 50cqb); --t: 9cqmin; --r: 9cqmin; }
+#hero:empty ~ #tiles #tile-talk { --w: 46cqb; --t: 27cqb; --r: 24cqb; }
+#hero:empty ~ #tiles #tile-safe { --w: 34cqb; --t: 14cqb; --r: calc(50cqi - 17cqb); }
+#hero:empty ~ #tiles #tile-more { --w: 28cqb; --t: 15cqb; --r: calc(100cqi - 28cqb - clamp(16px, 5cqmin, 28px)); --big: 50px; }
+#hero:empty ~ #tiles #tile-sarvam { --w: min(34cqi, 46cqb); --t: 13cqmin; --r: 13cqmin; }
+#hero:empty ~ #tiles #tile-can { --w: 48cqb; --t: 26cqb; --r: 30cqb; }
+#hero .tile { --w: 52cqb; --t: 24cqb; --r: 36cqb; }
+#hero:not(:empty) ~ #tiles .tile { --w: min(30cqi, 42cqb); --t: 15cqb; --r: 15cqmin; }
+#hero:not(:empty) ~ #tiles :is(#tile-talk, #tile-safe, #tile-more) { --r: 26cqmin; }
+#hero:not(:empty) ~ #tiles #tile-more { --big: 24px; }
+#tile-you { grid-area: you; --tile: var(--accent); --on: var(--on-accent); --art: var(--second); --tl: 1; }
+#tile-talk { grid-area: talk; --tile: var(--second); --on: var(--on-second); --art: var(--on-second); --tr: 1; --br: 1; }
+#tile-safe { grid-area: safe; --tile: var(--chest); --on: var(--on-chest); --art: var(--accent); --tl: 1; --tr: 1; }
+#tile-more { grid-area: more; --tile: var(--accent); --on: var(--on-accent); --art: var(--chest); --tr: 1; }
+#tile-sarvam { grid-area: sarvam; --tile: var(--second); --on: var(--on-second); --art: var(--chest); --tl: 1; }
+#tile-can { grid-area: can; --tile: var(--bold); --on: var(--on-bold); --art: var(--accent); --br: 1; }
+#group-title { font-size: 14px; color: var(--soft); }
+#group-title:not(:empty)::before { content: "/"; margin: 0 8px; }
 #form { display: flex; flex-direction: column; gap: 12px; }
 .new #key { order: -2; }
 .new #speech { order: -1; }
@@ -241,20 +296,23 @@ pre code { padding: 0; background: none; }
 .rows { min-width: 0; padding: 14px 26px; border-radius: 28px; background: var(--raised); }
 .rows > p { padding: 8px 0 4px; }
 .rows > label:last-child, .rows > :last-child > label:last-child { border-bottom: 0; }
-#mascots h2, #start h2 { --tile: var(--second); --on: var(--on-second); }
-#key h2, #sound h2 { --tile: var(--chest); --on: var(--on-chest); }
-#speech h2, #switches h2 { --tile: var(--accent); --on: var(--on-accent); }
-#memory h2 { --tile: var(--second); --on: var(--on-second); }
-#guards h2 { --tile: var(--bold); --on: var(--on-bold); }
-#settings #mascots h2 { border-radius: 90px 28px 28px 28px; padding-top: 74px; }
-#settings #key h2 { border-radius: 28px 90px 28px 28px; }
-#settings #speech h2 { border-radius: 28px 28px 90px 28px; }
-#settings #sound h2 { border-radius: 100px 100px 28px 28px; padding-top: 70px; }
-#settings #start h2 { border-radius: 28px 28px 28px 90px; }
-#settings #switches h2 { border-radius: 28px 90px 28px 90px; }
-#settings #guards h2 { border-radius: 90px 28px 90px 28px; padding-top: 74px; }
-#settings #memory h2 { border-radius: 28px 90px 28px 28px; }
-#guards, #memory { margin-top: 12px; }
+#mascots h2, #start h2, #web h2, #memory h2, #switches h2, #gate h2 { --tile: var(--second); --on: var(--on-second); }
+#sound h2, #commands h2, #key h2, #open h2 { --tile: var(--chest); --on: var(--on-chest); }
+#speech h2, #sight h2, #private h2, #help h2, #tuned h2 { --tile: var(--accent); --on: var(--on-accent); }
+#connections h2, #asking h2, #freefall h2 { --tile: var(--bold); --on: var(--on-bold); }
+#settings #mascots h2, #settings #asking h2 { border-radius: 90px 28px 28px 28px; padding-top: 74px; }
+#settings #key h2, #settings #web h2, #settings #memory h2 { border-radius: 28px 90px 28px 28px; }
+#settings #speech h2, #settings #commands h2, #settings #help h2, #settings #tuned h2 { border-radius: 28px 28px 90px 28px; }
+#settings #sound h2, #settings #sight h2, #settings #freefall h2 { border-radius: 100px 100px 28px 28px; padding-top: 70px; }
+#settings #start h2, #settings #connections h2, #settings #open h2 { border-radius: 28px 28px 28px 90px; }
+#settings #switches h2, #settings #private h2, #settings #gate h2 { border-radius: 28px 90px 28px 90px; }
+#memory, #connections, #help { margin-top: 12px; }
+body:not(.new) :is(#memory, #connections, #help) { margin-top: 0; } /* The form ends with a gap already. */
+#github .key, #github-off { margin: 12px 0 4px; }
+#github label:last-of-type { border-bottom: 0; }
+#gate-list { max-height: 260px; margin: 4px 0 8px; padding: 0; overflow-y: auto; list-style: none; }
+#gate-list li { display: grid; grid-template-columns: 1fr auto; gap: 2px 14px; padding: 10px 0; border-top: 1px solid var(--line); }
+#gate-list small { grid-column: 1 / -1; overflow-wrap: anywhere; }
 
 label { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 300px); align-items: center; gap: 6px 24px; padding: 13px 0; border-bottom: 1px solid var(--line-soft); font-size: 14px; font-weight: 550; color: var(--ink); }
 label.check { grid-template-columns: minmax(0, 1fr) auto; cursor: pointer; }
@@ -281,7 +339,7 @@ option { background: Canvas; color: CanvasText; }
 .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 11px 0; }
 #sound .row { border-bottom: 1px solid var(--line-soft); }
 #tone { margin-top: 11px; }
-#sound p:not(:empty), #guards-note:not(:empty), #memory-note:not(:empty) { margin-top: 10px; }
+#sound p:not(:empty), .guards-note:not(:empty), #memory-note:not(:empty), #github-note:not(:empty) { margin-top: 10px; }
 meter { width: 150px; }
 
 /* Each bird sits in its own shape, and the chosen one gets the colour. */
@@ -318,9 +376,10 @@ body:not(.new) #save { height: 0; align-items: end; background: none; box-shadow
 body:not(.new) #save > * { background: var(--ink); border-radius: 25px; }
 .done { animation: done 2.6s forwards; pointer-events: none; }
 @keyframes done { 0% { opacity: 0; translate: 0 8px; } 8%, 80% { opacity: 1; translate: none; } 100% { opacity: 0; visibility: hidden; } }
-#guards input:checked { background: #e5484d; }
-#guards input:checked::after { background: #fff; }
-#guards label:last-of-type { border-bottom: 0; }
+.guard input:checked { background: #e5484d; }
+.guard input:checked::after { background: #fff; }
+.guards-note:empty { display: none; }
+label:has(+ .guards-note:empty:last-child) { border-bottom: 0; }
 
 dialog { max-width: 420px; padding: 20px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); color: var(--text); box-shadow: var(--float); }
 dialog h2 { font-size: 15px; }
@@ -333,8 +392,17 @@ dialog::backdrop { background: rgb(0 0 0 / .45); }
   #models tbody small { display: none; }
   label { grid-template-columns: minmax(0, 1fr) minmax(0, 220px); }
 }
-@container (max-width: 700px) {
+@container page (max-width: 700px) {
+  #hero:empty ~ #tiles {
+    height: auto; grid-template: repeat(7, 84px) / repeat(6, minmax(0, 1fr));
+    grid-template-areas: "you you you you you you" "you you you you you you" "you you you you you you" "talk talk talk safe safe safe" "talk talk talk safe safe safe" "sarvam sarvam sarvam more more more" "can can can can can can";
+  }
+  #hero:empty ~ #tiles #tile-can { height: 132px; }
+  #hero:not(:empty) ~ #tiles .tile, #hero:not(:empty) ~ #tiles .tile:nth-child(3n + 1) { grid-column: span 4; }
+  #hero:not(:empty) ~ #tiles .tile:nth-child(n + 4) { grid-column: span 6; }
+  #hero:empty ~ #tiles #tile-talk { --w: 38cqb; --t: 16cqb; --r: 25cqb; }
+  #hero:empty ~ #tiles #tile-more { --w: 50cqb; --t: 18cqb; --r: 34cqb; }
   #settings section { grid-template-columns: minmax(0, 1fr); gap: 6px; }
-  #settings #form h2, #settings #memory h2, #settings #guards h2 { padding: 18px 26px; border-radius: 28px 60px 28px 28px; }
+  #settings #form h2, #settings #memory h2, #settings #connections h2, #settings #help h2 { padding: 18px 26px; border-radius: 28px 60px 28px 28px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } .dots i { animation-duration: 3s; transform: none !important; } }

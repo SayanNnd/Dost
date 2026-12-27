@@ -4,7 +4,7 @@ use dost_core::{
     Error, LocalBoxFuture, Result,
     agent::{
         run::{Gate, Verdict},
-        safety::{Answer, Confirm, Decide, Reply, SafetyGate, is_priced, is_risky, read_reply},
+        safety::{Answer, Confirm, Decide, Reply, SafetyGate, agree, is_priced, is_risky, read_reply},
         tool::{Args, Facts, Output, Tool},
     },
 };
@@ -69,6 +69,9 @@ fn every_way_to_use_the_mouse_on_a_buy_thing_in_a_picture_needs_a_yes() {
         "hold alt and click the picture \"yellow button 80\". The window shows: a shop",
         "drag \"Buy\" to \"slot 1\"",
         "drag \"hat\" to \"the Buy box\". The window shows: A table.",
+        // One of several moves.
+        "drag \"red wheel\" to \"slot 1\", then click \"Buy\"",
+        "drag \"red wheel\" to \"slot 1\", then click \"yellow button 80\". The window shows: It offers an item for 80 coins.",
     ] {
         assert!(is_priced(action), "{action}");
     }
@@ -82,6 +85,7 @@ fn every_way_to_use_the_mouse_on_a_buy_thing_in_a_picture_needs_a_yes() {
         "click the picture \"green button 1\"",
         "right-click \"red close button x\". The window shows: It offers an item for 80 coins.",
         "drag \"red wheel\" to \"slot 1\"",
+        "drag \"red wheel\" to \"slot 1\", then drag \"wheel 2\" to \"slot 2\", then click \"green START\". The window shows: a level",
         "press enter, after typing \"buy milk\" in the textbox \"Search\"",
     ] {
         assert!(!is_priced(action), "{action}");
@@ -94,6 +98,52 @@ async fn a_weak_yes_is_not_a_yes() {
     assert_eq!(read_reply(&prism(json!({ "yes": 0.6 })), "q", "hmm").await, Ok(Answer::Unclear));
     assert_eq!(read_reply(&prism(json!({ "yes": 0.9 })), "q", "haan").await, Ok(Answer::Yes));
     assert_eq!(read_reply(&prism(json!({})), "q", "haan").await, Ok(Answer::Unclear));
+}
+
+/// Prism, and a model on this computer.
+struct Two(Result<Value>, Option<Answer>);
+
+impl Decide for Two {
+    fn decide(&self, _: Value, _: Value) -> LocalBoxFuture<'_, Result<Value>> {
+        Box::pin(async { self.0.clone() })
+    }
+
+    fn read_here<'a>(&'a self, _: &'a str, _: &'a str) -> LocalBoxFuture<'a, Option<Answer>> {
+        Box::pin(async { self.1 })
+    }
+}
+
+#[tokio::test]
+async fn a_yes_needs_prism_and_the_model_on_this_computer() {
+    use Answer::{Change, No, Unclear, Yes};
+    for (prism, here, answer) in [(Yes, Yes, Yes), (Yes, No, No), (Yes, Change, Change), (No, Yes, Unclear), (Unclear, Yes, Unclear), (Unclear, No, No)] {
+        assert_eq!(agree(prism, here), answer, "{prism:?} {here:?}");
+    }
+    let yes = Ok(json!({ "answer": { "choice": "yes", "probabilities": { "yes": 0.98 } } }));
+    assert_eq!(read_reply(&Two(yes.clone(), Some(Yes)), "q", "haan").await, Ok(Yes));
+    assert_eq!(read_reply(&Two(yes.clone(), Some(Yes)), "q", "haan, lekin baad mein").await, Ok(Change));
+    assert_eq!(read_reply(&Two(yes, None), "q", "haan").await, Ok(Yes), "without the model, Prism reads alone");
+    assert_eq!(read_reply(&Two(Err(Error::new("down")), Some(Yes)), "q", "haan").await, Ok(Unclear), "the model alone gives no permission");
+}
+
+#[tokio::test]
+async fn a_yes_with_a_wish_is_a_change() {
+    let prism = Prism(Ok(json!({ "answer": { "choice": "yes", "probabilities": { "yes": 0.98 } } })));
+    for reply in [
+        "haan, lekin subject mein meeting likho",
+        "हाँ, पर पहले एक बार मुझे दिखा दो",
+        "yes, but show it to me first",
+        "சரி, ஆனா முதல்ல படிச்சு காட்டு",
+        "sare, kani mundu chadivi vinipinchu",
+    ] {
+        assert_eq!(read_reply(&prism, "q", reply).await, Ok(Answer::Change), "{reply}");
+    }
+    for reply in ["haan", "okay, go ahead and order", "koi baat nahi, bhej do", "हाँ, भेज दो", "kar do na"] {
+        assert_eq!(read_reply(&prism, "q", reply).await, Ok(Answer::Yes), "{reply}");
+    }
+    // It never makes a yes.
+    let no = Prism(Ok(json!({ "answer": { "choice": "no", "probabilities": { "yes": 0.1 } } })));
+    assert_eq!(read_reply(&no, "q", "nahi, par baad mein").await, Ok(Answer::No));
 }
 
 #[tokio::test]

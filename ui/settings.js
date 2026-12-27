@@ -3,7 +3,8 @@ import { choose, chosen, find, list, onChange } from './audio/devices.js';
 import { openMic, micProblem } from './audio/mic.js';
 import { Speaker } from './audio/speaker.js';
 import { ask, plain } from './bridge.js';
-import { guards } from './guards.js';
+import { connections } from './connections.js';
+import { guards, isGuard } from './guards.js';
 import { mascots } from './mascots.js';
 import { memory } from './memory.js';
 import { cookie } from './shape.js';
@@ -17,7 +18,6 @@ export const settings = await ask('settings');
 let saved = () => {};
 /** Calls back after each save, when `settings` has the new choices. */
 export const onSaved = (callback) => { saved = callback; };
-document.getElementById('settings-title').textContent = settings.hasKey ? 'Settings' : 'Set up Dost';
 document.body.classList.toggle('new', !settings.hasKey);
 
 fields.language.replaceChildren(...settings.languages.map(([code, name]) => new Option(name, code)));
@@ -25,9 +25,11 @@ fields.language.value = settings.language;
 fields.userName.value = settings.userName ?? '';
 guards(settings, (change) => ask('save_settings', change));
 memory(settings, (change) => ask('save_settings', change), (change) => ask('memory', change));
-document.getElementById('terminals').hidden = document.getElementById('screens').hidden = !settings.windows;
+connections((change) => ask('connections', change));
+document.getElementById('terminals').hidden = document.getElementById('commands').hidden = document.getElementById('screens').hidden = !settings.windows;
 
-const switches = [...form.querySelectorAll('input[type=checkbox][name]')];
+// The switches with a warning save themselves.
+const switches = [...form.querySelectorAll('input[type=checkbox][name]')].filter((box) => !isGuard(box.name));
 for (const box of switches) box.checked = settings[box.name];
 const showKey = (saved) => {
   fields.apiKey.required = !saved;
@@ -41,6 +43,23 @@ fields.size.value = settings.size;
 if (!fields.size.value) fields.size.value = 'medium';
 fields.reasoning.value = settings.reasoning;
 if (!fields.reasoning.value) fields.reasoning.value = 'low';
+fields.replyReader.value = settings.replyReader;
+if (!fields.replyReader.value) fields.replyReader.value = 'prism';
+fields.mcpGate.value = settings.mcpGate;
+if (!fields.mcpGate.value) fields.mcpGate.value = 'ask';
+const tryReader = async () => {
+  const note = document.getElementById('reader-note');
+  const model = fields.replyReader.value;
+  note.textContent = model === 'prism' ? '' : 'Trying this model…';
+  if (model === 'prism') return;
+  const { runs, riskCheck, file } = await ask('reply_reader', model);
+  if (model !== fields.replyReader.value) return; // The user chose another one in the meantime.
+  if (runs) note.textContent = 'This model runs. A yes needs Prism and this model.';
+  else if (!riskCheck) note.textContent = 'This model does not run, because the risk check is off.';
+  else note.textContent = `This model does not run, so Prism reads your answer alone.${model === 'muril-v2' ? ` Put its file here: ${file}` : ''}`;
+};
+fields.replyReader.onchange = tryReader;
+tryReader();
 fields.holdToTalk.value = settings.holdToTalk ? 'yes' : '';
 const showHow = () => {
   document.getElementById('how-toggle').hidden = Boolean(fields.holdToTalk.value);
@@ -169,7 +188,7 @@ function saveSoon() {
   clearTimeout(soon);
   soon = setTimeout(() => form.requestSubmit(), 300);
 }
-form.addEventListener('change', saveSoon);
+form.addEventListener('change', ({ target }) => { if (!isGuard(target.name)) saveSoon(); });
 form.addEventListener('click', ({ target }) => { if (target.closest('.chips button, #voice-reset, #manner-clear')) saveSoon(); });
 
 form.onsubmit = async (event) => {
@@ -180,7 +199,7 @@ form.onsubmit = async (event) => {
   try {
     await ask('save_settings', {
       apiKey: fields.apiKey.value.trim(), userName: fields.userName.value.trim(), language: fields.language.value, ...picker.choice(), size: fields.size.value,
-      holdToTalk: Boolean(fields.holdToTalk.value), reasoning: fields.reasoning.value,
+      holdToTalk: Boolean(fields.holdToTalk.value), reasoning: fields.reasoning.value, replyReader: fields.replyReader.value, mcpGate: fields.mcpGate.value,
       ...Object.fromEntries(switches.map((box) => [box.name, box.checked])),
     });
     choose({ ...chosen(), ...(offered && { mic: picked(fields.mic), speaker: picked(fields.speaker) }), ignoreSound: ignoreSound.checked });

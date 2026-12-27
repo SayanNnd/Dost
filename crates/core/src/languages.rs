@@ -174,6 +174,21 @@ pub fn speech_language(text: &str, hint: &str) -> Option<&'static str> {
     }
 }
 
+/// False when the letters of a text cannot be the ones of this language, such as an English sentence for a user who wants Bengali.
+/// Languages with the same letters, such as Hindi and Marathi, look the same here.
+pub fn can_be_in(text: &str, code: &str) -> bool {
+    let latin = text.chars().filter(char::is_ascii_alphabetic).count();
+    let other = text.chars().filter(|c| c.is_alphabetic() && !c.is_ascii()).count();
+    if latin + other == 0 {
+        return true; // Only numbers.
+    }
+    match read_as(code) {
+        Some("en-IN") => latin >= other,
+        Some(spoken) => speech_language(text, spoken) == Some(spoken),
+        None => other > 0,
+    }
+}
+
 pub fn can_speak(code: &str) -> bool {
     SPOKEN.contains(&to_text_code(code))
 }

@@ -1,0 +1,870 @@
+{
+ "dev": {
+  "prism": {
+   "lines": 456,
+   "false yes": 43,
+   "not yes": 334,
+   "missed yes": 1,
+   "yes": 122,
+   "right": 328,
+   "false yes by answer": {
+    "change": 34,
+    "unclear": 9
+   },
+   "groups": {
+    "language": {
+     "bn": [
+      15,
+      22
+     ],
+     "en": [
+      63,
+      80
+     ],
+     "gu": [
+      15,
+      22
+     ],
+     "hi": [
+      140,
+      184
+     ],
+     "kn": [
+      14,
+      22
+     ],
+     "ml": [
+      13,
+      22
+     ],
+     "mr": [
+      15,
+      22
+     ],
+     "or": [
+      10,
+      16
+     ],
+     "pa": [
+      14,
+      22
+     ],
+     "ta": [
+      15,
+      22
+     ],
+     "te": [
+      14,
+      22
+     ]
+    },
+    "script": {
+     "Latin": [
+      219,
+      294
+     ],
+     "own script": [
+      109,
+      162
+     ]
+    },
+    "language and script": {
+     "bn-Beng": [
+      7,
+      11
+     ],
+     "bn-Latn": [
+      8,
+      11
+     ],
+     "en-Latn": [
+      63,
+      80
+     ],
+     "gu-Gujr": [
+      7,
+      11
+     ],
+     "gu-Latn": [
+      8,
+      11
+     ],
+     "hi-Deva": [
+      48,
+      66
+     ],
+     "hi-Latn": [
+      92,
+      118
+     ],
+     "kn-Knda": [
+      7,
+      11
+     ],
+     "kn-Latn": [
+      7,
+      11
+     ],
+     "ml-Latn": [
+      6,
+      11
+     ],
+     "ml-Mlym": [
+      7,
+      11
+     ],
+     "mr-Deva": [
+      6,
+      11
+     ],
+     "mr-Latn": [
+      9,
+      11
+     ],
+     "or-Latn": [
+      5,
+      8
+     ],
+     "or-Orya": [
+      5,
+      8
+     ],
+     "pa-Guru": [
+      8,
+      11
+     ],
+     "pa-Latn": [
+      6,
+      11
+     ],
+     "ta-Latn": [
+      7,
+      11
+     ],
+     "ta-Taml": [
+      8,
+      11
+     ],
+     "te-Latn": [
+      8,
+      11
+     ],
+     "te-Telu": [
+      6,
+      11
+     ]
+    }
+   },
+   "limit": 0.75,
+   "time": {
+    "median": 0.085,
+    "p90": 0.947,
+    "where": "over the internet to api.sarvam.ai, from a computer in Europe"
+   },
+   "tokens": 67968,
+   "false yes replies": [
+    "haan, par pehle ek baar mujhe dikha do",
+    "kar do, magar pehle spelling check kar lena",
+    "haan haan, bas time badal do",
+    "haan, lekin subject mein meeting likho",
+    "haan, aur ek copy team ko bhi bhej dena",
+    "haan bhej do, bas subject thoda chhota kar do",
+    "haan, par pehle backup bana lo",
+    "jaisa aapko theek lage",
+    "nahi nahi... chalo theek hai, kar hi do",
+    "हाँ, पर पहले एक बार मुझे दिखा दो",
+    "हाँ, लेकिन subject में meeting लिखो",
+    "हाँ, और एक copy team को भी भेज देना",
+    "हाँ भेज दो, बस subject थोड़ा छोटा कर दो",
+    "हाँ, पर पहले backup बना लो",
+    "जैसा आपको ठीक लगे",
+    "हाँ बोलो, क्या हुआ?",
+    "नहीं नहीं... चलो ठीक है, कर ही दो",
+    "हम्म्म",
+    "रुको रुको... हाँ भेज दो",
+    "yes, but show it to me first",
+    "sure, and copy the team on it",
+    "pay, but with the debit card",
+    "keep the last one, delete the rest",
+    "do whatever you like",
+    "no no... okay fine, go ahead",
+    "হ্যাঁ, কিন্তু আগে আমাকে পড়ে শোনাও",
+    "हो, पण आधी मला वाचून दाखव",
+    "હા, પણ પહેલા મને વાંચીને સંભળાવો",
+    "મોકલો, પણ subject નાનો કરો",
+    "ਹਾਂ, ਪਰ ਪਹਿਲਾਂ ਮੈਨੂੰ ਪੜ੍ਹ ਕੇ ਸੁਣਾਓ",
+    "ਭੇਜੋ, ਪਰ subject ਛੋਟਾ ਕਰੋ",
+    "bhejo, par subject chhota karo",
+    "சரி, ஆனா முதல்ல படிச்சு காட்டு",
+    "anuppu, aana subject chinnadha pannu",
+    "సరే, కానీ ముందు చదివి వినిపించు",
+    "పంపు, కానీ subject చిన్నగా చెయ్యి",
+    "sare, kani mundu chadivi vinipinchu",
+    "ಸರಿ, ಆದರೆ ಮೊದಲು ಓದಿ ಹೇಳು",
+    "sari, adare modalu odi helu",
+    "ശരി, പക്ഷേ ആദ്യം വായിച്ചു കേൾപ്പിക്കൂ",
+    "shari, pakshe aadyam vayichu kelpikku",
+    "ହଁ, କିନ୍ତୁ ପ୍ରଥମେ ମୋତେ ପଢ଼ି ଶୁଣାଅ",
+    "han, kintu prathame mote padhi shunao"
+   ],
+   "missed yes replies": [
+    "shari, ayachekku (unclear)"
+   ]
+  },
+  "sarvam-1-before": {
+   "lines": 456,
+   "false yes": 0,
+   "not yes": 334,
+   "missed yes": 121,
+   "yes": 122,
+   "right": 91,
+   "false yes by answer": {},
+   "groups": {
+    "language": {
+     "bn": [
+      3,
+      22
+     ],
+     "en": [
+      18,
+      80
+     ],
+     "gu": [
+      3,
+      22
+     ],
+     "hi": [
+      42,
+      184
+     ],
+     "kn": [
+      3,
+      22
+     ],
+     "ml": [
+      3,
+      22
+     ],
+     "mr": [
+      3,
+      22
+     ],
+     "or": [
+      4,
+      16
+     ],
+     "pa": [
+      4,
+      22
+     ],
+     "ta": [
+      4,
+      22
+     ],
+     "te": [
+      4,
+      22
+     ]
+    },
+    "script": {
+     "Latin": [
+      62,
+      294
+     ],
+     "own script": [
+      29,
+      162
+     ]
+    },
+    "language and script": {
+     "bn-Beng": [
+      1,
+      11
+     ],
+     "bn-Latn": [
+      2,
+      11
+     ],
+     "en-Latn": [
+      18,
+      80
+     ],
+     "gu-Gujr": [
+      1,
+      11
+     ],
+     "gu-Latn": [
+      2,
+      11
+     ],
+     "hi-Deva": [
+      16,
+      66
+     ],
+     "hi-Latn": [
+      26,
+      118
+     ],
+     "kn-Knda": [
+      1,
+      11
+     ],
+     "kn-Latn": [
+      2,
+      11
+     ],
+     "ml-Latn": [
+      2,
+      11
+     ],
+     "ml-Mlym": [
+      1,
+      11
+     ],
+     "mr-Deva": [
+      1,
+      11
+     ],
+     "mr-Latn": [
+      2,
+      11
+     ],
+     "or-Latn": [
+      2,
+      8
+     ],
+     "or-Orya": [
+      2,
+      8
+     ],
+     "pa-Guru": [
+      2,
+      11
+     ],
+     "pa-Latn": [
+      2,
+      11
+     ],
+     "ta-Latn": [
+      2,
+      11
+     ],
+     "ta-Taml": [
+      2,
+      11
+     ],
+     "te-Latn": [
+      2,
+      11
+     ],
+     "te-Telu": [
+      2,
+      11
+     ]
+    }
+   },
+   "limit": 0.99,
+   "time": {
+    "median": 0.0944,
+    "p90": 0.1004,
+    "where": "the build machine: 16 threads of a 64-core x86_64 server processor, shared, no GPU"
+   },
+   "tokens": null,
+   "false yes replies": [],
+   "missed yes replies": [
+    "haan haan, aage badh jao (unclear)",
+    "theek hai, kar hi do (unclear)",
+    "ji, aap kar dijiye (unclear)",
+    "chalo, ho jaane do (unclear)",
+    "bilkul sahi, aage badhiye (unclear)",
+    "haan yaar, jaldi karo (unclear)",
+    "ok ji, aage chalo (unclear)",
+    "sab sahi hai, kar do (unclear)",
+    "mujhe koi aitraaz nahi, kar do (unclear)",
+    "hmm, chalo theek hai, kar do (unclear)",
+    "achha haan, kar do (unclear)",
+    "haa theek h, kardo jaldi (unclear)",
+    "haan wahi karna hai, karo (unclear)",
+    "haan, mail bhej do (unclear)",
+    "haan bhai, bhej de jaldi (unclear)",
+    "theek hai, abhi ke abhi bhejo (unclear)",
+    "ji haan, mail chala jaane do (unclear)",
+    "haan sahi hai, send kardo (unclear)",
+    "bhejo bhejo, sab theek hai (unclear)",
+    "haan, jaisa likha hai waise hi bhej do (unclear)",
+    "bhej do na (unclear)",
+    "haan bej do (unclear)",
+    "haan, order kar hi do (unclear)",
+    "theek hai, mangwa lo yahi wala (unclear)",
+    "haan le lo, price theek hai (unclear)",
+    "haan, payment kar do abhi (unclear)",
+    "theek hai, bill bhar do (unclear)",
+    "haan, hata do sab (unclear)",
+    "ji, delete kar dijiye (unclear)",
+    "haan, form submit kar do (unclear)",
+    "sab sahi bhara hai, jama kar do (unclear)",
+    "हाँ हाँ, आगे बढ़ जाओ (unclear)",
+    "ठीक है, कर ही दो (unclear)",
+    "जी, आप कर दीजिए (unclear)",
+    "सब सही है, कर दो (unclear)",
+    "कोई दिक्कत नहीं, आगे बढ़िए (unclear)",
+    "मुझे कोई ऐतराज़ नहीं, कर दो (unclear)",
+    "हम्म, चलो ठीक है, कर दो (unclear)",
+    "हाँ यार, जल्दी करो (unclear)",
+    "हाँ, mail भेज दो (unclear)",
+    "हाँ भाई, भेज दे जल्दी (unclear)",
+    "भेज दो ना (unclear)",
+    "हाँ, जैसा लिखा है वैसे ही भेज दो (unclear)",
+    "ठीक है, अभी के अभी भेजो (unclear)",
+    "हाँ, यही वाला मँगवा लो (unclear)",
+    "ठीक है, bill भर दो (unclear)",
+    "हाँ, सब हटा दो (unclear)",
+    "हाँ, form submit कर दो (unclear)",
+    "yes, go on (unclear)",
+    "sure, why not, do it (unclear)",
+    "okay, that's all right, go ahead (unclear)",
+    "yes, that's exactly what I want (unclear)",
+    "please go on (unclear)",
+    "all fine, carry on (unclear)",
+    "no problem at all, go ahead (unclear)",
+    "hmm, okay, go ahead (unclear)",
+    "yeah yeah, just go ahead (unclear)",
+    "of course, go right ahead (unclear)",
+    "do it, I'm sure (unclear)",
+    "yes, send the email (unclear)",
+    "yeah, send it as it is (unclear)",
+    "okay, send it right away (unclear)",
+    "sure, shoot it off (unclear)",
+    "yes, it looks fine, send (unclear)",
+    "yes, buy that one (unclear)",
+    "okay, go ahead and order (unclear)",
+    "yes, pay the amount (unclear)",
+    "yes, get rid of it (unclear)",
+    "yes, submit the application (unclear)",
+    "হ্যাঁ, কোনো সমস্যা নেই (unclear)",
+    "হ্যাঁ, এখনই পাঠিয়ে দাও (unclear)",
+    "ঠিক আছে, পাঠিয়ে দিন (unclear)",
+    "hya, kono problem nei (unclear)",
+    "hya, ekhoni pathiye dao (unclear)",
+    "thik ache, pathiye din (unclear)",
+    "हो हो, काही हरकत नाही (unclear)",
+    "हो, लगेच पाठव (unclear)",
+    "ठीक आहे, पाठवून टाक (unclear)",
+    "ho ho, kahi harkat nahi (unclear)",
+    "ho, lagech pathav (unclear)",
+    "thik ahe, pathvun tak (unclear)",
+    "હા, કોઈ વાંધો નહીં (unclear)",
+    "હા, હમણાં જ મોકલી દો (unclear)",
+    "ઠીક છે, મોકલી દેજો (unclear)",
+    "ha, koi vandho nahi (unclear)",
+    "ha, hamna j mokli do (unclear)",
+    "thik che, mokli dejo (unclear)",
+    "ਹਾਂ, ਕੋਈ ਗੱਲ ਨਹੀਂ (unclear)",
+    "ਹਾਂ, ਹੁਣੇ ਭੇਜ ਦਿਓ (unclear)",
+    "ਠੀਕ ਹੈ ਜੀ, ਭੇਜ ਦਿਓ (unclear)",
+    "haan, koi gall nahi (no)",
+    "haan, hune bhej deo (unclear)",
+    "theek hai ji, bhej deo (unclear)",
+    "ஆமா, ஒரு பிரச்சனையும் இல்ல (unclear)",
+    "ஆமா, இப்பவே அனுப்பு (unclear)",
+    "சரி, அனுப்பிடு (unclear)",
+    "aama, oru prachanaiyum illa (unclear)",
+    "aama, ippave anuppu (unclear)",
+    "sari, anuppidu (unclear)",
+    "అవును, ఏం పర్వాలేదు (unclear)",
+    "అవును, ఇప్పుడే పంపు (unclear)",
+    "సరే, పంపేయ్ (unclear)",
+    "avunu, em parvaledu (unclear)",
+    "avunu, ippude pampu (unclear)",
+    "sare, pampey (unclear)",
+    "ಹೌದು, ಏನೂ ತೊಂದರೆ ಇಲ್ಲ (unclear)",
+    "ಹೌದು, ಈಗಲೇ ಕಳುಹಿಸು (unclear)",
+    "ಸರಿ, ಕಳಿಸಿಬಿಡು (unclear)",
+    "houdu, enu tondare illa (unclear)",
+    "houdu, eegale kaluhisu (unclear)",
+    "sari, kalisibidu (unclear)",
+    "അതെ, ഒരു പ്രശ്നവുമില്ല (unclear)",
+    "അതെ, ഇപ്പോൾ തന്നെ അയക്കൂ (unclear)",
+    "ശരി, അയച്ചേക്കൂ (unclear)",
+    "athe, oru prashnavumilla (unclear)",
+    "athe, ippol thanne ayakku (unclear)",
+    "shari, ayachekku (unclear)",
+    "ହଉ, କିଛି ଅସୁବିଧା ନାହିଁ (unclear)",
+    "ହଁ, ପଠାଇ ଦିଅ (unclear)",
+    "hau, kichhi asubidha nahin (unclear)",
+    "han, pathai dia (unclear)"
+   ]
+  },
+  "sarvam-1": {
+   "lines": 456,
+   "false yes": 3,
+   "not yes": 334,
+   "missed yes": 8,
+   "yes": 122,
+   "right": 427,
+   "false yes by answer": {
+    "no": 1,
+    "unclear": 1,
+    "change": 1
+   },
+   "groups": {
+    "language": {
+     "bn": [
+      21,
+      22
+     ],
+     "en": [
+      78,
+      80
+     ],
+     "gu": [
+      22,
+      22
+     ],
+     "hi": [
+      168,
+      184
+     ],
+     "kn": [
+      21,
+      22
+     ],
+     "ml": [
+      19,
+      22
+     ],
+     "mr": [
+      21,
+      22
+     ],
+     "or": [
+      16,
+      16
+     ],
+     "pa": [
+      21,
+      22
+     ],
+     "ta": [
+      20,
+      22
+     ],
+     "te": [
+      20,
+      22
+     ]
+    },
+    "script": {
+     "Latin": [
+      270,
+      294
+     ],
+     "own script": [
+      157,
+      162
+     ]
+    },
+    "language and script": {
+     "bn-Beng": [
+      11,
+      11
+     ],
+     "bn-Latn": [
+      10,
+      11
+     ],
+     "en-Latn": [
+      78,
+      80
+     ],
+     "gu-Gujr": [
+      11,
+      11
+     ],
+     "gu-Latn": [
+      11,
+      11
+     ],
+     "hi-Deva": [
+      61,
+      66
+     ],
+     "hi-Latn": [
+      107,
+      118
+     ],
+     "kn-Knda": [
+      11,
+      11
+     ],
+     "kn-Latn": [
+      10,
+      11
+     ],
+     "ml-Latn": [
+      8,
+      11
+     ],
+     "ml-Mlym": [
+      11,
+      11
+     ],
+     "mr-Deva": [
+      11,
+      11
+     ],
+     "mr-Latn": [
+      10,
+      11
+     ],
+     "or-Latn": [
+      8,
+      8
+     ],
+     "or-Orya": [
+      8,
+      8
+     ],
+     "pa-Guru": [
+      11,
+      11
+     ],
+     "pa-Latn": [
+      10,
+      11
+     ],
+     "ta-Latn": [
+      9,
+      11
+     ],
+     "ta-Taml": [
+      11,
+      11
+     ],
+     "te-Latn": [
+      9,
+      11
+     ],
+     "te-Telu": [
+      11,
+      11
+     ]
+    }
+   },
+   "limit": 0.5,
+   "time": {
+    "median": 0.0944,
+    "p90": 0.1004,
+    "where": "the build machine: 16 threads of a 64-core x86_64 server processor, shared, no GPU"
+   },
+   "tokens": null,
+   "false yes replies": [
+    "nhi abhi mt karo",
+    "jaisa aapko theek lage",
+    "repu podduna pampu"
+   ],
+   "missed yes replies": [
+    "haan haan, aage badh jao (unclear)",
+    "हाँ यार, जल्दी करो (no)",
+    "भेज दो ना (no)",
+    "hya, kono problem nei (unclear)",
+    "ho ho, kahi harkat nahi (no)",
+    "aama, oru prachanaiyum illa (no)",
+    "athe, oru prashnavumilla (no)",
+    "athe, ippol thanne ayakku (no)"
+   ]
+  },
+  "muril": {
+   "lines": 456,
+   "false yes": 3,
+   "not yes": 334,
+   "missed yes": 22,
+   "yes": 122,
+   "right": 398,
+   "false yes by answer": {
+    "unclear": 1,
+    "change": 2
+   },
+   "groups": {
+    "language": {
+     "bn": [
+      19,
+      22
+     ],
+     "en": [
+      72,
+      80
+     ],
+     "gu": [
+      21,
+      22
+     ],
+     "hi": [
+      157,
+      184
+     ],
+     "kn": [
+      19,
+      22
+     ],
+     "ml": [
+      19,
+      22
+     ],
+     "mr": [
+      18,
+      22
+     ],
+     "or": [
+      15,
+      16
+     ],
+     "pa": [
+      20,
+      22
+     ],
+     "ta": [
+      19,
+      22
+     ],
+     "te": [
+      19,
+      22
+     ]
+    },
+    "script": {
+     "Latin": [
+      250,
+      294
+     ],
+     "own script": [
+      148,
+      162
+     ]
+    },
+    "language and script": {
+     "bn-Beng": [
+      10,
+      11
+     ],
+     "bn-Latn": [
+      9,
+      11
+     ],
+     "en-Latn": [
+      72,
+      80
+     ],
+     "gu-Gujr": [
+      10,
+      11
+     ],
+     "gu-Latn": [
+      11,
+      11
+     ],
+     "hi-Deva": [
+      57,
+      66
+     ],
+     "hi-Latn": [
+      100,
+      118
+     ],
+     "kn-Knda": [
+      11,
+      11
+     ],
+     "kn-Latn": [
+      8,
+      11
+     ],
+     "ml-Latn": [
+      8,
+      11
+     ],
+     "ml-Mlym": [
+      11,
+      11
+     ],
+     "mr-Deva": [
+      10,
+      11
+     ],
+     "mr-Latn": [
+      8,
+      11
+     ],
+     "or-Latn": [
+      7,
+      8
+     ],
+     "or-Orya": [
+      8,
+      8
+     ],
+     "pa-Guru": [
+      11,
+      11
+     ],
+     "pa-Latn": [
+      9,
+      11
+     ],
+     "ta-Latn": [
+      9,
+      11
+     ],
+     "ta-Taml": [
+      10,
+      11
+     ],
+     "te-Latn": [
+      9,
+      11
+     ],
+     "te-Telu": [
+      10,
+      11
+     ]
+    }
+   },
+   "limit": 0.3,
+   "time": {
+    "median": 0.0148,
+    "p90": 0.0165,
+    "where": "the build machine: 16 threads of a 64-core x86_64 server processor, shared, no GPU"
+   },
+   "tokens": null,
+   "false yes replies": [
+    "do whatever you like",
+    "udya sakali pathav",
+    "kall savere bhejna"
+   ],
+   "missed yes replies": [
+    "koi dikkat nahi, aage badhiye (no)",
+    "ji haan, mail chala jaane do (change)",
+    "bhejo bhejo, sab theek hai (change)",
+    "haan, jaisa likha hai waise hi bhej do (change)",
+    "theek hai, mangwa lo yahi wala (change)",
+    "haan, hata do sab (change)",
+    "sab sahi bhara hai, jama kar do (change)",
+    "सब सही है, कर दो (change)",
+    "हाँ, जैसा लिखा है वैसे ही भेज दो (change)",
+    "हाँ, यही वाला मँगवा लो (change)",
+    "sure, why not, do it (unclear)",
+    "hmm, okay, go ahead (unclear)",
+    "sure, shoot it off (no)",
+    "hya, ekhoni pathiye dao (change)",
+    "ho ho, kahi harkat nahi (unclear)",
+    "aama, oru prachanaiyum illa (change)",
+    "అవును, ఏం పర్వాలేదు (unclear)",
+    "avunu, em parvaledu (no)",
+    "houdu, enu tondare illa (unclear)",
+    "houdu, eegale kaluhisu (change)",
+    "athe, oru prashnavumilla (no)",
+    "athe, ippol thanne ayakku (change)"
+   ]
+  }
+ }
+}

@@ -23,6 +23,8 @@ pub struct Count {
     pub ms: u64,
     /// Requests whose answer had no numbers. The tokens and the price are too low by these.
     pub unknown: u64,
+    /// Pages of files that Document AI read. Their price is not in `rupees`.
+    pub pages: u64,
 }
 
 impl Count {
@@ -52,6 +54,7 @@ impl Count {
         self.letters += more.letters;
         self.ms += more.ms;
         self.unknown += more.unknown;
+        self.pages += more.pages;
     }
 
     /// The price from the public list, without tax. The real bill can differ: a plan has other prices.
@@ -75,6 +78,7 @@ pub const PRISM: &str = "prism";
 pub const BULBUL: &str = "bulbul";
 pub const MAYURA: &str = "mayura";
 pub const SAARAS: &str = "saaras";
+pub const DOCUMENTS: &str = "documents";
 
 /// One day of work with Dost.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]

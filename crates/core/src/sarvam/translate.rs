@@ -4,7 +4,7 @@ use serde_json::{Value, json};
 use super::http::post;
 use crate::{
     Error, Result,
-    languages::{can_speak, to_text_code},
+    languages::{can_speak, speech_language, to_text_code},
     settings::{Model, Settings},
     usage::{self, Count},
 };
@@ -15,9 +15,22 @@ pub async fn translate(settings: &Settings, text: &str, target: &str) -> Result<
     if code == "en-IN" || code == "auto" {
         return Ok(text.to_owned());
     }
+    send(settings, text, "en-IN", code).await
+}
+
+/// The same for a text in any language, such as an answer that the user wants to hear again in another one.
+pub async fn retell(settings: &Settings, text: &str, target: &str) -> Result<String> {
+    settings.need(Model::Mayura)?;
+    let code = to_text_code(target);
+    // Only Mayura finds the language of a text itself.
+    let from = if can_speak(code) { "auto" } else { speech_language(text, "hi-IN").unwrap_or("en-IN") };
+    send(settings, text, from, code).await
+}
+
+async fn send(settings: &Settings, text: &str, from: &str, code: &str) -> Result<String> {
     let body = json!({
         "input": text,
-        "source_language_code": "en-IN",
+        "source_language_code": from,
         "target_language_code": code,
         "model": if can_speak(code) { "mayura:v1" } else { "sarvam-translate:v1" },
     });

@@ -20,7 +20,10 @@ use tokio::{
     time::{sleep, timeout},
 };
 
-use crate::dost::{Ask, Mail};
+use crate::{
+    dost::{Ask, Mail},
+    screen,
+};
 
 /// The page of the floating window is never larger than this, in the units of the page: see ui/overlay.css.
 const WIDTH: f64 = 276.0;
@@ -28,6 +31,7 @@ const HEIGHT: f64 = 480.0;
 
 /// The window of Dost's own cursor, in units of 1/96 inch. Its tip is in the middle.
 const CURSOR: f64 = 60.0;
+/// Between two moves of the cursor, where the system does not say when it shows a picture.
 const FRAME: Duration = Duration::from_millis(12);
 /// How long the user sees the cursor on its target before the action.
 const DWELL: Duration = Duration::from_millis(60);
@@ -280,6 +284,13 @@ pub fn keep_out_of_pictures(app: &AppHandle, on: bool) {
     }
 }
 
+/// Windows forgets this for a window that was not on the screen, so a mark needs it again each time that it shows.
+fn keep_out_now(window: &WebviewWindow) {
+    if screen::is_hidden() {
+        let _ = window.set_content_protected(true);
+    }
+}
+
 /// A small window for a mark on the screen. Clicks go through it.
 async fn mark(app: &AppHandle, label: &str, page: &str) -> Option<WebviewWindow> {
     if let Some(mark) = app.get_webview_window(label) {
@@ -316,18 +327,28 @@ pub async fn point_at(app: &AppHandle, area: &Value, tip: Point) {
             quiet::hide(&self.0);
         }
     }
-    let (ring, cursor) = tokio::join!(mark(app, "ring", "ring.html"), mark(app, "cursor", "cursor.html"));
+    let ring = mark(app, "ring", "ring.html").await;
     let _frame = ring.map(|ring| {
         let number = |key: &str| area[key].as_i64().unwrap_or(0) as i32;
         // The driver counts in real pixels.
         let edge = (6.0 * scale_at(app, tip)).round() as i32;
         quiet::place(&ring, (number("x") - edge, number("y") - edge), (number("width") + 2 * edge, number("height") + 2 * edge));
+        keep_out_now(&ring);
         // GTK can let clicks through only a window that is on the screen.
         #[cfg(not(windows))]
         let _ = ring.set_ignore_cursor_events(true);
         Frame(ring)
     });
-    if let Some(cursor) = cursor {
+    let before = app.state::<Place>().tip.lock().ok().and_then(|tip| *tip);
+    // The first time it comes from the bird.
+    let from = before.or_else(|| {
+        let bird = overlay(app)?;
+        let (at, size) = (bird.outer_position().ok()?, bird.outer_size().ok()?);
+        Some((at.x + size.width as i32 / 2, at.y + size.height as i32 / 2))
+    });
+    let from = from.unwrap_or(tip);
+    let glide = Glide::new(from, tip);
+    if let Some(cursor) = mark(app, "cursor", "cursor.html").await {
         let side = (CURSOR * scale_at(app, tip)).round() as i32;
         let place = |(x, y): Point| {
             quiet::place(&cursor, (x - side / 2, y - side / 2), (side, side));
@@ -335,21 +356,15 @@ pub async fn point_at(app: &AppHandle, area: &Value, tip: Point) {
                 *now = Some((x, y));
             }
         };
-        let before = app.state::<Place>().tip.lock().ok().and_then(|tip| *tip);
-        // The first time it comes from the bird.
-        let from = before.or_else(|| {
-            let bird = overlay(app)?;
-            let (at, size) = (bird.outer_position().ok()?, bird.outer_size().ok()?);
-            Some((at.x + size.width as i32 / 2, at.y + size.height as i32 / 2))
-        });
-        let glide = Glide::new(from.unwrap_or(tip), tip);
+        place(from);
+        keep_out_now(&cursor);
         if !quiet::less_motion() {
             let start = Instant::now();
             while start.elapsed() < glide.time {
                 place(glide.at(start.elapsed()));
                 #[cfg(not(windows))]
                 let _ = cursor.set_ignore_cursor_events(true);
-                sleep(FRAME).await;
+                quiet::next_frame().await;
             }
         }
         // Two times: on the way to a display with another scale the system changes the size of the window.
@@ -374,7 +389,7 @@ pub async fn follow(app: &AppHandle) {
                 *now = Some(tip);
             }
         }
-        sleep(FRAME).await;
+        quiet::next_frame().await;
     }
 }
 
@@ -403,6 +418,7 @@ pub async fn draw(app: &AppHandle, drawing: &Drawing) -> bool {
     // Two times: on the way to a display with another scale the system changes the size of the window.
     quiet::place(&window, at, size);
     quiet::place(&window, at, size);
+    keep_out_now(&window);
     #[cfg(not(windows))]
     let _ = window.set_ignore_cursor_events(true);
     let _ = window.eval(format!("show({})", json!({ "area": drawing.area, "marks": drawing.marks, "keep": drawing.keep })));
@@ -451,7 +467,7 @@ pub fn step_aside(app: &AppHandle) {
 mod quiet {
     use tauri::WebviewWindow;
     use windows::{
-        Win32::{Foundation::HWND, UI::WindowsAndMessaging::*},
+        Win32::{Foundation::HWND, Graphics::Dwm::DwmFlush, UI::WindowsAndMessaging::*},
         core::BOOL,
     };
 
@@ -486,6 +502,15 @@ mod quiet {
         let mut on = BOOL(1);
         let asked = unsafe { SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, Some((&raw mut on).cast()), SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0)) };
         asked.is_ok() && !on.as_bool()
+    }
+
+    /// Waits until Windows shows the next picture of the screen, so the cursor moves in each one. A timer of 12 ms ends after about 16 ms here:
+    /// on a screen with 240 Hz the cursor stood still in three of four pictures.
+    pub async fn next_frame() {
+        let waited = tokio::task::spawn_blocking(|| unsafe { DwmFlush() }.is_ok()).await;
+        if !matches!(waited, Ok(true)) {
+            tokio::time::sleep(super::FRAME).await;
+        }
     }
 
     pub fn hide(window: &WebviewWindow) {
@@ -525,6 +550,10 @@ mod quiet {
 
     pub fn less_motion() -> bool {
         false
+    }
+
+    pub async fn next_frame() {
+        tokio::time::sleep(super::FRAME).await;
     }
 
     pub fn hide(window: &WebviewWindow) {

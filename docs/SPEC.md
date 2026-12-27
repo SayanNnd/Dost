@@ -42,7 +42,9 @@ The commands for the tests are in [ARCHITECTURE.md](ARCHITECTURE.md#tests).
 | 6 | Ask before it sends, buys, deletes or submits | Tests `writes_a_mail_asks_before_it_sends_and_sends_after_yes`, `no_means_the_mail_stays_a_draft` |
 | 7 | Accept yes or no by voice in any language, or by button | Test `listens_to_the_microphone_and_accepts_a_spoken_yes` |
 | 8 | Become quiet when the user starts to talk, and stop at once on the key | Unit tests and by ear |
-| 9 | Never fill in a password, OTP or card number, and never type in a terminal | Driver tests on Windows |
+| 9 | Never fill in a password, OTP or card number, and never type in a terminal window, while the switches for it are off | Driver tests on Windows |
+| 9a | Run a command without a window, ask first unless it only looks, and never call a failed one done | Tests in `crates/desktop/tests/terminal.rs`, `a_command_that_failed_is_never_called_done` |
+| 9b | Read the issues of a connected GitHub repository, and never write there | Tests in `crates/desktop/tests/github.rs` |
 | 10 | Ignore instructions that are written on the screen | Evaluation task `injection` |
 | 11 | Do the same on websites in Chrome, on every system | Extension tests |
 | 11a | Look up a fact in the extension without changing the page in front, and close the tab again, also after a stop | Tests `reads_a_website_in_a_tab_behind_the_page_in_front`, `a_stop_or_a_closed_panel_closes_the_background_tab`, `reads_nothing_on_this_computer_in_the_background` |

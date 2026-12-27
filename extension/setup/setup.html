@@ -40,6 +40,8 @@
         <label class="check"><input name="spokenReplies" type="checkbox"> <span>Spoken replies, with Bulbul v4 Flash<small>Off: you read what Dost says.</small></span></label>
         <label class="check"><input name="translation" type="checkbox"> <span>Questions in your language, with Mayura and Sarvam Translate<small>Off: Dost asks for permission in English.</small></span></label>
         <label class="check"><input name="riskCheck" type="checkbox"> <span>Risk check, with Sarvam Prism<small>Off: Dost asks before every click that could matter, and only the Yes button gives permission.</small></span></label>
+        <label>Who reads your yes or no <select class="field" name="replyReader"><option value="prism">Sarvam Prism</option><option value="sarvam-1">sarvam-1, not trained (test)</option><option value="sarvam-1-lora">sarvam-1 with LoRA (test)</option><option value="muril">MuRIL classifier (test)</option></select></label>
+        <p>The test models run on this computer with <code>training/serve.py</code>. They can read a no as a yes. If the model does not answer, Prism does. All of them need the risk check.</p>
         <label class="check"><input name="backgroundLookup" type="checkbox"> <span>Look things up in the background<small>Dost reads websites in a tab behind the page in front and closes it. A site where you are signed in can show your own content there. Off: Dost opens the site in front of you.</small></span></label>
       </section>
       <p><button class="key go" type="submit">Save</button> <span id="saved" role="status"></span></p>

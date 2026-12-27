@@ -57,6 +57,16 @@ The model answers with a number, for example `click {ref: 6}`. A view has a limi
 
 When a window has no text, `look_at_screen` sends one picture to Gemma 4 on Sarvam's Token Factory and gets an answer in words.
 
+### Faster steps in a picture
+
+`pictures.rs` keeps the time between two moves in a game short:
+
+1. **Several moves from one look.** `moves` does two to four drags or clicks. It stops when a move changes nothing, when much of the picture changes, or when a move does not work. The risk check gets all of them at once, and one risky move makes all of them wait for a yes.
+2. **The wait ends when the picture is new and still.** When nothing changed, it waits 550 ms, because a game can react late. The limit is 1 s.
+3. **One picture for two uses.** The last small copy of the wait comes from a full picture. When it is younger than 250 ms, the next look uses it (`shots.rs`).
+4. **Dost's own windows stay out of the pictures between two looks**, for 700 ms, so each picture does not wait for them again (`screen.rs`).
+5. **The view says what the picture means.** Dost remembers where the empty squares were, and writes "already in row 1 col 1" behind a piece that stands there. It also says when no piece waits any more, and when the game says that it ended.
+
 ## Reading the web
 
 `look_up` and `read_website` answer a question without the browser of the user. `reader.rs` opens the address in a window of WebView2 that is never shown, waits until the text stays the same, reads it and closes the window. A headless browser gets a CAPTCHA from every search page, and this window does not. `web.rs` has the rules: only public websites, no way to click or type, and no attempt to pass a CAPTCHA. The search is DuckDuckGo, then Bing. An address in the home network is refused by its number, by its name, by what the name leads to, and again after a redirect. One request reads at most 12 pages. The floating window shows a button that opens the source in the browser of the user.
@@ -74,17 +84,103 @@ The tests need a page that is not on the internet, and Dost refuses 127.0.0.1. S
 
 ## Using programs
 
-- Buttons, links and checkboxes are used through UI Automation, so the user's mouse pointer stays where it is. The mouse is the second choice. Windows has only one, so Dost borrows it: it goes to the item, clicks and comes back in one call (`at_once` in `input.rs`), about 10 ms later. In a game, for a long press and for a drag it has to stay there for a moment, and then it comes back too.
+- Buttons, links and checkboxes are used through UI Automation, so the user's mouse pointer stays where it is. The mouse is the second choice. Windows has only one, so Dost borrows it: it goes to the item, clicks and comes back in one call (`at_once` in `input.rs`), about 10 ms later. In a game, for a long press and for a drag it has to stay there for a moment, and then it comes back too. A drag moves like a hand: soft at both ends, 240 to 480 ms, with a new place about every 8 ms.
 - Before Dost types, it checks that the cursor is in the right field. If not, it does not type.
 - A new line in a text is Shift+Enter, because Enter alone sends the message in most chat programs.
 - Dost's own window cannot take the cursor, and the driver never reads it.
 - A frame in the colour of the bird shows the item before Dost uses it.
 
+## Running commands
+
+`run_command` (`crates/desktop/src/terminal.rs`) gives one command to a hidden PowerShell process and returns its exit code and what it wrote. Dost does not type into a terminal window for this, so nothing can go to the wrong window.
+
+1. Code decides if the command only looks. `only_looks` knows a short list of commands, switches and signs, such as `Get-ChildItem`, `-Recurse` and `|`. All that it does not know is a no.
+2. A command that only looks runs at once. For every other one the gate shows the folder and the exact command, and only a yes runs it. "Skip per-action prompts" does not change that. A text with hidden signs or long gaps is refused, because the user could not see all of it.
+3. The mouse and the keyboard stay free: the watch of the driver is off while the command runs.
+4. A stop, or the end of the time (60 seconds, at most 900), ends the command and all programs that it started. On Windows a job object keeps them together.
+5. A long output keeps its start and its end. Texts that look like a key or a password are taken out. The rest goes to the model, marked as information.
+
+An exit code that is not 0 is a failed step. With `window`, the command opens in a PowerShell window that stays, for a server or for a program that asks questions.
+
+`enter_command` is another tool: it types into a terminal that is open already, and needs its own switch next to this one.
+
+## Connections: GitHub through MCP
+
+`mcp.rs` is a small client for the Model Context Protocol, version 2026-07-28: one POST for each request, and no session. `github.rs` uses it for one thing: to read the issues of one repository. The model gets `read_github_issue` and `list_github_issues`, and never the tools of the server.
+
+1. The user gives the repository and a token in the settings. Dost asks GitHub for the account and for one issue, and saves the connection only when both work.
+2. Before the first call, Dost reads the list of tools. Each tool that it uses must be there, must say that it only reads, and must know the arguments of Dost. Else Dost does not use it.
+3. The owner and the repository come from the settings, not from the model. The address of the server is fixed, and a redirect is an error.
+4. The newest comments are on the last page. Dost says how many it shows and what it left out.
+5. "Disconnect" stops the calls and deletes the token from this computer.
+
+Without a connection the tools do not exist, and nothing goes to GitHub. For a reply or a new issue there is no tool: Dost says that the connection only reads, and asks if it should use the browser. D-35 has the comparison with the browser.
+
+### The MCP gate
+
+Every request to an MCP server goes through `Server::ask`, and there it meets `McpGate`. The user chooses in the settings what passes:
+
+| Setting | What happens |
+|---|---|
+| Let them through (default) | A request that only reads goes out without a question |
+| Ask me each time | The user sees the exact request and says yes or no, for each one. A yes covers one issue with its comments, which can be up to three requests. The button "Connect GitHub" is the yes for its own test |
+| Closed | The model gets no tools, and the gate refuses also what still comes |
+
+A tool that can write never passes: rule 2 above does not depend on this setting. The gate takes out what looks like a key or a password from every answer, with the same rules as for the output of a command. It keeps the last 20 requests in memory, and the settings show them.
+
+## Freefall
+
+A switch in the settings, off by default. It removes two waits and changes no check:
+
+1. **The first look.** In nearly every task the first request to Sarvam 105B only answers "read the screen". With Freefall, `Agent::run` does this step itself, so the first request already has the window. The history has the step like a call of the model.
+2. **The wait after an action.** Without Freefall, Dost waits 400 ms after each action and, when nothing changed, 900 ms more. `still` in `computer.rs` looks every 90 ms and goes on as soon as the window is new and stays the same. The old times are the limits, so it does not wait longer than before. A window that shows a picture keeps the old way.
+
+A lesson does not use the first look. The price of it: the text of the window goes to Sarvam with every request, also for a talk.
+
 ## Drawing over the screen
 
-`draw` (`draw.rs`) puts rings, boxes, arrows, lines and words over all windows, for "show me where" and for drawings. The cursor, the frame and the drawings have the colour of the bird (`ui/plumage.js`). A mark is on an item or a text of the view, on a thing in the picture, or at points in percent of the display. The app shows them in a window as large as the display, `ui/drawing.html`, that lets every click through. The drawing goes away after its time, with a word from the user, when the user closes Dost, or, when it marks an item, before the next action. Pictures of the screen do not show it.
+`draw` (`draw.rs`) puts rings, boxes, arrows, lines and words over all windows, for "show me where" and for drawings. The frame and the drawings have the colour of the bird (`ui/plumage.js`). A mark is on an item or a text of the view, on a thing in the picture, or at points in percent of the display. The app shows them in a window as large as the display, `ui/drawing.html`, that lets every click through. The drawing goes away after its time, with a word from the user, when the user closes Dost, or, when it marks an item, before the next action. Pictures of the screen do not show it.
 
 `paint` is for a drawing that stays: it moves the mouse with the button down inside the canvas of the program in front, such as Paint. The driver finds the canvas by its name in UI Automation, or takes the largest empty part of the window (`drawing_place`).
+
+## Teaching: "mujhe sikhao"
+
+In the desktop app, the user can ask to learn a task: "mujhe sikhao", "show me how to ..." or "sikha do". Then Dost teaches, and the user does the steps.
+
+1. `asks_to_learn` (`guide.rs` in the core) finds these words in the request. It is code, not the model.
+2. In a lesson the safety gate refuses every tool that can change something (`may_teach`). Dost can read, draw, wait and call `guide`. It cannot click, type, open or send, also not after a yes.
+3. The state is "guiding" and not "thinking". So the app keeps the watch of the driver off, the driver refuses to act, and the clicks of the user pause nothing.
+4. For each step the model calls `guide`: the number of the item, one sentence, the number of the step and of all steps, and what must be true after it: an item with this name is there, is gone, or has this value.
+5. Dost circles the item, says the sentence and shows "Step 2 of 5". It reads the window about each second, without pictures, and checks the goal in code. It must hold two times in a row. Another program in front proves nothing, unless the step names the program that it opens. "Gone" counts only in the same window, when the view shows all of it.
+6. After about half a minute Dost draws the circle again and says the sentence again, at most three times aloud. After about ten minutes the lesson ends.
+7. A stop, "ruko" or "Stop the lesson" ends it at once and takes the circle away.
+
+A goal that is true before the user did anything is refused. The lesson ends with the answer of Dost. When that answer is a question, the lesson stays for the reply, for two minutes. "Tum kar do" ends it, and then Dost can do the task, with its usual questions.
+
+"Kahan hai?" is no lesson: one circle with `draw`.
+
+## Reading a bill
+
+In the desktop app, the first page has "Read a bill" for a PDF, JPEG or PNG of at most 10 MB.
+
+1. The user chooses the file. The page gives its bytes to the app (`read_bill`).
+2. `sarvam/documents.rs` sends them to Sarvam Document AI with a JSON Schema for four values: the sender, the amount by the last date, the amount after it, and the last date, each as printed. It asks for the status every 1.5 seconds and gives up after 60.
+3. A value that is nowhere on the page is left empty. A value with a confidence below 0.9 is shown with "Not sure, please check" and is not said as a fact. The confidence of a value that is null or has no source means nothing.
+4. Code reads the date, day first. When the printed words do not name one day for sure, Dost asks.
+5. Dost says the result in the language of the user. The user can correct each field.
+6. Only the button "Save reminder" saves a task: the day before the last date at 9:00, or in one minute when that is over. It has the mark `remind`: at its time Dost says it, and no answer starts any work.
+
+## Hold to dictate
+
+In the desktop app, Ctrl+Shift+D is only for dictation. `dictation.rs` is a path of its own: it has no link to the engine, the session or the agent, so its words start no task and answer no question.
+
+1. The key goes down. The driver (`field`) says which window is in front, which text field in it has the cursor, and whether that is a private field or a terminal. In those two, nothing opens. While a task or a lesson runs, dictation does not start.
+2. Saaras listens, as for normal speech. The key goes up, and the last words arrive.
+3. One request to Sarvam 105B, without tools and without thinking, takes away "um" and repeated words and follows a correction. Code compares the numbers (`checked`): a new number, another order, or a number that is gone without being said twice or corrected gives the words as heard. So does a failure, an answer that is much longer, or 8 seconds without an answer.
+4. The driver (`field` again) must find the same window and field. Then `dictate` types letter by letter and looks before each letter. It waits until Shift, Ctrl, Alt and the Windows key are up. Line breaks become spaces, so it never presses Enter.
+5. When that is not possible, the floating window shows the words with a "Copy" button.
+
+A field is something that takes text: an edit box, or a document or an editable part of a page that is not read only. So dictated letters cannot act as the one-letter shortcuts of a page. A stop (Ctrl+Shift+Space, the main button or the close button) ends a dictation at any point. A program that has Ctrl+Shift+D already does not stop the start: Dost says so.
 
 ## Using websites in the extension
 
@@ -95,7 +191,7 @@ The tests need a page that is not on the internet, and Dost refuses 127.0.0.1. S
 1. A tool says what it is about to do, as facts from the screen: `click the button "Send" in Inbox - Gmail`. The language model does not write this sentence.
 2. Prism gives the probability that the action is hard to undo. Above 0.35, Dost asks. When text fields on the screen are empty, the same request asks if one of them must have content. If so, the language model gets a hint one time and can fill it before the user is asked.
 3. The question is translated, spoken and shown with two buttons.
-4. A spoken reply goes to Prism: yes, no, change or unclear. "Yes" needs 0.75 or more.
+4. A spoken reply goes to Prism: yes, no, change or unclear. "Yes" needs 0.75 or more, and a yes with a word such as "lekin", "but" or "pehle" counts as a change (`adds_a_wish`). For a test, the settings can put a model on this computer next to Prism (`sarvam/local.rs`). Then a yes needs both (`agree`), so the model can never add a permission. MuRIL version 2 runs inside Dost when `reply-reader.gguf` is in the settings folder (`crates/desktop/src/reply.rs`). The others need `training/serve.py`. The model gets no API key, and Prism reads the reply alone when it does not answer in 2 seconds.
 5. An error at any point means "ask the user" or "do not do it".
 
 Two checks need no model. A click also carries the name of the item, and a name that does not belong to the number stops the click. A risky action that this task did already goes back to the language model one time, so an order does not go out two times by mistake.
@@ -104,7 +200,7 @@ With "Skip per-action prompts" on, step 1 is followed by one more question to Pr
 
 Web links, tabs, text fields, scrolling, harmless keys and typing without Enter do not go through the gate.
 
-Some rules do not depend on a model, because they are in the driver: no typing in password, OTP and card fields, and no typing in terminals. Websites open only with http or https, and programs open only by the name of an installed program.
+Some rules do not depend on a model, because they are in the driver: no typing in password, OTP and card fields, and no typing in terminal windows. Websites open only with http or https, and programs open only by the name of an installed program.
 
 ## When the user takes over
 
@@ -115,7 +211,7 @@ Some rules do not depend on a model, because they are in the driver: no typing i
 
 ## Dost's own cursor
 
-1. `act` asks the driver for the item and its box. `point_at` in `windows.rs` moves the cursor window there and frames the item. The path is in `glide.rs`: soft at both ends, 150 to 340 ms, by the clock and not by frames.
+1. `act` asks the driver for the item and its box. `point_at` in `windows.rs` moves the cursor window there and frames the item. The path is in `glide.rs`: soft at both ends, 150 to 340 ms, by the clock and not by frames. On Windows the window moves one time for each picture that the screen shows. The cursor is the beak of the bird (`cursor` in `ui/birds.js`, drawn by `ui/cursor.js`), and its tip is the place of the click. A bird that the user makes has the beak of its base in the user's colours.
 2. Then the driver describes the item again. Another role, name or program means no action. When only the box moved, the cursor follows one time. For a place in a picture the driver compares the window and its area.
 3. A stop, a takeover or a closed window drops the whole action, so the move ends and no click follows. The cursor hides when Dost is not at work.
 4. All places are real pixels of the whole desktop, also below zero. The size follows the scale of the display with the target. When animations are off in Windows, the cursor is at the target at once.
@@ -141,6 +237,15 @@ For a request with two or more results, the model keeps a checklist (`checklist.
 
 After a task with actions, Prism looks at the request, the steps and the last view before the user hears the answer (`did_work`). Only a clear no goes back to the model, one time, with the words that the check can be wrong. The memory uses the same result.
 
+Code also reads the views of the task for four things that speak against a "done" (`doubt.rs`):
+
+- a new line after an action that says that something was not saved, sent, added and so on,
+- a box that went away, with no new words on the screen,
+- a program that was started and is not there yet, or a view that still says "Loading...". Dost does not open such a program a second time,
+- a command that ended with an error, and no later command that worked.
+
+An answer that does not say that something failed goes back to the model one time. When it says "done" again, only a clear yes of Prism lets it through. Else the user hears a fixed sentence in English: "I cannot say that it is done", and why. This asks Prism at most once, and works also without Prism.
+
 ## Memory
 
 `memory.rs` keeps a list of preferences, corrections and ways. It is on, and the user can turn it off.
@@ -148,6 +253,24 @@ After a task with actions, Prism looks at the request, the steps and the last vi
 1. When a task starts, `recall` gives every preference and correction, and at most one way whose request has half of its words in common with this one. They go to the executor and the planner after the request, marked as a hint.
 2. `remember` and `forget` are tools that always ask, with the exact words. So the text of a page cannot write to the memory.
 3. When a task ends well, Prism looks at the request, the steps and the last view. Only a clear yes saves the steps, and a clear no or a stuck task counts against the way that was used. After a no from the user nothing is counted.
+
+## New words while a task is open
+
+`session.rs` keeps two things apart: the task (what the user wants) and the language in which Dost talks. `follow.rs` reads new words.
+
+1. **A wish for a language**, such as "Hindi mein bolo" or "switch to Bengali". Lists of words find it, without a model, and one word that does not fit means no: "write the mail in Hindi" is not a wish for Dost. It allows nothing, starts nothing and stops nothing.
+   - While a task runs, the task goes on. The model reads the new language in its system prompt. An answer from before the wish, or in the wrong letters, is translated.
+   - While a question is open, Dost asks the same question again in the new language.
+   - While a task is paused, it stays paused.
+   - After a task, Dost says the last answer again. No tool runs.
+2. **All other words** stop the present run first. Then Dost decides what they are. "Continue", "open that one" and "forget it, ..." need no model. For the rest Prism chooses.
+   - *Go on:* the task stays as it is.
+   - *A correction:* the task gets the new words. An open question ends, and Dost asks again for the new version.
+   - *A new task:* the old one is over, with its plan, its permissions and its refusals. The planner, the gate and the check of the result get only the new words. The conversation stays, for words that point back.
+   - *Prism is not sure:* Dost asks "Should I leave the task before and do only this?"
+   - *No answer from Prism:* only the new words count, and Dost asks before every risky action.
+
+The language stays until the user asks for another one. Without such a wish, Dost follows the language that it hears.
 
 ## Talking at the same time
 
@@ -161,6 +284,8 @@ After a task with actions, Prism looks at the request, the steps and the last vi
 ## Installer
 
 Tauri makes the installer with NSIS. `crates/app/installer/look.nsh` replaces only the pages: a hello with the birds, the progress, the end, and the two pages of the uninstaller. The installation, the shortcuts and the silent and passive modes are Tauri's. The buttons are real buttons with a picture on them, so the keyboard and screen readers work. An update goes over the old version without a question, and the settings stay.
+
+Dost nearly always runs while the user updates or removes it, because it lives in the tray. `DostQuit` closes it through the Restart Manager of Windows, only when it runs from the installed file, and asks nothing. When Windows does not allow that, the uninstaller says how to quit Dost and keeps a button to close itself.
 
 The pictures come from `preview/installer.html`, with the same birds and shapes as the app. After a change, `node crates/app/installer/draw.mjs` draws them again. GitHub clicks through the installer in two sizes (`.github/installer-look.ps1`) and keeps a picture of each page.
 
@@ -176,7 +301,7 @@ The logo is the bulbul itself, with nothing behind it. After a change to that bi
 | `cargo test -p dost-driver --test windows -- --ignored --test-threads=1` | The real driver with Notepad, Edge and a terminal | Windows |
 | `cargo test -p dost-app --test windows` | The whole app together, with Edge | Windows |
 | `cargo test -p dost-android` | The engine with an imitation of a phone. The real app needs an emulator, see [MOBILE.md](MOBILE.md) | Everywhere |
-| `cargo run -p dost-eval` | How often the real models finish everyday tasks, harder ones, two in a drawn game and two lookups in a small fixed web, how often they say "done" when it is not, and what they did that nobody asked for | Windows, needs a key |
+| `cargo run -p dost-eval` | How often the real models finish everyday tasks, harder ones, two in a drawn game, two lookups in a small fixed web and three where a "done" comes easily, how often they say "done" when it is not, and what they did that nobody asked for | Windows, needs a key |
 | `cargo run -p dost-eval -- --extension` | The same tasks in the extension, without the drawings, the game and the lookups | Everywhere, needs a key |
 
 GitHub runs the first six for every push, with the desktop app on a real Windows computer.

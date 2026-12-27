@@ -22,6 +22,9 @@ pub fn handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
         press,
         secret,
         remove_later,
+        dictation_done,
+        read_bill,
+        save_reminder,
         open_source,
         open_settings,
         hide,
@@ -31,10 +34,12 @@ pub fn handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
         settings,
         save_settings,
         memory,
+        connections,
         voice,
         sample,
         home,
         report,
+        reply_reader,
         chat,
         chat_stop,
         do_task,
@@ -83,6 +88,24 @@ fn secret(mail: State<Mail>, value: Option<String>) {
 #[tauri::command]
 fn remove_later(mail: State<Mail>, value: String) {
     mail.send(Ask::RemoveLater(value));
+}
+
+#[tauri::command]
+fn dictation_done(mail: State<Mail>) {
+    mail.send(Ask::DictationDone);
+}
+
+/// A bill that the user chose. It comes as bytes, goes to Sarvam and is not kept.
+#[tauri::command]
+async fn read_bill(mail: State<'_, Mail>, request: Request<'_>) -> Result<Value, String> {
+    let InvokeBody::Raw(file) = request.body() else { return Err("Dost did not get the file.".into()) };
+    let file = file.clone();
+    answer(mail, |reply| Ask::ReadBill(file, reply)).await?
+}
+
+#[tauri::command]
+async fn save_reminder(mail: State<'_, Mail>, value: Value) -> Result<Value, String> {
+    answer(mail, |reply| Ask::SaveReminder(value, reply)).await?
 }
 
 /// The user wants to see where an answer came from.
@@ -135,13 +158,19 @@ async fn save_settings(mail: State<'_, Mail>, value: Value) -> Result<(), String
     answer(mail, |reply| Ask::Save(value, reply)).await?
 }
 
-/// The voice that these choices give, before the user saves them.
+/// Null shows the connections. The answer never has a token.
+#[tauri::command]
+async fn connections(mail: State<'_, Mail>, value: Value) -> Result<Value, String> {
+    answer(mail, |reply| Ask::Connections(value, reply)).await?
+}
+
 /// Null reads the list of what Dost remembers.
 #[tauri::command]
 async fn memory(mail: State<'_, Mail>, value: Value) -> Result<Value, String> {
     answer(mail, |reply| Ask::Memory(value, reply)).await?
 }
 
+/// The voice that these choices give, before the user saves them.
 #[tauri::command]
 async fn voice(mail: State<'_, Mail>, value: Value) -> Result<Value, String> {
     answer(mail, |reply| Ask::Voice(value, reply)).await
@@ -162,6 +191,12 @@ async fn home(mail: State<'_, Mail>) -> Result<Value, String> {
 #[tauri::command]
 async fn report(mail: State<'_, Mail>) -> Result<String, String> {
     answer(mail, Ask::Report).await
+}
+
+/// Does this model for a yes or a no run on this computer?
+#[tauri::command]
+async fn reply_reader(mail: State<'_, Mail>, value: String) -> Result<Value, String> {
+    answer(mail, |reply| Ask::ReplyReader(value, reply)).await
 }
 
 /// A conversation in the app window. The words of the answer go through the channel while they arrive.

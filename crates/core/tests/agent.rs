@@ -60,7 +60,9 @@ async fn run(messages: &mut Vec<Message>, tools: &[Tool], chat: &Script, gate: O
 
 async fn run_with(habits: Habits, messages: &mut Vec<Message>, tools: &[Tool], chat: &Script, gate: Option<&dyn Gate>) -> Result<String> {
     let signal = chat.1.clone().unwrap_or_default();
-    Agent { tools, chat, gate, on_step: &|_| {}, signal: &signal, planner: None, habits, trail: &RefCell::default(), check: None }.run(messages).await
+    Agent { tools, chat, gate, on_step: &|_| {}, signal: &signal, planner: None, habits, freefall: false, trail: &RefCell::default(), check: None }
+        .run(messages)
+        .await
 }
 
 fn roles(messages: &[Message]) -> Vec<&str> {
@@ -181,6 +183,40 @@ async fn only_the_step_after_a_failure_thinks_harder() {
     let chat = answers();
     run_with(Habits { think_harder: false, ..Habits::default() }, &mut vec![], &tools(), &chat, None).await.unwrap();
     assert!(chat.2.borrow().iter().all(|harder| !harder));
+}
+
+#[tokio::test]
+async fn freefall_looks_at_the_screen_before_the_first_request() {
+    let run = async |freefall, tools: &[Tool], answers: Vec<Value>| {
+        let (chat, mut messages) = (script(answers), vec![Message::User("go".into())]);
+        let agent = Agent {
+            tools,
+            chat: &chat,
+            gate: None,
+            on_step: &|_| {},
+            signal: &Signal::default(),
+            planner: None,
+            habits: Habits::default(),
+            freefall,
+            trail: &RefCell::default(),
+            check: None,
+        };
+        agent.run(&mut messages).await.unwrap();
+        (messages, chat.2.borrow().len())
+    };
+    let screen = || tool("read_screen", &[], || Ok(Output::view("[1] button \"Send\"")));
+    let (messages, requests) = run(true, &[screen()], vec![say("ok")]).await;
+    assert_eq!((roles(&messages), requests), (vec!["user", "assistant", "tool", "assistant"], 1));
+    // Sarvam gets the look like a call of its own: with a name, a type and the same id at the result.
+    let sent = serde_json::to_value(for_model(&messages)).unwrap();
+    let call = &sent[1]["tool_calls"][0];
+    assert_eq!((&call["type"], &call["function"]["name"], &call["id"]), (&json!("function"), &json!("read_screen"), &sent[2]["tool_call_id"]));
+    assert!(sent[2]["content"].as_str().unwrap().contains("Send"));
+
+    let (messages, _) = run(false, &[screen()], vec![say("ok")]).await;
+    assert_eq!(roles(&messages), ["user", "assistant"]);
+    let (messages, _) = run(true, &[never("click", &[])], vec![say("ok")]).await;
+    assert_eq!(roles(&messages), ["user", "assistant"], "nothing to look with");
 }
 
 fn list(items: Value) -> Value {
@@ -313,6 +349,7 @@ async fn an_answer_that_the_screen_does_not_show_goes_back_one_time() {
             signal: &signal,
             planner: None,
             habits,
+            freefall: false,
             trail: &trail,
             check: Some((&prism, "open it")),
         };
@@ -342,6 +379,7 @@ async fn it_circles_what_the_user_looks_for_and_waits_for_a_program_that_still_s
             signal: &signal,
             planner: None,
             habits: Habits::default(),
+            freefall: false,
             trail: &trail,
             check: Some((&prism, request)),
         };

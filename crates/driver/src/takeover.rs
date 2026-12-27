@@ -35,6 +35,8 @@ pub struct Watch {
     /// Goes up when the work ends, so that an action from before cannot go on after it.
     turn: u64,
     running: u64,
+    /// The command that runs writes what the user dictated. That is the user's own action, so it needs no task, but a stop ends it.
+    dictating: bool,
 }
 
 impl Watch {
@@ -45,7 +47,13 @@ impl Watch {
                 self.look |= mode == Mode::Taken;
                 self.mode = Mode::On;
             }
-            (false, Mode::Taken) => return,
+            (false, Mode::Taken) => {
+                // The task is paused already. A stop still ends a dictation.
+                if self.dictating {
+                    self.turn += 1;
+                }
+                return;
+            }
             (false, _) => {
                 self.mode = Mode::Off;
                 self.turn += 1;
@@ -85,6 +93,10 @@ impl Watch {
     }
 
     pub fn allow(&self) -> Result<()> {
+        if self.dictating {
+            // Never beside a task of Dost.
+            return if self.mode != Mode::On && self.running == self.turn { Ok(()) } else { Err(STOPPED.into()) };
+        }
         match self.mode {
             Mode::Free => Ok(()),
             Mode::Taken => Err(TAKEN.into()),
@@ -96,7 +108,9 @@ impl Watch {
     /// Before a command that arrived in this turn. `acts` is false for commands that only read.
     fn begin(&mut self, turn: u64, name: &str) -> Result<()> {
         self.running = turn;
+        self.dictating = name == "dictate";
         match name {
+            "dictate" => self.allow(),
             "view" => {
                 self.look = false;
                 Ok(())
@@ -219,6 +233,23 @@ mod tests {
         watch.key();
         assert!(watch.switched());
         assert_eq!(watch.allow(), Err(TAKEN.into()));
+    }
+
+    #[test]
+    fn dictation_needs_no_task_never_runs_beside_one_and_stops() {
+        let mut watch = Watch::default();
+        watch.set(true, 0);
+        watch.set(false, 10);
+        assert!(watch.begin(1, "type").is_err());
+        assert_eq!(watch.begin(1, "dictate"), Ok(()));
+        watch.set(false, 20);
+        assert_eq!(watch.allow(), Err(STOPPED.into()), "a stop");
+        watch.set(true, 30);
+        assert!(watch.begin(2, "dictate").is_err(), "Dost works");
+        assert!(watch.click(5000));
+        assert_eq!(watch.begin(3, "dictate"), Ok(()), "a paused task");
+        watch.set(false, 5100);
+        assert!(watch.allow().is_err(), "a stop during a pause");
     }
 
     #[test]

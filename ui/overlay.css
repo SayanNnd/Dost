@@ -48,6 +48,8 @@ body { --ring: #ff9a4d; padding: 0 8px 6px; font-size: 15px; user-select: none; 
 @keyframes tell { from { opacity: 0; top: 4px; } to { opacity: 1; top: 0; } }
 #later { max-height: 130px; overflow-y: auto; }
 #later h2 { margin: 0 0 2px; font: 400 21px/1 var(--title); }
+#guide h2 { margin: 0 0 4px; font: 400 21px/1 var(--title); }
+#guide p { margin: 0 0 10px; font-weight: 600; overflow-wrap: anywhere; }
 #later ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 5px; }
 #later li { display: flex; gap: 10px; font-size: 13px; }
 #later li span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
@@ -61,5 +63,7 @@ body { --ring: #ff9a4d; padding: 0 8px 6px; font-size: 15px; user-select: none; 
 #bubble .key.go { background: var(--accent); color: var(--on-accent); }
 #bubble .key:not(.go):not(.yes) { background: #4a382c; color: #fff6e0; }
 #ask p, #secret p { margin: 0 0 10px; font-weight: 600; overflow-wrap: anywhere; white-space: pre-line; max-height: 260px; overflow-y: auto; }
-#secret .field { display: block; width: 100%; margin: 0 0 12px; border-radius: 12px; box-shadow: none; color: #fff6e0; }
+#secret .field, #dictated .field { display: block; width: 100%; margin: 0 0 12px; border-radius: 12px; box-shadow: none; color: #fff6e0; }
+#dictated p { margin: 0 0 10px; font-weight: 600; overflow-wrap: anywhere; }
+#dictated .field { box-sizing: border-box; resize: none; }
 #secret small { display: block; margin-top: 8px; color: var(--soft); }

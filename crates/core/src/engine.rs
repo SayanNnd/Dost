@@ -13,6 +13,7 @@ use crate::{
     LocalBoxFuture, Result, Signal,
     agent::{
         checklist::Checklist,
+        guide::Card,
         handoff::wait_for_user,
         later_tools::later_tools,
         memory_tools::memory_tools,
@@ -22,15 +23,18 @@ use crate::{
         session::{Deps, Session, Show},
         tool::{Tool, note},
     },
+    dictation::Dictated,
     languages::speech_language,
-    later::{Later, Task},
+    later::{Later, Task, day_before},
     memory::Memory,
     rt,
     sarvam::{
         chat::{ChatReply, ChatRequest, chat},
         decide::decide,
+        documents::{Bill, Pace, read_bill, reminder},
+        local::{self, Reader},
         stt::{Heard, Stt, open_stt},
-        translate::translate,
+        translate::{retell, translate},
         tts::{SAMPLE_RATE, open_speech, speakable},
     },
     settings::{Habits, Model, Settings},
@@ -40,13 +44,13 @@ use crate::{
 const QUIET_LIMIT_MS: i64 = 45_000;
 const DUE_CHECK_MS: u64 = 10_000;
 /// The last word is still on its way from the microphone when the user lets go of the key.
-const TAIL_MS: u64 = 250;
+pub(crate) const TAIL_MS: u64 = 250;
 /// Less sound than this is a tap and not a sentence. 32 bytes are one millisecond.
-const TAP_BYTES: usize = 32 * 500;
+pub(crate) const TAP_BYTES: usize = 32 * 500;
 /// The system can lose the release of a key, so the microphone closes by itself.
-const HOLD_LIMIT_BYTES: usize = 32 * 60_000;
+pub(crate) const HOLD_LIMIT_BYTES: usize = 32 * 60_000;
 /// Sarvam sends the last words well within this time.
-const LAST_WORDS_MS: i64 = 4000;
+pub(crate) const LAST_WORDS_MS: i64 = 4000;
 
 /// What the window shows.
 #[derive(Debug, Clone, Serialize)]
@@ -59,6 +63,8 @@ pub enum Event {
     /// The names of the two buttons under the next question.
     Buttons((&'static str, &'static str)),
     Ask(Option<String>),
+    /// The present step of a lesson, or None when it is over.
+    Guide(Option<Card>),
     Error(String),
     /// The task waits for "continue". The text says why.
     Paused(String),
@@ -66,6 +72,8 @@ pub enum Event {
     /// What the user is saying now.
     Live(String),
     Listening(bool),
+    /// Dictated words that Dost did not type, for the user to copy. None takes them away.
+    Dictated(Option<Dictated>),
     Later(Vec<Task>),
     /// The time of a saved task has come.
     Due(String),
@@ -159,7 +167,8 @@ impl Engine {
         let language = settings.language.clone();
         let conversation = uuid::Uuid::new_v4().to_string();
         timing::listen(&emit);
-        let link = Rc::new(Link { settings, conversation, place, later, memory, emit, voice: RefCell::new(None), voice_id: Cell::new(0) });
+        let link =
+            Rc::new(Link { settings, conversation, place, later, memory, emit, voice: RefCell::new(None), voice_id: Cell::new(0), reader: RefCell::default() });
         Rc::new(Self {
             session: Session::new(link.clone(), &language, &system, tools),
             link,
@@ -169,6 +178,10 @@ impl Engine {
             hold: RefCell::new(None),
             closed: Signal::new(),
         })
+    }
+
+    pub fn set_reader(&self, reader: Reader) {
+        self.link.reader.replace(Some(reader));
     }
 
     fn emit(&self, event: Event) {
@@ -201,7 +214,11 @@ impl Engine {
                             engine.link.show_later().await;
                         }
                     };
-                    engine.session.offer(&task.task, settled).await;
+                    if task.remind {
+                        engine.session.remind(&task.task, settled).await;
+                    } else {
+                        engine.session.offer(&task.task, settled).await;
+                    }
                 }
                 tokio::select! {
                     () = engine.closed.cancelled() => {}
@@ -231,6 +248,17 @@ impl Engine {
     /// The user let go of the key, and the last words are on their way.
     fn released(&self) -> bool {
         self.hold.borrow().as_ref().is_some_and(|h| h.released)
+    }
+
+    /// A task runs, or a spoken request is on its way to one. Dictation waits for the end of it.
+    pub fn busy(&self) -> bool {
+        self.released() || self.session.busy()
+    }
+
+    /// Closes the microphone and ends the voice, so that dictation has both to itself.
+    pub fn quiet(&self) {
+        self.stop_listening();
+        self.session.hush();
     }
 
     pub async fn listen(self: &Rc<Self>) {
@@ -467,6 +495,25 @@ impl Engine {
         self.link.show_later().await;
         Ok(())
     }
+
+    /// Reads a bill that the user chose. Returns its values, and what Dost says about them in the language of the user.
+    pub async fn read_bill(&self, file: &[u8]) -> Result<(Bill, String)> {
+        let bill = read_bill(&self.link.settings, file, &self.session.language(), Pace::default()).await?;
+        let words = self.session.translated(&bill.sentence(chrono::Local::now().date_naive())).await;
+        Ok((bill, words))
+    }
+
+    pub async fn announce(&self, words: &str) {
+        self.session.announce(words).await;
+    }
+
+    /// Only the button of the user saves this. `date` is the last date of the bill, as 2027-01-05.
+    pub async fn remind_bill(&self, issuer: &str, amount: &str, date: &str) -> Result<Task> {
+        let due = chrono::NaiveDate::parse_from_str(date, "%Y-%m-%d").map_err(|_| crate::Error::new("Choose the last date first."))?;
+        let task = self.link.later.remind(&reminder(issuer, amount, due), day_before(due, rt::now_ms())).await?;
+        self.link.show_later().await;
+        Ok(task)
+    }
 }
 
 /// What the session needs from the world: Sarvam, the voice and the window.
@@ -479,6 +526,7 @@ struct Link {
     emit: Emit,
     voice: RefCell<Option<(u32, Signal)>>,
     voice_id: Cell<u32>,
+    reader: RefCell<Option<Reader>>,
 }
 
 impl Link {
@@ -537,11 +585,20 @@ impl Decide for Link {
     fn decide(&self, state: Value, questions: Value) -> LocalBoxFuture<'_, Result<Value>> {
         Box::pin(decide(&self.settings, state, questions))
     }
+
+    fn read_here<'a>(&'a self, question: &'a str, reply: &'a str) -> LocalBoxFuture<'a, Option<Answer>> {
+        let inside = self.reader.borrow().clone();
+        Box::pin(async move { local::read_reply(&self.settings, inside.as_ref(), question, reply).await })
+    }
 }
 
 impl Deps for Link {
     fn translate<'a>(&'a self, text: &'a str, language: &'a str) -> LocalBoxFuture<'a, Result<String>> {
         Box::pin(translate(&self.settings, text, language))
+    }
+
+    fn retell<'a>(&'a self, text: &'a str, language: &'a str) -> LocalBoxFuture<'a, Result<String>> {
+        Box::pin(retell(&self.settings, text, language))
     }
 
     fn speak<'a>(&'a self, text: &'a str, hint: &'a str, on_start: &'a dyn Fn()) -> LocalBoxFuture<'a, Result<()>> {
@@ -568,6 +625,10 @@ impl Deps for Link {
         self.settings.habits
     }
 
+    fn freefall(&self) -> bool {
+        self.settings.freefall
+    }
+
     fn hush(&self) {
         let voice = self.voice.borrow_mut().take();
         if let Some((_, stop)) = voice {
@@ -588,6 +649,7 @@ impl Deps for Link {
             Show::Dost(text) => Event::Dost(text),
             Show::Buttons(yes, no) => Event::Buttons((yes, no)),
             Show::Ask(question) => Event::Ask(question),
+            Show::Guide(card) => Event::Guide(card),
             Show::Error(message) => Event::Error(message),
             Show::Paused(why) => Event::Paused(why),
             Show::Timing(name, ms) => Event::Timing((name, ms)),

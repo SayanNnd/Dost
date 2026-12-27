@@ -16,7 +16,7 @@ const mascot = bird(document.querySelector('.bird'), { branch: false, voice: () 
 petting($('pat'), mascot.touch);
 const answer = telling($('reply'), (on) => {
   writing = on;
-  mascot.state(on ? 'speaking' : now.state);
+  mascot.state(on ? 'speaking' : look(now.state));
 });
 branch($('branch'));
 const light = glow((on) => send('glow', on), () => speaker.level);
@@ -24,7 +24,11 @@ const route = async () => speaker.route(await find('audiooutput', chosen().speak
 onChange(route);
 route();
 
-const STATUS = { idle: 'Ready', listening: 'Listening', thinking: 'Working on it', speaking: 'Speaking', asking: 'Waiting for your answer', paused: 'Paused' };
+const STATUS = { idle: 'Ready', listening: 'Listening', thinking: 'Working on it', speaking: 'Speaking', asking: 'Waiting for your answer', paused: 'Paused', guiding: 'Teaching you' };
+// In a lesson the bird waits for the user, as it does with a question.
+function look(state) {
+  return state === 'guiding' ? 'asking' : state;
+}
 const siteOf = (url) => url.replace(/^https?:\/\/(www\.)?/i, '').split('/')[0];
 const STEP = {
   read_screen: () => 'Reading the screen',
@@ -43,15 +47,20 @@ const STEP = {
   look_at_screen: () => 'Looking at a picture of the screen',
   click_picture: (a) => `Clicking ${a.target}`,
   drag: () => 'Dragging',
+  moves: () => 'Making some moves',
   paint: () => 'Drawing',
   draw: (a) => (a.clear ? 'Removing the drawing' : 'Drawing on your screen'),
   media: (a) => `Sound: ${a.action.replace('_', ' ')}`,
   wait_for_user: () => 'Continuing',
+  guide: (a) => `Step ${a.step} of ${a.steps} done`,
   note: () => 'Making a note',
   checklist: () => 'Checking the list',
   plan: (a) => (a.again ? 'Planning another way' : 'Planning the steps'),
   fill_private_field: () => 'Filling a private field',
   enter_command: () => 'Entering the command',
+  run_command: (a) => `Running ${a.command}`,
+  read_github_issue: (a) => `Reading issue ${a.number} on GitHub`,
+  list_github_issues: () => 'Reading the issues on GitHub',
   do_later: (a) => `Saving for later: ${a.task}`,
   list_later: () => 'Looking at saved tasks',
   cancel_later: () => 'Removing a saved task',
@@ -80,7 +89,9 @@ function draw() {
 
 // The website behind the answer, for the button that opens it in the browser of the user.
 let source = null;
-function sourceOf(name, args) {
+function sourceOf(name, args, text) {
+  // The first line of these is the address on GitHub.
+  if (name.endsWith('_github_issue') || name.endsWith('_github_issues')) return { url: text, label: 'Open on GitHub' };
   if (name === 'read_website') return { url: /^https?:/i.test(args.url) ? args.url : `https://${args.url}`, label: `Open ${siteOf(args.url)}` };
   // A website that Dost read says more than the search that found it.
   return name === 'look_up' && !source ? { url: `https://duckduckgo.com/?${new URLSearchParams({ q: args.query })}`, label: 'Open the search' } : source;
@@ -131,6 +142,7 @@ const show = {
     const look = mascot.wear(choice);
     tint(document.documentElement, look);
     localStorage.setItem('plumage', document.documentElement.style.getPropertyValue('--accent')); // For plumage.js.
+    localStorage.setItem('mascot', JSON.stringify(choice)); // For cursor.js.
     light.colors(look.colors);
     $('talk').setAttribute('aria-label', `Talk to ${look.name}`);
     $('pat').setAttribute('aria-label', `Pat ${look.name}`);
@@ -138,9 +150,9 @@ const show = {
   state(name) {
     document.body.dataset.state = now.state = name;
     answer.finish();
-    mascot.state(name);
-    light.state(name);
-    if (name === 'thinking') now.error = '';
+    mascot.state(look(name));
+    light.state(look(name));
+    if (name === 'thinking' || name === 'guiding') now.error = '';
     else now.step = '';
     if (name === 'idle' && silent) read(); // Dost finished without a voice.
     $('paused').hidden = name !== 'paused';
@@ -162,6 +174,7 @@ const show = {
     draw();
   },
   user() {
+    $('dictated').hidden = true;
     if (!$('ask').hidden) return; // A spoken yes or no is not a new request.
     now.error = '';
     reply('');
@@ -178,7 +191,7 @@ const show = {
     draw();
   },
   step({ name, args, state, text }) {
-    if (state === 'done') source = sourceOf(name, args);
+    if (state === 'done') source = sourceOf(name, args, text);
     const words = STEP[name]?.(args) || name;
     now.step = { refused: `Not done: ${words}`, failed: `Did not work: ${words}`, done: name === 'click' ? text : words }[state] || words;
     draw();
@@ -204,6 +217,21 @@ const show = {
     $('ask').hidden = !sentence;
     if (sentence) answer.finish();
     if (sentence) $('ask').querySelector('p').textContent = sentence;
+  },
+  /** The present step of a lesson. */
+  guide(card) {
+    $('guide').hidden = !card;
+    if (!card) return;
+    $('guide').querySelector('h2').textContent = `Step ${card.step} of ${card.steps}`;
+    $('guide').querySelector('p').textContent = card.say;
+  },
+  /** Dictated words that Dost did not type. */
+  dictated(card) {
+    $('dictated').hidden = !card;
+    if (!card) return;
+    $('dictated').querySelector('p').textContent = card.why;
+    words.value = card.text;
+    $('copy').textContent = 'Copy';
   },
   later(tasks) {
     $('later').hidden = !tasks.length;
@@ -231,6 +259,8 @@ const show = {
 connect((type, payload) => show[type]?.(payload));
 
 $('talk').onclick = () => send('talk');
+// During a lesson Dost is at work, so "talk" stops everything.
+$('guide-end').onclick = () => send('talk');
 $('yes').onclick = () => send('press', 'yes');
 $('no').onclick = () => send('press', 'no');
 const secret = $('secret').elements.value;
@@ -254,6 +284,21 @@ $('hide').onclick = () => {
   draw();
   leave();
   send('hide');
+};
+
+// To copy, the window has to take the cursor for a moment.
+const words = $('dictated').querySelector('textarea');
+words.onpointerdown = $('copy').onpointerdown = () => send('typing', true);
+$('copy').onclick = () => {
+  words.select();
+  // The new way to copy asks for a permission, and Dost gives its pages only the microphone.
+  const copied = document.execCommand('copy');
+  $('copy').textContent = copied ? 'Copied' : 'Press Ctrl+C';
+  if (copied) send('typing', false);
+};
+$('dictated-done').onclick = () => {
+  $('dictated').hidden = true;
+  send('dictation-done');
 };
 
 // The window normally cannot take the cursor. It may do so only while the user types a request here.

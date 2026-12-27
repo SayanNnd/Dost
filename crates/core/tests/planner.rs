@@ -129,6 +129,7 @@ async fn run(world: &Duo, request: &str, signal: &Signal) -> (Result<String>, Ve
         signal,
         planner: Some(&planner),
         habits: Habits::default(),
+        freefall: false,
         trail: &trail,
         check: None,
     };

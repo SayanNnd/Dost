@@ -22,7 +22,7 @@ Each decision has a number that never changes. To add one, copy the template at 
 | [D-12](#d-12-plain-javascript-with-no-build-step) | Plain JavaScript with no build step | All |
 | [D-13](#d-13-fine-tune-one-small-job-not-the-planner) | Fine-tune one small job, not the planner | Model |
 | [D-14](#d-14-rust-and-tauri) | Rust and Tauri | All |
-| [D-24](#d-24-a-native-app-on-the-phone) | A native app on the phone | Mobile |
+| [D-37](#d-37-a-native-app-on-the-phone) | A native app on the phone | Mobile |
 
 ## D-01: One core, several front ends
 
@@ -172,11 +172,13 @@ Each decision has a number that never changes. To add one, copy the template at 
 
 ## D-18: A cursor of its own
 
-- **Decision:** Dost has a cursor in the colour of its bird that glides to the next target and shows a short wave when the action worked. It is a small window that lets clicks through. The mouse of the user is not part of it: most actions go through UI Automation and move no mouse.
+- **Decision:** Dost has a cursor that looks like the beak of its bird and glides to the next target and shows a short wave when the action worked. It is a small window that lets clicks through. The mouse of the user is not part of it: most actions go through UI Automation and move no mouse.
 - **Other choice:** move the real mouse slowly to each target. The user then loses it, and the watch for a takeover cannot tell who moves it.
 - **Price:** one more window, and at most 400 ms before a click. The frame before took 260 ms.
 - **Gain:** the user sees where Dost will act, in time to stop it.
 - **Limit:** Windows has only one real mouse. Where UI Automation cannot click, Dost borrows it for one call and puts it back. On the machines of GitHub it was away for about 9 ms at each click, which is less than one picture of the screen. In a game, for a long press and for a drag it is away for as long as the action takes, and then it comes back.
+- **Smoothness:** the window moves one time for each picture that Windows shows (`DwmFlush`), and not by a timer. We recorded three ways on a laptop with 240 Hz at 150 %, two times each. Places that the screen showed in one long move of about 315 ms: 21 with the timer, 53 to 63 with a page that moves the cursor inside a still window, 60 to 62 with one move for each picture. The page also showed 17 to 24 small steps back in each run, so we removed it. Seven more runs of the final build gave 47 to 55, and one of them 24: there the recording itself caught only half of its usual pictures, and we do not know why.
+- **Not tried:** two displays. The laptop has one.
 - **Proof:** `crates/desktop/src/glide.rs`, `crates/desktop/tests/glide.rs`, `crates/app/src/windows.rs`.
 
 ## D-19: All keys and all mouse buttons
@@ -223,7 +225,114 @@ Each decision has a number that never changes. To add one, copy the template at 
 - **Gain:** one file to download, no second program, and the silent, passive and update modes are the tested ones of Tauri.
 - **Proof:** `crates/app/installer/look.nsh`, `.github/installer-look.ps1`.
 
-## D-24: A native app on the phone
+## D-24: In a lesson the user does the steps, and code decides when a step is done
+
+- **Decision:** after "mujhe sikhao", "show me how to" or "sikha do", a tool `guide` shows one step and waits until the window shows the wanted state. During the lesson the gate refuses every tool that can click, type, open or send.
+- **Other choice:** go on after any change of the screen, or let the model look and decide. Then a changed focus or a stray click counts as done.
+- **Price:** the model must name the wanted state before the step, and a wrong name makes Dost wait. The words that start a lesson are a list, so other phrases and most languages do not start one. A request that only quotes these words also starts a lesson, and then "tum kar do" or "stop" helps.
+- **Gain:** "done" comes from the screen. Dost cannot do the step for the user, also when the model wants to.
+- **Limit:** only the desktop app. The goal is about items with a name, so a step inside a picture or a game cannot be checked. Not yet tried with the real models.
+- **Proof:** `crates/core/src/agent/guide.rs`, `crates/core/tests/guide.rs`, `teaches_a_step_waits_for_the_user_and_does_not_click` in `crates/app/tests/app.rs`.
+
+## D-25: A bill is read on the user's choice, and its reminder only reminds
+
+- **Decision:** the user chooses a file, checks the values and presses "Save reminder". The reminder is a saved task that Dost only says. It does not offer to do it, so D-10 is not used for it.
+- **Other choice:** the agent reads the bill from the screen, or the reminder offers to pay.
+- **Price:** only the desktop app. A date that is not clear needs the user. The price of Document AI is not in the estimate of the dashboard, which shows the pages.
+- **Gain:** no guess is filled in as a fact, and no words from a file become a task for the agent.
+- **Limit:** a high confidence does not prove that a value is right. The user checks it against the bill. Not yet tried with real bills in the app.
+- **Proof:** `crates/core/src/sarvam/documents.rs`, `crates/core/tests/bill.rs`, `reads_a_bill_and_saves_a_reminder_only_after_the_click_of_the_user` in `crates/app/tests/app.rs`.
+
+## D-26: Dictation is a path of its own, and code checks its numbers
+
+- **Decision:** Ctrl+Shift+D, held down, writes speech into the field that had the cursor. The words never reach the agent. One request to Sarvam 105B cleans them, and code rejects a cleaning that changes a number.
+- **Other choice:** let the agent type them with its tools, or trust the cleaned text.
+- **Price:** only the desktop app, and only after the key goes up. A right cleaning can be refused, such as "twenty five" written as "25". A wrong one can pass when it changes a name, or drops a number near a word such as "no". The words that mark a correction are a list. Some programs do not tell which field has the cursor, and then the words are only shown. The shortcut takes Ctrl+Shift+D from other programs while the switch is on.
+- **Gain:** "send it" or "delete everything" is only text. It cannot start a task, give a yes or press Enter.
+- **Proof:** `crates/core/src/dictation.rs`, `crates/core/tests/dictation.rs`, `dictated_words_are_cleaned_and_written_and_start_nothing` in `crates/app/tests/app.rs`. The reading of fields on Windows is not yet tried in real programs.
+
+## D-27: Code reads the screen for reasons against a "done"
+
+- **Decision:** a new failure message, a box that went away without a word, and a program that is not there yet are found by code. The model hears it once. After that, only a clear yes of Prism lets a "done" through, and else the user hears a fixed sentence. A program that was late is not started a second time in the same task.
+- **Other choice:** ask Prism after every action, or only tell the model. A model that insists was then believed (D-21).
+- **Price:** the failure messages are a list, mostly in English, with three Hindi ones. So are the words that count as "it did not work" in an answer: an honest answer in other words can be replaced by the fixed sentence. That sentence is in English. A box that closes after a real success can cost one more request to Sarvam 105B.
+- **Gain:** a Save that fails is not called done, also when Prism is off.
+- **Limit:** a failure in other words or in a picture is not found. A box is only guessed from the lines that went away. Not yet tried with the real models.
+- **Proof:** `crates/core/src/agent/doubt.rs`, `crates/core/tests/done.rs`, the `claim-` tasks in `crates/eval/src/tasks.rs`.
+
+## D-28: Commands run in a hidden PowerShell, and code decides which ones ask
+
+- **Decision:** `run_command` is on from the start on Windows. A command from a short list that only looks runs at once. Every other command shows its exact text and waits for a yes. This changes one part of D-07: Dost may use the command line, but it still does not type into a terminal window without the switch.
+- **Other choice:** open a terminal and type there, with a switch that is off (as before), or let Prism decide which command is safe.
+- **Price:** a task with many commands asks many times. What a command writes goes to Sarvam. A user who says yes without reading can lose files.
+- **Gain:** "which program uses port 3000" and "build my project" need no window and no clicks, and the exit code shows if it worked.
+- **Limit:** the list of secrets that are taken out of an output is short. `git status` in a folder from a stranger can start a filter of that folder. A program that needs answers works only with `window`.
+- **Proof:** `crates/desktop/src/terminal.rs`, `crates/desktop/tests/terminal.rs`, `a_command_that_failed_is_never_called_done` in `crates/core/tests/done.rs`. The list was compared with the parser of PowerShell on 6,000 random commands that it lets pass. Not yet tried on Windows.
+
+## D-29: The first connection reads GitHub issues, with a token of the user
+
+- **Decision:** a small MCP client of our own, one server, one repository, only reading. The user pastes a token that GitHub limits to reading issues.
+- **Other choice:** the Rust SDK `rmcp`, a sign-in in the browser, or a list of any MCP servers.
+- **Price:** to make a token takes a minute. A token that starts with `ghp_` can do more than read, and Dost cannot see that. A fine-grained token does not work for a repository of another person, so there the user needs a `ghp_` one.
+- **Gain:** no server of ours, no secret in the program, and no new package. A sign-in in the browser needs a registered GitHub App and can come later behind the same page.
+- **Limit:** one repository at a time. Questions about code or pull requests still use the browser.
+- **Proof:** `crates/desktop/src/mcp.rs`, `crates/desktop/src/github.rs`, `crates/desktop/tests/github.rs`. The requests and answers were compared with the real server.
+
+## D-30: One gate for all MCP requests
+
+- **Decision:** every request to an MCP server passes one place in the code. The user chooses: let reading through, ask each time, or closed. A tool that can write never passes.
+- **Other choice:** a question for each request from the start, or a switch for each tool.
+- **Price:** the default asks nothing, so a question about an issue sends its text to Sarvam at once, as before. The list of requests is gone when Dost quits.
+- **Gain:** a second service gets the same rules without new code, and the user can see what went out.
+- **Limit:** the rules that hide keys are a short list and can miss one.
+- **Proof:** `McpGate` in `crates/desktop/src/mcp.rs`, `crates/desktop/tests/github.rs`
+
+## D-31: Freefall removes two waits, and starts off
+
+- **Decision:** one switch. The screen is read before the first request, and the wait after an action ends when the window is new and still.
+- **Other choice:** to start an action while Sarvam still writes it, or to ask Prism while the action is prepared. We measured both: the first saves about 1 ms, the second is not worth its risk. We did not build them.
+- **Price:** the text of the window goes to Sarvam with every request, also for a talk. That is why it starts off.
+- **Gain:** one request less in most tasks, about 0.5 s, and a shorter wait after most actions. The risk check and the questions do not change.
+- **Limit:** we measured the parts one by one. Whole tasks with Freefall were not compared yet: `dost-eval --compare freefall`.
+- **Proof:** `freefall_looks_at_the_screen_before_the_first_request` in `crates/core/tests/agent.rs`, `freefall_goes_on_when_the_window_is_new_and_still_and_never_waits_longer_than_before` in `crates/desktop/tests/glide.rs`
+
+## D-32: The language of Dost is not a part of the task
+
+- **Decision:** a wish for a language changes only the words of Dost. Other new words are a correction, a "go on" or a new task, and Dost decides that before it adds them to the task.
+- **Other choice:** to give all new words to the model, as before. Then "Hindi mein bolo" replaced the task, and an old task came back in a new one, because the planner and the check still had it.
+- **Price:** new words in an open task need one more request to Prism, and sometimes a short question.
+- **Gain:** a change of language costs no work and gives no permission. A new task starts without the permissions of the old one.
+- **Limit:** word lists find the wish for a language, so an unusual sentence goes to the model as before. In a small check with 36 sentences on 27 Dec 2026, Prism sorted 31 correctly, 2 wrongly, and was not sure of 3. Those 5 only pointed to something ("pehla kholo"), so a word list reads such words now. Whole tasks with a real voice were not compared.
+- **Proof:** `crates/core/src/agent/follow.rs`, and the tests from `a_wish_for_a_language_is_only_about_the_words_of_dost` on in `crates/core/tests/session.rs`
+
+## D-34: Several moves from one look, and the view says what the picture means
+
+- **Decision:** the tool `moves` does two to four moves in a picture without a new look between them. Dost also works out by itself in which square a piece stands, that no piece waits any more, and that the game ended, and writes that in the view.
+- **Other choice:** rules in the prompt, or no thinking at all in a game. We measured both on 27 Dec 2026. The rule changed nothing (1 of 8 right next steps, 3 of 8 without it), one line in the view gave 8 of 8. Without thinking a step was about as fast as before.
+- **Price:** the later moves use places from the first look. So it stops when a move changes nothing, when much of the picture changes, or when the window is another one. One risk check covers all the moves, and one of them that looks like a purchase makes all of them wait for a yes.
+- **Gain:** in a simulation with the real models, the median time from one action to the next went from 3.5 to 1.1 s in the cart level, and from 2.0 to 1.7 s in a game of single clicks. With the last version of the texts, the cart level ended right in 8 of 8 runs, and in 0 of 5 before.
+- **Limit:** the simulation has Dost's texts and the real models, but a browser without a screen in place of Windows, and two drawn games. It leaves out the move of Dost's own cursor. A move that needs a new look can still take more than 2 s: 9 of 25 steps did in the cart level, and 4 of 15 in the other game.
+- **Proof:** `crates/desktop/tests/pictures.rs`, `a_still_picture_ends_the_wait_and_a_moving_one_cannot_make_it_long` in `crates/desktop/tests/glide.rs`
+
+## D-35: The GitHub connection stays, and it only reads
+
+- **Decision:** questions about issues go through the connection when the user made one. Dost cannot write through it: it says so, and asks before it uses the browser. No other service comes before the hackathon ends.
+- **Other choice:** only the browser, or Notion and comments on GitHub as the next step.
+- **Price:** the user needs a token, because "Sign in with GitHub" needs a registered app.
+- **Gain:** on 27 Dec 2026, with the same questions about real public issues and the real Sarvam 105B: in the last round all 8 answers were right, with a median of 5.7 s and 7,200 tokens, and no window of the user changed. With a browser 3 of 7 were right, with 15.4 s and 18,900 tokens, and it took the window in front each time. Two times it took older comments for the newest.
+- **Limit:** a simulation with Dost's texts, not the app. The browser was not signed in. The invented traps (an order in a comment, a correction in a later comment, a wrong number) gave no wrong step in 12 runs, but 12 are few.
+- **Proof:** `crates/desktop/tests/github.rs`
+
+## D-36: A trained reader can take a yes away, and never give one
+
+- **Decision:** when the user chooses a reader on this computer, a spoken yes counts only when Prism and the reader both say yes. MuRIL runs inside Dost from one file.
+- **Other choice:** the reader in place of Prism, as before.
+- **Price:** a file of 250 MB that does not come with Dost, about 400 MB of memory while it is chosen, and about 30 of 324 real yes replies in the test set must be said again.
+- **Gain:** of 1,126 generated texts that are not a yes, Prism alone took 182 for a yes, and both together 5.
+- **Limit:** the replies are generated. The file is off until the user chooses it.
+- **Proof:** `a_yes_needs_prism_and_the_model_on_this_computer` in `crates/core/tests/safety.rs`, `crates/desktop/tests/reply.rs`
+
+## D-37: A native app on the phone
 
 - **Decision:** the Android app is Kotlin around the same Rust engine. It has no web view and no libraries of other people except those of the engine.
 - **Other choice:** the engine in a Capacitor web view, as the first plan said.

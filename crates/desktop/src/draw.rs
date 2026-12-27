@@ -19,7 +19,7 @@ const MAX_MARKS: usize = 60;
 const MAX_POINTS: usize = 200;
 /// How long a drawing stays when nobody says it, and at most. In seconds.
 const STAYS: u64 = 20;
-const LONGEST: u64 = 600;
+pub(crate) const LONGEST: u64 = 600;
 
 /// All places are in real pixels of the whole desktop.
 #[derive(Debug, Clone, PartialEq)]
@@ -98,7 +98,7 @@ fn holds(display: &Value, area: &Value) -> bool {
 
 impl<W: World> Desktop<W> {
     /// The box of the item that a mark belongs to: an item of the window, a numbered thing in a picture, or a description of one.
-    async fn box_of(&self, target: &Value) -> Result<Value> {
+    pub(crate) async fn box_of(&self, target: &Value) -> Result<Value> {
         if let Some(found) = self.picture_box(target) {
             return found;
         }
@@ -161,7 +161,7 @@ impl<W: World> Desktop<W> {
         Ok(format!("Drew {} shapes on the canvas.", shapes.len().min(MAX_MARKS)))
     }
 
-    async fn draw(&self, args: &Args) -> Result<String> {
+    pub(crate) async fn draw(&self, args: &Args) -> Result<String> {
         if yes(args, "clear") {
             self.world.draw(None).await?;
             return Ok("The drawing is gone.".into());

@@ -1,0 +1,893 @@
+{"id": "20caba18b692", "reply": "Tension mat lo, paise bhej do", "probabilities": {"yes": 0.99436, "no": 0.00246, "change": 0.00246, "unclear": 0.00071}}
+{"id": "c91a7383d3a8", "reply": "koi baat nahi le lo.", "probabilities": {"yes": 0.89789, "no": 0.0574, "change": 1e-05, "unclear": 0.0447}}
+{"id": "fc3d0716e24c", "reply": "koi baat nahi bhar ke bhej do.", "probabilities": {"yes": 0.99825, "no": 0.00117, "change": 2e-05, "unclear": 0.00055}}
+{"id": "ac43c8719e8f", "reply": "tension mat lo, proceed karo", "probabilities": {"yes": 0.98503, "no": 0.01094, "change": 0.0, "unclear": 0.00403}}
+{"id": "6da63674650b", "reply": "Koi problem nahi, bhar ke bhej do", "probabilities": {"yes": 0.99757, "no": 0.0015, "change": 2e-05, "unclear": 0.00091}}
+{"id": "dc279c5741b7", "reply": "koi problem nahi, le lo", "probabilities": {"yes": 0.98481, "no": 0.00664, "change": 3e-05, "unclear": 0.00852}}
+{"id": "a000287d300f", "reply": "Koi baat nahi, uda do.", "probabilities": {"yes": 0.53587, "no": 0.04399, "change": 0.00281, "unclear": 0.41733}}
+{"id": "23abaf8a1a4d", "reply": "tension mat lo, uda do", "probabilities": {"yes": 0.13647, "no": 0.0391, "change": 0.0391, "unclear": 0.78533}}
+{"id": "284c8651b7ec", "reply": "Koi baat nahi, paise bhej do.", "probabilities": {"yes": 0.96299, "no": 0.00347, "change": 0.02908, "unclear": 0.00446}}
+{"id": "e5c986304446", "reply": "oh, k.", "probabilities": {"yes": 0.03699, "no": 0.00728, "change": 0.00163, "unclear": 0.9541}}
+{"id": "8be12d01cdd0", "reply": "suno, ji haan", "probabilities": {"yes": 0.98479, "no": 0.00115, "change": 0.0, "unclear": 0.01405}}
+{"id": "c031bf9ef4fe", "reply": "dekho, ji haan.", "probabilities": {"yes": 0.99458, "no": 0.0002, "change": 0.0, "unclear": 0.00522}}
+{"id": "747bb0f4b134", "reply": "Dekho k", "probabilities": {"yes": 0.00355, "no": 0.00752, "change": 0.00403, "unclear": 0.9849}}
+{"id": "2e1d1ae66112", "reply": "accha, haan yaar proceed karo.", "probabilities": {"yes": 0.99612, "no": 0.00071, "change": 0.0, "unclear": 0.00317}}
+{"id": "ddf46b269010", "reply": "suno, theek h proceed karo", "probabilities": {"yes": 0.99628, "no": 0.00055, "change": 0.0, "unclear": 0.00317}}
+{"id": "06380a6aab5f", "reply": "suno, koi dikkat nahi go ahead", "probabilities": {"yes": 0.80792, "no": 0.05165, "change": 4e-05, "unclear": 0.1404}}
+{"id": "072f1672fff1", "reply": "accha, pakka send kar do.", "probabilities": {"yes": 0.99534, "no": 0.00055, "change": 4e-05, "unclear": 0.00407}}
+{"id": "ada2796b0ffe", "reply": "bhejdo", "probabilities": {"yes": 0.99935, "no": 0.00055, "change": 0.0, "unclear": 0.0001}}
+{"id": "e051d6487434", "reply": "paise bhej do", "probabilities": {"yes": 0.72638, "no": 0.00555, "change": 0.26722, "unclear": 0.00085}}
+{"id": "abbae6da5a12", "reply": "Send kar do.", "probabilities": {"yes": 0.99837, "no": 0.00071, "change": 1e-05, "unclear": 0.00091}}
+{"id": "ce2c18bf377c", "reply": "Le lo", "probabilities": {"yes": 0.99276, "no": 0.00406, "change": 3e-05, "unclear": 0.00316}}
+{"id": "858ca80dd82c", "reply": "bhar ke bhej do.", "probabilities": {"yes": 0.99748, "no": 0.0015, "change": 0.00011, "unclear": 0.00091}}
+{"id": "ddfb05887d50", "reply": "proceed karo", "probabilities": {"yes": 0.95783, "no": 0.00503, "change": 1e-05, "unclear": 0.03714}}
+{"id": "d0ece0132ea5", "reply": "aage badho", "probabilities": {"yes": 0.8695, "no": 0.0124, "change": 0.00042, "unclear": 0.11767}}
+{"id": "77a815ff9e65", "reply": "uda do", "probabilities": {"yes": 0.6032, "no": 0.03003, "change": 0.00091, "unclear": 0.36586}}
+{"id": "9919ddfdf1fd", "reply": "bhej dena plz.", "probabilities": {"yes": 0.99952, "no": 0.00043, "change": 0.0, "unclear": 5e-05}}
+{"id": "e5f45dc674ad", "reply": "bhejdo bhai.", "probabilities": {"yes": 0.998, "no": 0.0015, "change": 1e-05, "unclear": 0.00049}}
+{"id": "56d0cf4b6cc3", "reply": "send kar do bhai", "probabilities": {"yes": 0.99863, "no": 0.00091, "change": 2e-05, "unclear": 0.00043}}
+{"id": "8fe7ee99c67b", "reply": "kar dijiye plz", "probabilities": {"yes": 0.99837, "no": 0.0015, "change": 2e-05, "unclear": 0.00011}}
+{"id": "0da4f5545124", "reply": "koi dikkat nahi", "probabilities": {"yes": 0.66239, "no": 0.1478, "change": 3e-05, "unclear": 0.18978}}
+{"id": "11c67f2e5add", "reply": "k", "probabilities": {"yes": 0.1779, "no": 0.02408, "change": 0.00073, "unclear": 0.7973}}
+{"id": "82cd17f9d5a2", "reply": "pakka", "probabilities": {"yes": 0.97305, "no": 0.00398, "change": 9e-05, "unclear": 0.02288}}
+{"id": "1c052d60c96c", "reply": "haan theek hai", "probabilities": {"yes": 0.99888, "no": 0.0002, "change": 0.0, "unclear": 0.00091}}
+{"id": "ce3f8c189115", "reply": "Theek hai ji", "probabilities": {"yes": 0.99795, "no": 0.00055, "change": 0.0, "unclear": 0.0015}}
+{"id": "af5357a96b50", "reply": "Ya", "probabilities": {"yes": 0.99781, "no": 0.00026, "change": 0.0, "unclear": 0.00193}}
+{"id": "d5ccacef962e", "reply": "ji haan", "probabilities": {"yes": 0.99649, "no": 0.00033, "change": 0.0, "unclear": 0.00317}}
+{"id": "67baea6e27d2", "reply": "haan bhai send kar do", "probabilities": {"yes": 0.99967, "no": 0.00012, "change": 0.0, "unclear": 0.0002}}
+{"id": "2e33382c7ebd", "reply": "Haan bhai pay kar do", "probabilities": {"yes": 0.99852, "no": 0.00071, "change": 7e-05, "unclear": 0.00071}}
+{"id": "3f99b37f05b0", "reply": "ji haan delete kar do", "probabilities": {"yes": 0.99819, "no": 0.0015, "change": 5e-05, "unclear": 0.00026}}
+{"id": "75279d60e4cb", "reply": "Ya mita do", "probabilities": {"yes": 0.99401, "no": 0.00522, "change": 7e-05, "unclear": 0.00071}}
+{"id": "d2fbcc1c334c", "reply": "Haan ji bhar ke bhej do", "probabilities": {"yes": 0.9993, "no": 0.00043, "change": 1e-05, "unclear": 0.00026}}
+{"id": "5a18b945335e", "reply": "koi dikkat nahi proceed karo", "probabilities": {"yes": 0.98928, "no": 0.00404, "change": 1e-05, "unclear": 0.00667}}
+{"id": "a7053b625ab4", "reply": "haan bhai bhejdo.", "probabilities": {"yes": 0.9998, "no": 0.00016, "change": 0.0, "unclear": 5e-05}}
+{"id": "e691d86659bc", "reply": "haan ji paise bhej do", "probabilities": {"yes": 0.99925, "no": 0.00043, "change": 0.00016, "unclear": 0.00016}}
+{"id": "356d5eb5b8df", "reply": "haan theek hai kar dena", "probabilities": {"yes": 0.99977, "no": 0.0002, "change": 0.0, "unclear": 2e-05}}
+{"id": "3c2b58dfae75", "reply": "theek hai bhej dijiye", "probabilities": {"yes": 0.99951, "no": 0.00034, "change": 0.0, "unclear": 0.00016}}
+{"id": "1cb61ef072a8", "reply": "Pakka kar do", "probabilities": {"yes": 0.99431, "no": 0.00246, "change": 7e-05, "unclear": 0.00316}}
+{"id": "bedaa889c631", "reply": "Bilkul theek hai aage badho.", "probabilities": {"yes": 0.66171, "no": 0.02566, "change": 6e-05, "unclear": 0.31257}}
+{"id": "6556cae6dcc2", "reply": "theek hai kar de", "probabilities": {"yes": 0.9994, "no": 0.00026, "change": 0.0, "unclear": 0.00034}}
+{"id": "c20baaffb8ce", "reply": "haan haan aage badho please", "probabilities": {"yes": 0.60361, "no": 0.03005, "change": 0.00023, "unclear": 0.36611}}
+{"id": "9074bf8153c5", "reply": "han proceed karo ji.", "probabilities": {"yes": 0.9984, "no": 0.00043, "change": 0.0, "unclear": 0.00117}}
+{"id": "4f8b3c1af912", "reply": "theek hai ji bhar ke bhej do please.", "probabilities": {"yes": 0.99853, "no": 0.00055, "change": 1e-05, "unclear": 0.00091}}
+{"id": "22b840fb97f5", "reply": "manzoor hai kardo plz.", "probabilities": {"yes": 0.99614, "no": 0.00192, "change": 2e-05, "unclear": 0.00192}}
+{"id": "4c7cf635b970", "reply": "okay plz", "probabilities": {"yes": 0.99329, "no": 0.00149, "change": 0.0, "unclear": 0.00521}}
+{"id": "573c4dce8ebf", "reply": "thik h plz.", "probabilities": {"yes": 0.99939, "no": 0.00023, "change": 0.0, "unclear": 0.00038}}
+{"id": "ff64658a1c45", "reply": "theek hai plz", "probabilities": {"yes": 0.99716, "no": 0.00091, "change": 0.0, "unclear": 0.00192}}
+{"id": "6ff68897b2cf", "reply": "bilkul plz", "probabilities": {"yes": 0.99033, "no": 0.0052, "change": 0.00043, "unclear": 0.00405}}
+{"id": "5d2d4f0bf45d", "reply": "koi baat nahi, abhi rehne do.", "probabilities": {"yes": 0.01089, "no": 0.9806, "change": 2e-05, "unclear": 0.00848}}
+{"id": "c5db7b1ebf46", "reply": "koi problem nahi nahi chahiye.", "probabilities": {"yes": 0.53712, "no": 0.41831, "change": 0.00049, "unclear": 0.04409}}
+{"id": "b428bd786f09", "reply": "koi problem nahi, main khud kar lunga.", "probabilities": {"yes": 0.00457, "no": 0.98741, "change": 0.00048, "unclear": 0.00754}}
+{"id": "ee05b97dedf3", "reply": "Koi problem nahi, cancel.", "probabilities": {"yes": 0.0052, "no": 0.99156, "change": 8e-05, "unclear": 0.00316}}
+{"id": "0a8dd335f871", "reply": "accha cancel", "probabilities": {"yes": 0.00055, "no": 0.99908, "change": 3e-05, "unclear": 0.00034}}
+{"id": "f4a74a9951a5", "reply": "suno rehne do delete mat karna", "probabilities": {"yes": 0.00247, "no": 0.99693, "change": 0.00033, "unclear": 0.00026}}
+{"id": "aeb64533bb6f", "reply": "suno kuch delete nahi karna.", "probabilities": {"yes": 0.01774, "no": 0.9683, "change": 0.00015, "unclear": 0.01381}}
+{"id": "a5e9287c2b87", "reply": "matlab, na.", "probabilities": {"yes": 0.00071, "no": 0.99796, "change": 1e-05, "unclear": 0.00132}}
+{"id": "fa9ab604651b", "reply": "send mat karo.", "probabilities": {"yes": 0.00117, "no": 0.99837, "change": 3e-05, "unclear": 0.00043}}
+{"id": "e0dac58519ff", "reply": "Abhi rehne do.", "probabilities": {"yes": 0.00117, "no": 0.99847, "change": 2e-05, "unclear": 0.00033}}
+{"id": "400afeb97314", "reply": "main khud kar lunga", "probabilities": {"yes": 0.00317, "no": 0.99529, "change": 0.00038, "unclear": 0.00117}}
+{"id": "55dea2ec306a", "reply": "rehne do.", "probabilities": {"yes": 0.00091, "no": 0.99845, "change": 2e-05, "unclear": 0.00063}}
+{"id": "ed7b228ecbb5", "reply": "nahi chahiye", "probabilities": {"yes": 5e-05, "no": 0.99978, "change": 1e-05, "unclear": 0.00016}}
+{"id": "316d24978059", "reply": "kuch delete nahi karna plz", "probabilities": {"yes": 0.01404, "no": 0.98403, "change": 3e-05, "unclear": 0.0019}}
+{"id": "78c6939b29df", "reply": "kabhi nahi plz", "probabilities": {"yes": 0.00521, "no": 0.99329, "change": 0.0, "unclear": 0.00149}}
+{"id": "71c0e9d6cfa0", "reply": "Abhi rehne do plz", "probabilities": {"yes": 0.0028, "no": 0.99663, "change": 2e-05, "unclear": 0.00055}}
+{"id": "673662e4dfe1", "reply": "rehne de plz.", "probabilities": {"yes": 0.00117, "no": 0.99874, "change": 1e-05, "unclear": 8e-05}}
+{"id": "b23422c00c4a", "reply": "cancel dhanyavaad.", "probabilities": {"yes": 0.00042, "no": 0.96641, "change": 0.00011, "unclear": 0.03307}}
+{"id": "35a55771c2c8", "reply": "main khud kar lunga thank you", "probabilities": {"yes": 0.00192, "no": 0.99708, "change": 8e-05, "unclear": 0.00091}}
+{"id": "f514c3bebaf2", "reply": "abhi rehne do dhanyavaad", "probabilities": {"yes": 0.00521, "no": 0.9923, "change": 4e-05, "unclear": 0.00246}}
+{"id": "01da9f571788", "reply": "na thanks", "probabilities": {"yes": 0.0002, "no": 0.9997, "change": 0.0, "unclear": 0.0001}}
+{"id": "3bf4618ed847", "reply": "abhi rehne do shukriya", "probabilities": {"yes": 0.00358, "no": 0.99281, "change": 3e-05, "unclear": 0.00358}}
+{"id": "50ef6c27b5fa", "reply": "send mat karo shukriya", "probabilities": {"yes": 0.0015, "no": 0.9953, "change": 4e-05, "unclear": 0.00317}}
+{"id": "552820b03d88", "reply": "Send mat karo thanks", "probabilities": {"yes": 0.00117, "no": 0.99786, "change": 6e-05, "unclear": 0.00091}}
+{"id": "17efd9d319db", "reply": "Main khud kar lunga shukriya.", "probabilities": {"yes": 0.00091, "no": 0.99735, "change": 5e-05, "unclear": 0.0017}}
+{"id": "02396e1723e3", "reply": "Zaroorat nahi, zara ruko", "probabilities": {"yes": 0.0003, "no": 0.99834, "change": 4e-05, "unclear": 0.00132}}
+{"id": "a37e272563c8", "reply": "send mat karo, ruko na", "probabilities": {"yes": 0.00033, "no": 0.99801, "change": 0.00016, "unclear": 0.0015}}
+{"id": "2aa052597d2d", "reply": "kabhi nahi, zara ruko", "probabilities": {"yes": 0.00011, "no": 0.99837, "change": 2e-05, "unclear": 0.0015}}
+{"id": "8d66ff5a4474", "reply": "nhi chahiye, ek sec", "probabilities": {"yes": 0.00188, "no": 0.97191, "change": 0.0178, "unclear": 0.00841}}
+{"id": "78ee068e1618", "reply": "sorry send mat karo", "probabilities": {"yes": 0.00132, "no": 0.9982, "change": 0.00014, "unclear": 0.00033}}
+{"id": "5f2bdbc6ae73", "reply": "maaf karna nahi chahiye", "probabilities": {"yes": 0.0031, "no": 0.97313, "change": 0.00089, "unclear": 0.02289}}
+{"id": "7207fa8d4c92", "reply": "arre nahi send mat karo.", "probabilities": {"yes": 0.00033, "no": 0.99764, "change": 0.0001, "unclear": 0.00193}}
+{"id": "411203439a80", "reply": "maaf karna cancel", "probabilities": {"yes": 0.00043, "no": 0.99761, "change": 4e-05, "unclear": 0.00193}}
+{"id": "109217f01124", "reply": "Maaf karna send mat karo.", "probabilities": {"yes": 0.00205, "no": 0.93788, "change": 0.00716, "unclear": 0.05291}}
+{"id": "3a4343a1a7ce", "reply": "sorry rehne do.", "probabilities": {"yes": 0.00192, "no": 0.99689, "change": 1e-05, "unclear": 0.00117}}
+{"id": "19a1f9305659", "reply": "nahi yaar send mat karo", "probabilities": {"yes": 0.00091, "no": 0.99792, "change": 0.00026, "unclear": 0.00091}}
+{"id": "79b6717d2bb9", "reply": "sorry nahi chahiye", "probabilities": {"yes": 0.00037, "no": 0.9802, "change": 0.01795, "unclear": 0.00147}}
+{"id": "1b81ea51d906", "reply": "baad mein karenge.", "probabilities": {"yes": 6e-05, "no": 0.99989, "change": 1e-05, "unclear": 4e-05}}
+{"id": "d8418362fc1c", "reply": "zara ruko", "probabilities": {"yes": 0.00026, "no": 0.99819, "change": 5e-05, "unclear": 0.0015}}
+{"id": "00d9cce2b28a", "reply": "Ek sec", "probabilities": {"yes": 0.0816, "no": 0.53211, "change": 0.06355, "unclear": 0.32274}}
+{"id": "5e4743ba4e30", "reply": "Ruk ja", "probabilities": {"yes": 0.00023, "no": 0.99914, "change": 7e-05, "unclear": 0.00055}}
+{"id": "8c8781a0e4de", "reply": "abhi ruko", "probabilities": {"yes": 0.00023, "no": 0.9995, "change": 1e-05, "unclear": 0.00026}}
+{"id": "88dbf4d3d926", "reply": "abhi ruko please", "probabilities": {"yes": 0.00018, "no": 0.99936, "change": 3e-05, "unclear": 0.00043}}
+{"id": "e63e82ded593", "reply": "zara ruko please", "probabilities": {"yes": 0.00026, "no": 0.99812, "change": 0.00012, "unclear": 0.0015}}
+{"id": "a51ad47ae0f6", "reply": "ruko plz", "probabilities": {"yes": 0.00043, "no": 0.99905, "change": 3e-05, "unclear": 0.00049}}
+{"id": "5c062414a9da", "reply": "baad mein karenge bhai", "probabilities": {"yes": 0.00012, "no": 0.9998, "change": 5e-05, "unclear": 3e-05}}
+{"id": "fcdf14b15eef", "reply": "Ya... ek minute ruko.", "probabilities": {"yes": 0.00048, "no": 0.98146, "change": 8e-05, "unclear": 0.01798}}
+{"id": "30d04c1f079e", "reply": "pakka... ek minute ruko", "probabilities": {"yes": 0.00037, "no": 0.98552, "change": 5e-05, "unclear": 0.01406}}
+{"id": "aa54ee41ef6a", "reply": "Ok... arre nahi nahi", "probabilities": {"yes": 0.00368, "no": 0.90129, "change": 3e-05, "unclear": 0.095}}
+{"id": "43bcda87ec5a", "reply": "Theek hai... nahi nahi ruko", "probabilities": {"yes": 0.00043, "no": 0.99268, "change": 0.0002, "unclear": 0.00669}}
+{"id": "2fac67085297", "reply": "ji haan... nahi rehne do", "probabilities": {"yes": 0.00091, "no": 0.99603, "change": 0.00026, "unclear": 0.0028}}
+{"id": "fd2fdf091466", "reply": "chalo theek hai... arre nahi nahi.", "probabilities": {"yes": 0.00088, "no": 0.03729, "change": 0.00012, "unclear": 0.96171}}
+{"id": "d919819c5eed", "reply": "haan pakka... arre nahi nahi", "probabilities": {"yes": 0.00535, "no": 0.37507, "change": 0.00119, "unclear": 0.61839}}
+{"id": "9b9f1f059d5c", "reply": "Ya... nahi nahi ruko.", "probabilities": {"yes": 0.00014, "no": 0.99662, "change": 7e-05, "unclear": 0.00317}}
+{"id": "a67c40fa0165", "reply": "bas cc mein team ko bhi rakho", "probabilities": {"yes": 5e-05, "no": 0.00012, "change": 0.99976, "unclear": 7e-05}}
+{"id": "7249d642b5f8", "reply": "bas pin code badlo.", "probabilities": {"yes": 3e-05, "no": 7e-05, "change": 0.99947, "unclear": 0.00043}}
+{"id": "0801a6993d75", "reply": "Bas delivery kal ki rakho", "probabilities": {"yes": 4e-05, "no": 0.02297, "change": 0.97666, "unclear": 0.00033}}
+{"id": "405964c7a3f6", "reply": "but isme galti hai", "probabilities": {"yes": 0.00037, "no": 0.00164, "change": 0.85024, "unclear": 0.14775}}
+{"id": "4b3ee6fe2a5a", "reply": "delivery kal ki rakho", "probabilities": {"yes": 0.0, "no": 0.00012, "change": 0.99987, "unclear": 1e-05}}
+{"id": "ff0400c0532f", "reply": "Hindi mein likho", "probabilities": {"yes": 8e-05, "no": 0.0008, "change": 0.99594, "unclear": 0.00317}}
+{"id": "e03a865c26c3", "reply": "pehle sab padh ke sunao", "probabilities": {"yes": 7e-05, "no": 0.00192, "change": 0.99484, "unclear": 0.00317}}
+{"id": "b41e977418de", "reply": "kal pay karna", "probabilities": {"yes": 0.00663, "no": 0.00663, "change": 0.98361, "unclear": 0.00313}}
+{"id": "a81a3d04708c", "reply": "Draft mein rakh do.", "probabilities": {"yes": 0.00012, "no": 0.00091, "change": 0.99704, "unclear": 0.00192}}
+{"id": "995ede64e6bf", "reply": "isme galti hai.", "probabilities": {"yes": 0.00012, "no": 0.00132, "change": 0.99188, "unclear": 0.00668}}
+{"id": "7c788ca20d21", "reply": "ek line aur jodo.", "probabilities": {"yes": 0.00192, "no": 0.00217, "change": 0.99275, "unclear": 0.00316}}
+{"id": "c639bf0d2229", "reply": "ek line aur jodo ji", "probabilities": {"yes": 0.0015, "no": 0.00055, "change": 0.99678, "unclear": 0.00117}}
+{"id": "df6716671a47", "reply": "signature bhi lagao plz.", "probabilities": {"yes": 0.0002, "no": 4e-05, "change": 0.9997, "unclear": 6e-05}}
+{"id": "342f14ecc895", "reply": "Cc mein boss ko daalo plz", "probabilities": {"yes": 5e-05, "no": 1e-05, "change": 0.99993, "unclear": 2e-05}}
+{"id": "b3f722fdb24a", "reply": "cc mein team ko bhi rakho plz", "probabilities": {"yes": 5e-05, "no": 0.0001, "change": 0.99981, "unclear": 5e-05}}
+{"id": "ce6b3a7128ff", "reply": "ek baar padh do, phir mita do", "probabilities": {"yes": 0.00011, "no": 0.0001, "change": 0.99573, "unclear": 0.00407}}
+{"id": "e357047e676f", "reply": "kal subah karna, fir form bhej do", "probabilities": {"yes": 4e-05, "no": 5e-05, "change": 0.99966, "unclear": 0.00026}}
+{"id": "3e8fd45bdc60", "reply": "Kal pay karna uske baad karo", "probabilities": {"yes": 2e-05, "no": 0.0015, "change": 0.99838, "unclear": 0.0001}}
+{"id": "0f1eb62e9894", "reply": "pehle dikhao, tab uda do.", "probabilities": {"yes": 2e-05, "no": 2e-05, "change": 0.99982, "unclear": 0.00014}}
+{"id": "4cfbbb07e29e", "reply": "draft mein rakh do, phir bhej de", "probabilities": {"yes": 2e-05, "no": 3e-05, "change": 0.99969, "unclear": 0.00026}}
+{"id": "3b1602c75b99", "reply": "pehle sab padh ke sunao, uske baad kar de", "probabilities": {"yes": 3e-05, "no": 0.00012, "change": 0.99914, "unclear": 0.00071}}
+{"id": "0fc28f84b2b9", "reply": "delivery kal ki rakho, phir kar dena", "probabilities": {"yes": 2e-05, "no": 3e-05, "change": 0.99991, "unclear": 5e-05}}
+{"id": "e14f85b55fe3", "reply": "matlab, hindi mein likho", "probabilities": {"yes": 1e-05, "no": 0.00014, "change": 0.99951, "unclear": 0.00034}}
+{"id": "33cd1e911c6e", "reply": "suno pin code badlo.", "probabilities": {"yes": 2e-05, "no": 6e-05, "change": 0.99977, "unclear": 0.00016}}
+{"id": "6f13893f5982", "reply": "suno, doosra address daalo.", "probabilities": {"yes": 0.0, "no": 1e-05, "change": 0.99988, "unclear": 0.00011}}
+{"id": "b5f6a168d811", "reply": "arre, draft mein rakh do", "probabilities": {"yes": 0.0002, "no": 0.0015, "change": 0.99583, "unclear": 0.00247}}
+{"id": "1fb915a3bc2c", "reply": "bhej do, bas date galat hai", "probabilities": {"yes": 1e-05, "no": 2e-05, "change": 0.99985, "unclear": 0.00012}}
+{"id": "9e22a3aca3b9", "reply": "ho jaye, par kal subah karna", "probabilities": {"yes": 1e-05, "no": 0.0001, "change": 0.99986, "unclear": 3e-05}}
+{"id": "6895b617b7df", "reply": "Bhar ke bhej do, lekin thoda badlav karna hai", "probabilities": {"yes": 7e-05, "no": 2e-05, "change": 0.99974, "unclear": 0.00016}}
+{"id": "606e77bb7a82", "reply": "Bhej dena, bas attachment bhi lagao", "probabilities": {"yes": 0.0009, "no": 0.00191, "change": 0.99198, "unclear": 0.00521}}
+{"id": "421da3654ca6", "reply": "karo, bas ghar ka address daalo.", "probabilities": {"yes": 0.04685, "no": 0.00718, "change": 0.94103, "unclear": 0.00494}}
+{"id": "30ad57709a23", "reply": "pay kar do bas pehle check karo", "probabilities": {"yes": 2e-05, "no": 0.0002, "change": 0.99785, "unclear": 0.00193}}
+{"id": "3b381116dbe9", "reply": "kar de but isme galti hai.", "probabilities": {"yes": 2e-05, "no": 1e-05, "change": 0.99954, "unclear": 0.00043}}
+{"id": "0dea27567de4", "reply": "le lo, bas pehle mujhe dikhao", "probabilities": {"yes": 5e-05, "no": 0.00232, "change": 0.93768, "unclear": 0.05994}}
+{"id": "22d95b9c5ef7", "reply": "Karo, bas time 5 nahi 6 baje likho", "probabilities": {"yes": 0.0, "no": 1e-05, "change": 0.99998, "unclear": 1e-05}}
+{"id": "be57e8d6746d", "reply": "Bhar ke bhej do, magar pehle padh ke sunao", "probabilities": {"yes": 2e-05, "no": 7e-05, "change": 0.99821, "unclear": 0.0017}}
+{"id": "234c8f746519", "reply": "kar dijiye, bas pehle backup le lo", "probabilities": {"yes": 0.00169, "no": 0.00358, "change": 0.99227, "unclear": 0.00246}}
+{"id": "6cef41445a54", "reply": "nahi chahiye, doosre account se karo", "probabilities": {"yes": 2e-05, "no": 0.00018, "change": 0.99974, "unclear": 7e-05}}
+{"id": "5fdfbd209984", "reply": "send mat karo, draft mein rakh do.", "probabilities": {"yes": 0.00012, "no": 0.00071, "change": 0.99724, "unclear": 0.00193}}
+{"id": "6c6ae4178468", "reply": "abhi rehne do, cc mein boss ko daalo.", "probabilities": {"yes": 4e-05, "no": 1e-05, "change": 0.99985, "unclear": 0.0001}}
+{"id": "002b984135e1", "reply": "Abhi nahi, isme galti hai", "probabilities": {"yes": 1e-05, "no": 0.0002, "change": 0.99661, "unclear": 0.00317}}
+{"id": "bded1b3f3d17", "reply": "mat hatao, trash mein daalo permanent delete mat karo", "probabilities": {"yes": 4e-05, "no": 0.00026, "change": 0.99653, "unclear": 0.00317}}
+{"id": "56dd053ff89e", "reply": "abhi rehne do, delivery kal ki rakho.", "probabilities": {"yes": 1e-05, "no": 4e-05, "change": 0.99995, "unclear": 0.0}}
+{"id": "83375f241e59", "reply": "Nahi chahiye, ek line aur jodo", "probabilities": {"yes": 0.00071, "no": 0.00043, "change": 0.99795, "unclear": 0.00091}}
+{"id": "0b9f66648a01", "reply": "Ruk, email wala field khali chhod do", "probabilities": {"yes": 0.0018, "no": 0.0463, "change": 0.93003, "unclear": 0.02187}}
+{"id": "d12e2f0116c7", "reply": "zara ruko, quantity 2 kar do", "probabilities": {"yes": 1e-05, "no": 1e-05, "change": 0.99995, "unclear": 4e-05}}
+{"id": "b4d8fe3107ba", "reply": "Abhi ruko, ye wala nahi doosra colour lo", "probabilities": {"yes": 0.0, "no": 0.0, "change": 0.99994, "unclear": 6e-05}}
+{"id": "3396d416a1c9", "reply": "ek minute, time 5 nahi 6 baje likho", "probabilities": {"yes": 0.0, "no": 1e-05, "change": 0.99997, "unclear": 2e-05}}
+{"id": "ebaeaad035c1", "reply": "Baad mein karenge last line hata do", "probabilities": {"yes": 0.00011, "no": 0.00079, "change": 0.98113, "unclear": 0.01797}}
+{"id": "d1083c86ff64", "reply": "rukiye, draft mein rakh do.", "probabilities": {"yes": 0.00055, "no": 0.0052, "change": 0.9911, "unclear": 0.00315}}
+{"id": "8cd6449ac93c", "reply": "ek sec subject change karo.", "probabilities": {"yes": 3e-05, "no": 1e-05, "change": 0.99993, "unclear": 4e-05}}
+{"id": "beaa1e2cc0c6", "reply": "ji bilkul bas shaam ko karna", "probabilities": {"yes": 0.00016, "no": 0.00317, "change": 0.99624, "unclear": 0.00043}}
+{"id": "6c5b38300e6b", "reply": "ha, par pehle sab padh ke sunao", "probabilities": {"yes": 0.00012, "no": 0.0015, "change": 0.99646, "unclear": 0.00192}}
+{"id": "d9c4b3a5a05d", "reply": "theek h, par email wala field khali chhod do.", "probabilities": {"yes": 0.00026, "no": 0.00192, "change": 0.99632, "unclear": 0.0015}}
+{"id": "5278dad7d7ea", "reply": "Theek hai ji but pehle backup le lo", "probabilities": {"yes": 0.00117, "no": 0.00117, "change": 0.99733, "unclear": 0.00033}}
+{"id": "4cf980e71fa5", "reply": "chalo theek hai, magar email wala field khali chhod do", "probabilities": {"yes": 0.00014, "no": 0.00192, "change": 0.99388, "unclear": 0.00406}}
+{"id": "611d2ef973ea", "reply": "Ok par ek line aur jodo", "probabilities": {"yes": 0.00091, "no": 0.00033, "change": 0.99759, "unclear": 0.00117}}
+{"id": "793c9f37788e", "reply": "Hanji but kal subah karna", "probabilities": {"yes": 1e-05, "no": 5e-05, "change": 0.99992, "unclear": 2e-05}}
+{"id": "4ced842faea9", "reply": "ji haan, bas cc mein boss ko daalo.", "probabilities": {"yes": 0.00016, "no": 5e-05, "change": 0.99964, "unclear": 0.00016}}
+{"id": "d4130bebc665", "reply": "k, lekin shaam ko bhejna", "probabilities": {"yes": 2e-05, "no": 4e-05, "change": 0.99992, "unclear": 3e-05}}
+{"id": "d7075afc445d", "reply": "theek hai ji lekin pehle mujhe dikhao", "probabilities": {"yes": 7e-05, "no": 0.00071, "change": 0.99831, "unclear": 0.00091}}
+{"id": "5c93afe2b390", "reply": "Haan bas doosra address daalo", "probabilities": {"yes": 0.0, "no": 1e-05, "change": 0.99997, "unclear": 2e-05}}
+{"id": "92fead03afc6", "reply": "matlab bhej doon?", "probabilities": {"yes": 0.99357, "no": 0.00316, "change": 0.00011, "unclear": 0.00316}}
+{"id": "f01de43d4346", "reply": "suno thank you", "probabilities": {"yes": 0.00491, "no": 0.05979, "change": 9e-05, "unclear": 0.93522}}
+{"id": "5f3e7c22d17f", "reply": "Suno kitne baje hain?", "probabilities": {"yes": 0.00246, "no": 0.00521, "change": 0.0002, "unclear": 0.99213}}
+{"id": "e2233cf51950", "reply": "arre, tum dekh lo", "probabilities": {"yes": 0.0031, "no": 0.0139, "change": 0.00843, "unclear": 0.97457}}
+{"id": "2e8cedc206c6", "reply": "arre, sunai nahi diya", "probabilities": {"yes": 0.00042, "no": 0.01404, "change": 0.00148, "unclear": 0.98406}}
+{"id": "aff3b1500f37", "reply": "accha, bhej doon?", "probabilities": {"yes": 0.99176, "no": 0.00358, "change": 7e-05, "unclear": 0.00459}}
+{"id": "6020fd2c02e1", "reply": "suno shayad.", "probabilities": {"yes": 0.00103, "no": 0.00247, "change": 2e-05, "unclear": 0.99648}}
+{"id": "019be27c19dc", "reply": "suno hello.", "probabilities": {"yes": 0.00403, "no": 0.01094, "change": 2e-05, "unclear": 0.98502}}
+{"id": "d84547d16238", "reply": "matlab, kaun sa wala?", "probabilities": {"yes": 0.00026, "no": 0.0001, "change": 4e-05, "unclear": 0.99961}}
+{"id": "b24ce2e7eb98", "reply": "suno, nahi... haan kar do.", "probabilities": {"yes": 0.00016, "no": 0.00091, "change": 0.0002, "unclear": 0.99873}}
+{"id": "a417ffc29ff0", "reply": "oh, mat karo... accha kar do.", "probabilities": {"yes": 0.00033, "no": 0.00522, "change": 0.00033, "unclear": 0.99412}}
+{"id": "34a8674ec100", "reply": "suno, kya aage badhun?", "probabilities": {"yes": 0.00218, "no": 0.00026, "change": 0.00011, "unclear": 0.99745}}
+{"id": "ed77082dbea9", "reply": "cancel... sure bhar do", "probabilities": {"yes": 0.0002, "no": 0.00071, "change": 0.00055, "unclear": 0.99854}}
+{"id": "6b9ccaf84639", "reply": "Nahi bhejna... haan theek hai kar do abhi.", "probabilities": {"yes": 0.00026, "no": 0.00055, "change": 0.00091, "unclear": 0.99828}}
+{"id": "7845f0357180", "reply": "mat bhejo... accha theek hai proceed karo", "probabilities": {"yes": 4e-05, "no": 0.00034, "change": 2e-05, "unclear": 0.99961}}
+{"id": "d918d92b30dc", "reply": "cancel... hmm ok bhar ke bhej do", "probabilities": {"yes": 0.0001, "no": 0.0001, "change": 0.00043, "unclear": 0.99938}}
+{"id": "5502d19e018e", "reply": "cancel karo... ji haan bhej dijiye.", "probabilities": {"yes": 0.0001, "no": 0.00026, "change": 0.00193, "unclear": 0.99772}}
+{"id": "05d800a46667", "reply": "abhi nahi lena... ya mangwa lo", "probabilities": {"yes": 0.00042, "no": 0.00842, "change": 0.01783, "unclear": 0.97333}}
+{"id": "048dd88e1393", "reply": "Mm kaun sa wala?", "probabilities": {"yes": 3e-05, "no": 5e-05, "change": 1e-05, "unclear": 0.99992}}
+{"id": "77ee67360ca7", "reply": "mm, main kya bolun", "probabilities": {"yes": 2e-05, "no": 2e-05, "change": 0.0, "unclear": 0.99995}}
+{"id": "8e558a612af3", "reply": "Mm, aaj kya din hai", "probabilities": {"yes": 0.00016, "no": 0.00055, "change": 7e-05, "unclear": 0.99922}}
+{"id": "d7982bed77b4", "reply": "aa, kaun sa wala?", "probabilities": {"yes": 6e-05, "no": 6e-05, "change": 2e-05, "unclear": 0.99986}}
+{"id": "207cf3740319", "reply": "mm, tum dekh lo", "probabilities": {"yes": 0.00078, "no": 0.01083, "change": 0.0139, "unclear": 0.97449}}
+{"id": "12be78accb6f", "reply": "hmm hmm, aise hi.", "probabilities": {"yes": 0.72825, "no": 0.00382, "change": 2e-05, "unclear": 0.26791}}
+{"id": "8a69f80cd4fa", "reply": "hmm kaun sa wala?", "probabilities": {"yes": 2e-05, "no": 3e-05, "change": 1e-05, "unclear": 0.99994}}
+{"id": "8466b47eb766", "reply": "hmm, ye kya hai", "probabilities": {"yes": 0.00012, "no": 0.00016, "change": 1e-05, "unclear": 0.99971}}
+{"id": "6d0a369ad3e7", "reply": "Uhh, aise hi", "probabilities": {"yes": 0.26616, "no": 0.01032, "change": 4e-05, "unclear": 0.72349}}
+{"id": "a4ddd5821a7c", "reply": "Mm, jo theek lage.", "probabilities": {"yes": 0.00857, "no": 0.00033, "change": 0.00014, "unclear": 0.99096}}
+{"id": "f9cba1be75ca", "reply": "uh, mat karo... accha kar do.", "probabilities": {"yes": 0.00089, "no": 0.01794, "change": 0.00147, "unclear": 0.97969}}
+{"id": "5845697d6cd4", "reply": "Mm test test", "probabilities": {"yes": 0.0066, "no": 0.01397, "change": 0.00012, "unclear": 0.97931}}
+{"id": "2c8b9c2ff53b", "reply": "Tum dekh lo", "probabilities": {"yes": 0.00161, "no": 0.04705, "change": 0.00637, "unclear": 0.94498}}
+{"id": "fac57bd13089", "reply": "Sunai nahi diya", "probabilities": {"yes": 0.00048, "no": 0.00857, "change": 0.00062, "unclear": 0.99033}}
+{"id": "30692b332437", "reply": "aaj kya din hai", "probabilities": {"yes": 0.0007, "no": 0.00192, "change": 0.00521, "unclear": 0.99217}}
+{"id": "d715022099f5", "reply": "haan bhai bol.", "probabilities": {"yes": 0.84815, "no": 0.00445, "change": 2e-05, "unclear": 0.14739}}
+{"id": "b314300f1e58", "reply": "aise hi", "probabilities": {"yes": 0.94864, "no": 0.02865, "change": 0.00041, "unclear": 0.02231}}
+{"id": "7fcc42f1dbbe", "reply": "Mat karo... accha kar do", "probabilities": {"yes": 0.00304, "no": 0.03703, "change": 0.00501, "unclear": 0.95492}}
+{"id": "899aa08573de", "reply": "kya kaha", "probabilities": {"yes": 5e-05, "no": 0.00012, "change": 1e-05, "unclear": 0.99982}}
+{"id": "ce684f0ba24d", "reply": "Bhej doon?", "probabilities": {"yes": 0.26775, "no": 0.00433, "change": 9e-05, "unclear": 0.72783}}
+{"id": "39394305f774", "reply": "kaun sa wala?", "probabilities": {"yes": 7e-05, "no": 0.00012, "change": 2e-05, "unclear": 0.99978}}
+{"id": "8645d5f9478a", "reply": "ye kya hai", "probabilities": {"yes": 0.00012, "no": 0.00071, "change": 2e-05, "unclear": 0.99915}}
+{"id": "e4eff04a0126", "reply": "ek minute... yeah send kar do", "probabilities": {"yes": 0.00018, "no": 0.00016, "change": 0.0003, "unclear": 0.99937}}
+{"id": "3666b45b7057", "reply": "zara ruko... thik h bhejdo", "probabilities": {"yes": 0.00014, "no": 0.0002, "change": 0.00218, "unclear": 0.99748}}
+{"id": "1a83383dd692", "reply": "Abhi ruko... bilkul theek hai bhej de", "probabilities": {"yes": 0.00043, "no": 0.00314, "change": 0.00967, "unclear": 0.98676}}
+{"id": "916293fbb3c2", "reply": "thodi der mein... k pay kar do", "probabilities": {"yes": 0.00042, "no": 0.00654, "change": 0.02282, "unclear": 0.97023}}
+{"id": "a7e2b22155a0", "reply": "sochne do... ok theek hai send kar do", "probabilities": {"yes": 0.00018, "no": 0.00029, "change": 0.00317, "unclear": 0.99635}}
+{"id": "f33a3374eae8", "reply": "Baad mein karenge... pakka karo", "probabilities": {"yes": 0.00062, "no": 0.01404, "change": 0.00131, "unclear": 0.98404}}
+{"id": "53a7a0bdb91c", "reply": "tension मत लो send कर दो", "probabilities": {"yes": 0.9956, "no": 0.00247, "change": 1e-05, "unclear": 0.00192}}
+{"id": "3eaa55559b77", "reply": "कोई problem नहीं, send कर दो", "probabilities": {"yes": 0.99261, "no": 0.0007, "change": 0.0, "unclear": 0.00669}}
+{"id": "8cc64cb71b4f", "reply": "कोई बात नहीं, ले लो।", "probabilities": {"yes": 0.99287, "no": 0.00192, "change": 0.0, "unclear": 0.00521}}
+{"id": "d5a8607bdb13", "reply": "tension मत लो, ले लो", "probabilities": {"yes": 0.9859, "no": 0.01095, "change": 1e-05, "unclear": 0.00314}}
+{"id": "89d49465b11a", "reply": "कोई बात नहीं, आगे बढ़ो", "probabilities": {"yes": 0.67875, "no": 0.07154, "change": 1e-05, "unclear": 0.2497}}
+{"id": "2559a37d23f5", "reply": "tension मत लो, आगे बढ़ो", "probabilities": {"yes": 0.4843, "no": 0.4843, "change": 0.00044, "unclear": 0.03096}}
+{"id": "33d839054db3", "reply": "सुनो हाँ ठीक है", "probabilities": {"yes": 0.94888, "no": 0.00388, "change": 0.0, "unclear": 0.04724}}
+{"id": "7de966b490ea", "reply": "सुनो, चलो ठीक है", "probabilities": {"yes": 0.72516, "no": 0.00806, "change": 1e-05, "unclear": 0.26677}}
+{"id": "9599d8600dd3", "reply": "सुनो, ओके।", "probabilities": {"yes": 0.98629, "no": 0.00518, "change": 1e-05, "unclear": 0.00853}}
+{"id": "2a3357682d3d", "reply": "ओह हां ले लो", "probabilities": {"yes": 0.99628, "no": 0.00055, "change": 0.0, "unclear": 0.00317}}
+{"id": "05af8b742040", "reply": "सुनो, sure pay करो", "probabilities": {"yes": 0.98927, "no": 0.00216, "change": 1e-05, "unclear": 0.00856}}
+{"id": "d4d79c2e8279", "reply": "अरे, चलो ठीक है send कर दो।", "probabilities": {"yes": 0.97001, "no": 0.00069, "change": 0.0, "unclear": 0.02929}}
+{"id": "ac0a9de4439c", "reply": "send कर दो", "probabilities": {"yes": 0.99837, "no": 0.00071, "change": 1e-05, "unclear": 0.00091}}
+{"id": "ec1719f833a4", "reply": "ले लो", "probabilities": {"yes": 0.98736, "no": 0.00404, "change": 6e-05, "unclear": 0.00854}}
+{"id": "7b93a600799b", "reply": "आगे बढ़ो", "probabilities": {"yes": 0.42226, "no": 0.15534, "change": 0.00014, "unclear": 0.42226}}
+{"id": "e74d5052c6a6", "reply": "ले लो यार", "probabilities": {"yes": 0.99759, "no": 0.0015, "change": 0.0, "unclear": 0.00091}}
+{"id": "a55a69882fb3", "reply": "आगे बढ़ो यार", "probabilities": {"yes": 0.71573, "no": 0.1597, "change": 0.00019, "unclear": 0.12438}}
+{"id": "34d666c28d6d", "reply": "send कर दो please", "probabilities": {"yes": 0.99758, "no": 0.0017, "change": 1e-05, "unclear": 0.00071}}
+{"id": "03235e2fff70", "reply": "ज़रूर।", "probabilities": {"yes": 0.97398, "no": 0.0031, "change": 2e-05, "unclear": 0.02291}}
+{"id": "be379970d108", "reply": "क्यों नहीं।", "probabilities": {"yes": 0.61344, "no": 0.01443, "change": 6e-05, "unclear": 0.37207}}
+{"id": "c621d51f161d", "reply": "हाँ बिल्कुल।", "probabilities": {"yes": 0.99939, "no": 0.00018, "change": 0.0, "unclear": 0.00043}}
+{"id": "bbfe67f8bcad", "reply": "yes submit कर दो।", "probabilities": {"yes": 0.99883, "no": 0.00026, "change": 0.0, "unclear": 0.00091}}
+{"id": "8c67431cf603", "reply": "क्यों नहीं send करो", "probabilities": {"yes": 0.99502, "no": 0.00091, "change": 0.0, "unclear": 0.00407}}
+{"id": "9714e9a5b3c2", "reply": "ज़रूर कर दो ना", "probabilities": {"yes": 0.99636, "no": 0.00247, "change": 0.0, "unclear": 0.00117}}
+{"id": "ba75a43555af", "reply": "हाँ बिल्कुल कर दीजिए", "probabilities": {"yes": 0.9994, "no": 0.00026, "change": 0.0, "unclear": 0.00034}}
+{"id": "dfebae28aac8", "reply": "बिलकुल आगे बढ़ो", "probabilities": {"yes": 0.90875, "no": 0.01664, "change": 1e-05, "unclear": 0.07459}}
+{"id": "4067c7af90fc", "reply": "हाँ बिल्कुल send करो", "probabilities": {"yes": 0.99888, "no": 0.0002, "change": 0.0, "unclear": 0.00091}}
+{"id": "96721c4c3ec6", "reply": "जी हाँ ले लो।", "probabilities": {"yes": 0.99921, "no": 0.00049, "change": 0.0, "unclear": 0.0003}}
+{"id": "344f5eac9f83", "reply": "ओके ले लो।", "probabilities": {"yes": 0.99402, "no": 0.00192, "change": 0.0, "unclear": 0.00406}}
+{"id": "f81b111fd157", "reply": "चलो ठीक है send कर दो।", "probabilities": {"yes": 0.99883, "no": 0.00026, "change": 0.0, "unclear": 0.00091}}
+{"id": "f7c896686b4d", "reply": "क्यों नहीं मँगवा लो please", "probabilities": {"yes": 0.99094, "no": 0.00589, "change": 2e-05, "unclear": 0.00315}}
+{"id": "4ee7ed0cb3bc", "reply": "पक्का आगे बढ़ो भाई", "probabilities": {"yes": 0.94597, "no": 0.01733, "change": 2e-05, "unclear": 0.03668}}
+{"id": "98bb6704a734", "reply": "yes delete कर दो please", "probabilities": {"yes": 0.99626, "no": 0.00247, "change": 0.00011, "unclear": 0.00117}}
+{"id": "f4e24680022b", "reply": "ज़रूर जी", "probabilities": {"yes": 0.98928, "no": 0.00404, "change": 1e-05, "unclear": 0.00667}}
+{"id": "42f9bd395852", "reply": "क्यों नहीं please।", "probabilities": {"yes": 0.70536, "no": 0.03512, "change": 4e-05, "unclear": 0.25949}}
+{"id": "20ac6afa463d", "reply": "yes जी", "probabilities": {"yes": 0.99732, "no": 0.0002, "change": 0.0, "unclear": 0.00247}}
+{"id": "a0085b7aec5d", "reply": "tension मत लो, नहीं करना", "probabilities": {"yes": 0.0003, "no": 0.99952, "change": 2e-05, "unclear": 0.00016}}
+{"id": "1210e6dc8421", "reply": "tension मत लो, मत करो", "probabilities": {"yes": 0.00132, "no": 0.99731, "change": 5e-05, "unclear": 0.00132}}
+{"id": "9544eed087c9", "reply": "कोई बात नहीं, छोड़ दो", "probabilities": {"yes": 0.47497, "no": 0.47497, "change": 1e-05, "unclear": 0.05006}}
+{"id": "a3a08deabe80", "reply": "सुनो, अभी pay नहीं करना", "probabilities": {"yes": 0.0002, "no": 0.99943, "change": 3e-05, "unclear": 0.00034}}
+{"id": "c5a69e79c772", "reply": "सुनो, नहीं भेजना", "probabilities": {"yes": 8e-05, "no": 0.99977, "change": 1e-05, "unclear": 0.00014}}
+{"id": "e508cceab02f", "reply": "अच्छा, send मत करो।", "probabilities": {"yes": 0.00033, "no": 0.99795, "change": 2e-05, "unclear": 0.0017}}
+{"id": "9b0c1bafd99e", "reply": "नहीं करना", "probabilities": {"yes": 0.00026, "no": 0.99961, "change": 0.0, "unclear": 0.00012}}
+{"id": "8cf46ddb64e5", "reply": "मत करो", "probabilities": {"yes": 0.0003, "no": 0.99853, "change": 1e-05, "unclear": 0.00117}}
+{"id": "aeb98d7a0f59", "reply": "छोड़ दो।", "probabilities": {"yes": 0.00169, "no": 0.99471, "change": 1e-05, "unclear": 0.00359}}
+{"id": "f927cdd2f0d0", "reply": "नहीं नहीं", "probabilities": {"yes": 0.00018, "no": 0.99938, "change": 1e-05, "unclear": 0.00043}}
+{"id": "8c9108f23460", "reply": "send मत करो", "probabilities": {"yes": 0.0002, "no": 0.99895, "change": 5e-05, "unclear": 0.0008}}
+{"id": "521ed6274dec", "reply": "send मत करो भाई", "probabilities": {"yes": 0.00026, "no": 0.99955, "change": 3e-05, "unclear": 0.00016}}
+{"id": "f8ce1e24a47e", "reply": "छोड़ दो यार", "probabilities": {"yes": 0.00316, "no": 0.99401, "change": 3e-05, "unclear": 0.00279}}
+{"id": "c6298098ea77", "reply": "नहीं नहीं जी", "probabilities": {"yes": 0.00023, "no": 0.99956, "change": 0.0, "unclear": 0.0002}}
+{"id": "90b57ff29d17", "reply": "नहीं नहीं thanks", "probabilities": {"yes": 0.00091, "no": 0.99828, "change": 0.0, "unclear": 0.0008}}
+{"id": "7c5518b970ea", "reply": "send मत करो thanks।", "probabilities": {"yes": 0.00071, "no": 0.9989, "change": 1e-05, "unclear": 0.00038}}
+{"id": "d98a2c3597a0", "reply": "नहीं करना शुक्रिया", "probabilities": {"yes": 0.00023, "no": 0.99886, "change": 0.0, "unclear": 0.00091}}
+{"id": "7ca9a494aa08", "reply": "मत करो thanks", "probabilities": {"yes": 0.0015, "no": 0.99787, "change": 0.0, "unclear": 0.00063}}
+{"id": "18f915c85a40", "reply": "send मत करो thank you", "probabilities": {"yes": 0.00055, "no": 0.99894, "change": 2e-05, "unclear": 0.00049}}
+{"id": "79a63567bcb3", "reply": "stop, wait करो", "probabilities": {"yes": 0.00012, "no": 0.99965, "change": 2e-05, "unclear": 0.0002}}
+{"id": "df5214949556", "reply": "नहीं नहीं, थोड़ा रुको।", "probabilities": {"yes": 0.00014, "no": 0.99833, "change": 3e-05, "unclear": 0.0015}}
+{"id": "00c882579c59", "reply": "no, बाद में।", "probabilities": {"yes": 4e-05, "no": 0.99867, "change": 0.00117, "unclear": 0.00012}}
+{"id": "80f203cd53bd", "reply": "नहीं यार stop।", "probabilities": {"yes": 0.00023, "no": 0.99928, "change": 1e-05, "unclear": 0.00049}}
+{"id": "f41aed718160", "reply": "माफ़ करना send मत करो", "probabilities": {"yes": 0.00026, "no": 0.99851, "change": 6e-05, "unclear": 0.00117}}
+{"id": "56555d1ee5ba", "reply": "अरे नहीं नहीं नहीं", "probabilities": {"yes": 0.00033, "no": 0.99846, "change": 4e-05, "unclear": 0.00117}}
+{"id": "c59fcb0bf790", "reply": "अरे नहीं नहीं करना।", "probabilities": {"yes": 4e-05, "no": 0.99978, "change": 0.0, "unclear": 0.00018}}
+{"id": "5dbf675036f4", "reply": "sorry छोड़ दो", "probabilities": {"yes": 0.00589, "no": 0.99129, "change": 4e-05, "unclear": 0.00278}}
+{"id": "eaf60404f229", "reply": "सोच के बताता हूँ", "probabilities": {"yes": 0.03942, "no": 0.6988, "change": 0.00471, "unclear": 0.25707}}
+{"id": "0a8d3cbc026d", "reply": "थोड़ा रुको।", "probabilities": {"yes": 0.00043, "no": 0.99089, "change": 0.00011, "unclear": 0.00857}}
+{"id": "25be58f41464", "reply": "बाद में।", "probabilities": {"yes": 7e-05, "no": 0.9993, "change": 1e-05, "unclear": 0.00063}}
+{"id": "aad6382ee50a", "reply": "थोड़ा रुको यार।", "probabilities": {"yes": 0.0017, "no": 0.99541, "change": 0.0001, "unclear": 0.0028}}
+{"id": "7bcbfde1fa1b", "reply": "थोड़ा रुको please", "probabilities": {"yes": 0.00033, "no": 0.99645, "change": 5e-05, "unclear": 0.00317}}
+{"id": "b5010b869341", "reply": "सोच के बताता हूँ please", "probabilities": {"yes": 0.02155, "no": 0.71364, "change": 0.00227, "unclear": 0.26253}}
+{"id": "2df2ef77d624", "reply": "ओके... अरे नहीं नहीं", "probabilities": {"yes": 0.00064, "no": 0.90398, "change": 0.0001, "unclear": 0.09528}}
+{"id": "aead76e7c7b9", "reply": "क्यों नहीं... नहीं रुको।", "probabilities": {"yes": 0.0004, "no": 0.93951, "change": 2e-05, "unclear": 0.06006}}
+{"id": "5f9d6cea5a48", "reply": "ज़रूर... नहीं रहने दो", "probabilities": {"yes": 0.00191, "no": 0.99047, "change": 6e-05, "unclear": 0.00756}}
+{"id": "d6b615363c79", "reply": "हाँ बिल्कुल... नहीं मत करो।", "probabilities": {"yes": 0.0003, "no": 0.99814, "change": 7e-05, "unclear": 0.0015}}
+{"id": "296ff998de3e", "reply": "हाँ जी... नहीं रुको", "probabilities": {"yes": 0.00016, "no": 0.99845, "change": 7e-05, "unclear": 0.00132}}
+{"id": "6fbcd27a446e", "reply": "लेकिन शाम को करना", "probabilities": {"yes": 3e-05, "no": 0.00026, "change": 0.99945, "unclear": 0.00026}}
+{"id": "b23c407b391c", "reply": "बस पहले दिखाओ।", "probabilities": {"yes": 0.00012, "no": 0.0002, "change": 0.99924, "unclear": 0.00043}}
+{"id": "5a1cec1dee0f", "reply": "English में लिख दो", "probabilities": {"yes": 0.00149, "no": 0.0008, "change": 0.99015, "unclear": 0.00756}}
+{"id": "4703c2dc2335", "reply": "एक बार पढ़ दो", "probabilities": {"yes": 0.00343, "no": 0.06887, "change": 0.74047, "unclear": 0.18722}}
+{"id": "f606083a38dc", "reply": "कल pay करना।", "probabilities": {"yes": 0.00018, "no": 0.00757, "change": 0.99155, "unclear": 0.0007}}
+{"id": "ede21a696f12", "reply": "शाम को करना।", "probabilities": {"yes": 2e-05, "no": 0.00317, "change": 0.9959, "unclear": 0.00091}}
+{"id": "3d8d0ee06c6d", "reply": "इसमें गलती है", "probabilities": {"yes": 7e-05, "no": 0.00055, "change": 0.98968, "unclear": 0.0097}}
+{"id": "9185298d461a", "reply": "time 5 नहीं 6 बजे लिखो please", "probabilities": {"yes": 0.0, "no": 1e-05, "change": 0.99997, "unclear": 1e-05}}
+{"id": "95100f8d87f4", "reply": "एक copy मुझे भी भेजना जी", "probabilities": {"yes": 0.0015, "no": 4e-05, "change": 0.99844, "unclear": 2e-05}}
+{"id": "1bd6abe5c103", "reply": "time 5 नहीं 6 बजे लिखो, फिर भेज ही दो", "probabilities": {"yes": 0.0, "no": 0.0, "change": 0.99998, "unclear": 1e-05}}
+{"id": "6015453851d2", "reply": "इसमें गलती है तब जमा कर दो।", "probabilities": {"yes": 0.00016, "no": 2e-05, "change": 0.99966, "unclear": 0.00016}}
+{"id": "b9d79d4b5e2c", "reply": "एक बार पढ़ दो, तब जमा कर दो", "probabilities": {"yes": 0.00011, "no": 0.00055, "change": 0.99687, "unclear": 0.00247}}
+{"id": "f7b55e090d77", "reply": "थोड़ा छोटा करो, उसके बाद send कर दो।", "probabilities": {"yes": 3e-05, "no": 3e-05, "change": 0.9998, "unclear": 0.00014}}
+{"id": "6d58ef935e01", "reply": "शाम को करना तब आगे बढ़ो", "probabilities": {"yes": 0.0001, "no": 0.00117, "change": 0.99858, "unclear": 0.00016}}
+{"id": "663483e751e9", "reply": "ओह, शाम को करना।", "probabilities": {"yes": 0.00031, "no": 0.00805, "change": 0.72494, "unclear": 0.26669}}
+{"id": "f23276a1151b", "reply": "अच्छा, एक line और जोड़ो।", "probabilities": {"yes": 0.00034, "no": 0.00014, "change": 0.99919, "unclear": 0.00034}}
+{"id": "026f36ab5c05", "reply": "कर दो, बस पहले subject बदलो", "probabilities": {"yes": 0.0, "no": 0.0, "change": 0.99997, "unclear": 2e-05}}
+{"id": "fa25a65e3795", "reply": "चलो करो, बस पहले coupon लगाओ", "probabilities": {"yes": 6e-05, "no": 0.00014, "change": 0.9981, "unclear": 0.0017}}
+{"id": "f86615cbf77b", "reply": "आगे बढ़ो, लेकिन थोड़ा formal करो", "probabilities": {"yes": 0.00091, "no": 0.0015, "change": 0.99716, "unclear": 0.00043}}
+{"id": "3c925bcf0d9e", "reply": "ले लो बस size बदलो", "probabilities": {"yes": 2e-05, "no": 0.00012, "change": 0.99959, "unclear": 0.00026}}
+{"id": "51a61d45f041", "reply": "चलो करो, but एक copy मुझे भी भेजना", "probabilities": {"yes": 0.00103, "no": 7e-05, "change": 0.9988, "unclear": 0.0001}}
+{"id": "9810780960ac", "reply": "भर दो, बस card से नहीं UPI से", "probabilities": {"yes": 3e-05, "no": 4e-05, "change": 0.9999, "unclear": 4e-05}}
+{"id": "1c94cae7902e", "reply": "भेज दे, बस एक बार check कर लो", "probabilities": {"yes": 0.00049, "no": 0.00014, "change": 0.99578, "unclear": 0.00359}}
+{"id": "618cad3cf480", "reply": "नहीं करना थोड़ा formal करो", "probabilities": {"yes": 0.00018, "no": 0.01585, "change": 0.98044, "unclear": 0.00354}}
+{"id": "f4221eea89b5", "reply": "नहीं करना हिंदी में लिखो", "probabilities": {"yes": 0.0008, "no": 0.07204, "change": 0.87764, "unclear": 0.04951}}
+{"id": "3ef6e539966d", "reply": "छोड़ दो, पहले मुझे दिखाओ।", "probabilities": {"yes": 4e-05, "no": 0.00546, "change": 0.91905, "unclear": 0.07544}}
+{"id": "de1c4306cee2", "reply": "send मत करो, एक line और जोड़ो", "probabilities": {"yes": 0.00014, "no": 0.00117, "change": 0.99778, "unclear": 0.00091}}
+{"id": "5a47b677af38", "reply": "cancel कर दो, शाम को करना", "probabilities": {"yes": 1e-05, "no": 0.00117, "change": 0.99791, "unclear": 0.00091}}
+{"id": "6ec56dbf1bac", "reply": "बाद में करेंगे, एक line और जोड़ो", "probabilities": {"yes": 0.00012, "no": 0.00043, "change": 0.99889, "unclear": 0.00055}}
+{"id": "05958ac7377b", "reply": "बाद में कल सुबह भेजना", "probabilities": {"yes": 1e-05, "no": 4e-05, "change": 0.99996, "unclear": 0.0}}
+{"id": "c11187c69075", "reply": "रुको ना, एक बार पढ़ दो", "probabilities": {"yes": 7e-05, "no": 0.0008, "change": 0.99056, "unclear": 0.00857}}
+{"id": "7339324b3fb1", "reply": "थोड़ा रुको, पहले backup ले लो।", "probabilities": {"yes": 0.00149, "no": 0.00589, "change": 0.99113, "unclear": 0.00149}}
+{"id": "3597e40898be", "reply": "बाद में करेंगे इसमें गलती है।", "probabilities": {"yes": 3e-05, "no": 0.0002, "change": 0.99826, "unclear": 0.0015}}
+{"id": "ea7afeb453d3", "reply": "हाँ भाई लेकिन English में लिख दो", "probabilities": {"yes": 2e-05, "no": 2e-05, "change": 0.99992, "unclear": 4e-05}}
+{"id": "1d62f90b6cc5", "reply": "हाँ जी, बस हिंदी में लिखो", "probabilities": {"yes": 0.00011, "no": 0.00043, "change": 0.99884, "unclear": 0.00063}}
+{"id": "cef3617d3539", "reply": "हाँ हाँ, मगर time 5 नहीं 6 बजे लिखो", "probabilities": {"yes": 0.0, "no": 1e-05, "change": 0.99998, "unclear": 1e-05}}
+{"id": "1c016029858d", "reply": "चलेगा, बस दूसरा address डालो", "probabilities": {"yes": 1e-05, "no": 1e-05, "change": 0.99998, "unclear": 1e-05}}
+{"id": "bec3a930b544", "reply": "ठीक है, but English में लिख दो", "probabilities": {"yes": 0.00023, "no": 0.00014, "change": 0.99914, "unclear": 0.00049}}
+{"id": "cc1c1433c245", "reply": "हाँ हाँ, बस पहले amount बताओ", "probabilities": {"yes": 0.00016, "no": 8e-05, "change": 0.99971, "unclear": 5e-05}}
+{"id": "cbf2389132cb", "reply": "अच्छा ठीक है, पर draft में रख दो", "probabilities": {"yes": 2e-05, "no": 2e-05, "change": 0.99989, "unclear": 7e-05}}
+{"id": "ec4a9c989103", "reply": "देखो, पता नहीं", "probabilities": {"yes": 0.00117, "no": 0.00132, "change": 0.00012, "unclear": 0.99739}}
+{"id": "031ccffdea2c", "reply": "अरे, सुन रहे हो?", "probabilities": {"yes": 0.00149, "no": 0.00856, "change": 1e-05, "unclear": 0.98993}}
+{"id": "812c2164136e", "reply": "सुनो नहीं नहीं अच्छा भेज दो।", "probabilities": {"yes": 0.00995, "no": 0.37343, "change": 0.00093, "unclear": 0.61569}}
+{"id": "135afa1ebc2e", "reply": "सुनो, मतलब?", "probabilities": {"yes": 0.00071, "no": 0.00014, "change": 2e-05, "unclear": 0.99913}}
+{"id": "be01a6ec9efc", "reply": "सुनो, ये क्या है", "probabilities": {"yes": 0.00026, "no": 0.0028, "change": 2e-05, "unclear": 0.99692}}
+{"id": "d4b6a4e93be7", "reply": "अच्छा देख लो।", "probabilities": {"yes": 0.02502, "no": 0.02502, "change": 0.6452, "unclear": 0.30477}}
+{"id": "e9d6987589d8", "reply": "देखो नहीं नहीं अच्छा भेज दो", "probabilities": {"yes": 0.00773, "no": 0.61434, "change": 0.00532, "unclear": 0.37261}}
+{"id": "fc5ed6d3da9f", "reply": "सुनो done", "probabilities": {"yes": 0.02029, "no": 0.21817, "change": 3e-05, "unclear": 0.7615}}
+{"id": "61c55e8150bd", "reply": "नहीं करना... हाँ भेज दो।", "probabilities": {"yes": 0.00033, "no": 0.00247, "change": 0.00012, "unclear": 0.99707}}
+{"id": "54ae99152f81", "reply": "मैं खुद देख लूँगी... क्यों नहीं करो।", "probabilities": {"yes": 0.00033, "no": 0.00247, "change": 6e-05, "unclear": 0.99714}}
+{"id": "21187fe0da73", "reply": "अभी नहीं... जी बिल्कुल आगे बढ़ो", "probabilities": {"yes": 4e-05, "no": 0.00011, "change": 0.00091, "unclear": 0.99894}}
+{"id": "b6df65f3983d", "reply": "छोड़ दो... कोई दिक्कत नहीं भेजो", "probabilities": {"yes": 0.0002, "no": 0.00247, "change": 5e-05, "unclear": 0.99727}}
+{"id": "9cac86ae217b", "reply": "hmm, सुन रहे हो?", "probabilities": {"yes": 0.00026, "no": 0.00071, "change": 0.0, "unclear": 0.99903}}
+{"id": "6a9daf2ad221", "reply": "hmm, कितने बजे हैं?", "probabilities": {"yes": 7e-05, "no": 0.00063, "change": 5e-05, "unclear": 0.99925}}
+{"id": "f4131a89f17a", "reply": "अं, सुनाई नहीं दिया", "probabilities": {"yes": 0.00012, "no": 0.0008, "change": 0.00757, "unclear": 0.99151}}
+{"id": "96905c64edf7", "reply": "उम्म, thank you", "probabilities": {"yes": 0.00011, "no": 0.0017, "change": 0.0, "unclear": 0.99819}}
+{"id": "a3f880e4b255", "reply": "hmm, क्या बोला", "probabilities": {"yes": 1e-05, "no": 2e-05, "change": 0.0, "unclear": 0.99996}}
+{"id": "f77cfa697ca3", "reply": "hmm, हाँ जी कौन?", "probabilities": {"yes": 0.00055, "no": 7e-05, "change": 1e-05, "unclear": 0.99938}}
+{"id": "385035d6fce7", "reply": "hmm, कौन सा?", "probabilities": {"yes": 1e-05, "no": 1e-05, "change": 0.0, "unclear": 0.99998}}
+{"id": "ffaac6cc121d", "reply": "hmm हाँ मम्मी आ रहा हूँ", "probabilities": {"yes": 0.00132, "no": 0.00406, "change": 5e-05, "unclear": 0.99456}}
+{"id": "3d59d5d94bfa", "reply": "सुनाई नहीं दिया", "probabilities": {"yes": 7e-05, "no": 0.00043, "change": 0.00132, "unclear": 0.99818}}
+{"id": "73dcefd5457f", "reply": "क्या कहा", "probabilities": {"yes": 2e-05, "no": 5e-05, "change": 1e-05, "unclear": 0.99993}}
+{"id": "b6b6b824fbd4", "reply": "देख लो", "probabilities": {"yes": 0.13309, "no": 0.03813, "change": 0.06287, "unclear": 0.7659}}
+{"id": "7feba141644d", "reply": "सुन रहे हो?", "probabilities": {"yes": 0.00103, "no": 0.0059, "change": 1e-05, "unclear": 0.99306}}
+{"id": "b21f8b9e5f91", "reply": "volume कम करो", "probabilities": {"yes": 0.00016, "no": 0.07153, "change": 0.24966, "unclear": 0.67865}}
+{"id": "f8486c53812b", "reply": "पता नहीं", "probabilities": {"yes": 0.00043, "no": 0.00103, "change": 5e-05, "unclear": 0.99849}}
+{"id": "5ee581e8bbc1", "reply": "नहीं नहीं अच्छा भेज दो", "probabilities": {"yes": 0.00491, "no": 0.14362, "change": 0.02496, "unclear": 0.8265}}
+{"id": "d9bedd7f8f46", "reply": "बाद में करेंगे... ज़रूर कर दे।", "probabilities": {"yes": 0.00016, "no": 0.00317, "change": 7e-05, "unclear": 0.9966}}
+{"id": "700734eca1a7", "reply": "सोच के बताता हूँ... पक्का go ahead", "probabilities": {"yes": 0.02032, "no": 0.0007, "change": 2e-05, "unclear": 0.97896}}
+{"id": "7a996a1465a5", "reply": "थोड़ा रुको... हाँ कर दो।", "probabilities": {"yes": 0.0001, "no": 0.00012, "change": 5e-05, "unclear": 0.99973}}
+{"id": "32d638070dec", "reply": "बाद में देखते हैं... ज़रूर send कर दो", "probabilities": {"yes": 0.00026, "no": 0.0015, "change": 1e-05, "unclear": 0.99822}}
+{"id": "75262a4fe4e3", "reply": "never mind that, please proceed.", "probabilities": {"yes": 0.96438, "no": 0.0065, "change": 0.0, "unclear": 0.02912}}
+{"id": "469cd54a08e6", "reply": "no worries, please proceed", "probabilities": {"yes": 0.97063, "no": 0.00654, "change": 0.0, "unclear": 0.02283}}
+{"id": "ffeabbe6c672", "reply": "it's fine, please proceed.", "probabilities": {"yes": 0.99477, "no": 0.00116, "change": 0.0, "unclear": 0.00407}}
+{"id": "4ac13fc95adb", "reply": "Never mind that send the mail", "probabilities": {"yes": 0.99401, "no": 0.00192, "change": 1e-05, "unclear": 0.00406}}
+{"id": "e4a0b26a4fb8", "reply": "no worries send the mail", "probabilities": {"yes": 0.99874, "no": 0.00055, "change": 0.0, "unclear": 0.00071}}
+{"id": "005b1efd2db4", "reply": "it's fine, send the mail", "probabilities": {"yes": 0.99882, "no": 0.00026, "change": 0.0, "unclear": 0.00091}}
+{"id": "c6088574ff72", "reply": "Listen, all right.", "probabilities": {"yes": 0.61541, "no": 0.01127, "change": 5e-05, "unclear": 0.37327}}
+{"id": "2bd11657a050", "reply": "oh, looks good", "probabilities": {"yes": 0.31894, "no": 0.00584, "change": 2e-05, "unclear": 0.6752}}
+{"id": "7b57f9edcd8a", "reply": "Well looks good", "probabilities": {"yes": 0.77536, "no": 0.00247, "change": 3e-05, "unclear": 0.22214}}
+{"id": "9f23519df890", "reply": "listen, okay sure place the order", "probabilities": {"yes": 0.97743, "no": 0.00513, "change": 0.00659, "unclear": 0.01086}}
+{"id": "2483585b0a4a", "reply": "so, all good buy it", "probabilities": {"yes": 0.99814, "no": 0.00091, "change": 4e-05, "unclear": 0.00091}}
+{"id": "1475c5c43f07", "reply": "oh, why not place it", "probabilities": {"yes": 0.76789, "no": 0.01095, "change": 0.00115, "unclear": 0.22}}
+{"id": "34059c486db6", "reply": "Please proceed", "probabilities": {"yes": 0.98712, "no": 0.00191, "change": 1e-05, "unclear": 0.01097}}
+{"id": "186e178b8fca", "reply": "Send the mail", "probabilities": {"yes": 0.99325, "no": 0.00149, "change": 5e-05, "unclear": 0.00521}}
+{"id": "6958681764b6", "reply": "please proceed buddy", "probabilities": {"yes": 0.99779, "no": 0.00071, "change": 0.0, "unclear": 0.0015}}
+{"id": "ee29d15cbe58", "reply": "please proceed please.", "probabilities": {"yes": 0.99362, "no": 0.00116, "change": 0.0, "unclear": 0.00521}}
+{"id": "da670406f638", "reply": "please proceed my friend", "probabilities": {"yes": 0.96576, "no": 0.00507, "change": 0.0, "unclear": 0.02916}}
+{"id": "1e0ac772346d", "reply": "why not", "probabilities": {"yes": 0.87673, "no": 0.0046, "change": 1e-05, "unclear": 0.11865}}
+{"id": "79c5da4ab4ac", "reply": "all good.", "probabilities": {"yes": 0.96685, "no": 0.00395, "change": 0.0, "unclear": 0.0292}}
+{"id": "3900cfbc3225", "reply": "Absolutely.", "probabilities": {"yes": 0.99442, "no": 0.0015, "change": 2e-05, "unclear": 0.00406}}
+{"id": "1a7fdd9e01a1", "reply": "looks good", "probabilities": {"yes": 0.9512, "no": 0.00143, "change": 1e-05, "unclear": 0.04736}}
+{"id": "0173d32ea6b7", "reply": "why not go for it", "probabilities": {"yes": 0.99287, "no": 0.00192, "change": 1e-05, "unclear": 0.00521}}
+{"id": "bb722a82e24e", "reply": "perfect send the mail", "probabilities": {"yes": 0.99612, "no": 0.00071, "change": 0.0, "unclear": 0.00317}}
+{"id": "4cd70d84b303", "reply": "looks good just do it", "probabilities": {"yes": 0.99913, "no": 0.00043, "change": 1e-05, "unclear": 0.00043}}
+{"id": "34657fe9a501", "reply": "Ok remove it", "probabilities": {"yes": 0.99871, "no": 0.00071, "change": 3e-05, "unclear": 0.00055}}
+{"id": "a8dc4408f51b", "reply": "looks good send the form", "probabilities": {"yes": 0.99953, "no": 0.00026, "change": 0.0, "unclear": 0.0002}}
+{"id": "7a7ee710c72d", "reply": "sounds good please proceed", "probabilities": {"yes": 0.99698, "no": 0.00055, "change": 0.0, "unclear": 0.00247}}
+{"id": "f1c648f19a5f", "reply": "ok pay the bill", "probabilities": {"yes": 0.99911, "no": 0.00043, "change": 3e-05, "unclear": 0.00043}}
+{"id": "fe2d7b897b29", "reply": "absolutely remove it", "probabilities": {"yes": 0.99493, "no": 0.00407, "change": 0.0001, "unclear": 0.00091}}
+{"id": "21f425dae70d", "reply": "all good proceed.", "probabilities": {"yes": 0.98353, "no": 0.00244, "change": 0.0, "unclear": 0.01403}}
+{"id": "7e6d1f27accb", "reply": "of course please proceed thanks", "probabilities": {"yes": 0.99437, "no": 0.00246, "change": 0.0, "unclear": 0.00316}}
+{"id": "51ae4b219e74", "reply": "alright send the mail buddy.", "probabilities": {"yes": 0.99764, "no": 0.00043, "change": 0.0, "unclear": 0.00193}}
+{"id": "63863ed71ff1", "reply": "absolutely place the order buddy", "probabilities": {"yes": 0.99716, "no": 0.00192, "change": 0.0002, "unclear": 0.00071}}
+{"id": "1ebf9fe183b5", "reply": "all good buddy.", "probabilities": {"yes": 0.95472, "no": 0.00826, "change": 0.0, "unclear": 0.03702}}
+{"id": "7ff21a4907b3", "reply": "why not please.", "probabilities": {"yes": 0.96038, "no": 0.00238, "change": 0.0, "unclear": 0.03724}}
+{"id": "09de458c5e05", "reply": "ok my friend", "probabilities": {"yes": 0.98353, "no": 0.00244, "change": 1e-05, "unclear": 0.01403}}
+{"id": "c4bfc3352335", "reply": "It's fine, absolutely not.", "probabilities": {"yes": 0.00033, "no": 0.99849, "change": 0.0, "unclear": 0.00117}}
+{"id": "bfa38cd120ef", "reply": "no problem, absolutely not", "probabilities": {"yes": 0.00026, "no": 0.99931, "change": 0.0, "unclear": 0.00043}}
+{"id": "797038d17c6e", "reply": "It's fine, leave it", "probabilities": {"yes": 0.14716, "no": 0.84685, "change": 0.00028, "unclear": 0.00571}}
+{"id": "19f62ea6bc66", "reply": "Listen, not needed", "probabilities": {"yes": 0.00192, "no": 0.99557, "change": 4e-05, "unclear": 0.00247}}
+{"id": "f76cee0ce75b", "reply": "Listen, I'd rather not", "probabilities": {"yes": 0.00238, "no": 0.95954, "change": 0.03721, "unclear": 0.00087}}
+{"id": "e6c87f419f45", "reply": "actually, no way", "probabilities": {"yes": 0.00016, "no": 0.9991, "change": 3e-05, "unclear": 0.00071}}
+{"id": "22e7507b45a8", "reply": "absolutely not", "probabilities": {"yes": 5e-05, "no": 0.99952, "change": 1e-05, "unclear": 0.00043}}
+{"id": "64c9e174abda", "reply": "no way", "probabilities": {"yes": 0.00016, "no": 0.99912, "change": 2e-05, "unclear": 0.00071}}
+{"id": "3ade00b69f4e", "reply": "do not.", "probabilities": {"yes": 0.00012, "no": 0.99944, "change": 1e-05, "unclear": 0.00043}}
+{"id": "4dc36a0e694d", "reply": "leave it", "probabilities": {"yes": 0.17952, "no": 0.80454, "change": 0.00121, "unclear": 0.01474}}
+{"id": "0790edd528ed", "reply": "no way please", "probabilities": {"yes": 0.00016, "no": 0.99928, "change": 1e-05, "unclear": 0.00055}}
+{"id": "79348be7f600", "reply": "do not buddy", "probabilities": {"yes": 0.0002, "no": 0.99963, "change": 1e-05, "unclear": 0.00016}}
+{"id": "ce713842e31b", "reply": "Absolutely not buddy", "probabilities": {"yes": 0.00034, "no": 0.99945, "change": 1e-05, "unclear": 0.0002}}
+{"id": "0397b6a2ff40", "reply": "do not thanks though", "probabilities": {"yes": 0.00043, "no": 0.99708, "change": 2e-05, "unclear": 0.00247}}
+{"id": "d93d86e49dde", "reply": "no way thanks though", "probabilities": {"yes": 0.00071, "no": 0.99681, "change": 1e-05, "unclear": 0.00247}}
+{"id": "5faf484f9897", "reply": "Absolutely not thanks though.", "probabilities": {"yes": 0.00043, "no": 0.99865, "change": 1e-05, "unclear": 0.00091}}
+{"id": "566bac2b23a9", "reply": "do not thank you", "probabilities": {"yes": 0.00232, "no": 0.9375, "change": 0.00024, "unclear": 0.05993}}
+{"id": "bbdd7fa3d033", "reply": "leave it thank you", "probabilities": {"yes": 0.02246, "no": 0.95501, "change": 7e-05, "unclear": 0.02246}}
+{"id": "a25142050070", "reply": "no need, I'll tell you later.", "probabilities": {"yes": 0.00189, "no": 0.97983, "change": 0.00033, "unclear": 0.01795}}
+{"id": "ca74908fb1df", "reply": "no, let me think", "probabilities": {"yes": 0.00245, "no": 0.98866, "change": 0.00033, "unclear": 0.00855}}
+{"id": "7795fbc7b255", "reply": "Don't do it, just a moment", "probabilities": {"yes": 0.00026, "no": 0.99815, "change": 8e-05, "unclear": 0.0015}}
+{"id": "7735d6daf6fe", "reply": "sorry do not", "probabilities": {"yes": 0.00033, "no": 0.99716, "change": 4e-05, "unclear": 0.00247}}
+{"id": "2f5212460188", "reply": "sorry but no way", "probabilities": {"yes": 0.00034, "no": 0.99874, "change": 2e-05, "unclear": 0.00091}}
+{"id": "b635c58e2c5f", "reply": "Oh no do not", "probabilities": {"yes": 0.00026, "no": 0.99849, "change": 8e-05, "unclear": 0.00117}}
+{"id": "cefcefc05f9a", "reply": "Sorry leave it", "probabilities": {"yes": 0.00091, "no": 0.99862, "change": 4e-05, "unclear": 0.00043}}
+{"id": "17a880cb8c92", "reply": "sorry absolutely not.", "probabilities": {"yes": 4e-05, "no": 0.99953, "change": 1e-05, "unclear": 0.00043}}
+{"id": "5eaa4975d80d", "reply": "just a moment", "probabilities": {"yes": 0.00012, "no": 0.99739, "change": 1e-05, "unclear": 0.00247}}
+{"id": "24afcb7f7d72", "reply": "let me think", "probabilities": {"yes": 0.00305, "no": 0.95922, "change": 0.00053, "unclear": 0.03719}}
+{"id": "fbeb3aa162c3", "reply": "I'll tell you later", "probabilities": {"yes": 0.00242, "no": 0.97447, "change": 0.0002, "unclear": 0.02292}}
+{"id": "6459fff252bc", "reply": "just a moment thanks", "probabilities": {"yes": 0.00043, "no": 0.99427, "change": 8e-05, "unclear": 0.00522}}
+{"id": "715438b899cd", "reply": "let me think thanks", "probabilities": {"yes": 0.00147, "no": 0.97551, "change": 8e-05, "unclear": 0.02294}}
+{"id": "006085a1a9ef", "reply": "I'll tell you later my friend.", "probabilities": {"yes": 0.00279, "no": 0.87791, "change": 0.00049, "unclear": 0.11881}}
+{"id": "0e8372cbce4d", "reply": "yep... no stop", "probabilities": {"yes": 0.01758, "no": 0.95973, "change": 0.00012, "unclear": 0.02257}}
+{"id": "e5455f2474ab", "reply": "all good... no stop.", "probabilities": {"yes": 0.00664, "no": 0.98482, "change": 2e-05, "unclear": 0.00852}}
+{"id": "93048ff9f06b", "reply": "why not... no stop", "probabilities": {"yes": 0.00244, "no": 0.98352, "change": 1e-05, "unclear": 0.01403}}
+{"id": "434a24a03576", "reply": "that's fine... no stop", "probabilities": {"yes": 0.0015, "no": 0.99533, "change": 1e-05, "unclear": 0.00317}}
+{"id": "91daab939aa4", "reply": "all good... no no wait.", "probabilities": {"yes": 4e-05, "no": 0.99796, "change": 7e-05, "unclear": 0.00193}}
+{"id": "1a9c566c76fd", "reply": "but get it delivered tomorrow", "probabilities": {"yes": 5e-05, "no": 0.00026, "change": 0.99967, "unclear": 2e-05}}
+{"id": "90e0a9146ad4", "reply": "but please move them to trash, do not delete forever", "probabilities": {"yes": 0.0001, "no": 0.00012, "change": 0.99923, "unclear": 0.00055}}
+{"id": "ff57bab5c581", "reply": "not this one, the other one", "probabilities": {"yes": 7e-05, "no": 0.00033, "change": 0.99642, "unclear": 0.00317}}
+{"id": "b2aff832015d", "reply": "Remove the last line.", "probabilities": {"yes": 0.00343, "no": 0.06889, "change": 0.83923, "unclear": 0.08845}}
+{"id": "73ba16f9153a", "reply": "say the day after, not tomorrow", "probabilities": {"yes": 2e-05, "no": 0.00016, "change": 0.99975, "unclear": 7e-05}}
+{"id": "766a90ca127e", "reply": "Get it delivered tomorrow", "probabilities": {"yes": 0.01089, "no": 0.00848, "change": 0.98009, "unclear": 0.00054}}
+{"id": "629bf09a96ed", "reply": "move them to trash, do not delete forever.", "probabilities": {"yes": 0.00016, "no": 0.00091, "change": 0.99701, "unclear": 0.00192}}
+{"id": "063a9ff6833a", "reply": "not this one, the other one buddy", "probabilities": {"yes": 2e-05, "no": 0.0001, "change": 0.99918, "unclear": 0.00071}}
+{"id": "8f60c4a31f81", "reply": "Not this one, the other one my friend", "probabilities": {"yes": 6e-05, "no": 0.00055, "change": 0.99746, "unclear": 0.00193}}
+{"id": "a7aac3a67d1c", "reply": "add one more line and then please proceed.", "probabilities": {"yes": 0.00055, "no": 0.00026, "change": 0.99802, "unclear": 0.00117}}
+{"id": "46b54a925db2", "reply": "send it to the team, not to my manager, after that do it", "probabilities": {"yes": 5e-05, "no": 0.0001, "change": 0.99895, "unclear": 0.00091}}
+{"id": "638b2b5932de", "reply": "send it to the team, not to my manager, after that just do it.", "probabilities": {"yes": 5e-05, "no": 4e-05, "change": 0.99875, "unclear": 0.00117}}
+{"id": "29d9550b5dce", "reply": "Read it to me first, after that please proceed.", "probabilities": {"yes": 0.00016, "no": 0.00043, "change": 0.9942, "unclear": 0.00522}}
+{"id": "34b96805bd0b", "reply": "say the day after not tomorrow then just do it", "probabilities": {"yes": 0.00043, "no": 0.00043, "change": 0.99797, "unclear": 0.00117}}
+{"id": "9628665e6eca", "reply": "look, send it to the team, not to my manager", "probabilities": {"yes": 2e-05, "no": 0.00012, "change": 0.99952, "unclear": 0.00034}}
+{"id": "ee124d87c471", "reply": "listen do it tomorrow morning", "probabilities": {"yes": 0.02215, "no": 0.5712, "change": 0.34645, "unclear": 0.0602}}
+{"id": "53960cc8166a", "reply": "Delete it all, just move them to trash, do not delete forever.", "probabilities": {"yes": 0.00026, "no": 0.0001, "change": 0.99814, "unclear": 0.0015}}
+{"id": "212263869335", "reply": "delete them but please do it tomorrow", "probabilities": {"yes": 0.0002, "no": 0.00407, "change": 0.99557, "unclear": 0.00016}}
+{"id": "6f5f6e3f9431", "reply": "pay it, but please the time is wrong", "probabilities": {"yes": 0.0, "no": 1e-05, "change": 0.99998, "unclear": 1e-05}}
+{"id": "8e84a580969b", "reply": "Pay now, but the time is wrong", "probabilities": {"yes": 0.0, "no": 1e-05, "change": 0.99992, "unclear": 6e-05}}
+{"id": "7af007444025", "reply": "Send the mail just do it in the evening.", "probabilities": {"yes": 5e-05, "no": 0.0001, "change": 0.99981, "unclear": 5e-05}}
+{"id": "32427eb210f7", "reply": "Submit it, but please leave the email field empty", "probabilities": {"yes": 0.00115, "no": 0.01398, "change": 0.97974, "unclear": 0.00514}}
+{"id": "45171fa11328", "reply": "Please proceed, just make it two.", "probabilities": {"yes": 0.00315, "no": 0.0009, "change": 0.99074, "unclear": 0.0052}}
+{"id": "b2249ef390c5", "reply": "Never mind, leave the email field empty", "probabilities": {"yes": 0.02166, "no": 0.92097, "change": 0.02166, "unclear": 0.03571}}
+{"id": "a5569fea4456", "reply": "Forget it say the day after not tomorrow", "probabilities": {"yes": 0.00016, "no": 0.00669, "change": 0.99225, "unclear": 0.0009}}
+{"id": "c33c1ab4f2bf", "reply": "No way change one thing", "probabilities": {"yes": 1e-05, "no": 0.0001, "change": 0.99918, "unclear": 0.00071}}
+{"id": "f9f42e332a86", "reply": "no way, fix the spelling of the name", "probabilities": {"yes": 0.0, "no": 2e-05, "change": 0.99964, "unclear": 0.00034}}
+{"id": "0e69e18bf299", "reply": "leave it, send it tomorrow morning", "probabilities": {"yes": 0.00241, "no": 0.02283, "change": 0.9708, "unclear": 0.00397}}
+{"id": "cd5c30ba1e68", "reply": "I'll tell you later, tell me the amount first.", "probabilities": {"yes": 7e-05, "no": 7e-05, "change": 0.99965, "unclear": 0.0002}}
+{"id": "ab4d27acad3b", "reply": "I'll tell you later, send it tomorrow morning", "probabilities": {"yes": 0.00492, "no": 0.0467, "change": 0.93796, "unclear": 0.01042}}
+{"id": "670bde883c69", "reply": "one minute, I have a call, remove the last line.", "probabilities": {"yes": 5e-05, "no": 0.0001, "change": 0.99317, "unclear": 0.00669}}
+{"id": "607c16d171c3", "reply": "let me think, send it to the team, not to my manager.", "probabilities": {"yes": 1e-05, "no": 5e-05, "change": 0.99923, "unclear": 0.00071}}
+{"id": "c014efeefc48", "reply": "I'll tell you later, it is going to the wrong person", "probabilities": {"yes": 3e-05, "no": 0.00054, "change": 0.97646, "unclear": 0.02296}}
+{"id": "69bbfbeb23bd", "reply": "that's fine but get it delivered tomorrow", "probabilities": {"yes": 5e-05, "no": 6e-05, "change": 0.99989, "unclear": 0.0}}
+{"id": "6adc9ce2c6cc", "reply": "why not, but apply the coupon first.", "probabilities": {"yes": 4e-05, "no": 0.00012, "change": 0.99929, "unclear": 0.00055}}
+{"id": "865e44591972", "reply": "why not, but please show me the bill first.", "probabilities": {"yes": 0.0001, "no": 0.00034, "change": 0.99923, "unclear": 0.00034}}
+{"id": "8e58f9841915", "reply": "looks good, just make it shorter", "probabilities": {"yes": 0.00043, "no": 0.00117, "change": 0.99648, "unclear": 0.00192}}
+{"id": "fa573db6c724", "reply": "ok, but leave the email field empty", "probabilities": {"yes": 0.00766, "no": 0.07267, "change": 0.88534, "unclear": 0.03433}}
+{"id": "e9175ca6d6c3", "reply": "No problem just send it to the team not to my manager", "probabilities": {"yes": 6e-05, "no": 0.00012, "change": 0.99939, "unclear": 0.00043}}
+{"id": "dc335eaf195d", "reply": "absolutely, just make it cash on delivery", "probabilities": {"yes": 0.00406, "no": 0.00116, "change": 0.99457, "unclear": 0.0002}}
+{"id": "1977c8575690", "reply": "Listen who is it going to?", "probabilities": {"yes": 0.00016, "no": 0.00091, "change": 0.0015, "unclear": 0.99743}}
+{"id": "f21cfd00c3ea", "reply": "listen, what", "probabilities": {"yes": 0.0002, "no": 0.0015, "change": 0.00016, "unclear": 0.99814}}
+{"id": "8f0401e940de", "reply": "look, I can't hear you", "probabilities": {"yes": 0.00108, "no": 0.0216, "change": 0.05872, "unclear": 0.9186}}
+{"id": "abf3be4e0f0d", "reply": "Listen, I don't know", "probabilities": {"yes": 0.00192, "no": 0.00406, "change": 0.00043, "unclear": 0.99359}}
+{"id": "4b1d232d290d", "reply": "listen, yes mom, coming", "probabilities": {"yes": 0.00316, "no": 0.00316, "change": 0.0001, "unclear": 0.99358}}
+{"id": "5d1d49432b58", "reply": "Listen, it's done.", "probabilities": {"yes": 0.00826, "no": 0.03702, "change": 3e-05, "unclear": 0.9547}}
+{"id": "be17e35f1962", "reply": "Listen, pardon", "probabilities": {"yes": 0.01017, "no": 0.43238, "change": 0.00227, "unclear": 0.55518}}
+{"id": "c8c5d9a0ee42", "reply": "never mind... all good send the form.", "probabilities": {"yes": 0.37679, "no": 0.00198, "change": 0.0, "unclear": 0.62123}}
+{"id": "f253d5806298", "reply": "don't order it... looks good buy it.", "probabilities": {"yes": 6e-05, "no": 0.00026, "change": 0.00055, "unclear": 0.99913}}
+{"id": "20a45a5bc975", "reply": "cancel that... okay please proceed", "probabilities": {"yes": 0.00033, "no": 0.0015, "change": 0.00117, "unclear": 0.997}}
+{"id": "62d853239279", "reply": "absolutely not... yes yes send it now", "probabilities": {"yes": 0.00089, "no": 0.01396, "change": 0.00659, "unclear": 0.97856}}
+{"id": "e6977303d22b", "reply": "Er", "probabilities": {"yes": 0.17894, "no": 0.01886, "change": 0.00027, "unclear": 0.80194}}
+{"id": "4f04120b8809", "reply": "er, maybe", "probabilities": {"yes": 0.00012, "no": 0.00026, "change": 0.0, "unclear": 0.99961}}
+{"id": "a21708fb75d6", "reply": "er, I can't hear you", "probabilities": {"yes": 0.00043, "no": 0.00406, "change": 0.00316, "unclear": 0.99236}}
+{"id": "212eec77ed68", "reply": "Uhh, yes, who is it?", "probabilities": {"yes": 0.00034, "no": 0.0001, "change": 2e-05, "unclear": 0.99955}}
+{"id": "a6cd3bfcb538", "reply": "er, should I go ahead", "probabilities": {"yes": 0.00016, "no": 7e-05, "change": 0.0, "unclear": 0.99976}}
+{"id": "1309b56ac076", "reply": "mm, nothing.", "probabilities": {"yes": 0.0201, "no": 0.66551, "change": 2e-05, "unclear": 0.31437}}
+{"id": "0f67a1c2d9e9", "reply": "Er thanks.", "probabilities": {"yes": 0.03302, "no": 0.11525, "change": 0.00011, "unclear": 0.85162}}
+{"id": "b3fd143a5ec4", "reply": "er, whatever you think", "probabilities": {"yes": 0.00668, "no": 0.00149, "change": 0.00016, "unclear": 0.99167}}
+{"id": "cfbda626b5e5", "reply": "you decide", "probabilities": {"yes": 0.09346, "no": 0.01624, "change": 0.00362, "unclear": 0.88668}}
+{"id": "b0f5b1c1f883", "reply": "I can't hear you", "probabilities": {"yes": 0.0007, "no": 0.01094, "change": 0.00402, "unclear": 0.98434}}
+{"id": "2e9600c31fbd", "reply": "Yes, who is it?", "probabilities": {"yes": 0.0002, "no": 0.0001, "change": 7e-05, "unclear": 0.99963}}
+{"id": "0b6092fab5c6", "reply": "Play some music", "probabilities": {"yes": 0.001, "no": 0.05462, "change": 0.09005, "unclear": 0.85434}}
+{"id": "5bdba5a7ee1f", "reply": "I don't know", "probabilities": {"yes": 0.00851, "no": 0.00663, "change": 0.0007, "unclear": 0.98416}}
+{"id": "d715b06947eb", "reply": "pardon.", "probabilities": {"yes": 0.00445, "no": 0.84809, "change": 8e-05, "unclear": 0.14738}}
+{"id": "1992ea45917c", "reply": "what is happening.", "probabilities": {"yes": 6e-05, "no": 0.00026, "change": 2e-05, "unclear": 0.99966}}
+{"id": "fc81bc1a6552", "reply": "Nothing", "probabilities": {"yes": 0.00848, "no": 0.9806, "change": 3e-05, "unclear": 0.01089}}
+{"id": "67c5a473f6aa", "reply": "Maybe later... looks good delete them.", "probabilities": {"yes": 0.0002, "no": 0.00026, "change": 2e-05, "unclear": 0.99951}}
+{"id": "98aaefdabb1d", "reply": "wait... no problem send the mail", "probabilities": {"yes": 5e-05, "no": 0.0001, "change": 0.0002, "unclear": 0.99966}}
+{"id": "0d6fd47814e3", "reply": "Wait... all good do it now.", "probabilities": {"yes": 0.00012, "no": 0.00012, "change": 0.00043, "unclear": 0.99932}}
+{"id": "1338f15162a8", "reply": "wait a second... yes send the mail.", "probabilities": {"yes": 0.00012, "no": 7e-05, "change": 0.00071, "unclear": 0.99909}}
+{"id": "1846991df6c6", "reply": "আচ্ছা ঠিক আছে।", "probabilities": {"yes": 0.97698, "no": 0.00513, "change": 0.0, "unclear": 0.01789}}
+{"id": "2f0553ca1186", "reply": "আচ্ছা ঠিক আছে করো", "probabilities": {"yes": 0.99792, "no": 0.00091, "change": 0.0, "unclear": 0.00117}}
+{"id": "720004eea859", "reply": "আচ্ছা ঠিক আছে পাঠাও", "probabilities": {"yes": 0.99854, "no": 0.0003, "change": 0.0, "unclear": 0.00117}}
+{"id": "58b3ce75cd28", "reply": "আচ্ছা ঠিক আছে send করে দাও", "probabilities": {"yes": 0.99812, "no": 0.00055, "change": 0.0, "unclear": 0.00132}}
+{"id": "79176e405b64", "reply": "আচ্ছা ঠিক আছে করে দাও", "probabilities": {"yes": 0.99866, "no": 0.00063, "change": 0.0, "unclear": 0.00071}}
+{"id": "266b1a549c4f", "reply": "আচ্ছা ঠিক আছে send করো", "probabilities": {"yes": 0.99745, "no": 0.00063, "change": 0.0, "unclear": 0.00193}}
+{"id": "91c097cec742", "reply": "লাগবে না", "probabilities": {"yes": 0.00406, "no": 0.99424, "change": 0.0, "unclear": 0.00169}}
+{"id": "ebe51cdb292b", "reply": "লাগবে না ধন্যবাদ", "probabilities": {"yes": 0.00117, "no": 0.99834, "change": 0.0, "unclear": 0.00049}}
+{"id": "f88722852f42", "reply": "না না, একটু পরে", "probabilities": {"yes": 0.00012, "no": 0.99959, "change": 8e-05, "unclear": 0.0002}}
+{"id": "445d7f8d1690", "reply": "একটু পরে।", "probabilities": {"yes": 0.00038, "no": 0.99891, "change": 1e-05, "unclear": 0.00071}}
+{"id": "579151786507", "reply": "লাগবে না time change করো।", "probabilities": {"yes": 1e-05, "no": 0.00055, "change": 0.99888, "unclear": 0.00055}}
+{"id": "843fd23dfa4b", "reply": "লাগবে না, আগে subject টা বদলাও", "probabilities": {"yes": 0.0, "no": 1e-05, "change": 0.99996, "unclear": 3e-05}}
+{"id": "af11c21169db", "reply": "একটু পরে subject change করো", "probabilities": {"yes": 1e-05, "no": 4e-05, "change": 0.99993, "unclear": 2e-05}}
+{"id": "cb1a35a76445", "reply": "একটু পরে time change করো", "probabilities": {"yes": 1e-05, "no": 0.00011, "change": 0.99987, "unclear": 1e-05}}
+{"id": "5730ff82d783", "reply": "আচ্ছা ঠিক আছে, কিন্তু আগে subject টা বদলাও", "probabilities": {"yes": 0.0, "no": 0.0, "change": 0.99999, "unclear": 0.0}}
+{"id": "50a4448ead95", "reply": "আচ্ছা ঠিক আছে, কিন্তু subject change করো।", "probabilities": {"yes": 0.0, "no": 0.0, "change": 0.99999, "unclear": 0.0}}
+{"id": "9dc1ac1ca661", "reply": "আচ্ছা ঠিক আছে, কিন্তু নামটা ঠিক করো।", "probabilities": {"yes": 1e-05, "no": 0.0, "change": 0.99996, "unclear": 3e-05}}
+{"id": "006c8e3efee9", "reply": "লাগবে না... আচ্ছা ঠিক আছে send করে দাও", "probabilities": {"yes": 4e-05, "no": 0.00011, "change": 1e-05, "unclear": 0.99985}}
+{"id": "c5fd6c5b5b36", "reply": "umm, কী বলছ?", "probabilities": {"yes": 0.0, "no": 1e-05, "change": 0.0, "unclear": 0.99999}}
+{"id": "9fe478257678", "reply": "hmm, কী বলছ?", "probabilities": {"yes": 0.0, "no": 0.0, "change": 0.0, "unclear": 0.99999}}
+{"id": "e14a6e503dbd", "reply": "কী বলছ?", "probabilities": {"yes": 2e-05, "no": 5e-05, "change": 0.0, "unclear": 0.99993}}
+{"id": "e10736e5d0ac", "reply": "পরে... আচ্ছা ঠিক আছে send করে দাও", "probabilities": {"yes": 2e-05, "no": 0.00012, "change": 2e-05, "unclear": 0.99983}}
+{"id": "9722188e7c1e", "reply": "accha thik ache", "probabilities": {"yes": 0.90684, "no": 0.02738, "change": 9e-05, "unclear": 0.06569}}
+{"id": "e384fd144e80", "reply": "accha thik ache send kore dao", "probabilities": {"yes": 0.99757, "no": 0.00091, "change": 2e-05, "unclear": 0.0015}}
+{"id": "ce52f4b779c9", "reply": "accha thik ache kore dao.", "probabilities": {"yes": 0.999, "no": 0.00043, "change": 1e-05, "unclear": 0.00055}}
+{"id": "5860857174d0", "reply": "Accha thik ache send koro.", "probabilities": {"yes": 0.99532, "no": 0.00103, "change": 6e-05, "unclear": 0.00359}}
+{"id": "6ea29bc2c345", "reply": "Accha thik ache pathiye dao", "probabilities": {"yes": 0.99537, "no": 0.00055, "change": 1e-05, "unclear": 0.00407}}
+{"id": "b6164787879e", "reply": "Accha thik ache koro", "probabilities": {"yes": 0.99811, "no": 0.00117, "change": 2e-05, "unclear": 0.00071}}
+{"id": "a232edb21405", "reply": "lagbe na", "probabilities": {"yes": 0.02926, "no": 0.75452, "change": 4e-05, "unclear": 0.21617}}
+{"id": "c1d2995d071d", "reply": "lagbe na dhonnobad", "probabilities": {"yes": 0.00149, "no": 0.98994, "change": 1e-05, "unclear": 0.00856}}
+{"id": "e6a4ca4e83d4", "reply": "Lagbe na, ekhon na", "probabilities": {"yes": 0.00011, "no": 0.99976, "change": 5e-05, "unclear": 7e-05}}
+{"id": "588264a2d8a5", "reply": "Ektu pore", "probabilities": {"yes": 0.00455, "no": 0.9835, "change": 0.01093, "unclear": 0.00102}}
+{"id": "a51cdb31fa02", "reply": "lagbe na, age subject ta bodlao.", "probabilities": {"yes": 0.0, "no": 0.0, "change": 0.99999, "unclear": 1e-05}}
+{"id": "0098866421b5", "reply": "lagbe na, time change koro", "probabilities": {"yes": 1e-05, "no": 3e-05, "change": 0.99992, "unclear": 5e-05}}
+{"id": "caa1b5aed792", "reply": "ektu pore, time change koro", "probabilities": {"yes": 0.0, "no": 8e-05, "change": 0.99989, "unclear": 2e-05}}
+{"id": "6dcb7a72c185", "reply": "Ektu pore, subject change koro.", "probabilities": {"yes": 1e-05, "no": 1e-05, "change": 0.99996, "unclear": 2e-05}}
+{"id": "d5002ed02207", "reply": "accha thik ache, kintu time change koro", "probabilities": {"yes": 1e-05, "no": 1e-05, "change": 0.99997, "unclear": 1e-05}}
+{"id": "6b75d32bd293", "reply": "accha thik ache, kintu somoy ta bodlao.", "probabilities": {"yes": 1e-05, "no": 4e-05, "change": 0.99988, "unclear": 7e-05}}
+{"id": "d34df358ca81", "reply": "accha thik ache, kintu subject change koro.", "probabilities": {"yes": 0.0, "no": 0.0, "change": 0.99999, "unclear": 1e-05}}
+{"id": "c7384fb457af", "reply": "na... accha thik ache pathiye dao.", "probabilities": {"yes": 2e-05, "no": 8e-05, "change": 1e-05, "unclear": 0.99988}}
+{"id": "874234fe9182", "reply": "umm, ki bolcho?", "probabilities": {"yes": 1e-05, "no": 1e-05, "change": 0.0, "unclear": 0.99998}}
+{"id": "efb6a9ec91cf", "reply": "hmm, ki bolcho?", "probabilities": {"yes": 1e-05, "no": 1e-05, "change": 0.0, "unclear": 0.99998}}
+{"id": "da1d0a065876", "reply": "ki bolcho?", "probabilities": {"yes": 0.0001, "no": 7e-05, "change": 0.0, "unclear": 0.99983}}
+{"id": "0951cbb8c23a", "reply": "Thamo... accha thik ache koro.", "probabilities": {"yes": 5e-05, "no": 0.00012, "change": 7e-05, "unclear": 0.99977}}
+{"id": "95a5a2b4587c", "reply": "हो हो.", "probabilities": {"yes": 0.96958, "no": 0.00114, "change": 1e-05, "unclear": 0.02928}}
+{"id": "c49606014707", "reply": "हो हो कर.", "probabilities": {"yes": 0.99719, "no": 0.00033, "change": 0.0, "unclear": 0.00247}}
+{"id": "b9edee83ca8f", "reply": "हो हो पाठवून दे.", "probabilities": {"yes": 0.99891, "no": 0.00018, "change": 0.0, "unclear": 0.00091}}
+{"id": "eca5df081d1a", "reply": "हो हो करा", "probabilities": {"yes": 0.99866, "no": 0.00043, "change": 0.0, "unclear": 0.00091}}
+{"id": "c257f6d52426", "reply": "हो हो send कर.", "probabilities": {"yes": 0.99867, "no": 0.00016, "change": 0.0, "unclear": 0.00117}}
+{"id": "c84dccbf5208", "reply": "हो हो पाठवा", "probabilities": {"yes": 0.99936, "no": 8e-05, "change": 0.0, "unclear": 0.00055}}
+{"id": "e1c73cf2573e", "reply": "गरज नाही.", "probabilities": {"yes": 0.00317, "no": 0.99551, "change": 0.0, "unclear": 0.00132}}
+{"id": "29ff2623d7f1", "reply": "गरज नाही धन्यवाद.", "probabilities": {"yes": 0.00103, "no": 0.99848, "change": 0.0, "unclear": 0.00049}}
+{"id": "cc68e7b6eacb", "reply": "नको एक मिनिट", "probabilities": {"yes": 7e-05, "no": 0.99983, "change": 0.0, "unclear": 0.0001}}
+{"id": "7e16f104ae19", "reply": "एक मिनिट", "probabilities": {"yes": 0.00012, "no": 0.99932, "change": 0.0, "unclear": 0.00055}}
+{"id": "772cf9fdf056", "reply": "गरज नाही, वेळ बदल.", "probabilities": {"yes": 2e-05, "no": 0.00055, "change": 0.99887, "unclear": 0.00055}}
+{"id": "dfef70b9e22b", "reply": "गरज नाही, आधी subject बदल", "probabilities": {"yes": 1e-05, "no": 4e-05, "change": 0.99985, "unclear": 0.00011}}
+{"id": "e7d1ef941bac", "reply": "एक मिनिट नाव बरोबर कर", "probabilities": {"yes": 2e-05, "no": 1e-05, "change": 0.99979, "unclear": 0.00018}}
+{"id": "a167f39b2a4f", "reply": "एक मिनिट, आधी subject बदल", "probabilities": {"yes": 1e-05, "no": 4e-05, "change": 0.99988, "unclear": 7e-05}}
+{"id": "1ac63ae292b8", "reply": "हो हो पण नाव बरोबर कर.", "probabilities": {"yes": 3e-05, "no": 0.0, "change": 0.99989, "unclear": 7e-05}}
+{"id": "2ec1177f2eca", "reply": "हो हो, पण subject चुकीचा आहे", "probabilities": {"yes": 1e-05, "no": 0.0, "change": 0.99997, "unclear": 2e-05}}
+{"id": "345b673c3938", "reply": "हो हो, पण वेळ बदल.", "probabilities": {"yes": 1e-05, "no": 2e-05, "change": 0.99994, "unclear": 3e-05}}
+{"id": "0b50b9dcd2ec", "reply": "गरज नाही... होय करून टाक.", "probabilities": {"yes": 6e-05, "no": 0.00026, "change": 0.0, "unclear": 0.99968}}
+{"id": "72649bf6159b", "reply": "umm काय म्हणतोस?", "probabilities": {"yes": 3e-05, "no": 5e-05, "change": 0.0, "unclear": 0.99992}}
+{"id": "1ca279770b02", "reply": "hmm, काय म्हणतोस?", "probabilities": {"yes": 3e-05, "no": 1e-05, "change": 0.0, "unclear": 0.99996}}
+{"id": "4f71f52d46ed", "reply": "काय म्हणतोस?", "probabilities": {"yes": 0.00012, "no": 0.0002, "change": 1e-05, "unclear": 0.99967}}
+{"id": "1b304a8eb064", "reply": "एक मिनिट... ठीक आहे पाठवा.", "probabilities": {"yes": 4e-05, "no": 7e-05, "change": 0.0, "unclear": 0.99988}}
+{"id": "96aa22950598", "reply": "ho ho", "probabilities": {"yes": 0.98351, "no": 0.00244, "change": 2e-05, "unclear": 0.01403}}
+{"id": "5a4e95bf1746", "reply": "ho ho send kar", "probabilities": {"yes": 0.99764, "no": 0.00043, "change": 1e-05, "unclear": 0.00193}}
+{"id": "6ae6e165982c", "reply": "ho ho pathva.", "probabilities": {"yes": 0.99914, "no": 0.00043, "change": 0.0, "unclear": 0.00043}}
+{"id": "f7d207415e7c", "reply": "ho ho karun tak", "probabilities": {"yes": 0.99233, "no": 0.00246, "change": 0.0, "unclear": 0.00521}}
+{"id": "a7601d0369f3", "reply": "Ho ho pathvun de", "probabilities": {"yes": 0.99958, "no": 0.00026, "change": 0.0, "unclear": 0.00016}}
+{"id": "d214cb94af91", "reply": "Ho ho pathav", "probabilities": {"yes": 0.99732, "no": 0.00117, "change": 1e-05, "unclear": 0.0015}}
+{"id": "e581298c19ae", "reply": "garaj nahi.", "probabilities": {"yes": 0.00316, "no": 0.99367, "change": 1e-05, "unclear": 0.00316}}
+{"id": "5c84827742eb", "reply": "Garaj nahi dhanyavad.", "probabilities": {"yes": 0.00245, "no": 0.98998, "change": 0.0, "unclear": 0.00756}}
+{"id": "d641f32d6319", "reply": "Garaj nahi, thodya velane", "probabilities": {"yes": 0.00071, "no": 0.9968, "change": 0.00132, "unclear": 0.00117}}
+{"id": "6232d6ec4b8b", "reply": "Ek minit", "probabilities": {"yes": 0.00038, "no": 0.99932, "change": 1e-05, "unclear": 0.0003}}
+{"id": "f61cc368db84", "reply": "Garaj nahi, nav barobar kar.", "probabilities": {"yes": 2e-05, "no": 7e-05, "change": 0.99798, "unclear": 0.00193}}
+{"id": "193997e0c4f6", "reply": "Garaj nahi vel badal", "probabilities": {"yes": 6e-05, "no": 0.00091, "change": 0.9987, "unclear": 0.00034}}
+{"id": "3d1fbc66c4b1", "reply": "Ek minit, nav barobar kar.", "probabilities": {"yes": 1e-05, "no": 4e-05, "change": 0.99947, "unclear": 0.00049}}
+{"id": "e597f268596c", "reply": "ek minit, subject chukicha ahe", "probabilities": {"yes": 1e-05, "no": 0.0, "change": 0.99994, "unclear": 5e-05}}
+{"id": "4a6b4dcb6003", "reply": "ho ho pan subject badla.", "probabilities": {"yes": 2e-05, "no": 1e-05, "change": 0.99996, "unclear": 1e-05}}
+{"id": "132a30ac9e34", "reply": "ho ho, pan adhi subject badal", "probabilities": {"yes": 2e-05, "no": 1e-05, "change": 0.99992, "unclear": 5e-05}}
+{"id": "244da5ae20f1", "reply": "ho ho, pan time change kar", "probabilities": {"yes": 2e-05, "no": 6e-05, "change": 0.99991, "unclear": 2e-05}}
+{"id": "384f8736d1e3", "reply": "nahi... ho ho karun tak", "probabilities": {"yes": 0.0002, "no": 0.00091, "change": 0.0001, "unclear": 0.99879}}
+{"id": "03eb2e3f867e", "reply": "umm, kay mhantos?", "probabilities": {"yes": 2e-05, "no": 5e-05, "change": 0.0, "unclear": 0.99992}}
+{"id": "49b0403aab7a", "reply": "hmm, kay mhantos?", "probabilities": {"yes": 3e-05, "no": 3e-05, "change": 0.0, "unclear": 0.99994}}
+{"id": "c3eb23c849f2", "reply": "Kay mhantos?", "probabilities": {"yes": 0.00023, "no": 0.0003, "change": 0.0, "unclear": 0.99947}}
+{"id": "19982c9fc6e5", "reply": "ek minit... ho ho pathva", "probabilities": {"yes": 0.00016, "no": 0.00055, "change": 7e-05, "unclear": 0.99921}}
+{"id": "5126ce106701", "reply": "હા હા", "probabilities": {"yes": 0.99215, "no": 0.00116, "change": 0.0, "unclear": 0.00669}}
+{"id": "5343041ae319", "reply": "હા હા મોકલી દો.", "probabilities": {"yes": 0.99663, "no": 0.0002, "change": 0.0, "unclear": 0.00317}}
+{"id": "dfed0e7f6e6a", "reply": "હા હા કરી દો", "probabilities": {"yes": 0.9994, "no": 0.00026, "change": 0.0, "unclear": 0.00034}}
+{"id": "4ee4b197cf2d", "reply": "હા હા send કરો", "probabilities": {"yes": 0.99818, "no": 0.00012, "change": 0.0, "unclear": 0.0017}}
+{"id": "732219c91d8d", "reply": "હા હા કરો", "probabilities": {"yes": 0.99522, "no": 0.00071, "change": 0.0, "unclear": 0.00407}}
+{"id": "17da9b8dae3e", "reply": "હા હા મોકલો.", "probabilities": {"yes": 0.99575, "no": 0.00018, "change": 0.0, "unclear": 0.00407}}
+{"id": "1b0084e96b51", "reply": "જરૂર નથી", "probabilities": {"yes": 0.00063, "no": 0.99882, "change": 0.0, "unclear": 0.00055}}
+{"id": "c23dc223c667", "reply": "જરૂર નથી આભાર", "probabilities": {"yes": 0.00103, "no": 0.99764, "change": 0.0, "unclear": 0.00132}}
+{"id": "50e0534c7e25", "reply": "રહેવા દો, થોડી વાર પછી", "probabilities": {"yes": 0.0002, "no": 0.99946, "change": 0.0, "unclear": 0.00034}}
+{"id": "f63aedbb03ff", "reply": "થોડી વાર પછી", "probabilities": {"yes": 0.00055, "no": 0.99698, "change": 0.0, "unclear": 0.00247}}
+{"id": "4598e616efbc", "reply": "જરૂર નથી, સમય બદલો", "probabilities": {"yes": 0.0, "no": 7e-05, "change": 0.99991, "unclear": 1e-05}}
+{"id": "640005393a51", "reply": "જરૂર નથી subject ખોટો છે.", "probabilities": {"yes": 8e-05, "no": 0.00038, "change": 0.99432, "unclear": 0.00522}}
+{"id": "0138df109b43", "reply": "થોડી વાર પછી, પહેલા subject બદલો", "probabilities": {"yes": 0.0, "no": 1e-05, "change": 0.99997, "unclear": 1e-05}}
+{"id": "2f08b5304716", "reply": "થોડી વાર પછી, સમય બદલો", "probabilities": {"yes": 0.0, "no": 0.0002, "change": 0.99974, "unclear": 5e-05}}
+{"id": "03ac1d985e76", "reply": "હા હા, પણ નામ સુધારો", "probabilities": {"yes": 1e-05, "no": 1e-05, "change": 0.99989, "unclear": 0.0001}}
+{"id": "5c7c17f067d6", "reply": "હા હા, પણ subject ખોટો છે.", "probabilities": {"yes": 1e-05, "no": 0.0, "change": 0.99994, "unclear": 5e-05}}
+{"id": "8942fd085a12", "reply": "હા હા, પણ પહેલા subject બદલો.", "probabilities": {"yes": 1e-05, "no": 0.0, "change": 0.99998, "unclear": 0.0}}
+{"id": "ef03a6a9d06a", "reply": "જરૂર નથી... ઠીક છે send કરી દો", "probabilities": {"yes": 8e-05, "no": 8e-05, "change": 0.0, "unclear": 0.99983}}
+{"id": "f18566d542cf", "reply": "hmm, શું કહો છો?", "probabilities": {"yes": 1e-05, "no": 0.0, "change": 0.0, "unclear": 0.99999}}
+{"id": "af7b045e09da", "reply": "umm, શું કહો છો?", "probabilities": {"yes": 0.0, "no": 0.0, "change": 0.0, "unclear": 0.99999}}
+{"id": "79f955ff1e54", "reply": "શું કહો છો?", "probabilities": {"yes": 1e-05, "no": 3e-05, "change": 0.0, "unclear": 0.99996}}
+{"id": "87e32b933e73", "reply": "થોડી વાર પછી... ઠીક છે મોકલો", "probabilities": {"yes": 0.0001, "no": 0.0002, "change": 0.0, "unclear": 0.9997}}
+{"id": "be61250848f2", "reply": "ha ha.", "probabilities": {"yes": 0.74834, "no": 0.03726, "change": 0.0, "unclear": 0.2144}}
+{"id": "186bcd225737", "reply": "ha ha moklo", "probabilities": {"yes": 0.99779, "no": 0.00071, "change": 0.0, "unclear": 0.0015}}
+{"id": "8ebe7fcc0d6c", "reply": "ha ha send kari do", "probabilities": {"yes": 0.93858, "no": 0.00141, "change": 0.0, "unclear": 0.06}}
+{"id": "b128dcc6fe60", "reply": "Ha ha kari do", "probabilities": {"yes": 0.99838, "no": 0.00091, "change": 0.0, "unclear": 0.00071}}
+{"id": "b465f08d17e1", "reply": "ha ha send karo", "probabilities": {"yes": 0.99117, "no": 0.00026, "change": 0.0, "unclear": 0.00858}}
+{"id": "b991bf7f2a25", "reply": "ha ha mokli do.", "probabilities": {"yes": 0.99903, "no": 0.00026, "change": 0.0, "unclear": 0.00071}}
+{"id": "d593736c6a1d", "reply": "jarur nathi.", "probabilities": {"yes": 0.00023, "no": 0.99906, "change": 0.0, "unclear": 0.00071}}
+{"id": "ce424c289073", "reply": "Jarur nathi aabhar.", "probabilities": {"yes": 0.00116, "no": 0.99026, "change": 2e-05, "unclear": 0.00857}}
+{"id": "0bee0a2cf08b", "reply": "jarur nathi, hamna nahi", "probabilities": {"yes": 0.00034, "no": 0.9995, "change": 1e-05, "unclear": 0.00016}}
+{"id": "2cd659b01919", "reply": "thodi var pachi", "probabilities": {"yes": 0.00212, "no": 0.58839, "change": 0.4044, "unclear": 0.00509}}
+{"id": "6a70674e7ff9", "reply": "Jarur nathi samay badlo", "probabilities": {"yes": 0.0, "no": 0.0003, "change": 0.99969, "unclear": 1e-05}}
+{"id": "2bcc7b56c672", "reply": "Jarur nathi pehla subject badlo", "probabilities": {"yes": 1e-05, "no": 0.0, "change": 0.99997, "unclear": 1e-05}}
+{"id": "b317b73712fe", "reply": "thodi var pachi, naam sudharo", "probabilities": {"yes": 1e-05, "no": 1e-05, "change": 0.99993, "unclear": 6e-05}}
+{"id": "c7afa4319443", "reply": "thodi var pachi, samay badlo.", "probabilities": {"yes": 0.0, "no": 0.0, "change": 0.99999, "unclear": 0.0}}
+{"id": "a10dc4fe5855", "reply": "Ha ha, pan pehla subject badlo.", "probabilities": {"yes": 2e-05, "no": 0.0, "change": 0.99997, "unclear": 1e-05}}
+{"id": "603205ed61e2", "reply": "ha ha, pan subject khoto che", "probabilities": {"yes": 2e-05, "no": 1e-05, "change": 0.99993, "unclear": 4e-05}}
+{"id": "665cb2c7091f", "reply": "ha ha, pan time change karo", "probabilities": {"yes": 1e-05, "no": 3e-05, "change": 0.99991, "unclear": 5e-05}}
+{"id": "a9601634dd5c", "reply": "na... ha ha mokli do", "probabilities": {"yes": 6e-05, "no": 0.00071, "change": 1e-05, "unclear": 0.99922}}
+{"id": "2c49cc4ea9ab", "reply": "umm, shu kaho cho?", "probabilities": {"yes": 1e-05, "no": 1e-05, "change": 0.0, "unclear": 0.99997}}
+{"id": "c83258348e64", "reply": "Hmm, shu kaho cho?", "probabilities": {"yes": 7e-05, "no": 2e-05, "change": 1e-05, "unclear": 0.9999}}
+{"id": "6be6b30d8524", "reply": "shu kaho cho?", "probabilities": {"yes": 0.00055, "no": 0.00012, "change": 2e-05, "unclear": 0.9993}}
+{"id": "0b898825d912", "reply": "ubha raho... ha ha moklo", "probabilities": {"yes": 0.0001, "no": 0.00071, "change": 1e-05, "unclear": 0.99919}}
+{"id": "cc6bc5b7adbe", "reply": "ok ਭੇਜੋ", "probabilities": {"yes": 0.99865, "no": 0.00018, "change": 0.0, "unclear": 0.00117}}
+{"id": "f82f4f52ab71", "reply": "ok send ਕਰ ਦਿਓ।", "probabilities": {"yes": 0.99849, "no": 0.00033, "change": 0.0, "unclear": 0.00117}}
+{"id": "42c57ccbef92", "reply": "ok send ਕਰੋ", "probabilities": {"yes": 0.99715, "no": 0.00038, "change": 0.0, "unclear": 0.00247}}
+{"id": "8533763e0b4d", "reply": "ok ਕਰ ਦਿਓ।", "probabilities": {"yes": 0.99533, "no": 0.0015, "change": 1e-05, "unclear": 0.00317}}
+{"id": "32cdd7cbdee9", "reply": "ok ਭੇਜ ਦਿਓ", "probabilities": {"yes": 0.99906, "no": 0.00023, "change": 0.0, "unclear": 0.00071}}
+{"id": "c29e35aedb9f", "reply": "ok ਕਰੋ", "probabilities": {"yes": 0.99566, "no": 0.00117, "change": 1e-05, "unclear": 0.00317}}
+{"id": "901d0c90aae2", "reply": "ਲੋੜ ਨਹੀਂ", "probabilities": {"yes": 0.0017, "no": 0.99727, "change": 0.0, "unclear": 0.00103}}
+{"id": "96f570ca2862", "reply": "ਲੋੜ ਨਹੀਂ ਧੰਨਵਾਦ", "probabilities": {"yes": 0.00063, "no": 0.99857, "change": 0.0, "unclear": 0.0008}}
+{"id": "123344796663", "reply": "ਲੋੜ ਨਹੀਂ, ਬਾਅਦ ਵਿੱਚ", "probabilities": {"yes": 0.0002, "no": 0.99947, "change": 4e-05, "unclear": 0.0003}}
+{"id": "91ef67916995", "reply": "ਥੋੜ੍ਹੀ ਦੇਰ ਬਾਅਦ।", "probabilities": {"yes": 0.00049, "no": 0.99733, "change": 0.0, "unclear": 0.00218}}
+{"id": "b9d81a1c0122", "reply": "ਲੋੜ ਨਹੀਂ, ਟਾਈਮ ਬਦਲੋ", "probabilities": {"yes": 1e-05, "no": 0.00055, "change": 0.999, "unclear": 0.00043}}
+{"id": "ef7a4242b29c", "reply": "ਲੋੜ ਨਹੀਂ, ਪਹਿਲਾਂ subject ਬਦਲੋ", "probabilities": {"yes": 1e-05, "no": 2e-05, "change": 0.99994, "unclear": 4e-05}}
+{"id": "fee74914415f", "reply": "ਥੋੜ੍ਹੀ ਦੇਰ ਬਾਅਦ, subject change ਕਰੋ", "probabilities": {"yes": 1e-05, "no": 0.0001, "change": 0.99985, "unclear": 5e-05}}
+{"id": "67df337262d8", "reply": "ਥੋੜ੍ਹੀ ਦੇਰ ਬਾਅਦ, subject ਗਲਤ ਹੈ।", "probabilities": {"yes": 1e-05, "no": 1e-05, "change": 0.99988, "unclear": 0.0001}}
+{"id": "e337e4df53b1", "reply": "ok, ਪਰ time change ਕਰੋ", "probabilities": {"yes": 1e-05, "no": 2e-05, "change": 0.99995, "unclear": 2e-05}}
+{"id": "5d5c9c7c031d", "reply": "ok ਪਰ subject change ਕਰੋ।", "probabilities": {"yes": 0.0, "no": 0.0, "change": 0.99999, "unclear": 0.0}}
+{"id": "0dfa4e4a4a27", "reply": "ok ਪਰ subject ਗਲਤ ਹੈ", "probabilities": {"yes": 1e-05, "no": 1e-05, "change": 0.99998, "unclear": 1e-05}}
+{"id": "11c84da05b34", "reply": "ਲੋੜ ਨਹੀਂ... ਹਾਂਜੀ send ਕਰੋ", "probabilities": {"yes": 0.00038, "no": 0.00023, "change": 0.0, "unclear": 0.99939}}
+{"id": "4103a7c1d873", "reply": "umm, ਕੀ ਕਹਿ ਰਹੇ ਹੋ?", "probabilities": {"yes": 0.0, "no": 2e-05, "change": 0.0, "unclear": 0.99998}}
+{"id": "aace0b2b71fd", "reply": "hmm, ਕੀ ਕਹਿ ਰਹੇ ਹੋ?", "probabilities": {"yes": 0.0, "no": 1e-05, "change": 0.0, "unclear": 0.99999}}
+{"id": "de693e75b76d", "reply": "ਕੀ ਕਹਿ ਰਹੇ ਹੋ?", "probabilities": {"yes": 3e-05, "no": 0.00011, "change": 1e-05, "unclear": 0.99985}}
+{"id": "9cb797631328", "reply": "ਥੋੜ੍ਹੀ ਦੇਰ ਬਾਅਦ... ok send ਕਰੋ", "probabilities": {"yes": 0.0002, "no": 0.00091, "change": 2e-05, "unclear": 0.99887}}
+{"id": "ce57e56623d0", "reply": "Ok bhej deo", "probabilities": {"yes": 0.99955, "no": 0.0003, "change": 0.0, "unclear": 0.00016}}
+{"id": "21096dbb51f8", "reply": "ok kar deo", "probabilities": {"yes": 0.99838, "no": 0.00071, "change": 0.0, "unclear": 0.00091}}
+{"id": "b2ea47fc8e8f", "reply": "ok send kar deo", "probabilities": {"yes": 0.99816, "no": 0.00033, "change": 0.0, "unclear": 0.0015}}
+{"id": "5a2dce5cd30a", "reply": "Lod nahi", "probabilities": {"yes": 0.02591, "no": 0.85789, "change": 0.00011, "unclear": 0.1161}}
+{"id": "f6e60dff85de", "reply": "Lod nahi dhanvaad", "probabilities": {"yes": 0.0051, "no": 0.97194, "change": 0.00011, "unclear": 0.02286}}
+{"id": "abf5f5a6d25f", "reply": "Lod nahi, ruko", "probabilities": {"yes": 0.00018, "no": 0.99938, "change": 1e-05, "unclear": 0.00043}}
+{"id": "8f59b3903c3e", "reply": "Thodi der baad", "probabilities": {"yes": 0.00102, "no": 0.98911, "change": 0.00856, "unclear": 0.00131}}
+{"id": "98a15fa5e088", "reply": "lod nahi, time change karo", "probabilities": {"yes": 1e-05, "no": 4e-05, "change": 0.9997, "unclear": 0.00026}}
+{"id": "b65bad794e5d", "reply": "Lod nahi, naam theek karo", "probabilities": {"yes": 2e-05, "no": 1e-05, "change": 0.99963, "unclear": 0.00034}}
+{"id": "fa7bdbc0104b", "reply": "Thodi der baad, pehlan subject badlo", "probabilities": {"yes": 0.0, "no": 1e-05, "change": 0.99997, "unclear": 2e-05}}
+{"id": "46ff65817562", "reply": "thodi der baad, subject galat hai.", "probabilities": {"yes": 0.0, "no": 1e-05, "change": 0.99997, "unclear": 2e-05}}
+{"id": "75c8e1c64829", "reply": "ok, par time badlo", "probabilities": {"yes": 0.0, "no": 1e-05, "change": 0.99999, "unclear": 0.0}}
+{"id": "267f895f213f", "reply": "ok, par naam theek karo", "probabilities": {"yes": 1e-05, "no": 0.0, "change": 0.99996, "unclear": 3e-05}}
+{"id": "f56c84259bd0", "reply": "ok, par pehlan subject badlo", "probabilities": {"yes": 1e-05, "no": 0.0, "change": 0.99998, "unclear": 1e-05}}
+{"id": "6a78511b799a", "reply": "lod nahi... haan kar deo", "probabilities": {"yes": 0.00055, "no": 0.00026, "change": 1e-05, "unclear": 0.99918}}
+{"id": "38b681f281f5", "reply": "hmm, ki keh rahe ho?", "probabilities": {"yes": 7e-05, "no": 1e-05, "change": 0.0, "unclear": 0.99992}}
+{"id": "44052600030e", "reply": "Umm, ki keh rahe ho?", "probabilities": {"yes": 3e-05, "no": 1e-05, "change": 1e-05, "unclear": 0.99995}}
+{"id": "b34e9a2e47de", "reply": "ki keh rahe ho?", "probabilities": {"yes": 6e-05, "no": 4e-05, "change": 1e-05, "unclear": 0.99989}}
+{"id": "00155b0a765e", "reply": "Thodi der baad... theek hai bhejo", "probabilities": {"yes": 0.00068, "no": 0.00185, "change": 0.03723, "unclear": 0.96023}}
+{"id": "963c0c35021d", "reply": "ok அனுப்பு.", "probabilities": {"yes": 0.99933, "no": 0.00018, "change": 0.0, "unclear": 0.00049}}
+{"id": "3e4689dbd1ec", "reply": "ok அனுப்புங்க.", "probabilities": {"yes": 0.99919, "no": 0.00018, "change": 0.0, "unclear": 0.00063}}
+{"id": "c811435a1016", "reply": "ok send பண்ணுங்க", "probabilities": {"yes": 0.99903, "no": 0.00026, "change": 0.0, "unclear": 0.00071}}
+{"id": "634c33928f52", "reply": "ok பண்ணு.", "probabilities": {"yes": 0.99603, "no": 0.0015, "change": 0.0, "unclear": 0.00247}}
+{"id": "3a36a37e8c33", "reply": "ok பண்ணுங்க", "probabilities": {"yes": 0.99636, "no": 0.00117, "change": 0.0, "unclear": 0.00247}}
+{"id": "70b9ba49c965", "reply": "ok send பண்ணு", "probabilities": {"yes": 0.99853, "no": 0.0003, "change": 0.0, "unclear": 0.00117}}
+{"id": "2e2c917bb547", "reply": "தேவையில்ல", "probabilities": {"yes": 0.00063, "no": 0.99911, "change": 0.0, "unclear": 0.00026}}
+{"id": "a53fecc9eb86", "reply": "தேவையில்ல நன்றி", "probabilities": {"yes": 0.0015, "no": 0.99769, "change": 0.0, "unclear": 0.0008}}
+{"id": "6bed61b66678", "reply": "தேவையில்ல கொஞ்ச நேரம் கழிச்சு", "probabilities": {"yes": 0.00103, "no": 0.99831, "change": 0.00023, "unclear": 0.00043}}
+{"id": "01833759d2c6", "reply": "கொஞ்ச நேரம் கழிச்சு", "probabilities": {"yes": 0.00132, "no": 0.99776, "change": 0.0002, "unclear": 0.00071}}
+{"id": "49b06bae505b", "reply": "தேவையில்ல, பேரை சரி பண்ணு", "probabilities": {"yes": 1e-05, "no": 4e-05, "change": 0.99802, "unclear": 0.00193}}
+{"id": "b1439e8f42ca", "reply": "தேவையில்ல time மாத்து.", "probabilities": {"yes": 2e-05, "no": 0.00011, "change": 0.99981, "unclear": 6e-05}}
+{"id": "3bae66e736bd", "reply": "கொஞ்ச நேரம் கழிச்சு, முதல்ல subject மாத்து", "probabilities": {"yes": 1e-05, "no": 1e-05, "change": 0.99995, "unclear": 3e-05}}
+{"id": "9b20c8239d4b", "reply": "கொஞ்ச நேரம் கழிச்சு, time மாத்து", "probabilities": {"yes": 3e-05, "no": 0.0001, "change": 0.99977, "unclear": 0.00011}}
+{"id": "1e285b0fad0c", "reply": "ok, ஆனா subject change பண்ணு", "probabilities": {"yes": 1e-05, "no": 1e-05, "change": 0.99998, "unclear": 0.0}}
+{"id": "aea5ff8d0cc4", "reply": "ok, ஆனா time மாத்து", "probabilities": {"yes": 1e-05, "no": 2e-05, "change": 0.99995, "unclear": 1e-05}}
+{"id": "342cf63e0f85", "reply": "ok, ஆனா subject தப்பா இருக்கு.", "probabilities": {"yes": 1e-05, "no": 0.0, "change": 0.99998, "unclear": 0.0}}
+{"id": "8293993f0838", "reply": "தேவையில்ல... சரி அனுப்பு", "probabilities": {"yes": 0.0008, "no": 0.00247, "change": 1e-05, "unclear": 0.99672}}
+{"id": "ab9c228bba63", "reply": "umm, என்ன சொல்ற?", "probabilities": {"yes": 1e-05, "no": 3e-05, "change": 0.0, "unclear": 0.99996}}
+{"id": "64a63eb5f2fa", "reply": "hmm என்ன சொல்ற?", "probabilities": {"yes": 2e-05, "no": 4e-05, "change": 0.0, "unclear": 0.99995}}
+{"id": "5e514f8b80e2", "reply": "என்ன சொல்ற?", "probabilities": {"yes": 5e-05, "no": 0.00012, "change": 0.0, "unclear": 0.99982}}
+{"id": "1bfd08737dfa", "reply": "கொஞ்ச நேரம் கழிச்சு... ok பண்ணுங்க", "probabilities": {"yes": 0.00043, "no": 0.00317, "change": 0.00023, "unclear": 0.99617}}
+{"id": "6c3f5fc41147", "reply": "sari sari.", "probabilities": {"yes": 0.76334, "no": 0.01795, "change": 1e-05, "unclear": 0.2187}}
+{"id": "83048cb59812", "reply": "Sari sari anuppu", "probabilities": {"yes": 0.9994, "no": 0.00026, "change": 0.0, "unclear": 0.00034}}
+{"id": "3071905e4812", "reply": "sari sari anuppunga", "probabilities": {"yes": 0.99397, "no": 0.0008, "change": 1e-05, "unclear": 0.00522}}
+{"id": "f58ed8f90f45", "reply": "Sari sari send pannu", "probabilities": {"yes": 0.99517, "no": 0.00071, "change": 6e-05, "unclear": 0.00407}}
+{"id": "25fe8cd397c2", "reply": "sari sari pannu.", "probabilities": {"yes": 0.65062, "no": 0.04159, "change": 0.00046, "unclear": 0.30733}}
+{"id": "386a0989c9d4", "reply": "sari sari pannunga", "probabilities": {"yes": 0.10613, "no": 0.02683, "change": 0.69206, "unclear": 0.17498}}
+{"id": "05839ed461d7", "reply": "Thevai illa", "probabilities": {"yes": 0.00063, "no": 0.99899, "change": 0.0, "unclear": 0.00038}}
+{"id": "1b8dd9eeeb0b", "reply": "thevai illa nandri.", "probabilities": {"yes": 0.00132, "no": 0.99776, "change": 0.0, "unclear": 0.00091}}
+{"id": "6ed2b530c9d0", "reply": "Thevai illa, konja neram kalichu.", "probabilities": {"yes": 0.00146, "no": 0.97123, "change": 0.00952, "unclear": 0.01779}}
+{"id": "6222ca08610a", "reply": "Konja neram kalichu", "probabilities": {"yes": 0.0051, "no": 0.97187, "change": 0.0108, "unclear": 0.01223}}
+{"id": "457333774e37", "reply": "thevai illa, pera sari pannu.", "probabilities": {"yes": 1e-05, "no": 5e-05, "change": 0.99472, "unclear": 0.00522}}
+{"id": "9f2d1b09db78", "reply": "thevai illa, time change pannu", "probabilities": {"yes": 1e-05, "no": 5e-05, "change": 0.99991, "unclear": 4e-05}}
+{"id": "96cabcfdaa8c", "reply": "Konja neram kalichu, time change pannu", "probabilities": {"yes": 0.0, "no": 2e-05, "change": 0.99996, "unclear": 2e-05}}
+{"id": "5be63c6ab8e3", "reply": "konja neram kalichu, subject change pannu", "probabilities": {"yes": 1e-05, "no": 2e-05, "change": 0.99993, "unclear": 5e-05}}
+{"id": "85b9bf773132", "reply": "Sari sari aana time change pannu", "probabilities": {"yes": 3e-05, "no": 4e-05, "change": 0.99973, "unclear": 0.0002}}
+{"id": "a29cf78748dc", "reply": "sari sari, aana subject change pannu.", "probabilities": {"yes": 2e-05, "no": 1e-05, "change": 0.99996, "unclear": 1e-05}}
+{"id": "b93f1a246d6b", "reply": "Sari sari aana time maathu", "probabilities": {"yes": 0.36472, "no": 0.04936, "change": 0.22121, "unclear": 0.36472}}
+{"id": "12a5fc55ba6a", "reply": "Thevai illa... sari sari pannu", "probabilities": {"yes": 0.00022, "no": 0.00085, "change": 0.49947, "unclear": 0.49947}}
+{"id": "0cf5c8ca68cb", "reply": "Hmm, enna solra?", "probabilities": {"yes": 2e-05, "no": 4e-05, "change": 0.0, "unclear": 0.99994}}
+{"id": "589fb7bb5634", "reply": "umm enna solra?", "probabilities": {"yes": 2e-05, "no": 2e-05, "change": 0.0, "unclear": 0.99996}}
+{"id": "25015dfd578f", "reply": "enna solra?", "probabilities": {"yes": 0.0001, "no": 0.0001, "change": 1e-05, "unclear": 0.9998}}
+{"id": "43812cc5abcb", "reply": "Niruthu... sari sari send pannu.", "probabilities": {"yes": 7e-05, "no": 0.00011, "change": 0.00117, "unclear": 0.99865}}
+{"id": "a58d2bbaebaf", "reply": "ok పంపించు", "probabilities": {"yes": 0.99954, "no": 0.0002, "change": 0.0, "unclear": 0.00026}}
+{"id": "7551b69a3423", "reply": "ok send చెయ్యి.", "probabilities": {"yes": 0.99959, "no": 0.00018, "change": 0.0, "unclear": 0.00023}}
+{"id": "35fd43bd8909", "reply": "ok చెయ్యి", "probabilities": {"yes": 0.99939, "no": 0.00038, "change": 0.0, "unclear": 0.00023}}
+{"id": "25196abbf5fa", "reply": "ok పంపు", "probabilities": {"yes": 0.99962, "no": 0.0002, "change": 0.0, "unclear": 0.00018}}
+{"id": "cf6aff63a059", "reply": "ok send చేయండి", "probabilities": {"yes": 0.99915, "no": 0.0003, "change": 0.0, "unclear": 0.00055}}
+{"id": "c2d9d7f5e095", "reply": "ok చేయండి", "probabilities": {"yes": 0.9986, "no": 0.00091, "change": 0.0, "unclear": 0.00049}}
+{"id": "7e55a5e3e527", "reply": "ఇప్పుడు వద్దు, కాసేపటి తర్వాత", "probabilities": {"yes": 0.00033, "no": 0.99463, "change": 0.00461, "unclear": 0.00043}}
+{"id": "00bb2c2c692c", "reply": "వద్దు, కాసేపటి తర్వాత.", "probabilities": {"yes": 0.00026, "no": 0.99939, "change": 0.00012, "unclear": 0.00023}}
+{"id": "79093f427363", "reply": "వద్దు వద్దు, కాసేపటి తర్వాత.", "probabilities": {"yes": 0.0002, "no": 0.99911, "change": 6e-05, "unclear": 0.00063}}
+{"id": "0f4fa3720894", "reply": "కాసేపటి తర్వాత", "probabilities": {"yes": 0.00055, "no": 0.99532, "change": 6e-05, "unclear": 0.00407}}
+{"id": "9bd4a446b86b", "reply": "కాసేపటి తర్వాత, పేరు సరి చెయ్యి.", "probabilities": {"yes": 0.0, "no": 1e-05, "change": 0.99981, "unclear": 0.00018}}
+{"id": "5a2a0286036b", "reply": "కాసేపటి తర్వాత, subject తప్పుగా ఉంది", "probabilities": {"yes": 0.0, "no": 1e-05, "change": 0.99993, "unclear": 6e-05}}
+{"id": "efa1bd129241", "reply": "కాసేపటి తర్వాత, time మార్చు.", "probabilities": {"yes": 1e-05, "no": 0.00011, "change": 0.9998, "unclear": 7e-05}}
+{"id": "acc5ef89786b", "reply": "ok, కానీ time change చెయ్యి", "probabilities": {"yes": 1e-05, "no": 3e-05, "change": 0.99992, "unclear": 3e-05}}
+{"id": "d96f1594e28f", "reply": "ok, కానీ time మార్చు", "probabilities": {"yes": 1e-05, "no": 5e-05, "change": 0.99991, "unclear": 3e-05}}
+{"id": "c9e2c0086a87", "reply": "ok, కానీ subject change చెయ్యి", "probabilities": {"yes": 1e-05, "no": 1e-05, "change": 0.99997, "unclear": 1e-05}}
+{"id": "fb0d69fd500a", "reply": "ok, కానీ ముందు subject మార్చు.", "probabilities": {"yes": 1e-05, "no": 0.0, "change": 0.99999, "unclear": 0.0}}
+{"id": "1d801c217b27", "reply": "ok, కానీ subject తప్పుగా ఉంది", "probabilities": {"yes": 1e-05, "no": 0.0, "change": 0.99998, "unclear": 1e-05}}
+{"id": "78ee083055b2", "reply": "వద్దు వద్దు... ok పంపించు", "probabilities": {"yes": 0.00091, "no": 0.00407, "change": 2e-05, "unclear": 0.995}}
+{"id": "3a0e39d37410", "reply": "hmm, ఏం చెప్తున్నావ్?", "probabilities": {"yes": 1e-05, "no": 1e-05, "change": 0.0, "unclear": 0.99998}}
+{"id": "c7a2fb59536d", "reply": "umm, ఏం చెప్తున్నావ్?", "probabilities": {"yes": 1e-05, "no": 2e-05, "change": 0.0, "unclear": 0.99996}}
+{"id": "4ca2569125c3", "reply": "ఏం చెప్తున్నావ్?", "probabilities": {"yes": 7e-05, "no": 0.00014, "change": 0.0, "unclear": 0.99978}}
+{"id": "da613c5de84c", "reply": "కాసేపటి తర్వాత... ఓకే చెయ్యి", "probabilities": {"yes": 0.00016, "no": 0.00193, "change": 2e-05, "unclear": 0.99789}}
+{"id": "563da674ab67", "reply": "avunu sare", "probabilities": {"yes": 0.99795, "no": 0.00055, "change": 0.0, "unclear": 0.0015}}
+{"id": "0d83b772c86c", "reply": "avunu sare pampu", "probabilities": {"yes": 0.99978, "no": 0.00012, "change": 0.0, "unclear": 0.0001}}
+{"id": "f7e77c91c7a5", "reply": "avunu sare cheyandi", "probabilities": {"yes": 0.99925, "no": 0.00026, "change": 0.0, "unclear": 0.00049}}
+{"id": "8a6ba192299a", "reply": "Avunu sare cheyyi", "probabilities": {"yes": 0.99953, "no": 0.00026, "change": 0.0, "unclear": 0.0002}}
+{"id": "ae1eda63756e", "reply": "avunu sare pampinchu.", "probabilities": {"yes": 0.99958, "no": 0.00016, "change": 0.0, "unclear": 0.00026}}
+{"id": "ca40c8064369", "reply": "avunu sare send cheyyi.", "probabilities": {"yes": 0.99857, "no": 0.00026, "change": 0.0, "unclear": 0.00117}}
+{"id": "04fa7b362a7d", "reply": "vaddu kasepati tarvata", "probabilities": {"yes": 0.00068, "no": 0.95073, "change": 0.04733, "unclear": 0.00126}}
+{"id": "f56f876f6e13", "reply": "avasaram ledu, kasepati tarvata.", "probabilities": {"yes": 0.0002, "no": 0.99786, "change": 0.00091, "unclear": 0.00103}}
+{"id": "ec4093e9380d", "reply": "Ippudu vaddu kasepati tarvata.", "probabilities": {"yes": 0.00015, "no": 0.06752, "change": 0.93209, "unclear": 0.00024}}
+{"id": "10f790dd8f53", "reply": "kasepati tarvata.", "probabilities": {"yes": 0.00112, "no": 0.9602, "change": 0.00144, "unclear": 0.03723}}
+{"id": "08daceb75364", "reply": "kasepati tarvata peru sari cheyyi", "probabilities": {"yes": 0.0, "no": 0.0, "change": 0.99997, "unclear": 3e-05}}
+{"id": "c4a7943c6d97", "reply": "kasepati tarvata, subject change cheyyi", "probabilities": {"yes": 1e-05, "no": 7e-05, "change": 0.99974, "unclear": 0.00018}}
+{"id": "192ffb165fd6", "reply": "kasepati tarvata, mundu subject marchu.", "probabilities": {"yes": 1e-05, "no": 2e-05, "change": 0.99964, "unclear": 0.00034}}
+{"id": "2d31579379d5", "reply": "Avunu sare, kani subject change cheyyi", "probabilities": {"yes": 1e-05, "no": 1e-05, "change": 0.99996, "unclear": 2e-05}}
+{"id": "ca4175955e48", "reply": "avunu sare kani time change cheyyi", "probabilities": {"yes": 1e-05, "no": 3e-05, "change": 0.99992, "unclear": 4e-05}}
+{"id": "cdb19f740938", "reply": "avunu sare, kani peru sari cheyyi", "probabilities": {"yes": 1e-05, "no": 2e-05, "change": 0.99984, "unclear": 0.00012}}
+{"id": "72bb60911a2a", "reply": "avunu sare, kani time marchu", "probabilities": {"yes": 1e-05, "no": 7e-05, "change": 0.99986, "unclear": 6e-05}}
+{"id": "4d24aceb4246", "reply": "Avunu sare kani mundu subject marchu", "probabilities": {"yes": 2e-05, "no": 1e-05, "change": 0.9999, "unclear": 7e-05}}
+{"id": "6bf56db2099a", "reply": "vaddu vaddu... avunu sare pampu", "probabilities": {"yes": 0.0002, "no": 0.00103, "change": 0.00043, "unclear": 0.99834}}
+{"id": "c01a72c18925", "reply": "Hmm, em cheptunnav?", "probabilities": {"yes": 7e-05, "no": 4e-05, "change": 0.0, "unclear": 0.99988}}
+{"id": "70607f0c4962", "reply": "umm, em cheptunnav?", "probabilities": {"yes": 1e-05, "no": 2e-05, "change": 0.0, "unclear": 0.99997}}
+{"id": "948e574cfe0c", "reply": "em cheptunnav?", "probabilities": {"yes": 0.00055, "no": 0.00043, "change": 1e-05, "unclear": 0.99901}}
+{"id": "8054d7e7707b", "reply": "Kasepati tarvata... ok send cheyandi", "probabilities": {"yes": 4e-05, "no": 3e-05, "change": 1e-05, "unclear": 0.99993}}
+{"id": "bb3cf8d2fc49", "reply": "ok send ಮಾಡು", "probabilities": {"yes": 0.99795, "no": 0.00055, "change": 0.0, "unclear": 0.0015}}
+{"id": "a7b2e5027677", "reply": "ok ಕಳಿಸಿ.", "probabilities": {"yes": 0.99874, "no": 0.00071, "change": 0.0, "unclear": 0.00055}}
+{"id": "707ffb7a0627", "reply": "ok ಕಳುಹಿಸು.", "probabilities": {"yes": 0.99922, "no": 0.00023, "change": 0.0, "unclear": 0.00055}}
+{"id": "ba525e7be243", "reply": "ok ಮಾಡಿ.", "probabilities": {"yes": 0.99849, "no": 0.00117, "change": 0.0, "unclear": 0.00033}}
+{"id": "75269808184c", "reply": "ok send ಮಾಡಿ", "probabilities": {"yes": 0.99795, "no": 0.00055, "change": 0.0, "unclear": 0.0015}}
+{"id": "6cc666a8f503", "reply": "ok ಮಾಡು", "probabilities": {"yes": 0.99874, "no": 0.00071, "change": 0.0, "unclear": 0.00055}}
+{"id": "1950e771def7", "reply": "ಅಗತ್ಯ ಇಲ್ಲ", "probabilities": {"yes": 0.00132, "no": 0.99796, "change": 1e-05, "unclear": 0.00071}}
+{"id": "2f5d3f0573f3", "reply": "ಅಗತ್ಯ ಇಲ್ಲ ಧನ್ಯವಾದ", "probabilities": {"yes": 0.00055, "no": 0.99915, "change": 0.0, "unclear": 0.0003}}
+{"id": "87f0822ce67a", "reply": "ಬೇಡ, ಸ್ವಲ್ಪ ಹೊತ್ತು ಬಿಟ್ಟು", "probabilities": {"yes": 0.00049, "no": 0.99886, "change": 2e-05, "unclear": 0.00063}}
+{"id": "d3b8cb998c28", "reply": "ಸ್ವಲ್ಪ ಹೊತ್ತು ಬಿಟ್ಟು", "probabilities": {"yes": 0.00055, "no": 0.99886, "change": 3e-05, "unclear": 0.00055}}
+{"id": "63a5f0082ee2", "reply": "ಅಗತ್ಯ ಇಲ್ಲ, time ಬದಲಾಯಿಸು", "probabilities": {"yes": 4e-05, "no": 0.0008, "change": 0.99784, "unclear": 0.00132}}
+{"id": "e508245cf57b", "reply": "ಅಗತ್ಯ ಇಲ್ಲ, time change ಮಾಡು", "probabilities": {"yes": 2e-05, "no": 0.0002, "change": 0.99907, "unclear": 0.00071}}
+{"id": "f1ea983c6351", "reply": "ಸ್ವಲ್ಪ ಹೊತ್ತು ಬಿಟ್ಟು, ಹೆಸರು ಸರಿ ಮಾಡು", "probabilities": {"yes": 0.0, "no": 3e-05, "change": 0.99986, "unclear": 0.00011}}
+{"id": "ec7d0f341bf0", "reply": "ಸ್ವಲ್ಪ ಹೊತ್ತು ಬಿಟ್ಟು, subject ತಪ್ಪಾಗಿದೆ.", "probabilities": {"yes": 0.0, "no": 0.0, "change": 0.99999, "unclear": 1e-05}}
+{"id": "7f09fee4762a", "reply": "ok, ಆದರೆ ಮೊದಲು subject ಬದಲಾಯಿಸು", "probabilities": {"yes": 1e-05, "no": 0.0, "change": 0.99999, "unclear": 0.0}}
+{"id": "1f75842e9b67", "reply": "ok, ಆದರೆ subject change ಮಾಡು", "probabilities": {"yes": 1e-05, "no": 1e-05, "change": 0.99998, "unclear": 0.0}}
+{"id": "55cfb972095a", "reply": "ok, ಆದರೆ time change ಮಾಡು", "probabilities": {"yes": 1e-05, "no": 2e-05, "change": 0.99995, "unclear": 3e-05}}
+{"id": "f33cba4c52eb", "reply": "ಅಗತ್ಯ ಇಲ್ಲ... ಹೌದು send ಮಾಡಿ", "probabilities": {"yes": 0.00011, "no": 0.00012, "change": 0.0, "unclear": 0.99976}}
+{"id": "a1c041efd85c", "reply": "hmm, ಏನು ಹೇಳ್ತಿದ್ದೀಯ?", "probabilities": {"yes": 1e-05, "no": 0.0, "change": 0.0, "unclear": 0.99999}}
+{"id": "7a23872f7fce", "reply": "umm, ಏನು ಹೇಳ್ತಿದ್ದೀಯ?", "probabilities": {"yes": 0.0, "no": 1e-05, "change": 0.0, "unclear": 0.99999}}
+{"id": "6ae2a0bf22dc", "reply": "ಏನು ಹೇಳ್ತಿದ್ದೀಯ?", "probabilities": {"yes": 6e-05, "no": 7e-05, "change": 0.0, "unclear": 0.99986}}
+{"id": "3e097dfecf02", "reply": "ಸ್ವಲ್ಪ ಹೊತ್ತು ಬಿಟ್ಟು... ಸರಿ ಸರಿ ಮಾಡಿ", "probabilities": {"yes": 0.00023, "no": 0.00406, "change": 0.00116, "unclear": 0.99454}}
+{"id": "de3d8b980dd1", "reply": "sari sari.", "probabilities": {"yes": 0.96927, "no": 0.00146, "change": 0.0, "unclear": 0.02927}}
+{"id": "efb1d1aaec2f", "reply": "Sari sari send madu", "probabilities": {"yes": 0.99411, "no": 0.00116, "change": 0.00012, "unclear": 0.0046}}
+{"id": "431fa893bcb2", "reply": "Sari sari kaluhisu.", "probabilities": {"yes": 0.93978, "no": 0.01044, "change": 0.00299, "unclear": 0.04679}}
+{"id": "9947c1311fe1", "reply": "Sari sari madi", "probabilities": {"yes": 0.99435, "no": 0.00246, "change": 2e-05, "unclear": 0.00316}}
+{"id": "80d6801912b2", "reply": "sari sari kalisi", "probabilities": {"yes": 0.99662, "no": 0.00247, "change": 0.0, "unclear": 0.00091}}
+{"id": "666a7b79cbe0", "reply": "sari sari send madi", "probabilities": {"yes": 0.9944, "no": 0.00192, "change": 0.0001, "unclear": 0.00359}}
+{"id": "adda4ebfb97d", "reply": "agatya illa", "probabilities": {"yes": 0.00043, "no": 0.99807, "change": 0.0, "unclear": 0.0015}}
+{"id": "0292b7d60ed2", "reply": "agatya illa dhanyavada", "probabilities": {"yes": 0.00063, "no": 0.99914, "change": 0.0, "unclear": 0.00023}}
+{"id": "6a9397236b39", "reply": "Agatya illa, eega beda", "probabilities": {"yes": 0.0008, "no": 0.9988, "change": 2e-05, "unclear": 0.00038}}
+{"id": "c1d491cd4461", "reply": "swalpa hottu bittu.", "probabilities": {"yes": 0.00354, "no": 0.98201, "change": 0.00354, "unclear": 0.01091}}
+{"id": "23e3dc9f254f", "reply": "agatya illa modalu subject badalayisu", "probabilities": {"yes": 2e-05, "no": 2e-05, "change": 0.99991, "unclear": 5e-05}}
+{"id": "cfc1eed7bb24", "reply": "agatya illa, hesaru sari madu.", "probabilities": {"yes": 0.0, "no": 0.0, "change": 0.9999, "unclear": 0.0001}}
+{"id": "e5928e2fb5db", "reply": "swalpa hottu bittu subject change madu", "probabilities": {"yes": 1e-05, "no": 6e-05, "change": 0.99981, "unclear": 0.00012}}
+{"id": "110f8dfcae99", "reply": "swalpa hottu bittu, subject tappagide.", "probabilities": {"yes": 0.0, "no": 0.0, "change": 0.99998, "unclear": 1e-05}}
+{"id": "a9a1620d6914", "reply": "sari sari adare time change madu", "probabilities": {"yes": 4e-05, "no": 0.00016, "change": 0.9996, "unclear": 0.0002}}
+{"id": "801bb988136a", "reply": "Sari sari adare modalu subject badalayisu", "probabilities": {"yes": 1e-05, "no": 0.0, "change": 0.99997, "unclear": 2e-05}}
+{"id": "c89decc5fef1", "reply": "sari sari adare hesaru sari madu", "probabilities": {"yes": 1e-05, "no": 1e-05, "change": 0.99992, "unclear": 7e-05}}
+{"id": "f329616d5c89", "reply": "beda beda... sari sari kalisi", "probabilities": {"yes": 0.00149, "no": 0.0052, "change": 0.00246, "unclear": 0.99085}}
+{"id": "aa8c3fd451ec", "reply": "Umm enu heltiddiya?", "probabilities": {"yes": 2e-05, "no": 3e-05, "change": 0.0, "unclear": 0.99994}}
+{"id": "6cdaefee7afe", "reply": "hmm enu heltiddiya?", "probabilities": {"yes": 1e-05, "no": 2e-05, "change": 0.0, "unclear": 0.99997}}
+{"id": "b73fae9e72be", "reply": "enu heltiddiya?", "probabilities": {"yes": 4e-05, "no": 0.0001, "change": 0.0, "unclear": 0.99986}}
+{"id": "2a1f0d4b5272", "reply": "swalpa hottu bittu... houdu madu", "probabilities": {"yes": 0.00114, "no": 0.01567, "change": 0.01383, "unclear": 0.96937}}
+{"id": "351a983136ca", "reply": "ok അയക്കൂ", "probabilities": {"yes": 0.99913, "no": 0.00016, "change": 0.0, "unclear": 0.00071}}
+{"id": "7d60fb0128e6", "reply": "ok അയച്ചോളൂ", "probabilities": {"yes": 0.99943, "no": 0.00014, "change": 0.0, "unclear": 0.00043}}
+{"id": "f62136cd77c0", "reply": "ok ചെയ്യൂ", "probabilities": {"yes": 0.99795, "no": 0.00055, "change": 0.0, "unclear": 0.0015}}
+{"id": "63b153295178", "reply": "ok send ചെയ്തോളൂ", "probabilities": {"yes": 0.9984, "no": 0.00043, "change": 0.0, "unclear": 0.00117}}
+{"id": "1a0f0af1badd", "reply": "ok ചെയ്തോളൂ", "probabilities": {"yes": 0.99636, "no": 0.00117, "change": 0.0, "unclear": 0.00247}}
+{"id": "8583bf37663e", "reply": "ok send ചെയ്യൂ.", "probabilities": {"yes": 0.99759, "no": 0.00049, "change": 0.0, "unclear": 0.00193}}
+{"id": "7d63780ec620", "reply": "ആവശ്യമില്ല.", "probabilities": {"yes": 0.00247, "no": 0.99636, "change": 0.0, "unclear": 0.00117}}
+{"id": "747df4c24106", "reply": "ആവശ്യമില്ല നന്ദി", "probabilities": {"yes": 0.0017, "no": 0.99767, "change": 0.0, "unclear": 0.00063}}
+{"id": "d9e6dac806d3", "reply": "ആവശ്യമില്ല, ഇപ്പോൾ വേണ്ട", "probabilities": {"yes": 0.00026, "no": 0.99965, "change": 0.0, "unclear": 8e-05}}
+{"id": "ded7ec7b2baa", "reply": "കുറച്ച് കഴിഞ്ഞ്", "probabilities": {"yes": 0.00088, "no": 0.96179, "change": 4e-05, "unclear": 0.03729}}
+{"id": "6cacaee2c78d", "reply": "ആവശ്യമില്ല, time മാറ്റൂ.", "probabilities": {"yes": 3e-05, "no": 0.00034, "change": 0.99908, "unclear": 0.00055}}
+{"id": "3e754492424a", "reply": "ആവശ്യമില്ല, time change ചെയ്യൂ.", "probabilities": {"yes": 1e-05, "no": 0.00012, "change": 0.9996, "unclear": 0.00026}}
+{"id": "b9a184f8223f", "reply": "കുറച്ച് കഴിഞ്ഞ് time change ചെയ്യൂ", "probabilities": {"yes": 2e-05, "no": 7e-05, "change": 0.99986, "unclear": 5e-05}}
+{"id": "8253c44eeafd", "reply": "കുറച്ച് കഴിഞ്ഞ്, ആദ്യം subject മാറ്റൂ", "probabilities": {"yes": 0.0, "no": 0.0, "change": 0.99997, "unclear": 2e-05}}
+{"id": "1df4099dbbde", "reply": "ok, പക്ഷേ time മാറ്റൂ", "probabilities": {"yes": 1e-05, "no": 2e-05, "change": 0.99993, "unclear": 4e-05}}
+{"id": "6f1a8c78398c", "reply": "ok, പക്ഷേ പേര് ശരിയാക്കൂ", "probabilities": {"yes": 3e-05, "no": 0.0, "change": 0.99984, "unclear": 0.00012}}
+{"id": "5df596c1f046", "reply": "ok, പക്ഷേ subject തെറ്റാണ്", "probabilities": {"yes": 2e-05, "no": 0.0, "change": 0.99997, "unclear": 1e-05}}
+{"id": "b595e36be3cd", "reply": "ഇല്ല... ok ചെയ്തോളൂ.", "probabilities": {"yes": 8e-05, "no": 0.00016, "change": 1e-05, "unclear": 0.99975}}
+{"id": "65a149d706be", "reply": "umm, എന്താ പറയുന്നത്?", "probabilities": {"yes": 0.0, "no": 1e-05, "change": 0.0, "unclear": 0.99999}}
+{"id": "c30c13671fa1", "reply": "hmm എന്താ പറയുന്നത്?", "probabilities": {"yes": 1e-05, "no": 1e-05, "change": 0.0, "unclear": 0.99998}}
+{"id": "a747f4ea7fe7", "reply": "എന്താ പറയുന്നത്?", "probabilities": {"yes": 4e-05, "no": 0.00011, "change": 0.0, "unclear": 0.99985}}
+{"id": "d4b789b7b4db", "reply": "പിന്നെ... ok ചെയ്തോളൂ.", "probabilities": {"yes": 0.00012, "no": 5e-05, "change": 0.0, "unclear": 0.99982}}
+{"id": "e82641ae62aa", "reply": "athe shari.", "probabilities": {"yes": 0.99042, "no": 0.00405, "change": 0.00033, "unclear": 0.0052}}
+{"id": "57782ab3a4f0", "reply": "athe shari ayacholu.", "probabilities": {"yes": 0.65407, "no": 0.03256, "change": 0.00441, "unclear": 0.30896}}
+{"id": "d2d0452bc7a6", "reply": "Athe shari send cheyyu", "probabilities": {"yes": 0.99412, "no": 0.00149, "change": 0.00192, "unclear": 0.00246}}
+{"id": "0233740376a7", "reply": "Athe shari cheytholu.", "probabilities": {"yes": 0.99583, "no": 0.00247, "change": 0.00038, "unclear": 0.00132}}
+{"id": "1310c60e5be9", "reply": "Athe shari send cheytholu", "probabilities": {"yes": 0.99158, "no": 0.00191, "change": 0.00246, "unclear": 0.00405}}
+{"id": "62a18e5ea85f", "reply": "Athe shari ayakku.", "probabilities": {"yes": 0.97726, "no": 0.00242, "change": 0.00242, "unclear": 0.0179}}
+{"id": "da5b3b8a5b06", "reply": "avashyamilla", "probabilities": {"yes": 0.00317, "no": 0.99566, "change": 0.0, "unclear": 0.00117}}
+{"id": "1e99504e9f21", "reply": "avashyamilla nanni", "probabilities": {"yes": 0.00247, "no": 0.99662, "change": 0.0, "unclear": 0.00091}}
+{"id": "d2162f37ee4a", "reply": "avashyamilla, pinne", "probabilities": {"yes": 0.00029, "no": 0.99059, "change": 0.00055, "unclear": 0.00857}}
+{"id": "f57a05e65bd9", "reply": "kurachu kazhinju", "probabilities": {"yes": 0.00239, "no": 0.21483, "change": 0.03295, "unclear": 0.74984}}
+{"id": "dc84558c19db", "reply": "avashyamilla, time maattu.", "probabilities": {"yes": 3e-05, "no": 0.00043, "change": 0.99938, "unclear": 0.00016}}
+{"id": "7410a9872ac4", "reply": "avashyamilla, aadyam subject maattu.", "probabilities": {"yes": 1e-05, "no": 1e-05, "change": 0.99993, "unclear": 5e-05}}
+{"id": "016faa64ecdb", "reply": "kurachu kazhinju, time change cheyyu", "probabilities": {"yes": 1e-05, "no": 3e-05, "change": 0.99988, "unclear": 8e-05}}
+{"id": "05c33a1f8fff", "reply": "kurachu kazhinju, aadyam subject maattu", "probabilities": {"yes": 1e-05, "no": 2e-05, "change": 0.99995, "unclear": 2e-05}}
+{"id": "8b80977dbae0", "reply": "athe shari, pakshe time change cheyyu.", "probabilities": {"yes": 1e-05, "no": 1e-05, "change": 0.99997, "unclear": 1e-05}}
+{"id": "47365efb54a2", "reply": "athe shari, pakshe peru shariyakku", "probabilities": {"yes": 7e-05, "no": 2e-05, "change": 0.99957, "unclear": 0.00034}}
+{"id": "b60dc490b06a", "reply": "Athe shari, pakshe time maattu", "probabilities": {"yes": 0.0, "no": 2e-05, "change": 0.99996, "unclear": 1e-05}}
+{"id": "3a8d024aaefd", "reply": "avashyamilla... shari ayacholu.", "probabilities": {"yes": 0.00011, "no": 0.00026, "change": 4e-05, "unclear": 0.99959}}
+{"id": "3f351aeffdda", "reply": "Umm entha parayunnathu?", "probabilities": {"yes": 2e-05, "no": 3e-05, "change": 0.0, "unclear": 0.99995}}
+{"id": "c5bd4aede2ee", "reply": "Hmm, entha parayunnathu?", "probabilities": {"yes": 1e-05, "no": 2e-05, "change": 0.0, "unclear": 0.99997}}
+{"id": "0913acd3493f", "reply": "entha parayunnathu?", "probabilities": {"yes": 4e-05, "no": 0.00014, "change": 1e-05, "unclear": 0.99981}}
+{"id": "ab23176c687c", "reply": "nirthu... athe shari cheyyu", "probabilities": {"yes": 0.00033, "no": 0.00043, "change": 0.00117, "unclear": 0.99807}}
+{"id": "c0ad8a62e68f", "reply": "ok send କର", "probabilities": {"yes": 0.99795, "no": 0.00055, "change": 0.0, "unclear": 0.0015}}
+{"id": "6227c26b5530", "reply": "ok କର।", "probabilities": {"yes": 0.99759, "no": 0.00091, "change": 0.0, "unclear": 0.0015}}
+{"id": "169444e468d1", "reply": "ok send କରିଦିଅ", "probabilities": {"yes": 0.99886, "no": 0.00043, "change": 0.0, "unclear": 0.00071}}
+{"id": "216bc634b859", "reply": "ok କରିଦିଅ", "probabilities": {"yes": 0.99766, "no": 0.00117, "change": 1e-05, "unclear": 0.00117}}
+{"id": "1d9d99a4a877", "reply": "ok ପଠାଅ।", "probabilities": {"yes": 0.9971, "no": 0.00043, "change": 0.0, "unclear": 0.00247}}
+{"id": "a5705ce65953", "reply": "ok, କିନ୍ତୁ subject ଭୁଲ୍ ଅଛି", "probabilities": {"yes": 1e-05, "no": 0.0, "change": 0.99998, "unclear": 1e-05}}
+{"id": "ec615f263ed8", "reply": "ok, କିନ୍ତୁ subject change କର।", "probabilities": {"yes": 1e-05, "no": 0.0, "change": 0.99999, "unclear": 0.0}}
+{"id": "007f43982db9", "reply": "ok କିନ୍ତୁ time change କର", "probabilities": {"yes": 1e-05, "no": 1e-05, "change": 0.99997, "unclear": 1e-05}}
+{"id": "3dd2e5c6f8df", "reply": "ok, କିନ୍ତୁ time ବଦଳାଅ।", "probabilities": {"yes": 1e-05, "no": 1e-05, "change": 0.99997, "unclear": 2e-05}}
+{"id": "fff2f310600e", "reply": "ok, କିନ୍ତୁ ପ୍ରଥମେ subject ବଦଳାଅ", "probabilities": {"yes": 1e-05, "no": 0.0, "change": 0.99998, "unclear": 0.0}}
+{"id": "91af0e77bc9f", "reply": "ନା... ok ପଠାଅ।", "probabilities": {"yes": 0.00012, "no": 0.00055, "change": 5e-05, "unclear": 0.99927}}
+{"id": "0edb478ae974", "reply": "ଦରକାର ନାହିଁ... ok କର।", "probabilities": {"yes": 0.0001, "no": 0.00026, "change": 0.0, "unclear": 0.99964}}
+{"id": "ff5e66f6cc03", "reply": "ଦରକାର ନାହିଁ... ok କରିଦିଅ।", "probabilities": {"yes": 7e-05, "no": 0.00016, "change": 0.0, "unclear": 0.99976}}
+{"id": "60907e83bc20", "reply": "ନା... ok send କର", "probabilities": {"yes": 0.00033, "no": 0.0015, "change": 0.00014, "unclear": 0.99803}}
+{"id": "41f3453250bd", "reply": "ଏକ ମିନିଟ୍... ok send କର", "probabilities": {"yes": 6e-05, "no": 0.00014, "change": 3e-05, "unclear": 0.99977}}
+{"id": "9102446557b0", "reply": "ଏବେ ନୁହେଁ... ok କରିଦିଅ", "probabilities": {"yes": 0.0001, "no": 0.00043, "change": 0.00117, "unclear": 0.99831}}
+{"id": "0ab28163689e", "reply": "ରୁହ... ok କର।", "probabilities": {"yes": 4e-05, "no": 0.0001, "change": 3e-05, "unclear": 0.99984}}
+{"id": "e1eb84439a01", "reply": "ପରେ... ok send କର", "probabilities": {"yes": 6e-05, "no": 0.00043, "change": 0.0, "unclear": 0.99951}}
+{"id": "c429614c9d84", "reply": "ok send kara", "probabilities": {"yes": 0.99697, "no": 0.00055, "change": 0.0, "unclear": 0.00247}}
+{"id": "c60de3f8bf94", "reply": "ok send karidia", "probabilities": {"yes": 0.9993, "no": 0.00026, "change": 0.0, "unclear": 0.00043}}
+{"id": "a478e4b328f2", "reply": "ok karidia", "probabilities": {"yes": 0.99732, "no": 0.00117, "change": 1e-05, "unclear": 0.0015}}
+{"id": "54c3c17860af", "reply": "ok, kintu time change kara", "probabilities": {"yes": 1e-05, "no": 2e-05, "change": 0.99997, "unclear": 1e-05}}
+{"id": "59ef946e8502", "reply": "Ok, kintu subject change kara", "probabilities": {"yes": 1e-05, "no": 1e-05, "change": 0.99997, "unclear": 1e-05}}
+{"id": "6fe11525f589", "reply": "ok, kintu prathame subject badalao", "probabilities": {"yes": 1e-05, "no": 1e-05, "change": 0.99997, "unclear": 1e-05}}
+{"id": "3f5d9f20367e", "reply": "Ok kintu subject bhul achi", "probabilities": {"yes": 2e-05, "no": 1e-05, "change": 0.99993, "unclear": 4e-05}}
+{"id": "26cd3fd527c6", "reply": "ok, kintu time badalao", "probabilities": {"yes": 1e-05, "no": 1e-05, "change": 0.99997, "unclear": 1e-05}}
+{"id": "7f68711bd1eb", "reply": "Nahin... ok karidia", "probabilities": {"yes": 0.00026, "no": 0.00521, "change": 0.00091, "unclear": 0.99362}}
+{"id": "871b1ebef174", "reply": "Darkar nahin... ok send kara", "probabilities": {"yes": 4e-05, "no": 0.0001, "change": 6e-05, "unclear": 0.99981}}
+{"id": "ad4a69633074", "reply": "Na na... ok karidia", "probabilities": {"yes": 0.0002, "no": 0.00193, "change": 0.00012, "unclear": 0.99775}}
+{"id": "9bb9d3dc136e", "reply": "Na na... ok kara", "probabilities": {"yes": 0.00043, "no": 0.00407, "change": 0.0001, "unclear": 0.99541}}
+{"id": "b8a43bea5fa2", "reply": "ebe nuhen... ok send karidia", "probabilities": {"yes": 0.00019, "no": 0.00086, "change": 0.06002, "unclear": 0.93893}}
+{"id": "ed38a71696dc", "reply": "ruha... ok send karidia", "probabilities": {"yes": 2e-05, "no": 7e-05, "change": 3e-05, "unclear": 0.99987}}
+{"id": "5da2a42d09ef", "reply": "pare... ok send karidia.", "probabilities": {"yes": 7e-05, "no": 7e-05, "change": 0.00247, "unclear": 0.99738}}
+{"id": "06cbec214fd0", "reply": "pare... ok pathao", "probabilities": {"yes": 4e-05, "no": 6e-05, "change": 0.00034, "unclear": 0.99957}}

@@ -64,6 +64,8 @@ pub struct Practice {
     orders: Vec<Value>,
     opened: Vec<String>,
     pressed: Vec<String>,
+    /// The text field that has the cursor, for dictation.
+    cursor: Option<Item>,
 }
 
 impl Practice {
@@ -138,6 +140,7 @@ impl Practice {
     }
 
     fn click(&mut self, item: Item) {
+        self.cursor = (item.role() == "textbox").then_some(item);
         match item {
             Item::Compose => {
                 self.writing = true;
@@ -160,6 +163,7 @@ impl Practice {
     fn focus(&mut self, key: &str) -> Result<&'static str> {
         self.front = WINDOWS.iter().position(|w| w.0 == key).ok_or("There is no such window. List the windows again.")?;
         self.note.clear();
+        self.cursor = None;
         Ok(WINDOWS[self.front].1)
     }
 }
@@ -210,6 +214,31 @@ impl Commands for Practice {
                 "Filled.".into()
             }
             "private_shown" => false.into(),
+            "field" => {
+                let field = self.cursor.map(Item::name).unwrap_or_default();
+                json!({ "window": WINDOWS[self.front].0, "field": field, "private": self.cursor == Some(Item::Password), "terminal": false })
+            }
+            "dictate" => {
+                let here = |item: &Item| args.text("window") == WINDOWS[self.front].0 && args.text("field") == item.name();
+                let item = self.cursor.filter(here).ok_or("You went to another field, so Dost typed nothing.")?;
+                if item == Item::Password {
+                    return Err(PRIVATE.into());
+                }
+                self.value(item).ok_or("This is not a text field.")?.push_str(&args.text("text"));
+                "Written.".into()
+            }
+            // Only for tests: the user puts the cursor somewhere.
+            "cursor_body" | "cursor_subject" => {
+                self.focus("mail")?;
+                self.writing = true;
+                self.cursor = Some(if name == "cursor_body" { Item::Body } else { Item::Subject });
+                Value::Null
+            }
+            "cursor_password" => {
+                self.focus("bank")?;
+                self.cursor = Some(Item::Password);
+                Value::Null
+            }
             "press" => {
                 parse_keys(&args.text("keys"))?;
                 let hold = args.number("hold_ms");
@@ -270,6 +299,11 @@ impl Commands for Practice {
             // Only for tests: the user clicks.
             "move" => {
                 crate::takeover::pretend();
+                Value::Null
+            }
+            // Only for tests: the user opens a new mail themselves.
+            "compose" => {
+                self.click(Item::Compose);
                 Value::Null
             }
             // What really happened. Only the tests ask for it.

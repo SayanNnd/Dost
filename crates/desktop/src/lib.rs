@@ -4,12 +4,17 @@ pub mod draw;
 pub mod driver;
 #[cfg(feature = "eyes")]
 pub mod eyes;
+pub mod github;
 pub mod glide;
 mod guarded;
+mod guide;
+pub mod mcp;
 pub mod pictures;
+pub mod reply;
 #[cfg(feature = "eyes")]
 pub mod shots;
 pub mod store;
+pub mod terminal;
 pub mod web;
 
 pub use computer::{Desktop, World};

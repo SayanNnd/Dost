@@ -119,6 +119,27 @@ fn center(area: &RECT) -> (i32, i32) {
     ((area.left + area.right) / 2, (area.top + area.bottom) / 2)
 }
 
+/// The place of the cursor, for dictation. An empty field means that no text field has it.
+#[derive(Default)]
+struct Cursor {
+    window: String,
+    field: String,
+    private: bool,
+    terminal: bool,
+}
+
+/// Can letters go here as text? Elsewhere they can be commands, such as the one-letter shortcuts of a mail page.
+fn takes_text(e: &IUIAutomationElement) -> bool {
+    let Ok(kind) = (unsafe { e.CurrentControlType() }) else { return false };
+    let value = unsafe { e.GetCurrentPatternAs::<IUIAutomationValuePattern>(UIA_ValuePatternId).and_then(|p| p.CurrentIsReadOnly()) };
+    let kinds = [UIA_EditControlTypeId, UIA_DocumentControlTypeId, UIA_ComboBoxControlTypeId, UIA_GroupControlTypeId, UIA_CustomControlTypeId];
+    match value {
+        // A web page is a document that is read only.
+        Ok(read_only) => !read_only.as_bool() && kinds.contains(&kind),
+        Err(_) => kind == UIA_EditControlTypeId || kind == UIA_DocumentControlTypeId,
+    }
+}
+
 pub struct Desk {
     own_pid: u32,
     automation: IUIAutomation,
@@ -733,6 +754,57 @@ impl Desk {
         }
     }
 
+    // ---------------------------------------------------------------- dictation
+
+    /// The window in front and the text field in it that has the cursor. It only reads.
+    fn cursor(&self) -> Cursor {
+        let window = native::front();
+        // Not into Dost's own windows.
+        if window.is_invalid() || native::pid_of(window) == self.own_pid {
+            return Cursor::default();
+        }
+        let mut cursor = Cursor { window: (window.0 as isize).to_string(), terminal: is_terminal(&native::app_of(window)), ..Cursor::default() };
+        let Ok(e) = (unsafe { self.automation.GetFocusedElement() }) else { return cursor };
+        // A field that does not say what it is counts as private.
+        let password = !unsafe { e.CurrentIsPassword() }.is_ok_and(|p| !p.as_bool());
+        let takes_text = takes_text(&e);
+        let word = |text: windows::core::Result<windows::core::BSTR>| text.unwrap_or_default().to_string();
+        cursor.private = takes_text && (password || is_secret_name(&word(unsafe { e.CurrentName() }), &word(unsafe { e.CurrentAutomationId() })));
+        if takes_text {
+            cursor.field = runtime_id(&e).map(|id| format!("{id:?}")).unwrap_or_default();
+        }
+        cursor
+    }
+
+    /// Types what the user dictated, letter by letter, and only while the cursor stays in the same field. Never Enter.
+    fn dictate(&mut self, args: &Args) -> Result<Value> {
+        let (window, field) = (args.text("window"), args.text("field"));
+        // The keys of the shortcut can still be down.
+        for _ in 0..150 {
+            if input::modifiers_are_up() {
+                break;
+            }
+            pause(20);
+        }
+        for letter in args.text("text").chars().filter(|c| !c.is_control()) {
+            let now = self.cursor();
+            if now.terminal {
+                return Err("This is a terminal or a system tool. Dost never types there.".into());
+            }
+            if now.private {
+                return Err("This is a password, OTP or card field. Dost never fills these.".into());
+            }
+            if field.is_empty() || now.window != window || now.field != field {
+                return Err("The cursor left the field, so Dost stopped typing. A part of the text can be there.".into());
+            }
+            if !input::modifiers_are_up() {
+                return Err("Ctrl, Shift, Alt or the Windows key is down, so Dost stopped typing. A part of the text can be there.".into());
+            }
+            input::letter(letter)?;
+        }
+        Ok("Written.".into())
+    }
+
     /// Where Dost pressed last, or where the user has put the mouse since then, when that is in the window of the task.
     /// If not, the middle of that window.
     fn pointer(&mut self) -> Result<(i32, i32)> {
@@ -879,6 +951,11 @@ impl Commands for Desk {
             "press" => self.press(args),
             "scroll" => self.scroll(&args.text("direction"), args.number("amount")),
             "under" => self.under(),
+            "field" => {
+                let Cursor { window, field, private, terminal } = self.cursor();
+                Ok(json!({ "window": window, "field": field, "private": private, "terminal": terminal }))
+            }
+            "dictate" => self.dictate(args),
             "mouse" => self.mouse(args),
             "picture_place" => self.picture_place(),
             "drawing_place" => self.drawing_place(),

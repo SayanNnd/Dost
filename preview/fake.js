@@ -22,6 +22,8 @@
     one: [[0, 'listening', true], [300, 'live', 'Gaana chalao']],
     working: [[0, 'user', REQUEST], [0, 'state', 'thinking'], [0, 'step', step('type', { text: 'Kal 5 baje milte hain' })]],
     question: [[0, 'user', REQUEST], [0, 'state', 'thinking'], ...asking],
+    command: [[0, 'user', 'Dost, mera project build karo'], [0, 'state', 'thinking'], [0, 'step', step('run_command', { command: 'npm run build' })], [0, 'buttons', ['Yes, do it', 'No']],
+      [0, 'ask', 'मैं PowerShell में यह चलाने वाला हूँ। चलाऊँ?\nC:\\Users\\Asha\\shop> npm run build'], [0, 'state', 'asking']],
     private: [[0, 'state', 'thinking'], [0, 'secret', 'Password in Example Bank']],
     paused: [[0, 'paused', 'You are using the mouse'], [0, 'state', 'paused']],
     speaking: [[0, 'user', REQUEST], [0, 'dost', 'मेल भेज दिया।'], [0, 'state', 'speaking'], [0, 'voice', { id: 1, block: babble() }]],
@@ -44,7 +46,7 @@
     userName: '', language: 'auto', voice: 'simran_enhi_customer', mascot: 'bulbul', sounds: {},
     custom: { name: 'Mera Dost', bird: 'neeli', head: '#e0457b', wing: '#2a9d8f', chest: '#ffe08a', beak: '#ff7a1a', manner: '' },
     size: 'medium', tasks: true, speechInput: true, spokenReplies: true, pictures: true, translation: true,
-    riskCheck: true, startWithComputer: true, holdToTalk: false, reasoning: 'low', planning: true, memory: true, fillPrivate: false, useTerminals: false, trustRequests: false, screens: false, backgroundLookup: true,
+    riskCheck: true, startWithComputer: true, holdToTalk: false, dictation: true, reasoning: 'low', replyReader: 'prism', planning: true, memory: true, fillPrivate: false, useTerminals: false, trustRequests: false, runCommands: true, screens: false, backgroundLookup: true, mcpGate: 'read', freefall: false,
   };
 
   // ---------------------------------------------------------------- the engine
@@ -108,6 +110,20 @@
     if (change?.edit) memories = memories.map((m) => (m.id === change.edit ? { ...m, text: change.text, fails: 0 } : m));
     return memories;
   };
+  let github = null;
+  const connections = async (change) => {
+    if (change?.disconnect) github = null;
+    if (change?.repo) {
+      if (!/^[\w.-]+\/[\w.-]+$/.test(change.repo)) throw 'Write the repository as owner/name, for example asha/shop.';
+      github = { repo: change.repo, account: 'asha' };
+    }
+    const at = Date.now();
+    const requests = github ? [
+      { at, server: 'GitHub', tool: 'issue_read', what: 'issue_number 30, method get_comments, owner asha, page 9, perPage 5, repo shop', problem: '' },
+      { at: at - 400, server: 'GitHub', tool: 'issue_read', what: 'issue_number 31, method get, owner asha, repo shop', problem: 'GitHub answered with an error.' },
+    ] : [];
+    return { github, requests };
+  };
   window.preview = { start, answer, tables, tone, voice, memory, defaults };
 
   // ---------------------------------------------------------------- Tauri and Chrome
@@ -146,6 +162,8 @@
       settings: async () => ({ ...defaults, hasKey: false, hotkey: 'Control+Shift+Space', windows: true, ...saved(), ...(await tables()) }),
       save_settings: ({ value }) => save(value),
       memory: ({ value }) => memory(value),
+      connections: ({ value }) => connections(value),
+      reply_reader: async () => ({ runs: false, riskCheck: true, file: 'C:\\Users\\you\\AppData\\Roaming\\Dost\\reply-reader.gguf' }),
       report: async () => 'Dost, in the preview\n12:00:00 a request',
       voice: ({ value }) => voice(value),
       sample: () => tone().buffer,
@@ -161,6 +179,12 @@
       },
       chat_stop: () => { stopped = true; },
       do_task: () => {},
+      // A blurred date, so that the page shows a doubt.
+      read_bill: () => ({
+        words: 'You have to pay ₹1,550.00. I am not sure of the last date. Please check it.',
+        bill: { issuer: { value: 'Bijli Board', sure: true }, amount: { value: '₹1,550.00', sure: true }, amountAfter: { value: '₹1,595.00', sure: true }, dueDate: { value: '', sure: false }, date: null, partial: false },
+      }),
+      save_reminder: () => ({ at: Date.now() + 86400000 }),
     };
     const button = (name) => async () => console.info('Window:', name);
     window.__TAURI__ = {

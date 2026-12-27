@@ -14,12 +14,14 @@ use tauri::{
     menu::{MenuBuilder, MenuItemBuilder},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
 };
-use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
+use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
 use tokio::sync::mpsc;
 
 use dost::{Ask, Mail};
 
 pub const HOTKEY: &str = "Control+Shift+Space";
+/// Held down to dictate. The engine registers it, because a switch in the settings turns it off.
+pub const DICTATE: &str = "Control+Shift+D";
 /// The computer started Dost, so no window opens.
 pub const QUIET: &str = "--quiet";
 
@@ -64,6 +66,7 @@ fn main() {
     if dost_driver::main(&args) {
         return;
     }
+    dost_desktop::reply::use_one_thread();
 
     let test = testing::Test::from_environment();
     let mut builder = tauri::Builder::<Wry>::new();
@@ -81,8 +84,10 @@ fn main() {
         .plugin(tauri_plugin_opener::init())
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
-                .with_handler(|app, _, event| {
-                    app.state::<Mail>().send(Ask::Key(event.state() == ShortcutState::Pressed));
+                .with_handler(|app, shortcut, event| {
+                    let down = event.state() == ShortcutState::Pressed;
+                    let dictates = *shortcut == Shortcut::new(Some(Modifiers::CONTROL | Modifiers::SHIFT), Code::KeyD);
+                    app.state::<Mail>().send(if dictates { Ask::DictateKey(down) } else { Ask::Key(down) });
                 })
                 .build(),
         )

@@ -1,0 +1,9 @@
+# The packages of train.py, as they are in $T/training-venv on the build machine (Python 3.12, no GPU).
+# prepare.py, baseline.py and compare.py need only the standard library of Python 3.
+# Install torch for the processor first, so that pip does not fetch the large GPU build:
+#   pip install --index-url https://download.pytorch.org/whl/cpu torch==2.16.0
+#   pip install -r training/requirements.txt
+torch==2.16.0
+transformers==5.27.1
+peft==0.22.0
+safetensors==0.8.0

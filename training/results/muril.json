@@ -1,0 +1,19 @@
+{
+ "base": "google/muril-base-cased",
+ "revision": "afd9f36c7923d54e97903922ff1b260d091d202f",
+ "training replies": 3678,
+ "epochs": 4,
+ "steps": 460,
+ "batch": 32,
+ "learning rate": 3e-05,
+ "training minutes": 7.3,
+ "threads": 16,
+ "reply seconds median": 0.0148,
+ "reply seconds p90": 0.0165,
+ "where": "the build machine: 16 threads of a 64-core x86_64 server processor, shared, no GPU",
+ "torch": "2.16.0+cpu",
+ "lora": null,
+ "weights": {
+  "classifier.safetensors": 950260712
+ }
+}

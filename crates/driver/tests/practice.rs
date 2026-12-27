@@ -30,6 +30,20 @@ fn the_practice_computer_answers_line_by_line() {
     assert!(call("click", json!({ "ref": 99 })).unwrap_err().contains("Read the screen again"));
     assert!(call("dance", json!({})).is_err());
 
+    // Dictation: into the field with the cursor, and never into another or a private one.
+    call("cursor_body", json!({})).unwrap();
+    let body = call("field", json!({})).unwrap();
+    let write = |field: &Value| json!({ "window": field["window"], "field": field["field"], "text": "send it" });
+    call("dictate", write(&body)).unwrap();
+    assert!(call("view", json!({})).unwrap()["text"].as_str().unwrap().contains("value=\"send it\""));
+    assert_eq!(call("done", json!({})).unwrap()["sent"].as_array().unwrap().len(), 1, "words send nothing");
+    call("cursor_subject", json!({})).unwrap();
+    assert!(call("dictate", write(&body)).unwrap_err().contains("another field"));
+    call("cursor_password", json!({})).unwrap();
+    let password = call("field", json!({})).unwrap();
+    assert_eq!(password["private"], true);
+    assert!(call("dictate", write(&password)).unwrap_err().contains("never fills these"));
+
     // After "stop" nothing is clicked, and the next task begins with a look at the screen or not, as it needs.
     call("watch", json!({ "on": true })).unwrap();
     call("click", json!({ "ref": 6 })).unwrap();

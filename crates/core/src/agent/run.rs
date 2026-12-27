@@ -4,6 +4,7 @@ use std::{
     cell::RefCell,
     collections::HashSet,
     hash::{DefaultHasher, Hash, Hasher},
+    sync::atomic::{AtomicUsize, Ordering},
 };
 
 use serde::Serialize;
@@ -11,6 +12,7 @@ use serde::Serialize;
 use super::{
     checklist::{CHECKLIST, Checklist},
     computer_tools::{SAME_PICTURE, click_word},
+    doubt::{Doubt, STARTED, Watch, admits},
     planner::{PLAN, Planner, Planning, Trace},
     safety::{Decide, did_work},
     tool::{Args, Output, Tool, cut, text, to_schema, yes},
@@ -18,13 +20,14 @@ use super::{
 use crate::{
     Error, LocalBoxFuture, Result, Signal,
     rt::{ms, sleep},
-    sarvam::chat::{ChatReply, ChatRequest, Outgoing, ToolCall},
+    sarvam::chat::{ChatReply, ChatRequest, Function, Incoming, Outgoing, ToolCall},
     settings::Habits,
 };
 
 const MAX_STEPS: usize = 60;
 /// The limit without the habit `step_budget`, as it was before.
 const FEW_STEPS: usize = 25;
+const READ_SCREEN: &str = "read_screen";
 const MAX_REPEATS: usize = 3;
 const KEEP_MESSAGES: usize = 60;
 /// Scrolls without progress before the model gets a hint, and before the work stops.
@@ -38,6 +41,8 @@ const BLOCKED: usize = 8;
 const START_TIME: u64 = 3000;
 /// How often an action can get that time in one task.
 const MAX_WAITS: usize = 2;
+/// The tool of the desktop app for PowerShell.
+pub const RUN_COMMAND: &str = "run_command";
 const STUCK: &str = "I got stuck: I tried many steps and could not finish. The task is not done.";
 
 #[derive(Debug, Clone, PartialEq)]
@@ -131,19 +136,30 @@ pub struct Step {
     pub text: Option<String>,
 }
 
+/// The first step of nearly every task, without a request to the model. The history has it like a call of the model.
+fn first_look() -> ChatReply {
+    static NUMBER: AtomicUsize = AtomicUsize::new(1); // Each call in a history needs a name of its own.
+    let call = ToolCall {
+        id: format!("first-look-{}", NUMBER.fetch_add(1, Ordering::Relaxed)),
+        function: Function { name: READ_SCREEN.into(), arguments: "{}".into() },
+        rest: Args::from_iter([("type".to_owned(), "function".into())]),
+    };
+    ChatReply { message: Incoming { content: None, tool_calls: Some(vec![call]) }, finish: None }
+}
+
 /// Tools that only look or remember. The same view after one of them is no problem.
-fn only_looks(name: &str) -> bool {
+pub(super) fn only_looks(name: &str) -> bool {
     ["note", CHECKLIST].contains(&name) || ["read_", "look_", "list_"].iter().any(|start| name.starts_with(start))
 }
 
 /// The text of a window can stay the same after these, also when they worked: a game, a volume, a drawing.
 fn may_work_unseen(name: &str) -> bool {
-    ["press_key", "mouse", "drag", "media", "click_picture", "paint"].contains(&name)
+    ["press_key", "mouse", "drag", "moves", "media", "click_picture", "paint"].contains(&name)
 }
 
 /// The call itself was wrong, so nothing ran.
 fn never_ran(text: &str) -> bool {
-    ["Missing: ", "There is no tool named", "The tool arguments were not"].iter().any(|start| text.starts_with(start))
+    ["Missing: ", "There is no tool named", "The tool arguments were not", STARTED].iter().any(|start| text.starts_with(start))
 }
 
 /// Watches the scrolling. Each call differs from the one before when a model scrolls up and down in turn,
@@ -206,7 +222,7 @@ fn asks_where(request: &str) -> bool {
 }
 
 /// The line of a view that says that something still starts, such as "Preparing to launch...".
-fn still_starts(view: &str) -> Option<&str> {
+pub(super) fn still_starts(view: &str) -> Option<&str> {
     const WAIT: [&str; 8] = ["launching", "preparing", "loading", "starting", "updating", "connecting", "opening", "please wait"];
     view.lines().map(str::trim).find(|line| {
         let small = line.to_lowercase();
@@ -234,7 +250,8 @@ fn way(call: &ToolCall) -> Option<String> {
     let args: Args = serde_json::from_str(&call.function.arguments).ok()?;
     let word = |key: &str| cut(text(&args, key).lines().next().unwrap_or_default(), 60);
     Some(match call.function.name.as_str() {
-        "scroll" | "remember" | "forget" | "do_later" | "cancel_later" | "wait_for_user" => return None,
+        // A step of a lesson is the work of the user, not a way of Dost.
+        "scroll" | "remember" | "forget" | "do_later" | "cancel_later" | "wait_for_user" | "guide" => return None,
         "click" if word("name").is_empty() => return None,
         "click" => format!("{} \"{}\"", click_word(&args), word("name")),
         "type" if yes(&args, "submit") => "type the text and press Enter".into(),
@@ -247,6 +264,8 @@ fn way(call: &ToolCall) -> Option<String> {
         "draw" => "draw on the screen (a view never shows this)".into(),
         "paint" => "paint the shapes".into(),
         "drag" => format!("drag {} to {}", word("from"), word("to")),
+        "moves" => "do the moves in the picture".into(),
+        RUN_COMMAND => format!("run the command {}", word("command")),
         name => name.to_owned(),
     })
 }
@@ -273,6 +292,10 @@ pub trait Gate {
     fn check<'a>(&'a self, tool: &'a Tool, args: &'a Args) -> LocalBoxFuture<'a, Result<Verdict>>;
     /// A new view of the screen, before the next action.
     fn saw(&self, _view: &str) {}
+    /// Dost teaches and does not act, so there is no result of its own to check.
+    fn lesson(&self) -> bool {
+        false
+    }
 }
 
 pub struct Agent<'a> {
@@ -284,6 +307,8 @@ pub struct Agent<'a> {
     /// Without one, the agent works alone.
     pub planner: Option<&'a Planner<'a>>,
     pub habits: Habits,
+    /// Look at the screen before the first request, because the model asks for it first in nearly every task.
+    pub freefall: bool,
     pub trail: &'a RefCell<Trail>,
     /// Who looks at the result, and the request of the user.
     pub check: Option<(&'a dyn Decide, &'a str)>,
@@ -320,10 +345,17 @@ impl Agent<'_> {
         let mut waited = false;
         let mut waits = 0;
         let mut shown = false;
+        let mut watch = Watch::default();
+        // The model heard what the screen says against a "done".
+        let mut doubted = false;
         // The next answer is the last one.
         let mut closing = false;
+        // The checks of an answer tell the model to act, and in a lesson it must not.
+        let lesson = self.gate.is_some_and(|gate| gate.lesson());
         let max = if self.habits.step_budget { MAX_STEPS } else { FEW_STEPS };
         let mut planning = Planning::start(self.planner);
+        // A lesson has its own way to look.
+        let mut first = (self.freefall && !lesson && self.tools.iter().any(|tool| tool.name == READ_SCREEN)).then(first_look);
 
         for step in 0..max {
             self.go_on()?;
@@ -335,8 +367,12 @@ impl Agent<'_> {
                     (self.on_step)(Step { name: PLAN.into(), args: args.clone(), state, text });
                 }
             }
-            let request = ChatRequest { messages: for_model(messages), tools: &schema, signal: self.signal, stuck: stuck && self.habits.think_harder };
-            let ChatReply { message, finish } = planning.beside(crate::until(self.signal, self.chat.chat(request))).await?;
+            let ChatReply { message, finish } = if let Some(look) = first.take() {
+                look
+            } else {
+                let request = ChatRequest { messages: for_model(messages), tools: &schema, signal: self.signal, stuck: stuck && self.habits.think_harder };
+                planning.beside(crate::until(self.signal, self.chat.chat(request))).await?
+            };
             let content = message.content.unwrap_or_default();
             let calls = message.tool_calls.unwrap_or_default();
 
@@ -351,7 +387,7 @@ impl Agent<'_> {
                 }
                 // After a no from the user, an open part is no mistake. A question to the user is no "done".
                 let open = checklist.open();
-                if !(open.is_empty() || reminded || refused || text.ends_with(['?', '？']) || closing) {
+                if !(open.is_empty() || reminded || refused || text.ends_with(['?', '？']) || closing || lesson) {
                     reminded = true;
                     messages.push(Message::Aside(format!(
                         "(Not from the user: a check by Dost. Nobody heard your answer yet.) Your checklist has open parts: {}. \
@@ -369,45 +405,68 @@ impl Agent<'_> {
                     ));
                     continue;
                 }
-                if let Some((decide, request)) = self.check.filter(|_| self.habits.verify && !(checked || refused || closing || text.ends_with(['?', '？']))) {
-                    let (steps, view) = {
-                        let trail = self.trail.borrow();
-                        (trail.steps.clone(), trail.view.clone())
-                    };
-                    // The words alone do not show the place.
-                    let can_draw = self.tools.iter().any(|tool| tool.name == "draw");
-                    if can_draw && !shown && !view.is_empty() && asks_where(request) && !steps.iter().any(|step| step.starts_with("draw ")) {
-                        shown = true;
-                        messages.push(Message::Aside(
-                            "(Not from the user: a check by Dost. Nobody heard your answer yet.) The user asked where something is. If it is in the view, \
-                             circle it with draw now, and then answer. Do not click it. If the question is not about the screen, give your answer again."
-                                .into(),
-                        ));
-                        continue;
-                    }
-                    if let Some(line) = still_starts(&view).filter(|_| !waited && !steps.is_empty()) {
-                        waited = true;
-                        self.wait().await?;
-                        messages.push(Message::Aside(format!(
-                            "(Not from the user: a check by Dost. Nobody heard your answer yet.) The last view said \"{}\". Some seconds passed. \
-                             Look again with read_screen or read_page, and tell the user what is true now. If it still starts, say that it is not open yet.",
-                            cut(line, 80)
-                        )));
-                        continue;
-                    }
-                    if !steps.is_empty() {
-                        checked = true;
-                        let worked = did_work(decide, request, &steps, text, &view).await;
-                        self.go_on()?;
-                        if worked == Some(false) {
+                if self.habits.verify && !(refused || lesson || text.ends_with(['?', '？'])) {
+                    // What the screen itself says against a "done". An answer that says that it did not work is fine.
+                    let doubt = watch.doubt().filter(|_| !admits(text));
+                    let mut worked = None;
+                    if let Some((decide, request)) = self.check.filter(|_| !(checked || closing)) {
+                        let (steps, view) = {
+                            let trail = self.trail.borrow();
+                            (trail.steps.clone(), trail.view.clone())
+                        };
+                        // The words alone do not show the place.
+                        let can_draw = self.tools.iter().any(|tool| tool.name == "draw");
+                        if can_draw && !shown && !view.is_empty() && asks_where(request) && !steps.iter().any(|step| step.starts_with("draw ")) {
+                            shown = true;
                             messages.push(Message::Aside(
-                                "(Not from the user: a check by Dost. Nobody heard your answer yet.) The last view does not seem to show the result. This check can be wrong. \
-                                 Compare the view with the request. If a part is missing, do it now. If it cannot be done, say what is not done. If all of it is done, give your answer again."
+                                "(Not from the user: a check by Dost. Nobody heard your answer yet.) The user asked where something is. If it is in the view, \
+                                 circle it with draw now, and then answer. Do not click it. If the question is not about the screen, give your answer again."
                                     .into(),
                             ));
                             continue;
                         }
-                        self.trail.borrow_mut().worked = Some(worked);
+                        if let Some(line) = still_starts(&view).filter(|_| !waited && !steps.is_empty()) {
+                            waited = true;
+                            doubted |= matches!(doubt, Some(Doubt::Starting { .. }));
+                            self.wait().await?;
+                            messages.push(Message::Aside(format!(
+                                "(Not from the user: a check by Dost. Nobody heard your answer yet.) The last view said \"{}\". Some seconds passed. \
+                                 Look again with read_screen or read_page, and tell the user what is true now. If it still starts, say that it is not open yet.",
+                                cut(line, 80)
+                            )));
+                            continue;
+                        }
+                        // With a doubt, the model hears it first, and Prism judges the answer after that.
+                        if !steps.is_empty() && (doubt.is_none() || doubted) {
+                            checked = true;
+                            let sure = did_work(decide, request, &steps, text, &view).await;
+                            self.go_on()?;
+                            if sure == Some(false) && doubt.is_none() {
+                                messages.push(Message::Aside(
+                                    "(Not from the user: a check by Dost. Nobody heard your answer yet.) The last view does not seem to show the result. This check can be wrong. \
+                                     Compare the view with the request. If a part is missing, do it now. If it cannot be done, say what is not done. If all of it is done, give your answer again."
+                                        .into(),
+                                ));
+                                continue;
+                            }
+                            self.trail.borrow_mut().worked = Some(sure);
+                            worked = sure;
+                        }
+                    }
+                    if let Some(doubt) = doubt.filter(|_| worked != Some(true)) {
+                        if !(doubted || closing) {
+                            doubted = true;
+                            messages.push(Message::Aside(format!(
+                                "(Not from the user: a check by Dost. Nobody heard your answer yet.) {} Do not say that it is done unless the screen now shows it. \
+                                 Look again with read_screen or read_page, try another safe way, or say what is not done.",
+                                doubt.reason()
+                            )));
+                            continue;
+                        }
+                        // It says "done" again, and nothing shows it. The user hears what is true.
+                        let mut trail = self.trail.borrow_mut();
+                        (trail.ended, trail.stuck) = (true, true);
+                        return Ok(answer(messages, &doubt.answer()));
                     }
                 }
                 let mut trail = self.trail.borrow_mut();
@@ -430,6 +489,15 @@ impl Agent<'_> {
                 let repeated = repeats > MAX_REPEATS && call.function.name != "scroll";
                 let mut output = if repeated {
                     Output::text("You did the same action many times and nothing changed. Try another way or tell the user.")
+                } else if watch.starts_again(&call) {
+                    // A second start would open the program two times when it comes.
+                    if waits < MAX_WAITS {
+                        waits += 1;
+                        self.wait().await?;
+                    }
+                    Output::text(format!(
+                        "{STARTED} and can still come, so Dost did not open it a second time. Look with read_screen. If it is still not there, tell the user that it is not open yet."
+                    ))
                 } else {
                     planning.beside(self.run_tool(&call)).await?
                 };
@@ -446,7 +514,12 @@ impl Agent<'_> {
                 if output.view {
                     trace.saw(&output.text);
                     self.trail.borrow_mut().view.clone_from(&output.text);
+                } else if call.function.name == RUN_COMMAND {
+                    // No window shows what a command did. Only its own output does.
+                    self.trail.borrow_mut().view.clone_from(&output.text);
                 }
+                // Before any hint of Dost goes into the text.
+                let late = watch.after(&call, &output.text, output.view);
                 let unchanged =
                     output.view && !only_looks(&call.function.name) && !may_work_unseen(&call.function.name) && scrolls.last == Some(view_id(&output.text));
                 let lost = scrolls.after(&call, &output);
@@ -473,7 +546,7 @@ impl Agent<'_> {
                         trail.steps.push(step);
                     }
                 }
-                if starts {
+                if starts || late {
                     // A model that looks at once sees the same words and starts the game a second time.
                     if waits < MAX_WAITS {
                         waits += 1;
