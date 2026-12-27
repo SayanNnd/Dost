@@ -10,7 +10,7 @@ use std::{
 use dost_core::{
     Error, LocalBoxFuture, Result,
     agent::{
-        follow::{Follow, When, asks_about, asks_to_queue, cancels, clear_follow},
+        follow::{Follow, When, asks_about, asks_to_queue, cancels, clear_follow, read_follow},
         run::Chat,
         safety::{Answer, Decide},
         session::{Change, Deps, Session, Show},
@@ -677,4 +677,24 @@ fn words_for_the_list_are_found_without_a_model() {
     for text in ["Cancel it", "Cancel my order", "open music", "cancel open"] {
         assert_eq!(cancels(text, list), None, "{text}");
     }
+}
+
+#[tokio::test]
+async fn another_task_is_sure_when_its_three_kinds_are_sure_together() {
+    struct Prism(Value);
+    impl Decide for Prism {
+        fn decide(&self, _: Value, _: Value) -> LocalBoxFuture<'_, Result<Value>> {
+            Box::pin(async { Ok(json!({ "follow": self.0 })) })
+        }
+    }
+    let read = async |choice: &str, probabilities: Value| {
+        read_follow(&Prism(json!({ "choice": choice, "probabilities": probabilities })), MAIL, "", "Open Calculator").await.unwrap()
+    };
+    // Real numbers of "Open Calculator" and "iske baad calendar kholna".
+    assert_eq!(read("new", json!({ "new": 0.59, "interrupt": 0.24, "after": 0.09, "change": 0.05 })).await, Some(Follow::New));
+    assert_eq!(read("after", json!({ "after": 0.65, "interrupt": 0.11, "new": 0.12, "change": 0.08 })).await, Some(Follow::Queue(When::After)));
+    // It can belong to the open task, or no kind is clear: then nobody guesses.
+    assert_eq!(read("after", json!({ "after": 0.48, "change": 0.45 })).await, None);
+    assert_eq!(read("new", json!({ "new": 0.41, "interrupt": 0.4, "after": 0.1 })).await, None);
+    assert_eq!(read("change", json!({ "change": 0.6, "question": 0.4 })).await, None);
 }

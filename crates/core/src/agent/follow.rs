@@ -7,6 +7,8 @@ use crate::{Error, Result};
 
 /// Prism must be this sure. Below that, Dost asks the user.
 const SURE: f64 = 0.7;
+/// The answers of Prism that mean another task, now or later.
+const ANOTHER: [&str; 3] = ["new", "after", "interrupt"];
 
 /// The language, its English name, and how people call it. A word in an Indian script can have an ending, such as "in".
 const NAMES: [(&str, &str, &str); 23] = [
@@ -542,10 +544,10 @@ pub async fn read_follow(decide: &dyn Decide, task: &str, question: &str, text: 
             "instructions": "An assistant works on open_task on the user's computer, and it is not finished. Now the user says new_words. How do they belong to open_task? They can be in any Indian language or in English.",
             "criteria": {
                 "change": "They correct open_task, add to it, give a detail or a hint for it, answer assistant_question, or point to something without its name, such as \"make it for Asha\", \"open the second one\" or \"dusra wala\".",
-                "question": "They only ask for a fact about open_task: what it found, saw, wrote or did, or how far it is, such as \"what was the amount?\", \"kitna tha?\" or \"who is it for?\". They want an answer and no action.",
-                "after": "They ask for another, separate task and say that it comes after open_task, such as \"when that is done, also open Calendar\".",
-                "interrupt": "They ask for another, separate task first, and say that open_task goes on after it.",
-                "new": "They ask for another, complete task that open_task does not need, such as another program, a question about something else or another errand, and say nothing about open_task. The user does not wait for open_task any more.",
+                "question": "They ask for a fact about open_task and want no action: what it found, saw, wrote, sent or did, who it is for, or how far it is, such as \"what was the amount?\", \"kitna tha?\", \"have you sent it?\" or \"kahan tak hua?\".",
+                "after": "They ask for another, separate task, and their words say that it comes later, when open_task is done, such as \"when that is done, also open Calendar\" or \"iske baad gaana chala dena\".",
+                "interrupt": "They ask for another task first, and their words also say that open_task goes on after that, such as \"open Calculator, then come back to this\" or \"pehle volume kam karo, phir isko karte raho\". Not when they say nothing about going on.",
+                "new": "They ask for another, complete task or ask a question about something else, and say nothing about open_task, such as \"open Calculator\", \"gaana chalao\" or \"how is the weather?\". The user does not wait for open_task any more.",
                 "continue": "They only say to go on, and add nothing.",
             },
         } }),
@@ -561,5 +563,8 @@ pub async fn read_follow(decide: &dyn Decide, task: &str, question: &str, text: 
         "change" => Follow::Change,
         _ => return Ok(None),
     };
-    Ok(answer["probabilities"][choice].as_f64().is_some_and(|p| p >= SURE).then_some(follow))
+    let sure = |name: &str| answer["probabilities"][name].as_f64().unwrap_or_default();
+    // "Open Calculator" divides itself between three options that all say "another task". Then more than half for one of them is enough.
+    let another = ANOTHER.contains(&choice) && sure(choice) >= 0.5 && ANOTHER.iter().map(|name| sure(name)).sum::<f64>() >= 0.8;
+    Ok((sure(choice) >= SURE || another).then_some(follow))
 }
