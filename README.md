@@ -57,7 +57,7 @@ Dost understands speech in [23 languages](crates/core/src/languages.rs), includi
 | [Saaras v4](crates/core/src/sarvam/stt.rs) | Streams the spoken request into text, including the switch between Hindi and English. |
 | [Sarvam 105B](crates/core/src/agent/run.rs) | Chooses one action at a time. After opening Compose, it reads the new fields before deciding where to type. |
 | [Sarvam Prism](crates/core/src/agent/safety.rs) | Scores how hard an action would be to undo. With default settings, a score above 0.35 triggers confirmation. Prism also distinguishes approval, refusal, a correction and an unclear spoken reply. |
-| [Mayura / Sarvam Translate](crates/core/src/sarvam/translate.rs) | Translates the permission question into the selected language. |
+| [Mayura / Sarvam Translate](crates/core/src/sarvam/translate.rs) | Translates the permission question into the selected language, and an answer that the user wants in another one. |
 | [Bulbul v4 Flash](crates/core/src/sarvam/tts.rs) | Speaks the question and the result in supported languages. |
 | [Gemma 4 on Sarvam Token Factory](crates/core/src/sarvam/look.rs) | On desktop, interprets visual content when text alone is insufficient. A normal text inbox can skip this step. |
 

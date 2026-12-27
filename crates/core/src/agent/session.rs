@@ -12,16 +12,19 @@ use tokio::sync::oneshot;
 use unicode_properties::{GeneralCategoryGroup as Group, UnicodeGeneralCategory};
 
 use super::{
+    follow::{Follow, Wish, asks_for_language, clear_follow, guess_follow, language_name, read_follow, writes},
     guide::{Card, GUIDE, Lesson, Screen, Taught, Voice, asks_to_do, asks_to_learn, teach},
     planner::{PLAN, Planner},
     prompt::user_message,
-    run::{Agent, Chat, Message, Step, StepState, Trail, close_open_calls, trim},
+    run::{Agent, Chat, Message, Step, StepState, Trail, close_open_calls, for_model, trim},
     safety::{Answer, Confirm, Decide, Reply, SafetyGate, did_work, read_reply, read_step_reply},
     tool::Tool,
 };
 use crate::{
     Error, LocalBoxFuture, Result, Signal,
+    languages::can_be_in,
     memory::{Kind, Memo, Memory, advice},
+    sarvam::chat::{ChatReply, ChatRequest},
     settings::{Habits, Model},
 };
 
@@ -30,6 +33,11 @@ const ECHO_TAIL_MS: f64 = 1500.0;
 const LESSON_WAIT_MS: f64 = 120_000.0;
 const LESSON: &str = "(Not from the user: a note by Dost.) The user wants to learn to do this themselves. Read the screen, then teach with guide, one step at a time. \
                       Do not click, type, open or send anything: Dost refuses it in a lesson. Write the sentence of each step in the language of the user.";
+const PAUSED: &str = "(The task was paused, and the user may have changed the screen. Read the screen again before you act.)";
+const NEW_TASK: &str = "(A note by Dost: this is a new task, and the one before is over. Do not go on with it, also not with parts that are still open. \
+                        What was said before only explains words that point back to it. Read the screen again before you act.)";
+const NEW_WORDS: &str = "(A note by Dost: the task before was not finished. Go on with it only if these words correct it or add to it. If they ask for something else, \
+                         it is over. Read the screen again before you act.)";
 
 pub(super) fn words(text: &str) -> Vec<String> {
     let is_word = |c: char| matches!(c.general_category_group(), Group::Letter | Group::Mark | Group::Number);
@@ -50,6 +58,12 @@ fn is_no(text: &str) -> bool {
     let said = text.to_lowercase();
     let said: Vec<_> = said.split(|c: char| c.is_whitespace() || matches!(c, ',' | '.' | '!' | '?' | '।')).filter(|w| !w.is_empty()).collect();
     (1..=2).contains(&said.len()) && NO.contains(&said[0])
+}
+
+/// A no that is about everything, and not only about the question.
+fn is_stop(text: &str) -> bool {
+    const STOP: [&str; 7] = ["stop", "cancel", "ruko", "band", "रुको", "रुकिए", "बंद"];
+    is_no(text) && words(text).first().is_some_and(|word| STOP.contains(&word.as_str()))
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -97,7 +111,12 @@ pub enum Show {
 }
 
 pub trait Deps: Chat + Decide {
+    /// An English sentence of Dost in another language.
     fn translate<'a>(&'a self, text: &'a str, language: &'a str) -> LocalBoxFuture<'a, Result<String>>;
+    /// The same for an answer, which can be in any language.
+    fn retell<'a>(&'a self, text: &'a str, language: &'a str) -> LocalBoxFuture<'a, Result<String>> {
+        self.translate(text, language)
+    }
     /// Says the text. Resolves when the user has heard it, or when `hush` stops it.
     fn speak<'a>(&'a self, text: &'a str, hint: &'a str, on_start: &'a dyn Fn()) -> LocalBoxFuture<'a, Result<()>>;
     fn hush(&self);
@@ -143,9 +162,30 @@ struct Run {
 struct Waiting {
     id: u64,
     question: Rc<str>,
+    /// The question in English, and the part that is never translated. Dost can ask it again in another language.
+    sentence: Rc<str>,
+    exact: Rc<str>,
+    buttons: (&'static str, &'static str),
     /// The user has to do something and does not give permission.
     step: bool,
     settle: Option<oneshot::Sender<Reply>>,
+}
+
+/// Words that no task has yet, because Dost still finds out what they mean.
+#[derive(Default)]
+struct Fresh {
+    /// For the model, as the user said it.
+    text: String,
+    /// For the task, without the wish for a language.
+    goal: String,
+    paused: bool,
+}
+
+fn add(to: &mut String, line: &str) {
+    if !to.is_empty() {
+        to.push('\n');
+    }
+    to.push_str(line);
 }
 
 struct Inner {
@@ -155,7 +195,15 @@ struct Inner {
     saying: Option<(u64, Rc<str>)>,
     said_at: f64,
     last_said: Rc<str>,
+    /// What the user wants now: the planner, the gate and the check of the result all get this. It ends with the task.
     request: String,
+    fresh: Fresh,
+    /// The agent works on the request, and not only a question of Dost is open.
+    working: bool,
+    /// The last answer of a task, for "say that in Hindi".
+    answer: String,
+    /// The language that the user asked for in words. It stays until they ask for another one.
+    wanted: Option<&'static str>,
     paused: bool,
     /// The user stopped a step of this task, so Dost does not ask for it again.
     no_step: bool,
@@ -175,6 +223,7 @@ impl Inner {
     /// Permission never goes from one task to the next.
     fn end_task(&mut self) {
         self.request.clear();
+        self.fresh = Fresh::default();
         self.spent.clear();
         self.no_trust = false;
         self.lesson = false;
@@ -233,6 +282,10 @@ impl Session {
                 said_at: f64::NEG_INFINITY,
                 last_said: "".into(),
                 request: String::new(),
+                fresh: Fresh::default(),
+                working: false,
+                answer: String::new(),
+                wanted: None,
                 paused: false,
                 no_step: false,
                 no_trust: false,
@@ -283,10 +336,11 @@ impl Session {
                 Some((_, saying)) => is_echo(text, saying),
                 None => self.deps.clock() - s.said_at < ECHO_TAIL_MS && is_echo(text, &s.last_said),
             };
-            if own {
+            // A plain no to an open question always counts, also when Dost just said "yes or no".
+            if own && !(s.waiting.is_some() && is_no(text)) {
                 return;
             }
-            if let Some(language) = language {
+            if let Some(language) = language.filter(|_| s.wanted.is_none()) {
                 s.language = language.to_owned();
             }
         }
@@ -296,9 +350,133 @@ impl Session {
     /// A complete request, spoken or typed.
     pub async fn submit(&self, text: &str) {
         self.deps.show(Show::User(text.to_owned()));
+        let wish = asks_for_language(text).filter(|wish| wish.sure || !self.can_mean_a_text());
+        let goal = match &wish {
+            Some(wish) => {
+                self.speak_in(wish);
+                if wish.rest.is_empty() {
+                    return self.only_language(text).await;
+                }
+                wish.rest.as_str()
+            }
+            None => text,
+        };
         if self.s.borrow().waiting.is_some() {
-            return self.reply(text).await;
+            return self.reply(goal).await;
         }
+        self.start(text, goal, None, false).await;
+    }
+
+    /// "Hindi mein" can be the answer to a question of Dost, or about the mail that it writes.
+    fn can_mean_a_text(&self) -> bool {
+        let s = self.s.borrow();
+        if s.request.is_empty() { s.answer.trim_end().ends_with(['?', '？']) } else { writes(&s.request) }
+    }
+
+    fn speak_in(&self, wish: &Wish) {
+        let mut s = self.s.borrow_mut();
+        s.language = wish.code.to_owned();
+        s.wanted = Some(wish.code);
+    }
+
+    /// The user wants another language and nothing else. That allows nothing, starts nothing and stops nothing.
+    async fn only_language(&self, text: &str) {
+        if self.s.borrow().waiting.is_some() {
+            return self.ask_again().await;
+        }
+        if self.busy() && !self.s.borrow().request.is_empty() {
+            return; // The task goes on, and its answer comes in the new language.
+        }
+        self.deps.hush();
+        if !self.turn().await {
+            return;
+        }
+        let (run, _finish) = self.begin();
+        let paused = self.paused();
+        let answer = if paused { String::new() } else { self.s.borrow().answer.clone() };
+        self.state(State::Thinking);
+        let words = async {
+            Ok(if paused {
+                self.translate("Okay. The task is still paused. Say continue when I should go on.").await
+            } else if answer.is_empty() {
+                self.translate("Okay, I will talk to you in this language now.").await
+            } else {
+                self.retold(&answer, true).await
+            })
+        };
+        let Ok(words) = crate::until(&run.abort, words).await else { return };
+        if !answer.is_empty() {
+            let mut s = self.s.borrow_mut();
+            s.messages.push(Message::User(text.to_owned()));
+            s.messages.push(Message::Assistant { content: words.clone(), calls: Vec::new() });
+            s.answer.clone_from(&words);
+        }
+        self.deps.show(Show::Dost(words.clone()));
+        self.say(&words, &|| {}).await;
+        if !run.abort.is_cancelled() {
+            self.state(if self.paused() { State::Paused } else { State::Idle });
+        }
+    }
+
+    /// The open question again, in the language that the user wants now. It stays open.
+    async fn ask_again(&self) {
+        let Some((id, sentence, exact, buttons)) = self.s.borrow().waiting.as_ref().map(|w| (w.id, w.sentence.clone(), w.exact.clone(), w.buttons)) else {
+            return;
+        };
+        self.deps.hush();
+        let question = self.question(&sentence, &exact).await;
+        if !self.is_waiting(id) {
+            return;
+        }
+        if let Some(waiting) = &mut self.s.borrow_mut().waiting {
+            waiting.question = question.as_str().into();
+        }
+        self.deps.show(Show::Buttons(buttons.0, buttons.1));
+        self.deps.show(Show::Ask(Some(question.clone())));
+        self.say(&question, &|| {}).await;
+        if self.is_waiting(id) {
+            self.state(State::Asking);
+        }
+    }
+
+    /// A question of Dost in the language of the user, also when that changes in this moment.
+    async fn question(&self, sentence: &str, exact: &str) -> String {
+        loop {
+            let language = self.language();
+            let question = self.translate(sentence).await;
+            if self.s.borrow().language == language {
+                return if exact.is_empty() { question } else { format!("{question}\n{exact}") };
+            }
+        }
+    }
+
+    /// An answer in the language that the user asked for. `late`: the model did not know about the wish when it wrote the answer.
+    async fn retold(&self, answer: &str, late: bool) -> String {
+        let mut late = late;
+        loop {
+            let Some(code) = self.s.borrow().wanted else { return answer.to_owned() };
+            let told = if !late && can_be_in(answer, code) { answer.to_owned() } else { self.retell(answer, code).await };
+            if self.s.borrow().wanted == Some(code) {
+                return told;
+            }
+            late = true;
+        }
+    }
+
+    async fn retell(&self, answer: &str, code: &str) -> String {
+        if let Ok(told) = self.deps.retell(answer, code).await {
+            return told;
+        }
+        // Without the translation, Sarvam 105B can do it. It gets no tools, so it cannot do anything again.
+        let order = format!("Say the text of the user in {}, in its own script. Keep names, amounts and dates. Write only the result.", language_name(code));
+        let messages = [Message::System(order), Message::User(answer.to_owned())];
+        let request = ChatRequest { messages: for_model(&messages), tools: &Value::Null, signal: &Signal::new(), stuck: false };
+        let told = self.deps.chat(request).await.ok().and_then(|reply| reply.message.content).filter(|told| !told.trim().is_empty());
+        told.unwrap_or_else(|| answer.to_owned())
+    }
+
+    /// Starts with new words. `known` says what they mean, when that is clear. `careful`: Dost asks before every risky action, whatever the words say.
+    async fn start(&self, text: &str, goal: &str, known: Option<Follow>, careful: bool) {
         let paused = mem::take(&mut self.s.borrow_mut().paused);
         if paused && is_no(text) {
             return self.stop().await;
@@ -312,30 +490,108 @@ impl Session {
             if !paused && s.run.is_none() && self.deps.clock() - s.asked_at > LESSON_WAIT_MS {
                 s.lesson = false;
             }
-            if asks_to_learn(text) {
-                s.lesson = true;
-            } else if asks_to_do(text) {
-                s.lesson = false;
-            }
             s.no_step = false; // New words, new attempt.
-            if !s.request.is_empty() {
-                s.request.push('\n');
-            }
-            s.request.push_str(text);
         }
         let stops = self.stops.get();
+        // The old task ends before Dost thinks about the new words, so nothing of it happens in that time.
         self.stop_run().await;
         if self.stops.get() != stops {
             return;
         }
 
         let started = self.deps.clock();
-        let (run, _finish) = self.begin();
-        if paused {
-            let text = format!("{text}\n\n(The task was paused, and the user may have changed the screen. Read the screen again before you act.)");
-            return self.work(&text, &run.abort, started).await;
+        let (run, finish) = self.begin();
+        let (task, goal) = {
+            let mut s = self.s.borrow_mut();
+            add(&mut s.fresh.text, text);
+            add(&mut s.fresh.goal, goal);
+            s.fresh.paused |= paused;
+            (s.request.clone(), s.fresh.goal.clone())
+        };
+        let follow = match known {
+            _ if task.is_empty() => None,
+            Some(follow) => Some(follow),
+            None => {
+                self.state(State::Thinking);
+                match self.meaning(&task, &goal, &run.abort).await {
+                    Ok(Some(follow)) => Some(follow),
+                    Ok(None) => {
+                        drop(finish);
+                        return self.stop().await;
+                    }
+                    // Newer words came. They take these with them.
+                    Err(_) => return,
+                }
+            }
+        };
+        let text = self.take_on(follow, careful);
+        self.work(&text, &run.abort, started).await;
+    }
+
+    /// Makes the fresh words a part of the task, or a task of their own. Returns what the model reads.
+    fn take_on(&self, follow: Option<Follow>, careful: bool) -> String {
+        let mut s = self.s.borrow_mut();
+        let Fresh { text, goal, paused } = mem::take(&mut s.fresh);
+        match follow {
+            Some(Follow::Continue) => {}
+            None | Some(Follow::Change) => {
+                add(&mut s.request, &goal);
+                s.no_trust |= careful;
+            }
+            // Permission, refusals and what the screen showed belong to the task before.
+            Some(new @ (Follow::New | Follow::Unclear)) => {
+                s.request = goal;
+                s.spent.clear();
+                s.view.clear();
+                s.no_trust = careful || new == Follow::Unclear;
+                s.lesson &= new == Follow::Unclear;
+            }
         }
-        self.work(text, &run.abort, started).await;
+        if asks_to_learn(&text) {
+            s.lesson = true;
+        } else if asks_to_do(&text) {
+            s.lesson = false;
+        }
+        match follow {
+            Some(Follow::New) => format!("{text}\n\n{NEW_TASK}"),
+            Some(Follow::Unclear) => format!("{text}\n\n{NEW_WORDS}"),
+            _ if paused => format!("{text}\n\n{PAUSED}"),
+            _ => text,
+        }
+    }
+
+    /// How new words belong to the open task. None when the user wants to stop.
+    async fn meaning(&self, task: &str, words: &str, signal: &Signal) -> Result<Option<Follow>> {
+        if is_no(words) {
+            self.s.borrow_mut().no_trust = true;
+            return Ok(Some(Follow::Change));
+        }
+        if let Some(follow) = clear_follow(words) {
+            return Ok(Some(follow));
+        }
+        let decide: &dyn Decide = &*self.deps;
+        let read = crate::until(signal, async { Ok(read_follow(decide, task, "", words).await) }).await?;
+        match read {
+            Ok(Some(follow)) => return Ok(Some(follow)),
+            Err(_) => return Ok(Some(guess_follow(words))),
+            Ok(None) => {}
+        }
+        // A wrong guess could do something that nobody wants any more.
+        let reply = self.confirm_with(("Only this", "Both"), "Should I leave the task before and do only this?", words, false, signal).await?;
+        if signal.is_cancelled() {
+            return Err(Error::Aborted);
+        }
+        Ok(match reply.answer {
+            Answer::Yes => Some(Follow::New),
+            Answer::No if is_stop(&reply.text) => None,
+            Answer::No => Some(Follow::Change),
+            Answer::Change | Answer::Unclear => {
+                let mut s = self.s.borrow_mut();
+                add(&mut s.fresh.text, &reply.text);
+                add(&mut s.fresh.goal, &reply.text);
+                Some(Follow::Unclear)
+            }
+        })
     }
 
     /// The user took the mouse or went to another window. The task stops at once and keeps its place.
@@ -372,10 +628,9 @@ impl Session {
         match reply.unwrap_or(Answer::No.into()) {
             Reply { answer: Answer::Yes, .. } => {
                 // A model wrote the text of the task down, so it is not a permission.
-                self.s.borrow_mut().no_trust = true;
-                self.submit(&format!("Do this task now: {task}")).await;
+                self.saved(&format!("Do this task now: {task}")).await;
             }
-            Reply { answer: Answer::Change, text } => self.submit(&format!("About the saved task \"{task}\": {text}")).await,
+            Reply { answer: Answer::Change, text } => self.saved(&format!("About the saved task \"{task}\": {text}")).await,
             _ => {
                 if !self.paused() {
                     self.s.borrow_mut().no_trust = false;
@@ -383,6 +638,12 @@ impl Session {
                 self.state(if self.paused() { State::Paused } else { State::Idle });
             }
         }
+    }
+
+    /// Starts with the words of a saved task. A task that is still paused ends here.
+    async fn saved(&self, text: &str) {
+        self.deps.show(Show::User(text.to_owned()));
+        self.start(text, text, Some(Follow::New), true).await;
     }
 
     /// Waits until nothing runs. False when the user stopped Dost in that time.
@@ -454,7 +715,11 @@ impl Session {
 
     fn begin(&self) -> (Run, impl Drop + '_) {
         let run = Run { id: self.id(), abort: Signal::new(), done: Signal::new() };
-        self.s.borrow_mut().run = Some(run.clone());
+        {
+            let mut s = self.s.borrow_mut();
+            s.run = Some(run.clone());
+            s.working = false;
+        }
         let ended = run.clone();
         let finish = Finally(move || {
             self.s.borrow_mut().run.take_if(|r| r.id == ended.id);
@@ -496,8 +761,13 @@ impl Session {
         let lesson = self.lesson();
         // In the state "guiding" the app keeps the hands of the driver off, and the clicks of the user pause nothing.
         self.state(if lesson { State::Guiding } else { State::Thinking });
+        let request = {
+            let mut s = self.s.borrow_mut();
+            s.working = true;
+            s.answer.clear();
+            s.request.clone()
+        };
         let place = self.deps.place().await;
-        let request = self.s.borrow().request.clone();
         let memory = self.deps.memory();
         // Without its memory, Dost still does the task.
         let known = match &memory {
@@ -525,13 +795,14 @@ impl Session {
             self.deps.show(Show::Step(step));
         };
         let chat: &dyn Chat = &*self.deps;
+        let speaker = Speaker { session: self, told: Cell::new(None) };
         let decide = &Stoppable { deps: &*self.deps, signal };
         let gate = SafetyGate::new(decide, &user);
         let planner = self.deps.plans().then(|| Planner { chat, decide, tools: &self.tools, signal, request: request.clone(), place, memory: remembered });
         let trail = RefCell::new(Trail::default());
         let agent = Agent {
             tools: &self.tools,
-            chat,
+            chat: &speaker,
             gate: Some(&gate),
             on_step: &on_step,
             signal,
@@ -543,12 +814,22 @@ impl Session {
         };
         let answer = agent.run(&mut messages).await;
         self.s.borrow_mut().messages = messages;
+        let answer = match answer {
+            // The user asked for another language. The work is done, so only the words change.
+            Ok(answer) => {
+                // Not inside the call: the user can speak while Sarvam writes, and then the state must be free.
+                let changed = speaker.told.get() != self.s.borrow().wanted;
+                crate::until(signal, async { Ok(self.retold(&answer, changed).await) }).await
+            }
+            error => error,
+        };
 
         match answer {
             Ok(answer) => {
                 {
                     let mut s = self.s.borrow_mut();
                     s.end_task();
+                    s.answer.clone_from(&answer);
                     // The reply to a question of a lesson must not make Dost do the task.
                     if lesson && answer.trim_end().ends_with(['?', '？']) {
                         (s.lesson, s.asked_at) = (true, self.deps.clock());
@@ -615,11 +896,18 @@ impl Session {
         if signal.is_cancelled() {
             return Err(Error::Aborted);
         }
-        let question = crate::until(signal, async { Ok(self.translate(sentence).await) }).await?;
-        let question = if exact.is_empty() { question } else { format!("{question}\n{exact}") };
+        let question = crate::until(signal, async { Ok(self.question(sentence, exact).await) }).await?;
         let id = self.id();
         let (settle, mut reply) = oneshot::channel();
-        self.s.borrow_mut().waiting = Some(Waiting { id, question: question.as_str().into(), step, settle: Some(settle) });
+        self.s.borrow_mut().waiting = Some(Waiting {
+            id,
+            question: question.as_str().into(),
+            sentence: sentence.into(),
+            exact: exact.into(),
+            buttons: (yes, no),
+            step,
+            settle: Some(settle),
+        });
         self.deps.show(Show::Buttons(yes, no));
         self.deps.show(Show::Ask(Some(question.clone())));
 
@@ -675,6 +963,24 @@ impl Session {
         } else {
             read_reply(decide, &question, text).await.unwrap_or(Answer::Unclear)
         };
+        // "Open Calculator" is no answer. A plain no needs no second look.
+        if answer != Answer::Yes && !is_no(text) && self.s.borrow().working {
+            let task = self.s.borrow().request.clone();
+            let follow = match clear_follow(text) {
+                Some(follow) => Some(follow),
+                None => read_follow(decide, &task, &question, text).await.unwrap_or_default(),
+            };
+            if !self.is_waiting(id) {
+                return;
+            }
+            if follow == Some(Follow::New) {
+                return self.start(text, text, follow, false).await;
+            }
+            // A correction can change what the question was about. So the permission is gone, and the task goes on with the new words.
+            if answer == Answer::Change && !step {
+                return self.start(text, text, Some(Follow::Change), true).await;
+            }
+        }
         if answer != Answer::Unclear {
             return self.settle(Some(id), Reply { answer, text: text.to_owned() });
         }
@@ -701,6 +1007,29 @@ impl Session {
                 self.state(State::Asking);
             }
         }
+    }
+}
+
+/// Sarvam 105B, with the language that the user asked for. It is a part of the system prompt, so it is no new message in the task.
+struct Speaker<'a> {
+    session: &'a Session,
+    /// The language that the model knew about in its last request.
+    told: Cell<Option<&'static str>>,
+}
+
+impl Chat for Speaker<'_> {
+    fn chat<'a>(&'a self, mut request: ChatRequest<'a>) -> LocalBoxFuture<'a, Result<ChatReply>> {
+        let wanted = self.session.s.borrow().wanted;
+        self.told.set(wanted);
+        if let (Some(code), Some(system)) = (wanted, request.messages.first_mut()) {
+            let name = language_name(code);
+            system.content.to_mut().push_str(&format!(
+                "\n\nLanguage\n- The user asked you to talk to them in {name}. Say every answer and every question to the user in {name}, in its own script, \
+                 also when the user writes in another language. This comes before the other rule about the language of your answers.\n\
+                 - It is only about your words to the user. A mail, a message or a text that you write for them keeps the language that they want for it."
+            ));
+        }
+        self.session.deps.chat(request)
     }
 }
 

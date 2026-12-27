@@ -8,6 +8,7 @@ use std::{
 use dost_core::{
     Error, LocalBoxFuture, Result,
     agent::{
+        follow::{Follow, asks_for_language, clear_follow},
         handoff::wait_for_user,
         run::Chat,
         safety::{Answer, Decide},
@@ -70,6 +71,15 @@ struct World {
     memory: RefCell<Option<Rc<Memory>>>,
     /// How sure Prism is that the task worked.
     worked: Cell<f64>,
+    /// What Prism thinks of new words in an open task, and how sure it is.
+    follow: Cell<(&'static str, f64)>,
+    /// How often Prism had to decide that.
+    followed: Cell<u32>,
+    /// What the planner, the gate and the check got as the request.
+    goals: RefCell<Vec<String>>,
+    /// The text and the language of each sentence that Dost said.
+    spoken: RefCell<Vec<(String, String)>>,
+    states: RefCell<Vec<&'static str>>,
     /// How often a saved task was settled.
     settled: Cell<u32>,
 }
@@ -94,11 +104,18 @@ impl Chat for World {
 }
 
 impl Decide for World {
-    fn decide(&self, _: Value, questions: Value) -> LocalBoxFuture<'_, Result<Value>> {
+    fn decide(&self, state: Value, questions: Value) -> LocalBoxFuture<'_, Result<Value>> {
         if !self.allows(Model::Prism) {
             return Box::pin(async { Err(Error::new("off")) });
         }
-        let answer = if questions.get("multistep").is_some() {
+        if let Some(goal) = state["user_request"].as_str() {
+            self.goals.borrow_mut().push(goal.to_owned());
+        }
+        let answer = if questions.get("follow").is_some() {
+            self.followed.set(self.followed.get() + 1);
+            let (choice, sure) = self.follow.get();
+            json!({ "follow": { "choice": choice, "probabilities": { choice: sure } } })
+        } else if questions.get("multistep").is_some() {
             json!({ "multistep": { "noul": 0.9 } })
         } else if questions.get("worked").is_some() {
             json!({ "worked": { "noul": self.worked.get() } })
@@ -112,11 +129,13 @@ impl Decide for World {
 }
 
 impl Deps for World {
-    fn translate<'a>(&'a self, text: &'a str, _: &'a str) -> LocalBoxFuture<'a, Result<String>> {
-        Box::pin(async move { Ok(format!("HI {text}")) })
+    /// "HI" for Hindi, "BN" for Bengali.
+    fn translate<'a>(&'a self, text: &'a str, language: &'a str) -> LocalBoxFuture<'a, Result<String>> {
+        Box::pin(async move { Ok(format!("{} {text}", language[..2].to_uppercase())) })
     }
 
-    fn speak<'a>(&'a self, _: &'a str, _: &'a str, _: &'a dyn Fn()) -> LocalBoxFuture<'a, Result<()>> {
+    fn speak<'a>(&'a self, text: &'a str, language: &'a str, _: &'a dyn Fn()) -> LocalBoxFuture<'a, Result<()>> {
+        self.spoken.borrow_mut().push((text.to_owned(), language.to_owned()));
         Box::pin(async {
             match &self.voice {
                 Voice::Quick => Ok(()),
@@ -154,6 +173,7 @@ impl Deps for World {
             Show::Dost(text) => self.said.borrow_mut().push(text),
             Show::Ask(question) => self.asked.borrow_mut().push(question),
             Show::Error(message) => self.errors.borrow_mut().push(message),
+            Show::State(state) => self.states.borrow_mut().push(state.name()),
             _ => {}
         }
     }
@@ -177,6 +197,11 @@ fn setup(answers: impl IntoIterator<Item = Next>, reply: &'static str, risk: f64
         read: RefCell::default(),
         memory: RefCell::default(),
         worked: Cell::new(0.95),
+        follow: Cell::new(("change", 0.95)),
+        followed: Cell::default(),
+        goals: RefCell::default(),
+        spoken: RefCell::default(),
+        states: RefCell::default(),
         settled: Cell::default(),
     });
     let sent = world.sent.clone();
@@ -498,4 +523,260 @@ async fn learns_a_way_only_when_the_screen_shows_that_it_worked() {
         assert_eq!(ways.len(), learned, "{sure} {reply}");
         assert!(ways.iter().all(|w| w.kind == Kind::Workflow && w.scope == "write to Asha" && w.text == "open; send"), "{ways:?}");
     }
+}
+
+#[test]
+fn a_wish_for_a_language_is_only_about_the_words_of_dost() {
+    for (text, code) in [
+        ("Hindi mein bolo.", "hi-IN"),
+        ("Switch to Bengali.", "bn-IN"),
+        ("Say that in Hindi.", "hi-IN"),
+        ("Can you say it in Tamil please?", "ta-IN"),
+        ("हिंदी में बताओ।", "hi-IN"),
+        ("বাংলায় বলো", "bn-IN"),
+        ("தமிழில் பேசு", "ta-IN"),
+        ("ab se Marathi mein baat karo", "mr-IN"),
+        ("Haan, English mein bolo", "en-IN"),
+    ] {
+        let wish = asks_for_language(text).unwrap_or_else(|| panic!("{text}"));
+        assert_eq!((wish.code, wish.rest.as_str(), wish.sure), (code, "", true), "{text}");
+    }
+    for (text, code, rest) in [
+        ("Hindi mein bolo aur Calculator kholo.", "hi-IN", "Calculator kholo"),
+        ("Find my electricity bill of 1,240 rupees and tell me in Hindi", "hi-IN", "Find my electricity bill of 1,240 rupees"),
+        ("Switch to Bengali, send it", "bn-IN", "send it"),
+    ] {
+        let wish = asks_for_language(text).unwrap_or_else(|| panic!("{text}"));
+        assert_eq!((wish.code, wish.rest.as_str()), (code, rest), "{text}");
+    }
+    for text in [
+        "Write the email in Hindi.",
+        "Reply to Ravi in English",
+        "Play Hindi songs",
+        "Open the Hindi page",
+        "Hindi mein mat bolo",
+        "Can you speak Hindi?",
+        "Tell Ravi in Hindi that I am late",
+        "Speak in Hindi and English",
+        "Translate this page to Tamil",
+        "Hindi",
+    ] {
+        assert_eq!(asks_for_language(text), None, "{text}");
+    }
+    assert!(!asks_for_language("Hindi mein").unwrap().sure);
+}
+
+#[test]
+fn clear_words_need_no_model() {
+    for text in ["Continue.", "go on", "haan, aage badho", "जारी रखो"] {
+        assert_eq!(clear_follow(text), Some(Follow::Continue), "{text}");
+    }
+    for text in ["Forget it, open Calculator.", "chhodo, Calculator kholo"] {
+        assert_eq!(clear_follow(text), Some(Follow::New), "{text}");
+    }
+    for text in ["dusra wala kholo", "pehla kholo", "Open that one.", "isko download karo", "ऊपर वाला खोलो", "tum kar do"] {
+        assert_eq!(clear_follow(text), Some(Follow::Change), "{text}");
+    }
+    for text in ["Open Calculator.", "Notepad kholo", "Actually, make it for Asha.", "Leave that field empty", "forget it"] {
+        assert_eq!(clear_follow(text), None, "{text}");
+    }
+}
+
+const BILL: &str = "Find my latest electricity bill and tell me the amount and due date.";
+const FOUND: &str = "Your bill is 1,240 rupees, due on 5 January.";
+
+fn open() -> Value {
+    let mut open = call();
+    open["message"]["tool_calls"][0]["function"]["name"] = "open".into();
+    open
+}
+
+#[tokio::test]
+async fn another_language_does_not_stop_the_task_and_its_late_answer_comes_in_that_language() {
+    for (spoken, plans) in [(true, false), (true, true), (false, false), (false, true)] {
+        let release = Rc::new(Notify::new());
+        // The model wrote this answer before it knew about the wish.
+        let (session, world) = setup([now(open()), held(&release, say(FOUND))], "yes", 0.0, Voice::Quick);
+        world.plans.set(plans);
+        join!(session.submit(BILL), async {
+            tick().await;
+            // The recognizer can hear the words as English. The words count.
+            if spoken {
+                session.heard("Hindi mein bolo.", Some("en-IN")).await
+            } else {
+                session.submit("Hindi mein bolo.").await
+            }
+            assert!(session.busy() && world.said.borrow().is_empty());
+            release.notify_one();
+        });
+        assert_eq!(*world.said.borrow(), [format!("HI {FOUND}")]);
+        assert_eq!(*world.spoken.borrow(), [(format!("HI {FOUND}"), "hi-IN".to_owned())]);
+        // Two requests: nothing started again. The check still has the whole task and nothing else.
+        assert_eq!((world.requests.borrow().len(), world.planned.get()), (2, u32::from(plans)));
+        assert!(world.goals.borrow().iter().all(|goal| goal == BILL), "{:?}", world.goals.borrow());
+    }
+}
+
+#[tokio::test]
+async fn the_model_hears_about_the_language_and_it_stays() {
+    let (session, world) = setup([now(say("আপনার বিল ১২৪০ টাকা।")), now(say("ঠিক আছে।"))], "yes", 0.0, Voice::Quick);
+    session.submit("Switch to Bengali and find my bill").await;
+    assert!(world.read.borrow().contains("talk to them in Bengali"));
+    // An answer in the right letters stays as it is, and English words do not change the language back.
+    session.heard("thank you so much", Some("en-IN")).await;
+    assert_eq!(*world.said.borrow(), ["আপনার বিল ১২৪০ টাকা।", "ঠিক আছে।"]);
+    assert!(world.spoken.borrow().iter().all(|(_, language)| language == "bn-IN"));
+}
+
+#[tokio::test]
+async fn the_open_question_comes_again_in_the_new_language_and_nothing_is_allowed() {
+    let (session, world) = setup([now(call()), now(say("ঠিক আছে।"))], "yes", 0.9, Voice::Quick);
+    join!(session.submit("Draft an email to Ravi and send it"), async {
+        tick().await;
+        session.submit("Switch to Bengali.").await;
+        tick().await;
+        let asked: Vec<_> = world.asked.borrow().iter().flatten().cloned().collect();
+        assert_eq!(asked.len(), 2);
+        assert!(asked[0].starts_with("HI ") && asked[1].starts_with("BN "));
+        assert_eq!(asked[0][3..], asked[1][3..]);
+        assert_eq!(world.spoken.borrow().last().unwrap().1, "bn-IN");
+        assert_eq!((world.sent.get(), session.busy()), (0, true));
+        session.heard("haan bhej do", Some("hi-IN")).await;
+    });
+    assert_eq!(world.sent.get(), 1);
+}
+
+#[tokio::test]
+async fn a_new_task_ends_the_old_one_while_it_works_waits_or_is_paused() {
+    for paused in [false, true] {
+        let release = Rc::new(Notify::new());
+        let (session, world) = setup([held(&release, call()), now(open()), now(say("Calculator khul gaya."))], "yes", 0.0, Voice::Quick);
+        world.follow.set(("new", 0.95));
+        world.plans.set(true);
+        join!(session.submit("Find my electricity bill."), async {
+            tick().await;
+            if paused {
+                session.pause("Paused").await;
+            }
+            // The old answer comes too late, and it wants to send something.
+            join!(session.submit("Open Calculator."), async { release.notify_one() });
+        });
+        assert_eq!(world.sent.get(), 0);
+        assert_eq!(*world.said.borrow(), ["Calculator khul gaya."]);
+        assert_eq!(world.goals.borrow().last().unwrap(), "Open Calculator.");
+        assert!(world.read.borrow().contains("this is a new task") && !session.paused());
+    }
+
+    // The same while a question is open. A yes after that belongs to nothing.
+    let (session, world) = setup([now(call()), now(open()), now(say("Calculator khul gaya."))], "change", 0.9, Voice::Quick);
+    world.follow.set(("new", 0.95));
+    join!(session.submit("Send the mail to Ravi"), async {
+        tick().await;
+        session.submit("Open Calculator.").await;
+    });
+    session.press(Answer::Yes);
+    assert_eq!((world.sent.get(), world.asked.borrow().last().unwrap()), (0, &None));
+    assert_eq!(*world.said.borrow(), ["Calculator khul gaya."]);
+    assert_eq!(world.goals.borrow().last().unwrap(), "Open Calculator.");
+}
+
+#[tokio::test]
+async fn a_correction_keeps_the_task_and_asks_again() {
+    let (session, world) = setup([now(call()), now(call()), now(say("Bhej diya."))], "change", 0.9, Voice::Quick);
+    join!(session.submit("Draft an email to Ravi."), async {
+        tick().await;
+        join!(session.submit("Actually, make it for Asha."), async {
+            tick().await;
+            // The first question is over. This is a new one, for the new draft.
+            assert_eq!(world.asked.borrow().iter().flatten().count(), 2);
+            assert_eq!(world.sent.get(), 0);
+            session.press(Answer::Yes);
+        });
+    });
+    assert_eq!(world.sent.get(), 1);
+    assert_eq!(world.goals.borrow().last().unwrap(), "Draft an email to Ravi.\nActually, make it for Asha.");
+    assert!(!world.read.borrow().contains("this is a new task"));
+}
+
+#[tokio::test]
+async fn says_a_result_again_without_doing_it_again() {
+    let (session, world) = setup([now(call()), now(say("I sent the mail."))], "yes", 0.0, Voice::Quick);
+    session.submit("Send the mail").await;
+    session.submit("Say that in Hindi.").await;
+    // The script has no more answers, so the model was not asked again.
+    assert_eq!((world.sent.get(), world.requests.borrow().len()), (1, 2));
+    assert_eq!(*world.said.borrow(), ["I sent the mail.", "HI I sent the mail."]);
+    assert_eq!(world.spoken.borrow().last().unwrap().1, "hi-IN");
+    assert!(!session.busy());
+}
+
+#[tokio::test]
+async fn a_language_wakes_no_paused_task() {
+    let release = Rc::new(Notify::new());
+    let (session, world) = setup([held(&release, call()), now(say("ভেজ দিয়েছি"))], "yes", 0.0, Voice::Quick);
+    join!(session.submit("mail bhejo"), async {
+        tick().await;
+        session.pause("Paused").await;
+        release.notify_one();
+    });
+    session.submit("Switch to Bengali.").await;
+    assert!(session.paused() && !session.busy());
+    assert_eq!((world.sent.get(), world.requests.borrow().len()), (0, 1));
+    assert!(world.said.borrow()[0].contains("still paused"));
+    assert_eq!(world.states.borrow().last(), Some(&"paused"));
+    session.submit("continue").await;
+    assert_eq!(world.said.borrow().last().unwrap(), "ভেজ দিয়েছি");
+    assert_eq!(world.followed.get(), 0, "a plain continue needs no model");
+}
+
+#[tokio::test]
+async fn a_language_and_a_task_in_one_sentence() {
+    let release = Rc::new(Notify::new());
+    let (session, world) = setup([held(&release, call()), now(open()), now(say("Calculator is open."))], "yes", 0.0, Voice::Quick);
+    world.follow.set(("new", 0.95));
+    join!(session.submit("Find my electricity bill."), async {
+        tick().await;
+        join!(session.submit("Hindi mein bolo aur Calculator kholo."), async { release.notify_one() });
+    });
+    assert_eq!(world.sent.get(), 0);
+    assert_eq!(world.goals.borrow().last().unwrap(), "Calculator kholo");
+    // The model did not follow the wish, so Dost translates its answer.
+    assert_eq!(*world.said.borrow(), ["HI Calculator is open."]);
+}
+
+#[tokio::test]
+async fn asks_when_nobody_can_say_what_the_words_belong_to() {
+    for (reply, goal) in [(Some(Answer::Yes), "Open the bank page"), (Some(Answer::No), "Find my electricity bill.\nOpen the bank page"), (None, "")] {
+        let release = Rc::new(Notify::new());
+        let (session, world) = setup([held(&release, call()), now(open()), now(say("ok"))], "yes", 0.0, Voice::Quick);
+        world.follow.set(("new", 0.5));
+        join!(session.submit("Find my electricity bill."), async {
+            tick().await;
+            join!(session.submit("Open the bank page"), async {
+                release.notify_one();
+                tick().await;
+                assert!(world.asked.borrow()[0].as_ref().unwrap().contains("only this?\nOpen the bank page"));
+                match reply {
+                    Some(answer) => session.press(answer),
+                    None => session.submit("stop").await,
+                }
+            });
+        });
+        assert_eq!(world.sent.get(), 0);
+        assert_eq!(world.goals.borrow().last().map_or("", String::as_str), goal);
+        assert_eq!((world.said.borrow().len(), session.busy()), (usize::from(reply.is_some()), false));
+    }
+}
+
+#[tokio::test]
+async fn a_plain_no_counts_also_right_after_the_words_yes_or_no() {
+    let (session, world) = setup([now(call()), now(say("ok"))], "unclear", 0.9, Voice::Quick);
+    join!(session.submit("mail bhejo"), async {
+        tick().await;
+        session.heard("umm accha woh", None).await;
+        session.heard("No.", None).await;
+        tick().await;
+        assert!(!session.busy());
+    });
+    assert_eq!(world.sent.get(), 0);
 }

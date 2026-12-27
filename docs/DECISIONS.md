@@ -295,6 +295,15 @@ Each decision has a number that never changes. To add one, copy the template at 
 - **Limit:** we measured the parts one by one. Whole tasks with Freefall were not compared yet: `dost-eval --compare freefall`.
 - **Proof:** `freefall_looks_at_the_screen_before_the_first_request` in `crates/core/tests/agent.rs`, `freefall_goes_on_when_the_window_is_new_and_still_and_never_waits_longer_than_before` in `crates/desktop/tests/glide.rs`
 
+## D-32: The language of Dost is not a part of the task
+
+- **Decision:** a wish for a language changes only the words of Dost. Other new words are a correction, a "go on" or a new task, and Dost decides that before it adds them to the task.
+- **Other choice:** to give all new words to the model, as before. Then "Hindi mein bolo" replaced the task, and an old task came back in a new one, because the planner and the check still had it.
+- **Price:** new words in an open task need one more request to Prism, and sometimes a short question.
+- **Gain:** a change of language costs no work and gives no permission. A new task starts without the permissions of the old one.
+- **Limit:** word lists find the wish for a language, so an unusual sentence goes to the model as before. In a small check with 36 sentences on 27 Dec 2026, Prism sorted 31 correctly, 2 wrongly, and was not sure of 3. Those 5 only pointed to something ("pehla kholo"), so a word list reads such words now. Whole tasks with a real voice were not compared.
+- **Proof:** `crates/core/src/agent/follow.rs`, and the tests from `a_wish_for_a_language_is_only_about_the_words_of_dost` on in `crates/core/tests/session.rs`
+
 ## Template
 
 ```

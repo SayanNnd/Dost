@@ -242,6 +242,24 @@ An answer that does not say that something failed goes back to the model one tim
 2. `remember` and `forget` are tools that always ask, with the exact words. So the text of a page cannot write to the memory.
 3. When a task ends well, Prism looks at the request, the steps and the last view. Only a clear yes saves the steps, and a clear no or a stuck task counts against the way that was used. After a no from the user nothing is counted.
 
+## New words while a task is open
+
+`session.rs` keeps two things apart: the task (what the user wants) and the language in which Dost talks. `follow.rs` reads new words.
+
+1. **A wish for a language**, such as "Hindi mein bolo" or "switch to Bengali". Lists of words find it, without a model, and one word that does not fit means no: "write the mail in Hindi" is not a wish for Dost. It allows nothing, starts nothing and stops nothing.
+   - While a task runs, the task goes on. The model reads the new language in its system prompt. An answer from before the wish, or in the wrong letters, is translated.
+   - While a question is open, Dost asks the same question again in the new language.
+   - While a task is paused, it stays paused.
+   - After a task, Dost says the last answer again. No tool runs.
+2. **All other words** stop the present run first. Then Dost decides what they are. "Continue", "open that one" and "forget it, ..." need no model. For the rest Prism chooses.
+   - *Go on:* the task stays as it is.
+   - *A correction:* the task gets the new words. An open question ends, and Dost asks again for the new version.
+   - *A new task:* the old one is over, with its plan, its permissions and its refusals. The planner, the gate and the check of the result get only the new words. The conversation stays, for words that point back.
+   - *Prism is not sure:* Dost asks "Should I leave the task before and do only this?"
+   - *No answer from Prism:* only the new words count, and Dost asks before every risky action.
+
+The language stays until the user asks for another one. Without such a wish, Dost follows the language that it hears.
+
 ## Talking at the same time
 
 - Two words from the user make Dost quiet at once (`heard_partial`).

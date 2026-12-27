@@ -34,7 +34,7 @@ use crate::{
         documents::{Bill, Pace, read_bill, reminder},
         local::{self, Reader},
         stt::{Heard, Stt, open_stt},
-        translate::translate,
+        translate::{retell, translate},
         tts::{SAMPLE_RATE, open_speech, speakable},
     },
     settings::{Habits, Model, Settings},
@@ -595,6 +595,10 @@ impl Decide for Link {
 impl Deps for Link {
     fn translate<'a>(&'a self, text: &'a str, language: &'a str) -> LocalBoxFuture<'a, Result<String>> {
         Box::pin(translate(&self.settings, text, language))
+    }
+
+    fn retell<'a>(&'a self, text: &'a str, language: &'a str) -> LocalBoxFuture<'a, Result<String>> {
+        Box::pin(retell(&self.settings, text, language))
     }
 
     fn speak<'a>(&'a self, text: &'a str, hint: &'a str, on_start: &'a dyn Fn()) -> LocalBoxFuture<'a, Result<()>> {
