@@ -3,6 +3,7 @@
 use std::{
     cell::{Cell, RefCell},
     collections::HashSet,
+    rc::Rc,
     sync::LazyLock,
 };
 
@@ -15,7 +16,7 @@ use super::{
     handoff::{WAIT_FOR_USER, own_words},
     run::{Gate, Verdict},
     session::words,
-    tool::{Args, Facts, Tool, text},
+    tool::{Args, Facts, Output, Tool, text},
 };
 use crate::{
     Error, LocalBoxFuture, Result,
@@ -320,6 +321,12 @@ pub trait Confirm {
     /// The request was the permission for this action, one time.
     fn spend(&self, _action: &str) {}
     fn saw(&self, _view: &str) {}
+    /// What a tool showed, for a question of the user in between.
+    fn read(&self, _tool: &str, _output: &Output) {}
+    /// Waits while the user says something and Dost finds out what it means. No new action begins in that time.
+    fn ready(&self) -> LocalBoxFuture<'_, ()> {
+        Box::pin(async {})
+    }
     /// The newest view of the screen.
     fn view(&self) -> String {
         String::new()
@@ -336,19 +343,48 @@ pub trait Confirm {
     }
 }
 
+/// Risky actions that a task did already, and where. A correction or a break in the task must not bring one of them a second time.
+pub type Done = Rc<RefCell<HashSet<(String, String)>>>;
+
 /// The gate for the agent loop.
 pub struct SafetyGate<'a> {
     pub decide: &'a dyn Decide,
     pub user: &'a dyn Confirm,
     /// The model already got the hint about empty fields. One time is enough, because a field can be empty on purpose.
     told: Cell<bool>,
-    /// Risky actions that this task did already.
-    done: RefCell<HashSet<(String, String)>>,
+    /// The action that may run now. It counts as done only when it really begins.
+    allowed: RefCell<Option<(String, String)>>,
+    done: Done,
+}
+
+/// The same place and the same thing? A title can count the new mails, so numbers do not matter.
+fn same_target(before: &Facts, now: &Facts) -> bool {
+    let plain = |text: &str| text.chars().filter(|c| c.is_alphabetic()).collect::<String>();
+    before.action == now.action && before.app == now.app && plain(&before.place) == plain(&now.place)
 }
 
 impl<'a> SafetyGate<'a> {
     pub fn new(decide: &'a dyn Decide, user: &'a dyn Confirm) -> Self {
-        Self { decide, user, told: Cell::new(false), done: RefCell::default() }
+        Self::of_task(decide, user, Done::default())
+    }
+
+    /// For a task that goes on after a break: it still knows what it did before.
+    pub fn of_task(decide: &'a dyn Decide, user: &'a dyn Confirm, done: Done) -> Self {
+        Self { decide, user, told: Cell::new(false), allowed: RefCell::default(), done }
+    }
+
+    /// The user can take a minute to answer, and go to another window in that time. A yes is only for what the question said.
+    async fn still_there(&self, tool: &Tool, args: &Args, before: &Facts) -> Option<Verdict> {
+        match tool.facts(args).await {
+            Ok(Some(now)) if same_target(before, &now) => None,
+            now => Some(Verdict::Look(format!(
+                "Not done. The user said yes to: {} in {}. But the screen changed while they answered{}, so nothing was clicked, typed or sent, and that yes counts no more. \
+                 Go back to the right window, read the screen, and do this action again. Dost asks the user again then.",
+                before.action,
+                before.place,
+                now.ok().flatten().map(|now| format!(": now it would be {} in {}", now.action, now.place)).unwrap_or_default(),
+            ))),
+        }
     }
 
     /// The user does the step, and Dost waits for it.
@@ -403,8 +439,9 @@ impl Gate for SafetyGate<'_> {
                 });
             }
             let Some(facts) = tool.facts(args).await? else { return Ok(Verdict::Go) };
+            self.allowed.take();
             let reply = if tool.always_ask {
-                self.user.confirm_exact(format!("I am about to {} {}. Should I go ahead?", tool.asks, facts.place), facts.action).await?
+                self.user.confirm_exact(format!("I am about to {} {}. Should I go ahead?", tool.asks, facts.place), facts.action.clone()).await?
             } else {
                 let request = self.user.request();
                 let view = if self.told.get() { String::new() } else { self.user.view() };
@@ -430,21 +467,39 @@ impl Gate for SafetyGate<'_> {
                 }
                 if self.user.trusts(&facts.action) && part(RISK, is_authorized(self.decide, &request, &facts, &self.user.view())).await {
                     self.user.spend(&facts.action);
-                    self.done.borrow_mut().insert(action);
+                    self.allowed.replace(Some(action));
                     return Ok(Verdict::Go);
                 }
                 let reply = self.user.confirm(format!("I am about to {} in {}. Should I go ahead?", facts.action, facts.place)).await?;
                 if reply.answer == Answer::Yes {
-                    self.done.borrow_mut().insert(action);
+                    self.allowed.replace(Some(action));
                 }
                 reply
             };
             Ok(match reply.answer {
-                Answer::Yes => Verdict::Go,
+                Answer::Yes => match self.still_there(tool, args, &facts).await {
+                    Some(changed) => {
+                        self.allowed.take();
+                        changed
+                    }
+                    None => Verdict::Go,
+                },
                 Answer::Change => Verdict::Refused(format!("The user wants a change first. They said: \"{}\"", reply.text)),
                 _ => Verdict::Refused("The user said no. Do not try this action again. Tell the user that you did not do it.".into()),
             })
         })
+    }
+
+    fn begins(&self) {
+        self.done.borrow_mut().extend(self.allowed.take());
+    }
+
+    fn ready(&self) -> LocalBoxFuture<'_, ()> {
+        self.user.ready()
+    }
+
+    fn read(&self, tool: &str, output: &Output) {
+        self.user.read(tool, output);
     }
 
     fn saw(&self, view: &str) {

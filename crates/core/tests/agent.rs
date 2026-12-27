@@ -151,8 +151,14 @@ fn history_is_cut_only_before_a_user_message_and_has_no_open_calls() {
     assert_eq!(long.last().unwrap().role(), "tool");
 
     let mut open = vec![Message::Assistant { content: String::new(), calls: calls("x") }, Message::User("stop".into())];
-    close_open_calls(&mut open);
+    close_open_calls(&mut open, false);
     assert_eq!(roles(&open), ["assistant", "tool", "user"]);
+    // Only the first open call can have begun.
+    let two = serde_json::from_value(json!([{ "id": "a" }, { "id": "b" }])).unwrap();
+    let mut open = vec![Message::Assistant { content: String::new(), calls: two }];
+    close_open_calls(&mut open, true);
+    let said: Vec<_> = open.iter().filter_map(|m| if let Message::Tool { content, .. } = m { Some(content.contains("Nobody knows")) } else { None }).collect();
+    assert_eq!(said, [true, false]);
 }
 
 #[tokio::test]

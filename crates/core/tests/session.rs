@@ -577,7 +577,8 @@ fn clear_words_need_no_model() {
     for text in ["dusra wala kholo", "pehla kholo", "Open that one.", "isko download karo", "ऊपर वाला खोलो", "tum kar do"] {
         assert_eq!(clear_follow(text), Some(Follow::Change), "{text}");
     }
-    for text in ["Open Calculator.", "Notepad kholo", "Actually, make it for Asha.", "Leave that field empty", "forget it"] {
+    assert_eq!(clear_follow("forget it"), Some(Follow::Drop));
+    for text in ["Open Calculator.", "Notepad kholo", "Actually, make it for Asha.", "Leave that field empty"] {
         assert_eq!(clear_follow(text), None, "{text}");
     }
 }

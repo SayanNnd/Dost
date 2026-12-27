@@ -285,7 +285,11 @@ async fn an_empty_message_goes_back_to_the_model_one_time() {
 async fn the_same_order_does_not_go_out_two_times_by_mistake() {
     let user = Mail { incomplete: Value::Null, view: "", asked: Cell::new(0) };
     let gate = SafetyGate::new(&user, &user);
+    // A yes that nothing came of, because the user spoke in that moment, is not an order that went out.
     assert!(matches!(gate.check(&risky("click"), &Args::new()).await, Ok(Verdict::Go)));
+    assert!(matches!(gate.check(&risky("click"), &Args::new()).await, Ok(Verdict::Go)));
+    user.asked.set(1);
+    gate.begins();
     assert!(matches!(gate.check(&risky("click"), &Args::new()).await, Ok(Verdict::Look(_))));
     assert_eq!(user.asked.get(), 1, "the user is not asked about the repeated order");
     // Three mails to delete are three equal actions, so it stays possible, with a question.

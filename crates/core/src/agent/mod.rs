@@ -10,6 +10,7 @@ pub mod planner;
 pub mod prompt;
 pub mod run;
 pub mod safety;
+pub mod seen;
 pub mod session;
 pub mod tool;
 pub mod web;

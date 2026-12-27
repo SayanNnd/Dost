@@ -20,7 +20,7 @@ use crate::{
         prompt,
         run::{Chat, Step, StepState},
         safety::{Answer, Decide},
-        session::{Deps, Session, Show},
+        session::{Change, Deps, Session, Show, Waits},
         tool::{Tool, note},
     },
     dictation::Dictated,
@@ -75,6 +75,11 @@ pub enum Event {
     /// Dictated words that Dost did not type, for the user to copy. None takes them away.
     Dictated(Option<Dictated>),
     Later(Vec<Task>),
+    /// The tasks that wait until the open one is over.
+    List(Vec<Waits>),
+    /// The open task ended before its answer. The hands of Dost stop.
+    #[serde(skip)]
+    Halt,
     /// The time of a saved task has come.
     Due(String),
     /// 16-bit samples of the sentence `id`. They do not travel as JSON.
@@ -486,6 +491,32 @@ impl Engine {
         rt::spawn(async move { if answer == Answer::Yes { engine.session.submit("Continue.").await } else { engine.session.stop().await } });
     }
 
+    /// The buttons of the list: `{"now": 3}`, `{"next": 3}`, `{"remove": 3}` or `{"start": true}`.
+    pub async fn change_list(&self, change: &Value) {
+        let id = |key: &str| change[key].as_u64();
+        let change = if let Some(id) = id("remove") {
+            Change::Remove(id)
+        } else if let Some(id) = id("next") {
+            Change::Next(id)
+        } else if let Some(id) = id("now") {
+            Change::Now(id)
+        } else if change["start"] == true {
+            Change::Start
+        } else {
+            return;
+        };
+        self.session.change_list(change).await;
+    }
+
+    pub fn list(&self) -> Vec<Waits> {
+        self.session.list()
+    }
+
+    /// Tasks that waited in an engine before this one. They start only when the user says so.
+    pub fn keep_list(&self, tasks: impl IntoIterator<Item = String>) {
+        self.session.keep(tasks);
+    }
+
     pub async fn pause(&self, why: &str) {
         self.session.pause(why).await;
     }
@@ -652,6 +683,8 @@ impl Deps for Link {
             Show::Guide(card) => Event::Guide(card),
             Show::Error(message) => Event::Error(message),
             Show::Paused(why) => Event::Paused(why),
+            Show::List(list) => Event::List(list),
+            Show::Halt => Event::Halt,
             Show::Timing(name, ms) => Event::Timing((name, ms)),
             Show::Step(step) => {
                 if step.name.ends_with("_later") && step.state == StepState::Done {

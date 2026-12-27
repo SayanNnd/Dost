@@ -82,17 +82,21 @@ pub(super) fn admits(answer: &str) -> bool {
     WORDS.iter().any(|word| answer.contains(word))
 }
 
-/// The lines of a view, without the sentence about the action above it and without how far a page is scrolled.
-fn lines(text: &str) -> impl Iterator<Item = &str> {
-    let view = match text.split_once("\n\n") {
+/// A view without the sentence about the action above it.
+pub(super) fn view_of(text: &str) -> &str {
+    match text.split_once("\n\n") {
         Some((first, view)) if !first.contains('\n') => view,
         _ => text,
-    };
-    view.lines().map(str::trim).filter(|line| !line.is_empty() && !line.starts_with("Scrolled: "))
+    }
+}
+
+/// The lines of a view, without how far a page is scrolled.
+fn lines(text: &str) -> impl Iterator<Item = &str> {
+    view_of(text).lines().map(str::trim).filter(|line| !line.is_empty() && !line.starts_with("Scrolled: "))
 }
 
 /// Which window or page a view shows.
-fn window_of(view: &str) -> String {
+pub(super) fn window_of(view: &str) -> String {
     lines(view).filter(|line| ["Program: ", "Window: ", "Page: "].iter().any(|start| line.starts_with(start))).collect::<Vec<_>>().join("\n")
 }
 

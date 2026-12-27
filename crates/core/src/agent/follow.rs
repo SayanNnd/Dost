@@ -1,5 +1,5 @@
-//! What new words mean while a task is open: another language for Dost, a correction, or another task.
-//! The clear cases need no model. A wish for a language is never a yes, and starts no action.
+//! What new words mean while a task is open: another language for Dost, a correction, a question in between, or another task,
+//! now or after this one. The clear cases need no model. None of these words is ever a yes to something that Dost asked.
 use serde_json::json;
 
 use super::{guide::asks_to_do, safety::Decide, session::words};
@@ -79,6 +79,153 @@ const LEAVE: [&str; 21] = [
     "रहने दो",
     "नया काम",
 ];
+/// The same, alone: the task is over and no other one comes with it.
+const DROP: [&str; 18] = [
+    "forget it",
+    "forget that",
+    "forget this",
+    "forget about it",
+    "forget about that",
+    "forget about this",
+    "never mind",
+    "nevermind",
+    "leave it",
+    "leave that",
+    "chhodo",
+    "chodo",
+    "rehne do",
+    "ise chhodo",
+    "usko chhodo",
+    "छोड़ो",
+    "इसे छोड़ो",
+    "रहने दो",
+];
+const DROP_SMALL: &str = "please okay ok accha achha dost hey now ab yaar task one the अब अच्छा दोस्त";
+/// "After this" in the languages of the users, as `words` gives it. The longest ones come first, so that "iske baad mein" leaves no "mein".
+const AFTER: [&str; 77] = [
+    "after you finish this",
+    "after you finish that",
+    "after you are done",
+    "after you re done",
+    "after this is done",
+    "after that is done",
+    "after this task",
+    "after this one",
+    "after that one",
+    "after you finish",
+    "after this",
+    "after that",
+    "after it",
+    "afterwards",
+    "when you are finished",
+    "when you re finished",
+    "when you have finished",
+    "when you are done with this",
+    "when you re done with this",
+    "when you are done",
+    "when you re done",
+    "when you finish",
+    "when this is done",
+    "when that is done",
+    "when this is finished",
+    "when it is done",
+    "when it s done",
+    "when that s done",
+    "once you are done",
+    "once you re done",
+    "once you finish",
+    "once this is done",
+    "once that is done",
+    "once this is finished",
+    "once it is done",
+    "once it s done",
+    "once that s done",
+    "iske baad mein",
+    "uske baad mein",
+    "iske baad",
+    "uske baad",
+    "is ke baad",
+    "us ke baad",
+    "ye hone ke baad",
+    "yeh hone ke baad",
+    "jab ye ho jaye",
+    "jab yeh ho jaye",
+    "ye ho jaye to",
+    "yeh ho jaye to",
+    "इसके बाद में",
+    "उसके बाद में",
+    "इसके बाद",
+    "उसके बाद",
+    "इस के बाद",
+    "ये होने के बाद",
+    "यह होने के बाद",
+    "जब ये हो जाए",
+    "जब यह हो जाए",
+    "এর পরে",
+    "এর পর",
+    "এরপরে",
+    "এরপর",
+    "यानंतर",
+    "त्यानंतर",
+    "આ પછી",
+    "તે પછી",
+    "ਇਸ ਤੋਂ ਬਾਅਦ",
+    "இதற்கு பிறகு",
+    "இதுக்கு அப்புறம்",
+    "దీని తర్వాత",
+    "ఇది అయ్యాక",
+    "ಇದರ ನಂತರ",
+    "ಇದಾದ ಮೇಲೆ",
+    "ഇതിനു ശേഷം",
+    "ഇതിന് ശേഷം",
+    "ଏହା ପରେ",
+    "yanantar",
+];
+/// The same for the first place in the list.
+const RIGHT_AFTER: [&str; 9] = [
+    "right after this",
+    "directly after this",
+    "immediately after this",
+    "iske turant baad",
+    "uske turant baad",
+    "इसके तुरंत बाद",
+    "agla kaam",
+    "अगला काम",
+    "next",
+];
+/// They point to a task in the list and name nothing: "do this next", "do it now, then resume".
+const POINT_DO: &str = "do this that it one the task please make start first next now right away immediately urgent urgently abhi pehle isko ise ye yeh karo kar do \
+     अभी पहले इसको इसे ये यह करो कर दो quickly jaldi se जल्दी से turant तुरंत";
+const URGENT: &str = "now first immediately urgent urgently quickly pause abhi pehle jaldi turant rok roko अभी पहले जल्दी तुरंत रोक रोको";
+/// The end of "do this now, then go on with that".
+const RESUME: &str = "resume continue return back jaari wapas vapas जारी वापस carry";
+const RESUME_SMALL: &str = "then after go on come with to this that it the old one task work what you were doing before first and finish phir fir se isko ise is us usko use \
+     ye yeh woh wo kaam purana par pe karo karna kar do rakho rakhna aana aao aa jao jana chalu again फिर से इसको इसे इस उस उसको ये यह वो वह काम पुराना पर करो करना कर दो रखो \
+     रखना आना आओ आ जाओ जाना please i was";
+/// "Pause this and open Calculator, then resume": the words before the wish itself.
+const PAUSE_FIRST: [&str; 14] = [
+    "pause this and",
+    "pause that and",
+    "pause it and",
+    "pause this",
+    "pause that",
+    "isko rok kar",
+    "ise rok kar",
+    "isko rok ke",
+    "ise rok ke",
+    "do this now",
+    "do this first",
+    "first",
+    "pehle",
+    "पहले",
+];
+/// Requests can be questions too: "can you open it?", "will you send it?". These words ask only for a fact.
+const ASK_FIRST: &str = "what when who whom whose which where why how was were did does";
+/// These are Hindi words too: "is ko bhej do", "are bhej do".
+const ASK_FIRST_WITH: (&str, &str) = ("is are have has am", "it this that the my there he she they you we i any");
+const ASK: &str = "kitna kitne kitni kab kaun kaunsa kaunsi kahan kahaan kidhar kyun kyon kyu kaise kitno कितना कितने कितनी कब कौन कौनसा कौनसी कहाँ कहां किधर क्यों कैसे কত কখন কে কোথায় কেন \
+     কোনটা किती कधी कोण कुठे எவ்வளவு எப்போது யார் எங்கே ஏன் எந்த ఎంత ఎప్పుడు ఎవరు ఎక్కడ ఎందుకు ಎಷ್ಟು ಯಾವಾಗ ಯಾರು ಎಲ್ಲಿ ಯಾಕೆ എത്ര എപ്പോൾ ആര് എവിടെ \
+     કેટલું કેટલા કેટલી ક્યારે કોણ ક્યાં ਕਿੰਨਾ ਕਿੰਨੇ ਕਦੋਂ ਕੌਣ ਕਿੱਥੇ କେତେ କେବେ କିଏ କେଉଁଠି";
 const CORRECT: [&str; 13] =
     ["make it", "i meant", "i mean", "not that", "instead of", "the other one", "ki jagah", "mera matlab", "bhi", "की जगह", "मेरा मतलब", "भी", "also"];
 
@@ -194,6 +341,17 @@ pub fn writes(task: &str) -> bool {
     words(task).iter().any(|w| has(WRITE, w))
 }
 
+/// Where another task goes when the open one is not finished.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum When {
+    /// "After this, open Calendar": at the end of the list.
+    After,
+    /// "Do this next": before all others in the list.
+    Next,
+    /// "Do this now, then go on": the open task waits.
+    Now,
+}
+
 /// How new words belong to the task that is not finished.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Follow {
@@ -203,12 +361,144 @@ pub enum Follow {
     Change,
     /// Another task. The one before is over.
     New,
+    /// Another task, and the open one stays.
+    Queue(When),
+    /// A question in between. The task stays as it is, and Dost answers beside it.
+    Ask,
+    /// "Forget it": the task is over.
+    Drop,
     /// Nobody can say. Only the new words count, and Dost asks before every risky action.
     Unclear,
 }
 
+/// The words of a text with their places in it.
+fn places(text: &str) -> Vec<(String, usize, usize)> {
+    let mut found = Vec::new();
+    let mut at = 0;
+    for piece in text.split_inclusive(char::is_whitespace) {
+        found.extend(words(piece).into_iter().map(|word| (word, at, at + piece.trim_end().len())));
+        at += piece.len();
+    }
+    found
+}
+
+fn is_phrase(all: &[(String, usize, usize)], phrase: &str) -> bool {
+    all.iter().map(|(word, ..)| word.as_str()).eq(phrase.split(' '))
+}
+
+fn tidy(text: &str) -> String {
+    let text = text.trim_matches(|c: char| c.is_whitespace() || ",.;:!।-".contains(c));
+    let first = text.split_whitespace().next().unwrap_or_default();
+    // "After this and then open Calendar".
+    if words(first).first().is_some_and(|w| has(JOIN, w)) && first != text { tidy(&text[first.len()..]) } else { text.to_owned() }
+}
+
+/// The text without one of the phrases at its start, or at its end.
+fn without<'a>(text: &str, phrases: impl IntoIterator<Item = &'a str>) -> Option<(String, bool)> {
+    let all = places(text);
+    phrases.into_iter().find_map(|phrase| {
+        let n = phrase.split(' ').count();
+        if n > all.len() {
+            None
+        } else if is_phrase(&all[..n], phrase) {
+            Some((tidy(&text[all[n - 1].2..]), true))
+        } else if is_phrase(&all[all.len() - n..], phrase) {
+            Some((tidy(&text[..all[all.len() - n].1]), false))
+        } else {
+            None
+        }
+    })
+}
+
+/// Another task for the list, and its words. The words are empty when they only point to a task that is there already.
+pub fn asks_to_queue(text: &str) -> Option<(When, String)> {
+    let all = words(text);
+    let points = |words: &[String]| words.iter().all(|w| has(POINT_DO, w));
+    // "Open Calculator now, then go on with this". Without the "now", it can be a step of the open task.
+    let parts = parts(text);
+    if let [before @ .., (from, to)] = &parts[..] {
+        let end = words(&text[*from..*to]);
+        let goes_on = end.iter().any(|w| has(RESUME, w)) || end.join(" ").starts_with("go on");
+        let resumes = goes_on && end.iter().all(|w| has(RESUME, w) || has(RESUME_SMALL, w));
+        if let Some((_, last)) = before.last().filter(|_| resumes) {
+            let wish = &text[..*last];
+            let said = words(wish);
+            if said.iter().any(|w| has(URGENT, w)) && !["stop", "cancel", "ruko", "रुको"].contains(&said[0].as_str()) {
+                let goal = without(wish, PAUSE_FIRST).filter(|(_, start)| *start).map_or_else(|| tidy(wish), |(goal, _)| goal);
+                return Some((When::Now, if points(&words(&goal)) { String::new() } else { goal }));
+            }
+        }
+    }
+    // "Do this next", "do it next please". "Open the next one" is about the open task.
+    if all.len() <= 6 && all.iter().any(|w| w == "next") && all.iter().any(|w| w == "do" || w == "make" || w == "start") && points(&all) {
+        return Some((When::Next, String::new()));
+    }
+    if all.last().is_some_and(|w| w == "next") && all.first().is_some_and(|w| w == "do") {
+        return Some((When::Next, tidy(&text[places(text)[0].2..places(text)[all.len() - 1].1])));
+    }
+    if let Some((goal, true)) = without(text, RIGHT_AFTER) {
+        // "Next one" and "next page" are about the open task.
+        let long = words(&goal).len() >= if all[0] == "next" { 2 } else { 1 } && !words(&goal).iter().all(|w| has(POINT, w) || has(POINT_SMALL, w));
+        let comma = text.trim_start().get(4..5) == Some(",") || all[0] != "next";
+        return (long && comma).then_some((When::Next, goal));
+    }
+    let (goal, start) = without(text, AFTER)?;
+    // "What happens after this?" is a question about the open task, and "click Save after that" can be a step of it.
+    let vague = !start && (asks_about(&goal) || ["that", "it", "afterwards", "uske baad", "उसके बाद"].iter().any(|end| all.join(" ").ends_with(end)));
+    (!goal.is_empty() && !vague).then_some((When::After, goal))
+}
+
+/// A question that wants only a fact, such as "what was the amount?". A guess: "can you open it?" is a wish, and "kya" is in many wishes too.
+pub fn asks_about(text: &str) -> bool {
+    const BEFORE: &str = "and so but okay ok wait hey dost aur phir accha achha arey haan yes no well और फिर अच्छा हाँ हां दोस्त";
+    let all: Vec<_> = words(text).into_iter().skip_while(|w| has(BEFORE, w)).collect();
+    let starts = match &all[..] {
+        [why, not, ..] if why == "why" && not == "not" => false,
+        [first, second, ..] if has(ASK_FIRST_WITH.0, first) => has(ASK_FIRST_WITH.1, second),
+        [first, ..] => has(ASK_FIRST, first),
+        [] => false,
+    };
+    starts || all.iter().any(|w| has(ASK, w))
+}
+
+/// Which task in the list do these words cancel? "Cancel the calendar", "calendar wala mat karo". None when they can mean something else.
+pub fn cancels<'a>(text: &str, waiting: impl IntoIterator<Item = &'a str>) -> Option<usize> {
+    const CANCEL: &str = "cancel remove forget drop skip delete hatao hata mat chhodo nahi हटाओ हटा मत छोड़ो नहीं";
+    const SMALL: &str =
+        "the that task one please don do not t from list queue wala wali ko karo kar do dena rehne के को से वाला वाली करो कर दो देना रहने about any more";
+    let all = words(text);
+    if !all.iter().any(|w| has(CANCEL, w)) {
+        return None;
+    }
+    let named: Vec<_> = all.iter().filter(|w| !has(CANCEL, w) && !has(SMALL, w)).collect();
+    if named.is_empty() {
+        return None;
+    }
+    let mut found = waiting.into_iter().enumerate().filter(|(_, task)| {
+        let task = words(task);
+        named.iter().all(|w| task.contains(w))
+    });
+    let first = found.next()?.0;
+    found.next().is_none().then_some(first)
+}
+
+/// Which task in the list do these words name? "Do the calendar next".
+pub fn names<'a>(text: &str, waiting: impl IntoIterator<Item = &'a str>) -> Option<usize> {
+    let named: Vec<_> = words(text).into_iter().filter(|w| !has(POINT_DO, w)).collect();
+    if named.is_empty() {
+        return None;
+    }
+    waiting.into_iter().position(|task| {
+        let task = words(task);
+        named.iter().all(|w| task.contains(w))
+    })
+}
+
 /// The cases that need no model.
 pub fn clear_follow(text: &str) -> Option<Follow> {
+    if let Some((when, _)) = asks_to_queue(text) {
+        return Some(Follow::Queue(when));
+    }
     let all = words(text);
     let go_on = all.iter().any(|w| has(GO_ON, w)) && all.iter().all(|w| has(GO_ON, w) || has(GO_ON_SMALL, w));
     if (go_on && all.len() <= 7) || all == ["go", "on"] {
@@ -218,15 +508,25 @@ pub fn clear_follow(text: &str) -> Option<Follow> {
     if asks_to_do(text) || points {
         return Some(Follow::Change);
     }
+    let bare: Vec<_> = all.iter().map(String::as_str).filter(|w| !has(DROP_SMALL, w)).collect();
+    if DROP.contains(&bare.join(" ").as_str()) {
+        return Some(Follow::Drop);
+    }
     let parts = parts(text);
     let first = parts.first().map(|(from, to)| words(&text[*from..*to]).join(" "))?;
     (parts.len() > 1 && LEAVE.contains(&first.as_str())).then_some(Follow::New)
 }
 
-/// Without Prism: only words that show a correction keep the task before.
+/// Without Prism: only words that show a correction keep the task before, and a question stops nothing.
 pub fn guess_follow(text: &str) -> Follow {
     let said = format!(" {} ", words(text).join(" "));
-    if CORRECT.iter().any(|phrase| said.contains(&format!(" {phrase} "))) { Follow::Change } else { Follow::Unclear }
+    if CORRECT.iter().any(|phrase| said.contains(&format!(" {phrase} "))) {
+        Follow::Change
+    } else if asks_about(text) {
+        Follow::Ask
+    } else {
+        Follow::Unclear
+    }
 }
 
 /// Asks Prism. None when it is not sure.
@@ -242,7 +542,10 @@ pub async fn read_follow(decide: &dyn Decide, task: &str, question: &str, text: 
             "instructions": "An assistant works on open_task on the user's computer, and it is not finished. Now the user says new_words. How do they belong to open_task? They can be in any Indian language or in English.",
             "criteria": {
                 "change": "They correct open_task, add to it, give a detail or a hint for it, answer assistant_question, or point to something without its name, such as \"make it for Asha\", \"open the second one\" or \"dusra wala\".",
-                "new": "They ask for another, complete task that open_task does not need, such as another program, another question or another errand. The user does not wait for open_task any more.",
+                "question": "They only ask for a fact about open_task: what it found, saw, wrote or did, or how far it is, such as \"what was the amount?\", \"kitna tha?\" or \"who is it for?\". They want an answer and no action.",
+                "after": "They ask for another, separate task and say that it comes after open_task, such as \"when that is done, also open Calendar\".",
+                "interrupt": "They ask for another, separate task first, and say that open_task goes on after it.",
+                "new": "They ask for another, complete task that open_task does not need, such as another program, a question about something else or another errand, and say nothing about open_task. The user does not wait for open_task any more.",
                 "continue": "They only say to go on, and add nothing.",
             },
         } }),
@@ -251,6 +554,9 @@ pub async fn read_follow(decide: &dyn Decide, task: &str, question: &str, text: 
     let choice = answer["choice"].as_str().ok_or_else(|| Error::new("Prism sent no choice."))?;
     let follow = match choice {
         "new" => Follow::New,
+        "question" => Follow::Ask,
+        "after" => Follow::Queue(When::After),
+        "interrupt" => Follow::Queue(When::Now),
         "continue" => Follow::Continue,
         "change" => Follow::Change,
         _ => return Ok(None),

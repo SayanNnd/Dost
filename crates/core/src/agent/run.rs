@@ -43,6 +43,8 @@ const START_TIME: u64 = 3000;
 const MAX_WAITS: usize = 2;
 /// The tool of the desktop app for PowerShell.
 pub const RUN_COMMAND: &str = "run_command";
+/// The result of an action that a stop or a correction ended in the middle.
+const UNSURE: &str = "The user spoke while this ran, and it was stopped. Nobody knows if it worked. Look at the screen before you do it again.";
 const STUCK: &str = "I got stuck: I tried many steps and could not finish. The task is not done.";
 
 #[derive(Debug, Clone, PartialEq)]
@@ -104,7 +106,8 @@ pub fn trim(messages: &mut Vec<Message>) {
 }
 
 /// An interrupted run can leave a tool call without a result. The API refuses such a history.
-pub fn close_open_calls(messages: &mut Vec<Message>) {
+/// `running`: the first of them had begun, so nobody knows if it worked. It must not happen a second time without a look.
+pub fn close_open_calls(messages: &mut Vec<Message>, running: bool) {
     let answered: HashSet<&str> = messages.iter().filter_map(|m| if let Message::Tool { id, .. } = m { Some(id.as_str()) } else { None }).collect();
     let mut open = Vec::new();
     for (i, message) in messages.iter().enumerate() {
@@ -112,8 +115,9 @@ pub fn close_open_calls(messages: &mut Vec<Message>) {
             open.extend(calls.iter().filter(|c| !answered.contains(c.id.as_str())).map(|c| (i + 1, c.id.clone())));
         }
     }
-    for (at, id) in open.into_iter().rev() {
-        messages.insert(at, Message::Tool { id, content: "Stopped by the user before it was done.".into(), view: false });
+    for (i, (at, id)) in open.into_iter().enumerate().rev() {
+        let content = if running && i == 0 { UNSURE } else { "Not done: the user spoke before this began." };
+        messages.insert(at, Message::Tool { id, content: content.into(), view: false });
     }
 }
 
@@ -290,6 +294,14 @@ pub trait Chat {
 
 pub trait Gate {
     fn check<'a>(&'a self, tool: &'a Tool, args: &'a Args) -> LocalBoxFuture<'a, Result<Verdict>>;
+    /// The action that was just checked begins now.
+    fn begins(&self) {}
+    /// Waits while the user says something and Dost finds out what it means. Nothing begins in that time, and no answer goes out.
+    fn ready(&self) -> LocalBoxFuture<'_, ()> {
+        Box::pin(async {})
+    }
+    /// Everything that a tool showed.
+    fn read(&self, _tool: &str, _output: &Output) {}
     /// A new view of the screen, before the next action.
     fn saw(&self, _view: &str) {}
     /// Dost teaches and does not act, so there is no result of its own to check.
@@ -317,6 +329,18 @@ pub struct Agent<'a> {
 impl Agent<'_> {
     fn go_on(&self) -> Result<()> {
         if self.signal.is_cancelled() { Err(Error::Aborted) } else { Ok(()) }
+    }
+
+    /// The next moment in which something may begin.
+    async fn ready(&self) -> Result<()> {
+        if let Some(gate) = self.gate {
+            crate::until(self.signal, async {
+                gate.ready().await;
+                Ok(())
+            })
+            .await?;
+        }
+        self.go_on()
     }
 
     /// Gives a program time to start. A stop ends it at once.
@@ -370,9 +394,12 @@ impl Agent<'_> {
             let ChatReply { message, finish } = if let Some(look) = first.take() {
                 look
             } else {
+                // New words can make this request useless.
+                self.ready().await?;
                 let request = ChatRequest { messages: for_model(messages), tools: &schema, signal: self.signal, stuck: stuck && self.habits.think_harder };
                 planning.beside(crate::until(self.signal, self.chat.chat(request))).await?
             };
+            self.ready().await?;
             let content = message.content.unwrap_or_default();
             let calls = message.tool_calls.unwrap_or_default();
 
@@ -481,7 +508,7 @@ impl Agent<'_> {
             messages.push(Message::Assistant { content, calls: calls.clone() });
             stuck = false;
             for call in calls {
-                self.go_on()?;
+                self.ready().await?;
                 let signature = (call.function.name.clone(), call.function.arguments.clone());
                 repeats = if signature == last { repeats + 1 } else { 1 };
                 last = signature;
@@ -501,8 +528,11 @@ impl Agent<'_> {
                 } else {
                     planning.beside(self.run_tool(&call)).await?
                 };
-                if let Some(gate) = self.gate.filter(|_| output.view) {
-                    gate.saw(&output.text);
+                if let Some(gate) = self.gate {
+                    gate.read(&call.function.name, &output);
+                    if output.view {
+                        gate.saw(&output.text);
+                    }
                 }
                 if call.function.name == CHECKLIST && self.habits.checklist {
                     if let Ok(args) = serde_json::from_str(&call.function.arguments) {
@@ -623,6 +653,10 @@ impl Agent<'_> {
                 let Some(read) = self.tools.iter().find(|t| t.name.starts_with("read_") && t.required.is_empty()) else { return Ok(Output::text(text)) };
                 let view = crate::until(self.signal, read.run(Args::new())).await?;
                 return Ok(Output { text: format!("{text}\n\n{}", view.text), ..view });
+            }
+            self.ready().await?;
+            if let Some(gate) = self.gate {
+                gate.begins();
             }
             step(StepState::Running, None);
             // A stop does not wait for a slow action.
