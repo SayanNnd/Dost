@@ -122,6 +122,24 @@ async fn stops_repeating_the_same_action() {
 }
 
 #[tokio::test]
+async fn each_click_that_adds_one_more_has_a_number_and_ten_are_enough() {
+    let added = std::rc::Rc::new(Cell::new(0));
+    let count = added.clone();
+    let click = tool("click", &[], move || {
+        count.set(count.get() + 1);
+        Ok(Output::view(format!("Clicked.\n\nPage: Shop\n\nIn cart: {}\n[1] button \"Add tea\"", count.get())))
+    });
+    // The order of the arguments changes nothing.
+    let add = |i: usize| raw("click", [r#"{"ref":1,"name":"Add tea"}"#, r#"{"name":"Add tea","ref":1}"#][i % 2]);
+    let mut messages = vec![];
+    run(&mut messages, &[click], &script((0..11).map(add).chain([say("Ten are in the cart. More?")])), None).await.unwrap();
+    let said = results(&messages);
+    assert!(said[0].starts_with("Clicked.") && said[1].starts_with("This was click number 2 on \"Add tea\""), "{said:?}");
+    assert_eq!(added.get(), 10);
+    assert!(said[10].starts_with("You did the same action 10 times in a row."), "{}", said[10]);
+}
+
+#[tokio::test]
 async fn an_abort_stops_the_run_before_the_next_action() {
     let chat = Script(RefCell::new([call("click")].into()), Some(Signal::new()), RefCell::default());
     assert_eq!(run(&mut vec![], &[never("click", &[])], &chat, None).await, Err(Error::Aborted));

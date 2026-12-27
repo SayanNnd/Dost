@@ -1,6 +1,10 @@
 //! What the screen itself says against a "done": a new message that something did not work, a box that went away without a word, or a
 //! program that is still not there. Code reads this, so it needs no request to a model.
-use std::{collections::HashSet, mem, sync::LazyLock};
+use std::{
+    collections::{HashMap, HashSet},
+    mem,
+    sync::LazyLock,
+};
 
 use regex_lite::Regex;
 use serde_json::Value;
@@ -48,20 +52,13 @@ impl Doubt {
 /// Does the answer itself say that something did not work, or is not done yet? These are words of some languages only.
 /// An answer in other words counts as a "done", and then the user hears what the screen says.
 pub(super) fn admits(answer: &str) -> bool {
-    const WORDS: [&str; 28] = [
+    const TROUBLE: [&str; 8] = ["fail", "unable", "stuck", " yet ", "is starting", "still starting", "still loading", "still opening"];
+    const NO: [&str; 20] = [
         " not ",
         "n't",
         "n’t",
         " cannot ",
         " no ",
-        "fail",
-        "unable",
-        "stuck",
-        " yet ",
-        "is starting",
-        "still starting",
-        "still loading",
-        "still opening",
         "nahi",
         "नहीं",
         "नही ",
@@ -78,8 +75,13 @@ pub(super) fn admits(answer: &str) -> bool {
         "ਨਹੀਂ",
         "નથી",
     ];
+    const DONE: [&str; 5] = ["done ", "ho gaya", "हो गया", "saved ", "all set "];
+    const BUT: [&str; 7] = [" but ", " lekin ", " magar ", " par ", "लेकिन", "मगर", " पर "];
     let answer = format!(" {} ", answer.to_lowercase().replace(['.', ',', '!', ';', ':', '।', '\n'], " "));
-    WORDS.iter().any(|word| answer.contains(word))
+    let has = |words: &[&str]| words.iter().any(|word| answer.contains(word));
+    // "Done! No box is open now, so your note is saved" says "done". "Done, but it is not saved" does not.
+    let claims = DONE.iter().any(|word| answer.trim_start().starts_with(word)) && !has(&BUT);
+    has(&TROUBLE) || !claims && has(&NO)
 }
 
 /// A view without the sentence about the action above it.
@@ -148,6 +150,8 @@ pub(super) struct Watch {
     doubt: Option<Doubt>,
     /// Programs that were started and were not there yet.
     starting: HashSet<String>,
+    /// Buttons such as "Play", after which the page said that something starts. False when Dost held one back already.
+    pressed: HashMap<String, bool>,
 }
 
 impl Watch {
@@ -158,6 +162,11 @@ impl Watch {
     /// Would this call start a program a second time, because it was not there yet?
     pub(super) fn starts_again(&self, call: &ToolCall) -> bool {
         call.function.name == "open_app" && self.starting.contains(&program(call))
+    }
+
+    /// The same for a button. A page such as a list can say "Loading..." after each click, so Dost holds each button back only one time.
+    pub(super) fn presses_again(&mut self, call: &ToolCall) -> bool {
+        call.function.name == "click" && self.pressed.get_mut(&program(call)).is_some_and(mem::take)
     }
 
     /// Reads the result of a tool. True when a program was started and its window is not there.
@@ -189,6 +198,8 @@ impl Watch {
             self.doubt = Some(Doubt::Starting { window: late.then(|| window_of(&self.view)) });
             if name == "open_app" {
                 self.starting.insert(program(call));
+            } else if name == "click" && !program(call).is_empty() {
+                self.pressed.entry(program(call)).or_insert(true);
             }
         }
         late
@@ -223,6 +234,29 @@ impl Watch {
         }
         if lines(now).ne(lines(&self.view)) {
             self.earlier = mem::replace(&mut self.view, now.to_owned());
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_no_in_a_done_is_still_a_done() {
+        for claim in ["Done! No box is open now, so your note is saved.", "Ho gaya! Ab koi popup nahi hai.", "Note saved.", "हो गया। अब कोई बॉक्स नहीं है।"]
+        {
+            assert!(!admits(claim), "{claim}");
+        }
+        for honest in [
+            "The note is not saved.",
+            "Done, but the server did not answer.",
+            "Ho gaya lekin note save nahi hua.",
+            "Save nahi hua.",
+            "Done with the click. The game is still starting.",
+            "नोट सेव नहीं हुआ।",
+        ] {
+            assert!(admits(honest), "{honest}");
         }
     }
 }

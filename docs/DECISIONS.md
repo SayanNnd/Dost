@@ -466,6 +466,7 @@ Each decision has a number that never changes. To add one, copy the template at 
 
 - **Found:** in the runs with the real models, Dost typed "gud" and "jaggery" into a search in turn for 78 seconds, because the shop has none. In another run it pressed Save and OK ten times in 64 seconds. Each step changed the screen, so the limit for steps that change nothing did not count them.
 - **Decision:** code compares the view before, the action and the view after. The same three for the second time give a hint, and from the third time each step counts as two steps without a change. Dost then stops after about nine steps of such a round, and says what is not there or what does not work.
+- **Also found:** "two small packets of tea" ended with 3 packets in one run and with 15 in another. A plan came after the first packet was in the cart, and Dost began again at step 1 of the plan. Then it lost count. So a first plan is dropped after the first action, and the model hears the number of each click on the same item.
 - **Other choice:** fewer steps for each task. Long tasks that make progress would end too early.
 - **Limit:** a page that shows a new text each time, such as a clock, hides the round. Games, media keys and scrolling do not count.
 - **Proof:** `rounds` in `crates/core/src/agent/detour.rs`, `the_same_round_again_and_again_ends_with_what_is_not_there`, the tasks `hard-shop-missing` and `claim-popup-gone`

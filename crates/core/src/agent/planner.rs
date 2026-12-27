@@ -21,8 +21,9 @@ const SHORT: usize = 5;
 /// Without an answer from Prism, a request with this many words gets a plan.
 const LONG: usize = 12;
 const COMPLEX_ABOVE: f64 = 0.5;
-/// A plan is old when the agent has done more than this many steps since the planner looked.
-const OLD: usize = 4;
+/// The first plan knows nothing of what the agent did in the meantime. With one packet in the cart, the agent began again at its step 1 and
+/// added two more. So the plan is old after the first action. To look or to open something is no such action.
+const OLD: usize = 0;
 /// The second plan is for one stall. When the agent found its own way out, nobody needs it.
 const OLD_AGAIN: usize = 1;
 const PLAN_LETTERS: usize = 1500;
@@ -51,7 +52,7 @@ Rules
 /// What happened until now, for a second plan.
 #[derive(Default)]
 pub struct Trace {
-    /// Steps that changed something.
+    /// Steps that changed something. To open a window or a page is none.
     pub progress: usize,
     worked: Vec<String>,
     failed: Vec<String>,
@@ -60,8 +61,8 @@ pub struct Trace {
 }
 
 impl Trace {
-    pub fn worked(&mut self, step: String) {
-        self.progress += 1;
+    pub fn worked(&mut self, step: String, acts: bool) {
+        self.progress += usize::from(acts);
         keep(&mut self.worked, step);
     }
 

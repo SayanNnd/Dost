@@ -12,6 +12,7 @@ use std::{
 
 use regex_lite::Regex;
 use serde::Serialize;
+use serde_json::Value;
 
 use super::{
     checklist::{CHECKLIST, Checklist},
@@ -35,6 +36,8 @@ const MAX_STEPS: usize = 60;
 const FEW_STEPS: usize = 25;
 const READ_SCREEN: &str = "read_screen";
 const MAX_REPEATS: usize = 3;
+/// The same, when each one changes the screen: "add six of them".
+const MAX_ADDS: usize = 10;
 const KEEP_MESSAGES: usize = 60;
 /// How many other windows and pages stay, and how much of each.
 const PLACES: usize = 3;
@@ -193,6 +196,11 @@ fn first_look() -> ChatReply {
         rest: Args::from_iter([("type".to_owned(), "function".into())]),
     };
     ChatReply { message: Incoming { content: None, tool_calls: Some(vec![call]) }, finish: None }
+}
+
+/// These bring a window or a page to the front. To do that again breaks nothing, so a plan can still come after it.
+fn only_opens(name: &str) -> bool {
+    name.starts_with("open_") || name.starts_with("switch_")
 }
 
 /// Tools that only look or remember. The same view after one of them is no problem.
@@ -416,8 +424,10 @@ impl Agent<'_> {
     pub async fn run(&self, messages: &mut Vec<Message>) -> Result<String> {
         let said = messages.iter().filter_map(|m| if let Message::User(text) = m { Some(text.to_lowercase()) } else { None }).collect::<Vec<_>>().join("\n");
         let schema = to_schema(self.tools.iter().filter(|tool| tool.fits(&said)));
-        let mut last = (String::new(), String::new());
+        let mut last = (String::new(), Value::Null);
         let mut repeats = 0;
+        // The last action changed the screen.
+        let mut moved = false;
         let mut scrolls = Scrolls::default();
         let mut stuck = false;
         let mut idle = 0;
@@ -608,13 +618,20 @@ impl Agent<'_> {
             stuck = false;
             for call in calls {
                 self.ready().await?;
-                let signature = (call.function.name.clone(), call.function.arguments.clone());
+                // The order of the arguments does not matter.
+                let arguments = serde_json::from_str(&call.function.arguments).unwrap_or_else(|_| Value::String(call.function.arguments.clone()));
+                let signature = (call.function.name.clone(), arguments);
                 repeats = if signature == last { repeats + 1 } else { 1 };
                 last = signature;
                 // A long page needs many equal scrolls. They have their own limit.
-                let repeated = repeats > MAX_REPEATS && call.function.name != "scroll";
+                let most = if moved { MAX_ADDS } else { MAX_REPEATS };
+                let repeated = repeats > most && call.function.name != "scroll";
                 let before = self.trail.borrow().view.clone();
-                let mut output = if repeated {
+                let mut output = if repeated && moved {
+                    Output::text(format!(
+                        "You did the same action {MAX_ADDS} times in a row. That is enough for now. Tell the user how often you did it, and ask if they want more."
+                    ))
+                } else if repeated {
                     Output::text("You did the same action many times and nothing changed. Try another way or tell the user.")
                 } else if watch.starts_again(&call) {
                     // A second start would open the program two times when it comes.
@@ -624,6 +641,11 @@ impl Agent<'_> {
                     }
                     Output::text(format!(
                         "{STARTED} and can still come, so Dost did not open it a second time. Look with read_screen. If it is still not there, tell the user that it is not open yet."
+                    ))
+                } else if watch.presses_again(&call) {
+                    Output::text(format!(
+                        "{STARTED}: you clicked this before, and then something was still starting. A second click can start it two times, so Dost did not click. \
+                         Look with read_screen or read_page. If it is still not there, tell the user that it still starts. Click again only when the screen says that the first try failed."
                     ))
                 } else if can_calculate
                     && let Some(words) = sums::writes(&call.function.name, &call.function.arguments)
@@ -684,10 +706,19 @@ impl Agent<'_> {
                     trace.noted(&output.text);
                 } else if !only_looks(&call.function.name) && !never_ran(&output.text) {
                     idle = 0;
-                    trace.worked(line(&call, &output.text));
+                    trace.worked(line(&call, &output.text), !only_opens(&call.function.name));
                     let mut trail = self.trail.borrow_mut();
                     if let Some(step) = way(&call).filter(|step| trail.steps.last() != Some(step)) {
                         trail.steps.push(step);
+                    }
+                }
+                if !repeated {
+                    moved = output.view && !unchanged && view_of(&before) != view_of(&output.text);
+                    if moved
+                        && !failed
+                        && let Some(hint) = detours.clicks(&call)
+                    {
+                        output.text.insert_str(0, &hint);
                     }
                 }
                 let hint = detours.after(&call, &before, &output);
@@ -743,7 +774,7 @@ impl Agent<'_> {
         let Ok(args) = serde_json::from_str(if given.is_empty() { "{}" } else { given }) else {
             return Ok(Output::text("The tool arguments were not valid JSON. Send them again."));
         };
-        let args = if let serde_json::Value::Object(args) = args { args } else { Args::new() };
+        let args = if let Value::Object(args) = args { args } else { Args::new() };
         let missing: Vec<_> = tool.required.iter().copied().filter(|key| !args.contains_key(*key)).collect();
         if !missing.is_empty() {
             return Ok(Output::text(format!("Missing: {}.", missing.join(", "))));

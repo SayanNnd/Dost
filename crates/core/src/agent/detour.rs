@@ -27,6 +27,8 @@ pub(super) struct Detours {
     rounds: HashMap<(String, String, String), usize>,
     /// The views from which Dost clicked something, each with the name of the item.
     clicked: HashSet<(String, String)>,
+    /// How many times Dost clicked an item: its number and its name.
+    clicks: HashMap<(String, String), usize>,
     /// The last offer that Dost left out, and its price.
     offer: Option<(String, String)>,
 }
@@ -70,6 +72,17 @@ impl Detours {
         let times = self.rounds.entry((plain(before), format!("{} {}", call.function.name, Value::Object(args)), after)).or_default();
         *times += 1;
         *times - 1
+    }
+
+    /// "Two of them": a model that clicks "Add" again and again loses count, and had 15 packets in the cart. So it hears the number of each click.
+    pub(super) fn clicks(&mut self, call: &ToolCall) -> Option<String> {
+        let args: Value = serde_json::from_str(&call.function.arguments).ok().filter(|_| call.function.name == "click")?;
+        let name = args["name"].as_str().filter(|name| !name.is_empty())?;
+        let times = self.clicks.entry((args["ref"].to_string(), name.to_owned())).or_default();
+        *times += 1;
+        (*times > 1).then(|| {
+            format!("This was click number {times} on \"{name}\" in this task. If the user wants a certain number, count now, and stop when it is reached. ")
+        })
     }
 
     /// What the model hears with the result of a click. `before` is the view in which it clicked.

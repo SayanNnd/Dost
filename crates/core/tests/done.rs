@@ -205,6 +205,20 @@ async fn a_program_that_still_loads_is_not_called_running() {
     assert!(text.starts_with("I cannot say that it is done: it was still starting"), "{text}");
 }
 
+#[tokio::test(start_paused = true)]
+async fn a_button_that_starts_a_game_is_pressed_one_time_while_the_game_starts() {
+    let starts = || clicked(&["[1] button \"Play\"", "Preparing to launch Hades..."]);
+    let (click, runs) = app("click", &[starts(), starts()]);
+    let answers = vec![call("click", "Play"), call("click", "play"), say("Hades is still starting.")];
+    let (text, messages) = run(&[click], answers, None).await;
+    assert_eq!((text.as_str(), runs.get()), ("Hades is still starting.", 1));
+    assert!(messages.iter().any(|m| matches!(m, Message::Tool { content, .. } if content.contains("so Dost did not click"))));
+    // The first try can fail, so the model may insist.
+    let (click, runs) = app("click", &[starts(), starts()]);
+    run(&[click], vec![call("click", "Play"), call("click", "Play"), call("click", "Play"), say("Hades is still starting.")], None).await;
+    assert_eq!(runs.get(), 2);
+}
+
 /// Commands that work (true) or fail, one after the other.
 fn commands(results: &[bool]) -> Tool {
     let results = RefCell::new(results.iter().copied().collect::<VecDeque<_>>());

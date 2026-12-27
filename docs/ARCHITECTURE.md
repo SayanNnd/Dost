@@ -269,7 +269,7 @@ Some rules do not depend on a model, because they are in the driver: no typing i
 
 ## When the model goes in circles
 
-The same call four times in a row is refused. Scrolling has its own limit, because up and down in turn are different calls: three scrolls that show nothing new give the model a hint, and after six it can only say what it did not find (`Scrolls` in `run.rs`).
+The same call four times in a row is refused, or ten times when each one changes the screen ("add six of them"). From the second click on the same item, the model hears the number of the click, so that it does not lose count. Scrolling has its own limit, because up and down in turn are different calls: three scrolls that show nothing new give the model a hint, and after six it can only say what it did not find (`Scrolls` in `run.rs`).
 
 A round is harder to see: "gud", "jaggery", "gud" in a search, or Save and OK in turn. Each step changes the screen. So `detour.rs` keeps the view before, the action and the view after it. The second time, the model hears that this gives the same again. From the third time, each such step counts as two steps that changed nothing.
 
@@ -280,7 +280,7 @@ After any two steps in a row that changed nothing, the model gets a hint to take
 The executor is the agent loop: it has the tools, the safety gate and the conversation. The planner (`planner.rs`) is a second request to Sarvam 105B without tools, so it can only write. It turns the thoughts of the model off: a plan is there in about half a second.
 
 1. The executor starts at once. At the same time Prism says if the request has several parts. If so, the planner writes at most six steps and a "Done when".
-2. The executor gets the plan between two steps, marked as advice and not as words of the user. A plan that is more than four steps old is dropped.
+2. The executor gets the plan between two steps, marked as advice and not as words of the user. It comes only before the first action. To look or to open something is no action. A later plan knows nothing of what is done, and the executor began again at its step 1.
 3. When two steps in a row change nothing, the planner looks one more time: at the newest view, at what worked and at what failed.
 4. When the task ends or the user stops it, the request of the planner is dropped.
 
@@ -294,7 +294,7 @@ Code also looks for five things in the task that speak against a "done" (`doubt.
 
 - a new line after an action that says that something was not saved, sent, added and so on,
 - a box that went away, with no new words on the screen,
-- a program that was started and is not there yet, or a view that still says "Loading...". Dost does not open such a program a second time,
+- a program that was started and is not there yet, or a view that still says "Loading...". Dost does not open such a program a second time, and it holds back a second click on such a button one time,
 - a command that ended with an error, and no later command that worked,
 - an answer after the model wrote only on its own scratchpad (`note`), which the user never sees.
 

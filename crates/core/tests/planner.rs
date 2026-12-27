@@ -100,7 +100,12 @@ fn duo(agent: impl IntoIterator<Item = Value>, plans: &[&'static str]) -> Duo {
     Duo { agent: RefCell::new(agent.into_iter().collect()), plans: RefCell::new(plans.iter().copied().collect()), complex: 0.9, ..Duo::default() }
 }
 
-/// "next" always shows something new, "same" never does, and "boom" fails.
+/// To look first is what an agent does, and a plan can still come after it.
+fn look() -> Value {
+    json!({ "message": { "tool_calls": [{ "id": "c", "type": "function", "function": { "name": "read_page", "arguments": "{}" } }] } })
+}
+
+/// "next" always shows something new, "read_page" only looks, and "boom" fails.
 fn tools() -> Vec<Tool> {
     let at = Cell::new(0);
     vec![
@@ -108,6 +113,7 @@ fn tools() -> Vec<Tool> {
             at.set(at.get() + 1);
             std::future::ready(Ok(Output::view(format!("Went on.\n\npage {}", at.get()))))
         }),
+        Tool::new("read_page", "Look.", json!({}), &[], |_| std::future::ready(Ok(Output::view("page 0")))),
         Tool::new("boom", "Fail.", json!({}), &[], |_| std::future::ready(Err(Error::new("no such item")))),
     ]
 }
@@ -140,7 +146,7 @@ async fn run(world: &Duo, request: &str, signal: &Signal) -> (Result<String>, Ve
 
 #[tokio::test(start_paused = true)]
 async fn the_plan_arrives_between_two_steps_as_advice() {
-    let world = duo([next(1), next(2), say("done")], &[PLAN]);
+    let world = duo([look(), next(2), say("done")], &[PLAN]);
     let (said, messages, steps) = run(&world, TASK, &Signal::new()).await;
     assert_eq!(said.unwrap(), "done");
     assert_eq!(steps, ["Running false", "Done false"]);
@@ -195,15 +201,17 @@ async fn a_planner_that_fails_changes_nothing() {
 
 #[tokio::test(start_paused = true)]
 async fn a_plan_that_comes_too_late_is_not_used() {
-    // Ten steps take 100 ms or more. The plan comes after about seven of them.
-    let world = Duo { slow: 75, ..duo((0..12).map(next).chain([say("ok")]), &[PLAN]) };
-    let (said, _, steps) = run(&world, TASK, &Signal::new()).await;
-    assert_eq!((said.unwrap().as_str(), steps.len(), world.cancelled.get()), ("ok", 0, 0));
+    // One action is enough: the plan does not know about it, and the agent would do it a second time.
+    for (slow, actions) in [(0, 2), (75, 12)] {
+        let world = Duo { slow, ..duo((0..actions).map(next).chain([say("ok")]), &[PLAN]) };
+        let (said, _, steps) = run(&world, TASK, &Signal::new()).await;
+        assert_eq!((said.unwrap().as_str(), steps.len(), world.cancelled.get()), ("ok", 0, 0));
+    }
 }
 
 #[tokio::test(start_paused = true)]
 async fn a_stall_gets_one_new_plan_that_knows_what_worked_and_what_failed() {
-    let agent = [next(1), boom(), boom(), boom(), boom(), boom(), say("stuck")];
+    let agent = [look(), next(1), boom(), boom(), boom(), boom(), boom(), say("stuck")];
     let world = duo(agent, &["first plan", "second plan"]);
     let (_, _, steps) = run(&world, TASK, &Signal::new()).await;
     assert_eq!(steps, ["Running false", "Done false", "Running true", "Done true"]);
