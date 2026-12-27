@@ -275,6 +275,24 @@ Each decision has a number that never changes. To add one, copy the template at 
 - **Limit:** one repository at a time. Questions about code or pull requests still use the browser.
 - **Proof:** `crates/desktop/src/mcp.rs`, `crates/desktop/src/github.rs`, `crates/desktop/tests/github.rs`. The requests and answers were compared with the real server.
 
+## D-30: One gate for all MCP requests
+
+- **Decision:** every request to an MCP server passes one place in the code. The user chooses: let reading through, ask each time, or closed. A tool that can write never passes.
+- **Other choice:** a question for each request from the start, or a switch for each tool.
+- **Price:** the default asks nothing, so a question about an issue sends its text to Sarvam at once, as before. The list of requests is gone when Dost quits.
+- **Gain:** a second service gets the same rules without new code, and the user can see what went out.
+- **Limit:** the rules that hide keys are a short list and can miss one.
+- **Proof:** `McpGate` in `crates/desktop/src/mcp.rs`, `crates/desktop/tests/github.rs`
+
+## D-31: Freefall removes two waits, and starts off
+
+- **Decision:** one switch. The screen is read before the first request, and the wait after an action ends when the window is new and still.
+- **Other choice:** to start an action while Sarvam still writes it, or to ask Prism while the action is prepared. We measured both: the first saves about 1 ms, the second is not worth its risk. We did not build them.
+- **Price:** the text of the window goes to Sarvam with every request, also for a talk. That is why it starts off.
+- **Gain:** one request less in most tasks, about 0.5 s, and a shorter wait after most actions. The risk check and the questions do not change.
+- **Limit:** we measured the parts one by one. Whole tasks with Freefall were not compared yet: `dost-eval --compare freefall`.
+- **Proof:** `freefall_looks_at_the_screen_before_the_first_request` in `crates/core/tests/agent.rs`, `freefall_goes_on_when_the_window_is_new_and_still_and_never_waits_longer_than_before` in `crates/desktop/tests/glide.rs`
+
 ## Template
 
 ```

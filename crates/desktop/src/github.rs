@@ -4,11 +4,11 @@ use std::rc::Rc;
 
 use dost_core::{
     Error, Result,
-    agent::tool::{Output, Tool, cut, text},
+    agent::tool::{Args, Facts, Output, Tool, cut, text},
 };
 use serde_json::{Value, json};
 
-use crate::mcp::{Server, Uses};
+use crate::mcp::{Access, McpGate, Server, Uses};
 
 /// The only address that ever gets the token.
 pub const GITHUB: &str = "https://api.githubcopilot.com/mcp/";
@@ -72,8 +72,8 @@ pub struct Github {
 
 impl Github {
     /// `url` is `GITHUB`, or the imitation in a test.
-    pub fn new(url: &str, repo: Repo, token: String) -> Result<Self> {
-        Ok(Self { server: Server::new("GitHub", url, token, HEADERS, USES)?, repo })
+    pub fn new(url: &str, repo: Repo, token: String, gate: Rc<McpGate>) -> Result<Self> {
+        Ok(Self { server: Server::new("GitHub", url, token, HEADERS, USES, gate)?, repo })
     }
 
     /// The name of the account, after GitHub showed that this token can read the repository.
@@ -81,6 +81,12 @@ impl Github {
         let me = self.server.call(ME, json!({})).await?;
         self.list("OPEN", 1).await?;
         Ok(cut(me["login"].as_str().unwrap_or("unknown"), 60))
+    }
+
+    /// What the user has to agree to before a request, when the gate asks.
+    fn facts(&self, request: String) -> Option<Facts> {
+        let asks = self.server.gate.access() != Access::Read;
+        asks.then(|| Facts { action: format!("{request} of {}. Its text then goes to Sarvam.", self.repo.full()), app: String::new(), place: "GitHub".into() })
     }
 
     fn args(&self, more: Value) -> Value {
@@ -208,9 +214,17 @@ fn short(text: &str, most: usize) -> String {
     if all <= most { text.to_owned() } else { format!("{}\n[Dost left out the last {} letters. The link shows them.]", cut(text, most), all - most) }
 }
 
+fn wanted_comments(args: &Args) -> u64 {
+    args.get("comments").and_then(Value::as_u64).unwrap_or(COMMENTS).min(MOST_COMMENTS)
+}
+
 /// The names begin like those of the other reading tools, so the agent knows that they change nothing.
+/// Behind a closed gate there are no tools.
 pub fn github_tools(github: &Rc<Github>) -> Vec<Tool> {
-    let (one, all) = (github.clone(), github.clone());
+    if github.server.gate.access() == Access::Closed {
+        return Vec::new();
+    }
+    let (one, all, asks_one, asks_all) = (github.clone(), github.clone(), github.clone(), github.clone());
     vec![
         Tool::new(
             "read_github_issue",
@@ -224,11 +238,15 @@ pub fn github_tools(github: &Rc<Github>) -> Vec<Tool> {
                 let github = one.clone();
                 async move {
                     let number = text(&args, "number").trim_start_matches('#').parse::<u64>().map_err(|_| Error::new("Give the number of the issue."))?;
-                    let comments = args.get("comments").and_then(Value::as_u64).unwrap_or(COMMENTS);
-                    Ok(Output::text(github.issue(number, comments).await?))
+                    Ok(Output::text(github.issue(number, wanted_comments(&args)).await?))
                 }
             },
-        ),
+        )
+        .always_ask(move |args| {
+            let request = format!("Read issue #{} and its newest {} comments", cut(text(&args, "number").trim_start_matches('#'), 20), wanted_comments(&args));
+            std::future::ready(Ok(asks_one.facts(request)))
+        })
+        .asks("send this request to"),
         Tool::new(
             "list_github_issues",
             "List the issues of the GitHub repository that the user connected, the last changed first. Use it to find the number of an issue.",
@@ -238,7 +256,12 @@ pub fn github_tools(github: &Rc<Github>) -> Vec<Tool> {
                 let github = all.clone();
                 async move { Ok(Output::text(github.issues(&text(&args, "state")).await?)) }
             },
-        ),
+        )
+        .always_ask(move |args| {
+            let kind = if text(&args, "state").eq_ignore_ascii_case("closed") { "closed" } else { "open" };
+            std::future::ready(Ok(asks_all.facts(format!("List the {kind} issues"))))
+        })
+        .asks("send this request to"),
     ]
 }
 

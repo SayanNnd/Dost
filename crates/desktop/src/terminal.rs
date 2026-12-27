@@ -342,7 +342,7 @@ impl Kept {
 }
 
 /// Takes out what looks like a password or a key, before the text goes to Sarvam. It cannot find everything.
-fn hide_secrets(text: &str) -> String {
+pub(crate) fn hide_secrets(text: &str) -> String {
     const NAMES: [&str; 7] = ["password", "passwd", "secret", "token", "api_key", "apikey", "access_key"];
     const STARTS: [&str; 11] = ["ghp_", "gho_", "ghs_", "github_pat_", "sk-", "sk_", "AKIA", "AIza", "xoxb-", "xoxp-", "eyJ"];
     let mut in_key = false;

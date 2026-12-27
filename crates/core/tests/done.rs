@@ -84,6 +84,7 @@ async fn run(tools: &[Tool], answers: Vec<Value>, prism: Option<&Prism>) -> (Str
         signal: &signal,
         planner: None,
         habits: Habits::default(),
+        freefall: false,
         trail: &trail,
         check: prism.map(|prism| (prism as &dyn Decide, "save my note")),
     };
@@ -248,6 +249,7 @@ async fn the_output_of_a_command_is_the_proof_that_it_worked() {
         signal: &signal,
         planner: None,
         habits: Habits::default(),
+        freefall: false,
         trail: &trail,
         check: Some((&Reads, "install it")),
     };

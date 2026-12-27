@@ -9,7 +9,21 @@ export async function connections(change) {
   const connect = form.querySelector('button');
   const say = (text) => { $('github-note').textContent = text; };
 
-  function show({ github }) {
+  function list(requests) {
+    const item = ({ at, server, tool, what, problem }) => {
+      const [li, name, time, more] = ['li', 'b', 'time', 'small'].map((tag) => document.createElement(tag));
+      name.textContent = `${server}: ${tool}`;
+      time.textContent = new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      more.textContent = [what, problem || 'Read'].filter(Boolean).join(' · ');
+      li.append(name, time, more);
+      return li;
+    };
+    $('gate-list').replaceChildren(...requests.map(item));
+    if (!requests.length) $('gate-list').textContent = 'No requests since Dost started.';
+  }
+
+  function show({ github, requests = [] }) {
+    list(requests);
     $('github-on').hidden = !github;
     $('github-state').textContent = github ? `Connected to ${github.repo} as ${github.account}. Ask: “GitHub issue 30 ke latest comments batao.”` : '';
     token.required = !github;
@@ -37,5 +51,7 @@ export async function connections(change) {
     await attempt(connect, 'Asking GitHub…', work, 'Connected. Dost can read the issues now.');
   };
   $('github-off').onclick = (event) => attempt(event.target, '', { disconnect: true }, 'Disconnected. The token is gone from this computer. You can also delete it on GitHub, under Settings, Developer settings.');
+  // The requests come from the talk with Dost, in another window.
+  addEventListener('focus', () => change(null).then(({ requests = [] }) => list(requests), () => {}));
   await change(null).then(show, (error) => say(plain(error)));
 }

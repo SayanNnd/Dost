@@ -614,6 +614,10 @@ impl Deps for Link {
         self.settings.habits
     }
 
+    fn freefall(&self) -> bool {
+        self.settings.freefall
+    }
+
     fn hush(&self) {
         let voice = self.voice.borrow_mut().take();
         if let Some((_, stop)) = voice {

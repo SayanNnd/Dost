@@ -49,6 +49,8 @@ pub struct Tool {
     risky: Option<Risky>,
     /// The user must agree to the exact action each time, whatever the risk check says.
     pub always_ask: bool,
+    /// What Dost is about to do in that question, before the name of the place.
+    pub(super) asks: &'static str,
     /// The computer of a lesson. Only `guide` has one.
     screen: Option<Rc<dyn Screen>>,
 }
@@ -65,7 +67,7 @@ impl Tool {
         F: Future<Output = Result<Output>> + 'static,
     {
         let run: Run = Box::new(move |args| Box::pin(run(args)));
-        Self { name, description, parameters, required, wanted: None, run, risky: None, always_ask: false, screen: None }
+        Self { name, description, parameters, required, wanted: None, run, risky: None, always_ask: false, asks: "enter this in", screen: None }
     }
 
     /// The gate teaches with this screen when the tool is called.
@@ -96,6 +98,11 @@ impl Tool {
         F: Future<Output = Result<Option<Facts>>> + 'static,
     {
         Self { always_ask: true, ..self.risky(check) }
+    }
+
+    /// Other words for the question of `always_ask`, such as "send this request to".
+    pub fn asks(self, words: &'static str) -> Self {
+        Self { asks: words, ..self }
     }
 
     pub async fn run(&self, args: Args) -> Result<Output> {

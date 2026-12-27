@@ -46,7 +46,7 @@
     userName: '', language: 'auto', voice: 'simran_enhi_customer', mascot: 'bulbul', sounds: {},
     custom: { name: 'Mera Dost', bird: 'neeli', head: '#e0457b', wing: '#2a9d8f', chest: '#ffe08a', beak: '#ff7a1a', manner: '' },
     size: 'medium', tasks: true, speechInput: true, spokenReplies: true, pictures: true, translation: true,
-    riskCheck: true, startWithComputer: true, holdToTalk: false, dictation: true, reasoning: 'low', replyReader: 'prism', planning: true, memory: true, fillPrivate: false, useTerminals: false, trustRequests: false, runCommands: true, screens: false, backgroundLookup: true,
+    riskCheck: true, startWithComputer: true, holdToTalk: false, dictation: true, reasoning: 'low', replyReader: 'prism', planning: true, memory: true, fillPrivate: false, useTerminals: false, trustRequests: false, runCommands: true, screens: false, backgroundLookup: true, mcpGate: 'read', freefall: false,
   };
 
   // ---------------------------------------------------------------- the engine
@@ -117,7 +117,12 @@
       if (!/^[\w.-]+\/[\w.-]+$/.test(change.repo)) throw 'Write the repository as owner/name, for example asha/shop.';
       github = { repo: change.repo, account: 'asha' };
     }
-    return { github };
+    const at = Date.now();
+    const requests = github ? [
+      { at, server: 'GitHub', tool: 'issue_read', what: 'issue_number 30, method get_comments, owner asha, page 9, perPage 5, repo shop', problem: '' },
+      { at: at - 400, server: 'GitHub', tool: 'issue_read', what: 'issue_number 31, method get, owner asha, repo shop', problem: 'GitHub answered with an error.' },
+    ] : [];
+    return { github, requests };
   };
   window.preview = { start, answer, tables, tone, voice, memory, defaults };
 

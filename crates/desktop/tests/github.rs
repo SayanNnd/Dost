@@ -3,6 +3,7 @@ use std::{cell::RefCell, rc::Rc};
 
 use dost_desktop::{
     github::{Github, Repo, github_tools},
+    mcp::{Access, McpGate},
     store::{ConnectionStore, GithubAccount, Vault},
 };
 use serde_json::{Value, json};
@@ -98,6 +99,12 @@ async fn answer(stream: TcpStream, fake: Rc<RefCell<Fake>>) -> Option<()> {
 }
 
 async fn start(fake: Fake, token: &str) -> (Rc<Github>, Rc<RefCell<Fake>>) {
+    let (github, fake, _) = start_behind(Access::Read, fake, token).await;
+    (github, fake)
+}
+
+async fn start_behind(access: Access, fake: Fake, token: &str) -> (Rc<Github>, Rc<RefCell<Fake>>, Rc<McpGate>) {
+    let gate = McpGate::new(access);
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let url = format!("http://{}/mcp/", listener.local_addr().unwrap());
     let fake = Rc::new(RefCell::new(fake));
@@ -107,7 +114,7 @@ async fn start(fake: Fake, token: &str) -> (Rc<Github>, Rc<RefCell<Fake>>) {
             spawn_local(answer(stream, server.clone()));
         }
     });
-    (Rc::new(Github::new(&url, Repo::parse("asha/shop").unwrap(), token.into()).unwrap()), fake)
+    (Rc::new(Github::new(&url, Repo::parse("asha/shop").unwrap(), token.into(), gate.clone()).unwrap()), fake, gate)
 }
 
 #[tokio::test]
@@ -160,6 +167,50 @@ async fn a_tool_that_can_write_now_is_not_used() {
         let (github, fake) = start(Fake { changed: true, ..Fake::default() }, TOKEN).await;
         assert!(github.issue(30, 5).await.unwrap_err().to_string().contains("changed its tool issue_read"));
         assert!(fake.borrow().seen.iter().all(|(method, ..)| method == "tools/list"));
+    };
+    LocalSet::new().run_until(work).await;
+}
+
+#[tokio::test]
+async fn an_open_gate_asks_nothing_and_a_careful_one_shows_the_exact_request() {
+    let work = async {
+        let (github, _, gate) = start_behind(Access::Read, Fake::default(), TOKEN).await;
+        let tools = github_tools(&github);
+        let read = tools.iter().find(|tool| tool.name == "read_github_issue").unwrap();
+        let args = json!({ "number": 30, "comments": 99 }).as_object().unwrap().clone();
+        assert!(read.always_ask && read.facts(&args).await.unwrap().is_none());
+        gate.set(Access::Ask);
+        let facts = read.facts(&args).await.unwrap().unwrap();
+        assert_eq!(
+            (facts.action.as_str(), facts.place.as_str()),
+            ("Read issue #30 and its newest 20 comments of asha/shop. Its text then goes to Sarvam.", "GitHub")
+        );
+        let list = tools.iter().find(|tool| tool.name == "list_github_issues").unwrap();
+        assert!(list.facts(&Default::default()).await.unwrap().unwrap().action.starts_with("List the open issues of asha/shop."));
+        // The questions alone sent nothing.
+        assert!(gate.seen().is_empty());
+    };
+    LocalSet::new().run_until(work).await;
+}
+
+#[tokio::test]
+async fn nothing_goes_through_a_closed_gate_and_the_list_shows_what_went() {
+    let work = async {
+        let (github, fake, gate) = start_behind(Access::Closed, Fake { comments: 1, ..Fake::default() }, TOKEN).await;
+        assert!(github_tools(&github).is_empty());
+        for error in [github.issue(30, 5).await.unwrap_err(), github.issues("open").await.unwrap_err(), github.account().await.unwrap_err()] {
+            assert!(error.to_string().contains("The MCP gate is closed"), "{error}");
+        }
+        assert!(fake.borrow().seen.is_empty());
+        assert!(gate.seen()[0]["problem"].as_str().unwrap().contains("nothing went to GitHub"));
+
+        gate.set(Access::Read);
+        github.issue(30, 5).await.unwrap();
+        let seen = gate.seen();
+        assert_eq!((&seen[0]["tool"], &seen[0]["problem"]), (&json!("issue_read"), &json!("")));
+        assert!(seen[0]["what"].as_str().unwrap().contains("issue_number 30"), "{}", seen[0]);
+        assert_eq!(seen.len(), 3 + fake.borrow().seen.len(), "every request is in the list");
+        assert!(!json!(seen).to_string().contains(TOKEN));
     };
     LocalSet::new().run_until(work).await;
 }

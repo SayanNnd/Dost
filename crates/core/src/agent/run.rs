@@ -4,6 +4,7 @@ use std::{
     cell::RefCell,
     collections::HashSet,
     hash::{DefaultHasher, Hash, Hasher},
+    sync::atomic::{AtomicUsize, Ordering},
 };
 
 use serde::Serialize;
@@ -19,13 +20,14 @@ use super::{
 use crate::{
     Error, LocalBoxFuture, Result, Signal,
     rt::{ms, sleep},
-    sarvam::chat::{ChatReply, ChatRequest, Outgoing, ToolCall},
+    sarvam::chat::{ChatReply, ChatRequest, Function, Incoming, Outgoing, ToolCall},
     settings::Habits,
 };
 
 const MAX_STEPS: usize = 60;
 /// The limit without the habit `step_budget`, as it was before.
 const FEW_STEPS: usize = 25;
+const READ_SCREEN: &str = "read_screen";
 const MAX_REPEATS: usize = 3;
 const KEEP_MESSAGES: usize = 60;
 /// Scrolls without progress before the model gets a hint, and before the work stops.
@@ -132,6 +134,17 @@ pub struct Step {
     pub state: StepState,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub text: Option<String>,
+}
+
+/// The first step of nearly every task, without a request to the model. The history has it like a call of the model.
+fn first_look() -> ChatReply {
+    static NUMBER: AtomicUsize = AtomicUsize::new(1); // Each call in a history needs a name of its own.
+    let call = ToolCall {
+        id: format!("first-look-{}", NUMBER.fetch_add(1, Ordering::Relaxed)),
+        function: Function { name: READ_SCREEN.into(), arguments: "{}".into() },
+        rest: Args::from_iter([("type".to_owned(), "function".into())]),
+    };
+    ChatReply { message: Incoming { content: None, tool_calls: Some(vec![call]) }, finish: None }
 }
 
 /// Tools that only look or remember. The same view after one of them is no problem.
@@ -293,6 +306,8 @@ pub struct Agent<'a> {
     /// Without one, the agent works alone.
     pub planner: Option<&'a Planner<'a>>,
     pub habits: Habits,
+    /// Look at the screen before the first request, because the model asks for it first in nearly every task.
+    pub freefall: bool,
     pub trail: &'a RefCell<Trail>,
     /// Who looks at the result, and the request of the user.
     pub check: Option<(&'a dyn Decide, &'a str)>,
@@ -338,6 +353,8 @@ impl Agent<'_> {
         let lesson = self.gate.is_some_and(|gate| gate.lesson());
         let max = if self.habits.step_budget { MAX_STEPS } else { FEW_STEPS };
         let mut planning = Planning::start(self.planner);
+        // A lesson has its own way to look.
+        let mut first = (self.freefall && !lesson && self.tools.iter().any(|tool| tool.name == READ_SCREEN)).then(first_look);
 
         for step in 0..max {
             self.go_on()?;
@@ -349,8 +366,12 @@ impl Agent<'_> {
                     (self.on_step)(Step { name: PLAN.into(), args: args.clone(), state, text });
                 }
             }
-            let request = ChatRequest { messages: for_model(messages), tools: &schema, signal: self.signal, stuck: stuck && self.habits.think_harder };
-            let ChatReply { message, finish } = planning.beside(crate::until(self.signal, self.chat.chat(request))).await?;
+            let ChatReply { message, finish } = if let Some(look) = first.take() {
+                look
+            } else {
+                let request = ChatRequest { messages: for_model(messages), tools: &schema, signal: self.signal, stuck: stuck && self.habits.think_harder };
+                planning.beside(crate::until(self.signal, self.chat.chat(request))).await?
+            };
             let content = message.content.unwrap_or_default();
             let calls = message.tool_calls.unwrap_or_default();
 

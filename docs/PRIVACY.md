@@ -13,7 +13,8 @@
 - A bill that you choose with "Read a bill" (desktop app): the whole file, to Sarvam Document AI, and your language. Nothing goes before you choose the file, and the name of your file stays on your computer. Sarvam's answer also has links to the file. Dost does not keep them, log them or give them to a model. The sentence about the bill, with the sender and the amounts, goes to Sarvam for the translation and the voice.
 - With "Hold to dictate" (desktop app, Ctrl+Shift+D): your voice while you hold the keys, to Saaras, and then the words as heard to Sarvam 105B, one time, to clean them. Nothing else goes with them: no screen, no field, no chat. In a private field, a terminal or the registry editor the microphone does not open. With "Tasks and chat" off, the words are typed as heard.
 - What a command wrote, after Dost ran it (Windows desktop): at most about 7,000 letters, with the folder and the command. Dost takes out what looks like a key or a password, but it cannot find everything. Turn off "Run commands" in the settings to stop this.
-- The issues and comments that Dost read on GitHub for your question, if you connected GitHub.
+- The issues and comments that Dost read on GitHub for your question, if you connected GitHub. Dost takes out what looks like a key or a password, but it cannot find everything.
+- With "Freefall" on (it starts off): the text of the window in front with every request, also when you only want to talk.
 
 Use Dost only on windows that you are comfortable to share in this way. Sarvam's own terms apply to the data that it receives.
 
@@ -34,6 +35,8 @@ Dost cannot click or type in this tab, and it does not read an address on your c
 **Reads GitHub** (desktop, only after you connect it)
 
 Dost reads the issues of the one repository that you name in the settings. The token goes only to GitHub's own server, `api.githubcopilot.com`, and never to Sarvam, to a page or into a log. Dost has no way to write, close or change anything there. Choose a token that can only read issues of this repository. "Disconnect GitHub" deletes the token from this computer. It still works until you delete it on GitHub.
+
+The "MCP gate" in the settings decides about these requests: let them through, ask you each time with the exact request, or closed. The settings show the last 20 requests. This list is only in memory.
 
 **Keeps on your computer**
 

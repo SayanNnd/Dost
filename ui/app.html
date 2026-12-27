@@ -224,6 +224,15 @@
         <p class="guards-note" role="status"></p>
         </div>
       </section>
+      <section id="gate" data-group="can">
+        <h2>MCP gate</h2>
+        <div class="rows">
+        <p>Dost talks to connected services, such as GitHub, through MCP. Every request goes through this gate. A tool that can write or change something never passes, whatever you choose here.</p>
+        <label>Requests that only read <select class="field" name="mcpGate"><option value="read">Let them through</option><option value="ask">Ask me each time</option><option value="closed">Closed: nothing passes</option></select></label>
+        <p>Dost takes out what looks like a key or a password before the text goes to Sarvam. The list below has the last 20 requests. It is gone when you quit Dost.</p>
+        <ol id="gate-list" aria-label="The last requests"></ol>
+        </div>
+      </section>
       <section id="asking" data-group="safe">
         <h2>Asking you</h2>
         <div class="rows">
@@ -254,6 +263,12 @@
         <label>Reasoning <select class="field" name="reasoning"><option value="low">Low: faster</option><option value="medium">Medium</option><option value="high">High: slower, for hard tasks</option></select></label>
         <label class="check"><input name="planning" type="checkbox"> <span>Multi-agent planning<small>A second Sarvam 105B request plans long tasks while Dost already works. It only thinks: every click still goes through the same checks. Off: Dost works alone.</small></span></label>
         <label class="check"><input name="translation" type="checkbox"> <span>Questions in your language<small>Mayura and Sarvam Translate. Without them, Dost asks for permission in English.</small></span></label>
+        </div>
+      </section>
+      <section id="freefall" data-group="sarvam">
+        <h2>Freefall</h2>
+        <div class="rows">
+        <label class="check"><input name="freefall" type="checkbox"> <span>Fewer waits<small>Dost reads the window in front before its first request, and goes on as soon as a window is still. The risk check and every question to you stay the same. With this on, the text of the window goes to Sarvam with every request, also when you only want to talk.</small></span></label>
         </div>
       </section>
       <section id="tuned" data-group="sarvam">

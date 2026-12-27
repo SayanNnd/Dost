@@ -45,6 +45,8 @@ fields.reasoning.value = settings.reasoning;
 if (!fields.reasoning.value) fields.reasoning.value = 'low';
 fields.replyReader.value = settings.replyReader;
 if (!fields.replyReader.value) fields.replyReader.value = 'prism';
+fields.mcpGate.value = settings.mcpGate;
+if (!fields.mcpGate.value) fields.mcpGate.value = 'ask';
 fields.holdToTalk.value = settings.holdToTalk ? 'yes' : '';
 const showHow = () => {
   document.getElementById('how-toggle').hidden = Boolean(fields.holdToTalk.value);
@@ -184,7 +186,7 @@ form.onsubmit = async (event) => {
   try {
     await ask('save_settings', {
       apiKey: fields.apiKey.value.trim(), userName: fields.userName.value.trim(), language: fields.language.value, ...picker.choice(), size: fields.size.value,
-      holdToTalk: Boolean(fields.holdToTalk.value), reasoning: fields.reasoning.value, replyReader: fields.replyReader.value,
+      holdToTalk: Boolean(fields.holdToTalk.value), reasoning: fields.reasoning.value, replyReader: fields.replyReader.value, mcpGate: fields.mcpGate.value,
       ...Object.fromEntries(switches.map((box) => [box.name, box.checked])),
     });
     choose({ ...chosen(), ...(offered && { mic: picked(fields.mic), speaker: picked(fields.speaker) }), ignoreSound: ignoreSound.checked });

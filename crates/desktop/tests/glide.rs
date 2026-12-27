@@ -2,6 +2,7 @@ use std::{cell::RefCell, time::Duration};
 
 use dost_core::{Error, Result, Signal};
 use dost_desktop::{
+    computer::still,
     glide::{Glide, Point, approach, middle},
     pictures::settle,
 };
@@ -88,4 +89,33 @@ async fn a_still_picture_ends_the_wait_and_a_moving_one_cannot_make_it_long() {
     assert!(waited(0).await <= 400, "a still picture");
     assert!((400..900).contains(&waited(3).await), "it moves for some time");
     assert!(waited(usize::MAX).await <= 1100, "it always moves");
+}
+
+#[tokio::test(start_paused = true)]
+async fn freefall_goes_on_when_the_window_is_new_and_still_and_never_waits_longer_than_before() {
+    let window = |title: &str, text: String| json!({ "app": "mail", "title": title, "text": text, "box": {} });
+    let before = window("Inbox", "old".into());
+    // How long it waits, and what it sees, when the window looks like this after so many milliseconds. One look takes `slow`.
+    let go = async |slow: u64, at: &dyn Fn(u128) -> Value| {
+        let start = tokio::time::Instant::now();
+        let seen = still(&before, async || {
+            let now = at(start.elapsed().as_millis());
+            sleep(Duration::from_millis(slow)).await;
+            Ok(now)
+        });
+        let seen = seen.await.unwrap();
+        (start.elapsed().as_millis(), seen["text"].as_str().unwrap().to_owned())
+    };
+    let (time, text) = go(0, &|_| window("Inbox", "new".into())).await;
+    assert!(time < 250 && text == "new", "{time} {text}");
+    let (time, text) = go(0, &|at| window("New mail", if at < 100 { "" } else { "fields" }.into())).await;
+    assert!(time < 450 && text == "fields", "an empty window first: {time} {text}");
+    let (time, text) = go(0, &|at| if at < 600 { before.clone() } else { window("Inbox", "late".into()) }).await;
+    assert!((600..800).contains(&time) && text == "late", "{time} {text}");
+    let (time, _) = go(0, &|at| window("Inbox", at.to_string())).await;
+    assert!((400..500).contains(&time), "a clock in the window: {time}");
+    let (time, _) = go(0, &|_| before.clone()).await;
+    assert!((1300..1450).contains(&time), "nothing changed: {time}");
+    let (time, _) = go(300, &|_| window("New mail", "fields".into())).await;
+    assert!(time <= 400 + 2 * 300 + 90, "a slow program: {time}");
 }

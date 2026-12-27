@@ -29,6 +29,7 @@ use dost_desktop::{
     draw::Drawing,
     eyes::{self, Shot},
     github::{GITHUB, Github, Repo, check_token, github_tools},
+    mcp::McpGate,
     pictures::{Seen, Sight},
     shots,
     store::{ConnectionStore, GithubAccount, ListStore, MemoStore, SettingsStore, UsageStore, system_vault},
@@ -140,6 +141,7 @@ struct Dost {
     testing: bool,
     store: SettingsStore,
     connections: ConnectionStore,
+    mcp_gate: Rc<McpGate>,
     settings: RefCell<Settings>,
     driver: Rc<Driver>,
     usage: Rc<UsageStore>,
@@ -204,6 +206,7 @@ async fn run(app: AppHandle, mut inbox: mpsc::UnboundedReceiver<Ask>, test: Opti
         testing,
         store,
         connections,
+        mcp_gate: Rc::default(), // It asks until the settings say more.
         settings,
         driver: Rc::new(make_driver()),
         usage: counts,
@@ -521,6 +524,7 @@ impl Dost {
         let emit: Emit = Rc::new(move |event| dost.emit(event));
         self.dictation.replace(Some(Dictation::new(self.settings.borrow().clone(), self.driver.clone(), emit.clone())));
         self.set_dictation_key();
+        self.mcp_gate.set(self.settings.borrow().mcp_gate.as_str().into());
         let mut hands = Desktop::new(self.driver.clone(), Computer(self.clone())).hands(&self.settings.borrow());
         // Without a connection there is no tool, and nothing goes to GitHub.
         if let Some(github) = self.github().await {
@@ -535,7 +539,7 @@ impl Dost {
     fn open_github(&self, repo: Repo, token: String) -> Result<Github> {
         // A test has an imitation of GitHub. The real token goes only to GitHub.
         let url = self.fixed["githubUrl"].as_str().filter(|_| self.testing).unwrap_or(GITHUB);
-        Github::new(url, repo, token)
+        Github::new(url, repo, token, self.mcp_gate.clone())
     }
 
     async fn github(&self) -> Option<Github> {
@@ -561,7 +565,7 @@ impl Dost {
             self.start_engine().await;
         }
         let github = self.connections.github().await.map(|saved| json!({ "repo": saved.repo, "account": saved.account }));
-        Ok(json!({ "github": github }))
+        Ok(json!({ "github": github, "requests": self.mcp_gate.seen() }))
     }
 
     async fn save(self: &Rc<Self>, change: &Value) -> Result<()> {

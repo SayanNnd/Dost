@@ -2,6 +2,7 @@
 use std::{
     cell::{Cell, RefCell},
     rc::Rc,
+    time::Duration,
 };
 
 use dost_core::{
@@ -17,6 +18,7 @@ use dost_core::{
     settings::Settings,
 };
 use serde_json::{Value, json};
+use tokio::time::Instant;
 use url::Url;
 
 use crate::{
@@ -95,6 +97,10 @@ pub struct Desktop<W> {
     /// The user lets Dost work on all displays.
     pub(crate) screens: Cell<bool>,
     last: RefCell<String>,
+    /// The last view as the driver gave it.
+    raw: RefCell<Value>,
+    /// Goes on as soon as the window is still, instead of after a fixed time.
+    freefall: Cell<bool>,
     /// The program and title of the window in whose picture Dost worked last.
     pub(crate) played: RefCell<Value>,
     /// The last action already waited until the picture was still.
@@ -119,6 +125,8 @@ impl<W: World + 'static> Desktop<W> {
             scene: RefCell::default(),
             screens: Cell::new(false),
             last: RefCell::default(),
+            raw: RefCell::default(),
+            freefall: Cell::new(false),
             played: RefCell::default(),
             settled: Cell::new(false),
             useless: Cell::new(0),
@@ -139,6 +147,7 @@ impl<W: World + 'static> Desktop<W> {
             tools.extend(web_tools(self));
         }
         self.pictures.set(settings.pictures);
+        self.freefall.set(settings.freefall);
         if settings.pictures {
             tools.extend(picture_tools(self));
         }
@@ -172,11 +181,46 @@ impl<W: World + 'static> Desktop<W> {
 }
 
 impl<W: World> Desktop<W> {
+    /// Makes the text for the model from a view of the driver.
+    async fn shown(&self, mut view: Value) -> String {
+        self.raw.replace(view.clone());
+        let mut text = sentence(view["text"].take());
+        if self.screens.get() {
+            text.insert_str(0, &self.display_line().await);
+        }
+        text.push_str(&self.picture_lines(&view).await);
+        self.last.replace(text.clone());
+        text
+    }
+
     pub(crate) async fn may_take_picture(&self) -> Result<()> {
         if self.filled.get() && self.driver.call("private_shown", json!({})).await? == true {
             return Err(Error::new("A private value of the user is on the screen, so Dost takes no picture now."));
         }
         Ok(())
+    }
+}
+
+/// Looks again and again, and gives the first view that is new and still. After `FIXED` a new view is enough, and after
+/// `LONGEST` any view: these are the times without Freefall, so this never waits longer.
+pub async fn still(before: &Value, look: impl AsyncFn() -> Result<Value>) -> Result<Value> {
+    const EVERY: Duration = Duration::from_millis(90);
+    const FIXED: Duration = Duration::from_millis(400);
+    const LONGEST: Duration = Duration::from_millis(1300);
+    let same = |a: &Value, b: &Value| ["app", "title", "text"].iter().all(|key| a[*key] == b[*key]);
+    let start = Instant::now();
+    let (mut last, mut calm) = (Value::Null, 0);
+    loop {
+        sleep(EVERY).await;
+        let waited = start.elapsed();
+        let now = look().await?;
+        calm = if same(&now, &last) { calm + 1 } else { 0 };
+        // A new window is often empty for a moment, so it must be the same for longer.
+        let wanted = if now["app"] == before["app"] && now["title"] == before["title"] { 1 } else { 2 };
+        if waited >= LONGEST || (!same(&now, before) && (calm >= wanted || waited >= FIXED)) {
+            return Ok(now);
+        }
+        last = now;
     }
 }
 
@@ -188,14 +232,8 @@ fn sentence(value: Value) -> String {
 impl<W: World> Computer for Desktop<W> {
     fn view(&self) -> LocalBoxFuture<'_, Result<String>> {
         Box::pin(async {
-            let mut view = self.driver.call("view", json!({})).await?;
-            let mut text = sentence(view["text"].take());
-            if self.screens.get() {
-                text.insert_str(0, &self.display_line().await);
-            }
-            text.push_str(&self.picture_lines(&view).await);
-            self.last.replace(text.clone());
-            Ok(text)
+            let view = self.driver.call("view", json!({})).await?;
+            Ok(self.shown(view).await)
         })
     }
 
@@ -204,6 +242,12 @@ impl<W: World> Computer for Desktop<W> {
         Box::pin(async {
             if self.settled.take() {
                 return self.view().await;
+            }
+            // A picture changes without a change in the text, so it keeps the fixed time.
+            if self.freefall.get() && self.scene.borrow().is_none() {
+                let before = self.raw.borrow().clone();
+                let view = still(&before, async || self.driver.call("view", json!({})).await).await?;
+                return Ok(self.shown(view).await);
             }
             let before = self.last.borrow().clone();
             sleep(ms(400)).await;

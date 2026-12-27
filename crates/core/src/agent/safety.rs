@@ -388,7 +388,7 @@ impl Gate for SafetyGate<'_> {
             }
             let Some(facts) = tool.facts(args).await? else { return Ok(Verdict::Go) };
             let reply = if tool.always_ask {
-                self.user.confirm_exact(format!("I am about to enter this in {}. Should I go ahead?", facts.place), facts.action).await?
+                self.user.confirm_exact(format!("I am about to {} {}. Should I go ahead?", tool.asks, facts.place), facts.action).await?
             } else {
                 let request = self.user.request();
                 let view = if self.told.get() { String::new() } else { self.user.view() };

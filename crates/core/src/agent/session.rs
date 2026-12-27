@@ -123,6 +123,10 @@ pub trait Deps: Chat + Decide {
     fn habits(&self) -> Habits {
         Habits::default()
     }
+    /// "Freefall" in the settings.
+    fn freefall(&self) -> bool {
+        false
+    }
     /// Milliseconds on any clock.
     fn clock(&self) -> f64 {
         crate::rt::clock()
@@ -533,6 +537,7 @@ impl Session {
             signal,
             planner: planner.as_ref(),
             habits: self.deps.habits(),
+            freefall: self.deps.freefall(),
             trail: &trail,
             check: self.deps.allows(Model::Prism).then_some((decide as &dyn Decide, request.as_str())),
         };

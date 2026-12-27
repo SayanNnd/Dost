@@ -108,6 +108,10 @@ pub struct Settings {
     pub screens: bool,
     /// Dost looks facts up where the user does not see it. When it is off, a search opens in the user's browser.
     pub background_lookup: bool,
+    /// What may go to a connected service such as GitHub: read, ask or closed. See `McpGate` in the desktop crate.
+    pub mcp_gate: String,
+    /// "Freefall": the screen goes with the first request, and Dost goes on as soon as a window is still.
+    pub freefall: bool,
 }
 
 impl Default for Settings {
@@ -143,6 +147,8 @@ impl Default for Settings {
             trust_requests: false,
             screens: false,
             background_lookup: true,
+            mcp_gate: "read".into(),
+            freefall: false,
         }
     }
 }

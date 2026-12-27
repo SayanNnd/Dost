@@ -104,6 +104,27 @@ An exit code that is not 0 is a failed step. With `window`, the command opens in
 
 Without a connection the tools do not exist, and nothing goes to GitHub.
 
+### The MCP gate
+
+Every request to an MCP server goes through `Server::ask`, and there it meets `McpGate`. The user chooses in the settings what passes:
+
+| Setting | What happens |
+|---|---|
+| Let them through (default) | A request that only reads goes out without a question |
+| Ask me each time | The user sees the exact request and says yes or no, for each one. A yes covers one issue with its comments, which can be up to three requests. The button "Connect GitHub" is the yes for its own test |
+| Closed | The model gets no tools, and the gate refuses also what still comes |
+
+A tool that can write never passes: rule 2 above does not depend on this setting. The gate takes out what looks like a key or a password from every answer, with the same rules as for the output of a command. It keeps the last 20 requests in memory, and the settings show them.
+
+## Freefall
+
+A switch in the settings, off by default. It removes two waits and changes no check:
+
+1. **The first look.** In nearly every task the first request to Sarvam 105B only answers "read the screen". With Freefall, `Agent::run` does this step itself, so the first request already has the window. The history has the step like a call of the model.
+2. **The wait after an action.** Without Freefall, Dost waits 400 ms after each action and, when nothing changed, 900 ms more. `still` in `computer.rs` looks every 90 ms and goes on as soon as the window is new and stays the same. The old times are the limits, so it does not wait longer than before. A window that shows a picture keeps the old way.
+
+A lesson does not use the first look. The price of it: the text of the window goes to Sarvam with every request, also for a talk.
+
 ## Drawing over the screen
 
 `draw` (`draw.rs`) puts rings, boxes, arrows, lines and words over all windows, for "show me where" and for drawings. The cursor, the frame and the drawings have the colour of the bird (`ui/plumage.js`). A mark is on an item or a text of the view, on a thing in the picture, or at points in percent of the display. The app shows them in a window as large as the display, `ui/drawing.html`, that lets every click through. The drawing goes away after its time, with a word from the user, when the user closes Dost, or, when it marks an item, before the next action. Pictures of the screen do not show it.
