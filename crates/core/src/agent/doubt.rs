@@ -119,6 +119,21 @@ fn failure<'a>(now: &'a str, before: &str) -> Option<&'a str> {
     lines(now).find(|line| !line.starts_with('[') && line.chars().count() <= 120 && !old.contains(line) && FAILED.is_match(line) && !ONLY_IF.is_match(line))
 }
 
+/// How often Dost holds back a second click on this button, while the thing that it starts is not there yet. A page such as a list can say
+/// "Loading..." after each click on "More", so for most buttons one time is enough.
+fn holds(button: &str) -> u8 {
+    const STARTS: [&str; 5] = ["play", "launch", "start", "run", "install"];
+    if button.split_whitespace().next().is_some_and(|word| STARTS.contains(&word)) { 3 } else { 1 }
+}
+
+/// A new text that says that the first try to start something is over.
+fn did_not_start(now: &str, before: &str) -> bool {
+    static FAILED: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"(?i)\b(error|failed|could not|couldn't|couldn’t|cannot|unable to|crashed|stopped working)\b|नहीं").unwrap());
+    let old: HashSet<&str> = lines(before).collect();
+    lines(now).any(|line| !line.starts_with('[') && !old.contains(line) && FAILED.is_match(line))
+}
+
 /// A button and a text went away, and the screen shows nothing that was not there before the box or in it.
 fn box_gone(now: &str, before: &str, earlier: &str) -> bool {
     let left: HashSet<&str> = lines(now).collect();
@@ -150,8 +165,8 @@ pub(super) struct Watch {
     doubt: Option<Doubt>,
     /// Programs that were started and were not there yet.
     starting: HashSet<String>,
-    /// Buttons such as "Play", after which the page said that something starts. False when Dost held one back already.
-    pressed: HashMap<String, bool>,
+    /// Buttons such as "Play", after which the page said that something starts, and how often Dost still holds each one back.
+    pressed: HashMap<String, u8>,
 }
 
 impl Watch {
@@ -164,9 +179,14 @@ impl Watch {
         call.function.name == "open_app" && self.starting.contains(&program(call))
     }
 
-    /// The same for a button. A page such as a list can say "Loading..." after each click, so Dost holds each button back only one time.
+    /// The same for a button. It counts for the whole task: a model that opens the page of the game again sees "Play" as if nothing was started.
     pub(super) fn presses_again(&mut self, call: &ToolCall) -> bool {
-        call.function.name == "click" && self.pressed.get_mut(&program(call)).is_some_and(mem::take)
+        if call.function.name != "click" {
+            return false;
+        }
+        let Some(left) = self.pressed.get_mut(&program(call)).filter(|left| **left > 0) else { return false };
+        *left -= 1;
+        true
     }
 
     /// Reads the result of a tool. True when a program was started and its window is not there.
@@ -184,6 +204,9 @@ impl Watch {
         }
         let loading = view && !only_looks(name) && name != "scroll" && still_starts(text).is_some();
         if view {
+            if !self.pressed.is_empty() && did_not_start(text, &self.view) {
+                self.pressed.clear();
+            }
             let arrived = match &self.doubt {
                 Some(Doubt::Starting { window: Some(window) }) => window_of(text) != *window,
                 Some(Doubt::Starting { window: None }) => still_starts(text).is_none(),
@@ -199,7 +222,7 @@ impl Watch {
             if name == "open_app" {
                 self.starting.insert(program(call));
             } else if name == "click" && !program(call).is_empty() {
-                self.pressed.entry(program(call)).or_insert(true);
+                self.pressed.entry(program(call)).or_insert_with_key(|button| holds(button));
             }
         }
         late

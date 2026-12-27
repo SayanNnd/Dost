@@ -213,9 +213,22 @@ async fn a_button_that_starts_a_game_is_pressed_one_time_while_the_game_starts()
     let (text, messages) = run(&[click], answers, None).await;
     assert_eq!((text.as_str(), runs.get()), ("Hades is still starting.", 1));
     assert!(messages.iter().any(|m| matches!(m, Message::Tool { content, .. } if content.contains("so Dost did not click"))));
-    // The first try can fail, so the model may insist.
+    // The page of the game opens again and shows "Play" as if nothing was started.
+    let page = || clicked(&["[1] button \"Play\"", "Hades: installed"]);
+    let (click, runs) = app("click", &[starts(), page()]);
+    let answers = vec![call("click", "Play"), call("click", "Play"), call("click", "Hades"), call("click", "Play"), say("Hades is still starting.")];
+    run(&[click], answers, None).await;
+    assert_eq!(runs.get(), 2, "one time Play, and one time the page of the game");
+    // The first try failed, and the screen says so.
     let (click, runs) = app("click", &[starts(), starts()]);
-    run(&[click], vec![call("click", "Play"), call("click", "Play"), call("click", "Play"), say("Hades is still starting.")], None).await;
+    let (read, _) = app("read_screen", &[screen("", "Steam", &["[1] button \"Play\"", "Hades could not start."])]);
+    let answers = vec![call("click", "Play"), call("read_screen", ""), call("click", "Play"), say("Hades is still starting.")];
+    run(&[click, read], answers, None).await;
+    assert_eq!(runs.get(), 2);
+    // "More" is another kind of button.
+    let more = || clicked(&["[1] button \"More\"", "Loading..."]);
+    let (click, runs) = app("click", &[more(), more()]);
+    run(&[click], vec![call("click", "More"), call("click", "More"), call("click", "More"), say("The list is still loading.")], None).await;
     assert_eq!(runs.get(), 2);
 }
 
