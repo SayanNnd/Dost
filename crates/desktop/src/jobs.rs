@@ -100,12 +100,16 @@ pub trait Office {
 
 pub struct Jobs {
     file: PathBuf,
+    /// The file with `left`.
+    rest: PathBuf,
     /// Where a PDF is before it is whole.
     desk: PathBuf,
     /// Where the user finds it.
     out: PathBuf,
     office: Box<dyn Office>,
     all: RefCell<Vec<Job>>,
+    /// What can still be at the other side after a job: the worker and its mark. It stays until the worker says that it is gone.
+    left: RefCell<Vec<(String, Value)>>,
     /// The job that works now, and what stops it.
     running: RefCell<Option<(String, Signal)>>,
     /// Nothing starts before Dost has its settings.
@@ -167,7 +171,8 @@ fn free(folder: &Path, name: &str) -> PathBuf {
 impl Jobs {
     /// `folder` is the one of Dost, and `out` the one in the documents of the user.
     pub fn open(folder: &Path, out: PathBuf, office: impl Office + 'static) -> Rc<Self> {
-        let file = folder.join("jobs.json");
+        let (file, rest) = (folder.join("jobs.json"), folder.join("jobs-left.json"));
+        let left = fs::read(&rest).ok().and_then(|bytes| serde_json::from_slice(&bytes).ok()).unwrap_or_default();
         let mut all: Vec<Job> = fs::read(&file).ok().and_then(|bytes| serde_json::from_slice(&bytes).ok()).unwrap_or_default();
         for job in all.iter_mut().filter(|job| job.stage == Stage::Working) {
             if job.report.is_some() || !job.mark.is_null() {
@@ -179,6 +184,8 @@ impl Jobs {
         }
         Rc::new(Self {
             file,
+            rest,
+            left: RefCell::new(left),
             desk: folder.join("report.pdf"),
             out,
             office: Box::new(office),
@@ -192,7 +199,38 @@ impl Jobs {
     pub fn wake(self: &Rc<Self>) {
         self.open.set(true);
         self.tell();
+        self.clean();
         self.next();
+    }
+
+    /// A job is over, and its worker can have something at the other side. That is on the disk first, so a break or a bad line cannot make Dost
+    /// forget it.
+    fn leave(self: &Rc<Self>, worker: &str, mark: Value) {
+        if mark.is_null() {
+            return;
+        }
+        {
+            let mut left = self.left.borrow_mut();
+            left.push((worker.to_owned(), mark));
+            let extra = left.len().saturating_sub(KEEP);
+            left.drain(..extra);
+        }
+        let _ = put(&self.rest, &*self.left.borrow());
+        self.clean();
+    }
+
+    fn clean(self: &Rc<Self>) {
+        let left = self.left.borrow().clone();
+        for one in left {
+            let Ok(worker) = self.office.worker(&one.0) else { continue };
+            let jobs = self.clone();
+            spawn_local(async move {
+                if worker.leave(one.1.clone()).await {
+                    jobs.left.borrow_mut().retain(|other| *other != one);
+                    let _ = put(&jobs.rest, &*jobs.left.borrow());
+                }
+            });
+        }
     }
 
     fn save(&self) -> Result<()> {
@@ -222,6 +260,7 @@ impl Jobs {
                 "facts": job.order.facts,
                 "most": job.order.most,
                 "worker": job.worker,
+                "at": job.at,
                 "stage": job.stage,
                 "step": job.step,
                 "spent": job.spent,
@@ -282,12 +321,15 @@ impl Jobs {
 
     /// Ends a job. Nothing that its worker still finds counts.
     pub fn cancel(self: &Rc<Self>, id: &str) -> Result<()> {
-        if self.find(id).is_none_or(|job| job.is_over()) {
-            return Ok(());
-        }
-        self.change(id, |job| (job.stage, job.step, job.ended, job.told) = (Stage::Stopped, String::new(), now_ms(), true));
-        if let Some((_, stop)) = self.running.borrow().as_ref().filter(|(running, _)| running == id) {
-            stop.cancel();
+        let Some(job) = self.find(id).filter(|job| !job.is_over()) else { return Ok(()) };
+        self.change(id, |job| {
+            (job.stage, job.step, job.ended, job.told) = (Stage::Stopped, String::new(), now_ms(), true);
+            job.mark = Value::Null;
+        });
+        let works = self.running.borrow().as_ref().filter(|(running, _)| running == id).map(|(_, stop)| stop.clone());
+        match works {
+            Some(stop) => stop.cancel(), // Its own end takes away what it has at the other side.
+            None => self.leave(&job.worker, job.mark), // It waited to go on after a break.
         }
         let saved = self.save();
         self.show();
@@ -337,10 +379,7 @@ impl Jobs {
                 Ok(()) => until(&stop, jobs.work(&job, &*worker, &line)).await,
                 Err(error) => Err(error), // A job that is not on the disk could cost twice after a crash.
             };
-            let mark = line.mark();
-            if !mark.is_null() {
-                spawn_local(async move { worker.leave(mark).await });
-            }
+            jobs.leave(&job.worker, line.mark());
             jobs.running.take();
             if stop.is_cancelled() {
                 jobs.next();

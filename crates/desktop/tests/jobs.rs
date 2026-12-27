@@ -395,6 +395,7 @@ async fn the_computer_can_be_off_or_offline_while_the_agent_works() {
         tokio::time::sleep(Duration::from_millis(100)).await;
         drop(jobs);
         fs::write(folder.path().join("jobs.json"), saved).unwrap();
+        fs::remove_file(folder.path().join("jobs-left.json")).unwrap();
         {
             let mut state = mock.state();
             (state.offline, state.waits) = (false, 0);
@@ -467,6 +468,52 @@ async fn the_agent_gets_the_tool_only_for_such_words_and_no_result_yet() {
         let said = tool.run(args).await.unwrap();
         assert!(said.text.contains("NO result yet"), "{}", said.text);
         assert_eq!((jobs.state()[0]["request"].as_str(), jobs.state()[0]["facts"].as_str()), (Some(JOB), Some("")));
+    };
+    LocalSet::new().run_until(work).await;
+}
+
+#[tokio::test]
+async fn an_agent_does_not_stay_at_sarvam_when_the_internet_is_away_at_the_cancel() {
+    let (folder, mock) = (tempfile::tempdir().unwrap(), managed::Mock::start().await);
+    let work = async {
+        {
+            let mut state = mock.state();
+            (state.waits, state.usage) = (100_000, usage());
+        }
+        let desk = desk(agents(&mock).0);
+        let left = || fs::read_to_string(folder.path().join("jobs-left.json")).unwrap_or_default();
+        let jobs = open(folder.path(), &desk);
+        let id = jobs.start(order(JOB), "managed").unwrap();
+        wait_for("the work", 5000, async || Ok((mock.state().runs == 1).then_some(()))).await;
+        let working = fs::read(folder.path().join("jobs.json")).unwrap();
+        mock.state().offline = true;
+        jobs.cancel(&id).unwrap();
+        wait_for("the note on the disk", 5000, async || Ok(left().contains("talk-").then_some(()))).await;
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        assert!(!mock.state().alive.is_empty() && left().contains("agent-"));
+        // The job goes out of the list, and Dost closes. The next start still knows what to take away.
+        jobs.remove(&id).unwrap();
+        drop(jobs);
+        mock.state().offline = false;
+        let jobs = open(folder.path(), &desk);
+        gone(&mock).await;
+        wait_for("the empty note", 5000, async || Ok((left().trim() == "[]").then_some(()))).await;
+        drop(jobs);
+
+        // A job that waits to go on after a break has an agent too.
+        let mut again: Value = serde_json::from_slice(&working).unwrap();
+        again[0]["mark"]["agent"] = "agent-old".into();
+        again[0]["mark"]["conversation"] = "talk-old".into();
+        fs::write(folder.path().join("jobs.json"), again.to_string()).unwrap();
+        {
+            let mut state = mock.state();
+            state.alive.extend(["agent-old".to_owned(), "talk-old".to_owned()]);
+            state.stopped = false;
+        }
+        let jobs = Jobs::open(folder.path(), folder.path().join("Documents"), Shared(desk.clone()));
+        jobs.cancel(&id).unwrap();
+        gone(&mock).await;
+        assert_eq!((job(&jobs, &id)["stage"].as_str(), mock.state().runs), (Some("stopped"), 1));
     };
     LocalSet::new().run_until(work).await;
 }

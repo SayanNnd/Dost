@@ -93,10 +93,37 @@ pub struct Report {
 /// The pages that a worker really read: the address and the text.
 pub type Pages = HashMap<String, String>;
 
-/// The same page can have a slash or a tracking word more.
+/// The same page can have a slash or a tracking word more. Every other word behind the question mark can mean another page.
 fn same_page(address: &str) -> String {
-    let address = address.trim().split(['?', '#']).next().unwrap_or_default();
-    address.trim_start_matches("https://").trim_start_matches("http://").trim_start_matches("www.").trim_end_matches('/').to_lowercase()
+    const EXTRA: [&str; 12] =
+        ["fbclid", "gbraid", "gclid", "igshid", "mc_cid", "mc_eid", "msclkid", "ref", "ref_", "referrer", "srsltid", "wbraid"];
+    let address = address.trim().split('#').next().unwrap_or_default();
+    let (place, query) = address.split_once('?').unwrap_or((address, ""));
+    let place = place.trim_start_matches("https://").trim_start_matches("http://").trim_start_matches("www.").trim_end_matches('/').to_lowercase();
+    let is_extra = |word: &str| {
+        let name = word.split('=').next().unwrap_or_default().to_lowercase();
+        name.is_empty() || name.starts_with("utm_") || EXTRA.contains(&name.as_str())
+    };
+    let mut words: Vec<&str> = query.split('&').filter(|word| !is_extra(word)).collect();
+    words.sort_unstable();
+    if words.is_empty() { place } else { format!("{place}?{}", words.join("&")) }
+}
+
+/// The page that the worker read under this address: the address for the report, and the text. Models leave out what stands behind the
+/// question mark. When Dost read only one page at that place, it is that one, and the report gets its whole address.
+fn find_page<'a>(pages: &'a Pages, source: &str) -> Option<(String, &'a str)> {
+    let wanted = same_page(source);
+    if let Some((_, text)) = pages.iter().find(|(address, _)| same_page(address) == wanted) {
+        return Some((source.to_owned(), text.as_str()));
+    }
+    if wanted.is_empty() || wanted.contains('?') {
+        return None;
+    }
+    let near = pages.iter().filter(|(address, _)| same_page(address).split('?').next() == Some(wanted.as_str()));
+    let near: Vec<(&String, &String)> = near.collect();
+    // After a forwarding, the same text has two addresses.
+    let (address, text) = near.iter().min()?;
+    if near.iter().any(|(_, other)| other != text) { None } else { Some(((*address).clone(), text.as_str())) }
 }
 
 fn words(text: &str) -> Vec<String> {
@@ -190,12 +217,14 @@ impl Report {
 
     /// Decides for each price if the pages prove it, and takes sources away that nobody read. What the model says about that counts nothing.
     pub fn prove(&mut self, pages: &Pages) {
-        let read: HashMap<String, &String> = pages.iter().map(|(address, text)| (same_page(address), text)).collect();
         for row in &mut self.rows {
-            row.proven = read.get(&same_page(&row.source)).is_some_and(|text| shows(text, &row.name, &row.price));
+            row.proven = false;
+            if let Some((address, text)) = find_page(pages, &row.source) {
+                (row.source, row.proven) = (address, shows(text, &row.name, &row.price));
+            }
         }
         for part in &mut self.parts {
-            part.sources.retain(|source| read.contains_key(&same_page(source)));
+            part.sources = part.sources.iter().filter_map(|source| Some(find_page(pages, source)?.0)).collect();
         }
     }
 
@@ -354,8 +383,9 @@ pub trait Worker {
     /// Ends with a report, or with an error in words for the user. A cancel drops this.
     fn work<'a>(&'a self, order: &'a Order, link: &'a dyn Link) -> LocalBoxFuture<'a, Result<Report>>;
     /// The job is over here, with or without a report: ends what still goes on at the other side, and takes it away.
-    fn leave(&self, _mark: Value) -> LocalBoxFuture<'_, ()> {
-        Box::pin(async {})
+    /// False when something can still be there, so Dost tries it again later.
+    fn leave(&self, _mark: Value) -> LocalBoxFuture<'_, bool> {
+        Box::pin(async { true })
     }
 }
 
@@ -390,6 +420,28 @@ mod tests {
         report.prove(&pages);
         assert_eq!(report.rows.iter().map(|row| row.proven).collect::<Vec<_>>(), [true, false, false]);
         assert_eq!((report.unproven(), report.problems("laptops").len()), (2, 2));
+    }
+
+    #[test]
+    fn another_product_of_the_same_shop_proves_nothing() {
+        let page = |address: &str, price: &str| (address.to_owned(), format!("Asus Vivobook 15 OLED ₹{price} Add to cart"));
+        let one = "https://shop.example/product?id=1&utm_source=mail";
+        let mut pages = Pages::from([page(one, "74,990")]);
+        let proof = |pages: &Pages, source: &str| {
+            let mut report = report(vec![row("Asus Vivobook 15 OLED", "₹74,990", source)]);
+            report.parts = vec![Part { sources: vec![source.into()], ..Part::default() }];
+            report.prove(pages);
+            (report.rows[0].proven, report.rows[0].source.clone(), report.parts[0].sources.len())
+        };
+        let same = "https://www.shop.example/product/?gclid=x&id=1#price";
+        assert_eq!(proof(&pages, same), (true, same.to_owned(), 1));
+        let other = "https://shop.example/product?id=2";
+        assert_eq!(proof(&pages, other), (false, other.to_owned(), 0));
+        // The model left the number out. Only one page can be meant, and the user gets an address that works.
+        let short = "https://shop.example/product";
+        assert_eq!(proof(&pages, short), (true, one.to_owned(), 1));
+        pages.extend([page(other, "82,990")]);
+        assert_eq!(proof(&pages, short), (false, short.to_owned(), 0));
     }
 
     #[test]

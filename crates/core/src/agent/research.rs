@@ -20,7 +20,6 @@ use crate::{
     sarvam::chat::{ChatReply, ChatRequest, chat_counted},
     settings::{Habits, Settings},
     until,
-    usage::CHAT,
 };
 
 /// The longest time without the internet. After that the job fails, and the user can start it again.
@@ -113,26 +112,29 @@ struct Brain<'a> {
     link: &'a dyn Link,
     most: f64,
     spent: Cell<f64>,
+    /// What the last request cost.
+    last: Cell<f64>,
     id: &'a str,
 }
 
-/// The network is away. Everything else that goes wrong stays wrong.
+/// The network is away, or Sarvam is silent. Everything else that goes wrong stays wrong.
 fn is_offline(error: &Error) -> bool {
-    matches!(error, Error::Other(text) if text.starts_with("Dost cannot reach"))
+    matches!(error, Error::Other(text) if text.starts_with("Dost cannot reach") || text.starts_with("Sarvam did not answer in time"))
 }
 
 impl Chat for Brain<'_> {
     fn chat<'a>(&'a self, request: ChatRequest<'a>) -> LocalBoxFuture<'a, Result<ChatReply>> {
         Box::pin(async move {
             // The next request costs about as much as the last one, so this is a stop before the limit and not after it.
-            if self.spent.get() >= self.most {
+            if self.spent.get() + self.last.get() > self.most {
                 return Err(Error::new(format!("The job reached its limit of ₹{:.0} before the report was ready.", self.most)));
             }
             let (started, mut wait) = (clock(), 2000);
             loop {
                 match chat_counted(self.settings, &request, self.id).await {
                     Ok((reply, count)) => {
-                        self.spent.set(self.spent.get() + count.rupees(CHAT));
+                        self.last.set(count.rupees(self.settings.chat_usage()));
+                        self.spent.set(self.spent.get() + self.last.get());
                         self.link.spent(self.spent.get());
                         return Ok(reply);
                     }
@@ -225,7 +227,7 @@ impl Worker for Researcher {
             let shelf = Rc::new(Shelf { read: self.read.clone(), count: Cell::new(0), pages: pages.clone() });
             let mut tools = web_tools(&shelf);
             tools.push(report_tool(order.request.clone(), pages, done.clone()));
-            let brain = Brain { settings: &self.settings, link, most: order.most, spent: Cell::new(0.0), id: &order.id };
+            let brain = Brain { settings: &self.settings, link, most: order.most, spent: Cell::new(0.0), last: Cell::new(0.0), id: &order.id };
             let on_step = |step: Step| {
                 if let Some(text) = say(&step) {
                     link.step(&text);

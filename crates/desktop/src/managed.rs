@@ -14,7 +14,7 @@ use dost_core::{
     },
     jobs::{Link, Order, Pages, Report, Worker},
     rt::{clock, sleep, unique},
-    settings::Settings,
+    settings::{SARVAM_105B, Settings},
     usage::{CHAT, Count},
 };
 use reqwest::Method;
@@ -113,6 +113,11 @@ impl Managed {
         Some((status, serde_json::from_slice(&bytes).unwrap_or_default()))
     }
 
+    /// It counts as gone when Sarvam does not know it any more.
+    async fn take_away(&self, path: &str) -> bool {
+        matches!(self.once(Method::DELETE, path, None).await, Some((200..=299 | 404 | 410, _)))
+    }
+
     /// Asks until there is an answer. All that Dost asks twice is safe to ask twice.
     async fn call(&self, link: &dyn Link, method: Method, path: &str, body: Option<&Value>) -> Result<Value> {
         let (started, mut wait) = (clock(), self.pause);
@@ -140,7 +145,7 @@ impl Managed {
             "name": format!("Dost {}", order.id),
             "instructions": rules(HOW),
             "settings": {
-                "version": 1, "model": self.settings.chat_model, "reasoning": "low", "max_output_tokens": 4000,
+                "version": 1, "model": SARVAM_105B, "reasoning": "low", "max_output_tokens": 4000,
                 "limits": { "max_turns": 14, "max_tool_calls_per_turn": 14, "max_tokens_per_turn": tokens },
                 "builtin_tools": { "web_search": true, "clarify": false, "sandbox": false, "code_mode": false, "todo": false, "schedules": false, "subagents": false },
             },
@@ -250,17 +255,19 @@ impl Worker for Managed {
         })
     }
 
-    /// One try for each part: when it fails, there is only an agent without work.
-    fn leave(&self, mark: Value) -> LocalBoxFuture<'_, ()> {
+    /// One try for each part. The list of the jobs asks again when something stays.
+    fn leave(&self, mark: Value) -> LocalBoxFuture<'_, bool> {
         Box::pin(async move {
             let mark: Mark = serde_json::from_value(mark).unwrap_or_default();
+            let mut gone = true;
             if !mark.conversation.is_empty() {
                 self.once(Method::POST, &format!("/v1/conversations/{}/stop", mark.conversation), None).await;
-                self.once(Method::DELETE, &format!("/v1/conversations/{}", mark.conversation), None).await;
+                gone &= self.take_away(&format!("/v1/conversations/{}", mark.conversation)).await;
             }
             if !mark.agent.is_empty() {
-                self.once(Method::DELETE, &format!("/v2/agents/{}", mark.agent), None).await;
+                gone &= self.take_away(&format!("/v2/agents/{}", mark.agent)).await;
             }
+            gone
         })
     }
 }
