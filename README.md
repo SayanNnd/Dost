@@ -27,7 +27,7 @@ Get a [Sarvam API key](https://indus.sarvam.ai/key-management) and choose one ve
 | Set up | Paste your key, choose a language and click **Save**. | Paste your key, allow microphone access and click **Save**. |
 | Talk | Press **Ctrl+Shift+Space**. Press again to stop. | Press **Ctrl+Shift+9** or open Dost from the toolbar. On Mac, check `chrome://extensions/shortcuts` for the assigned keys. |
 
-> [v0.2](https://github.com/SayanNnd/Dost/releases/tag/v0.2) is built from this branch. Its installer and app display **1.0.0**. An older Dost is updated in place and keeps its settings.
+> [v0.3](https://github.com/SayanNnd/Dost/releases/tag/v0.3) is built from this branch. Its installer and app display **1.0.0**. An older Dost is updated in place and keeps its settings.
 
 **Quick Windows demo** · Open a blank Notepad window, press **Ctrl+Shift+Space** and say *“Shopping list likho, har cheez alag line pe. Doodh, atta, chai.”* Check for three editable lines in Notepad.
 
