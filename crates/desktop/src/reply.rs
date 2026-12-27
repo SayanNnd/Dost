@@ -20,6 +20,13 @@ const WIDTH: usize = 768;
 /// 32 numbers in the file: a scale of two bytes, then one byte for each number.
 const BLOCK: usize = 34;
 
+/// The threads of candle wait in a busy loop, one for each core. When something else uses a core, all wait, and a reply takes seconds. One thread
+/// needs less than 0.1 seconds on every computer that we measured. Call it first in `main`, before there is a second thread.
+pub fn use_one_thread() {
+    // SAFETY: no other thread reads or writes the environment yet.
+    unsafe { std::env::set_var("RAYON_NUM_THREADS", "1") };
+}
+
 struct Linear(QMatMul, Tensor);
 
 impl Module for Linear {

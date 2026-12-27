@@ -1,5 +1,5 @@
 //! The trained reader with its real file, and with the answers that Prism gave. It needs the model and the data, so it does not run by itself:
-//! REPLY_READER=reply-reader.gguf REPLY_DATA=path/to/training cargo test --release -p dost-desktop --test reply -- --ignored --nocapture
+//! RAYON_NUM_THREADS=1 REPLY_READER=reply-reader.gguf REPLY_DATA=path/to/training cargo test --release -p dost-desktop --test reply -- --ignored --nocapture
 use std::{collections::HashMap, fs::read_to_string, path::PathBuf, time::Instant};
 
 use dost_core::{

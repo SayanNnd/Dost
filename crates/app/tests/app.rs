@@ -1227,7 +1227,7 @@ async fn the_settings_say_that_a_chosen_reader_does_not_run_and_prism_goes_on() 
     dost.close().await;
 }
 
-/// REPLY_READER=reply-reader.gguf cargo test -p dost-app --test app -- --ignored the_real_reader
+/// REPLY_READER=reply-reader.gguf cargo test --release -p dost-app --test app -- --ignored the_real_reader
 #[tokio::test]
 #[ignore = "needs the model"]
 async fn the_real_reader_stops_a_no_that_prism_takes_for_a_yes() {
