@@ -237,6 +237,21 @@ async fn a_correction_during_the_approval_changes_the_same_draft_and_needs_a_new
 }
 
 #[tokio::test]
+async fn a_no_with_another_wish_in_it_stops_the_action_and_the_wish_stays() {
+    for (text, wish) in [("Drop that and do not send it. See when the mess is closed instead", true), ("No, do not send", false)] {
+        let (session, world) = setup([tool("send", to("Ravi")), tool("open", to("Inbox")), say("Not sent. The mess is closed on the 26th.")], None);
+        world.reply.set("no");
+        join!(session.submit(MAIL), async {
+            tick().await;
+            session.submit(text).await;
+        });
+        assert_eq!((world.did(), world.open_questions()), (vec!["open Inbox".to_owned()], 1));
+        assert_eq!(world.read.borrow().contains("See when the mess is closed instead"), wish);
+        assert_eq!(world.read.borrow().contains("The user said no. Do not try this action again."), !wish);
+    }
+}
+
+#[tokio::test]
 async fn a_correction_lets_the_present_action_end_and_nothing_old_begins() {
     let slow = Rc::new(Notify::new());
     let (session, world) = setup([tool("type", to("Ravi")), tool("type", to("Asha")), say("The draft is for Asha.")], Some(slow.clone()));

@@ -543,11 +543,11 @@ pub async fn read_follow(decide: &dyn Decide, task: &str, question: &str, text: 
             "type": "choice",
             "instructions": "An assistant works on open_task on the user's computer, and it is not finished. Now the user says new_words. How do they belong to open_task? They can be in any Indian language or in English.",
             "criteria": {
-                "change": "They correct open_task, add to it, give a detail or a hint for it, answer assistant_question, or point to something without its name, such as \"make it for Asha\", \"open the second one\" or \"dusra wala\".",
+                "change": "They keep open_task and correct it, add to it, give a detail or a hint for it, answer assistant_question, or point to something without its name, such as \"make it for Asha\", \"open the second one\" or \"dusra wala\".",
                 "question": "They ask for a fact about open_task and want no action: what it found, saw, wrote, sent or did, who it is for, or how far it is, such as \"what was the amount?\", \"kitna tha?\", \"have you sent it?\" or \"kahan tak hua?\".",
                 "after": "They ask for another, separate task, and their words say that it comes later, when open_task is done, such as \"when that is done, also open Calendar\" or \"iske baad gaana chala dena\".",
                 "interrupt": "They ask for another task first, and their words also say that open_task goes on after that, such as \"open Calculator, then come back to this\" or \"pehle volume kam karo, phir isko karte raho\". Not when they say nothing about going on.",
-                "new": "They ask for another, complete task or ask a question about something else, and say nothing about open_task, such as \"open Calculator\", \"gaana chalao\" or \"how is the weather?\". The user does not wait for open_task any more.",
+                "new": "They ask for another, complete task or ask a question about something else, such as \"open Calculator\", \"gaana chalao\" or \"how is the weather?\", and the user does not wait for open_task any more. Also when they first drop open_task and then ask for the other thing, such as \"leave the mail, show me my photos instead\" or \"ye rehne do, uski jagah gaana chalao\".",
                 "continue": "They only say to go on, and add nothing.",
             },
         } }),

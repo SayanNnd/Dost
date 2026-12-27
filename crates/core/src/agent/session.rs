@@ -1217,6 +1217,12 @@ impl Session {
             }
         }
         if answer != Answer::Unclear {
+            if answer == Answer::No && task && !step && !is_no(text) {
+                // The model hears these words with the no. What it does for them counts as asked for, but nothing in them is a permission.
+                let mut s = self.s.borrow_mut();
+                add(&mut s.request, text);
+                (s.corrected, s.no_trust) = (true, true);
+            }
             return self.settle(Some(id), Reply { answer, text: text.to_owned() });
         }
         if !self.is_waiting(id) {

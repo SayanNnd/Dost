@@ -25,6 +25,8 @@ use crate::{
 
 const ASK_ABOVE: f64 = 0.35;
 const YES_ABOVE: f64 = 0.75;
+/// A no with this many words has no other wish in it: "nahi, mat bhejo".
+const PLAIN_NO: usize = 4;
 const AUTHORIZED_ABOVE: f64 = 0.9;
 const INCOMPLETE_ABOVE: f64 = 0.5;
 /// Dost learns a way only when it is this sure that the way worked.
@@ -303,6 +305,17 @@ async fn read(decide: &dyn Decide, question: &str, reply: &str, ask: &str, yes: 
     Ok(if choice == Answer::Yes && !sure { Answer::Unclear } else { choice })
 }
 
+/// What the model hears after a no. "No, leave the mail. Tell me when the mess is closed" brings the next wish with it, and that must not get lost.
+fn refusal(said: &str) -> String {
+    if words(said).len() <= PLAIN_NO {
+        return "The user said no. Do not try this action again. Tell the user that you did not do it.".into();
+    }
+    format!(
+        "The user said no: \"{said}\". Do not try this action again. If these words ask for something else, do that now and answer it. \
+         Say also that you did not do this action."
+    )
+}
+
 pub trait Confirm {
     /// Asks the user and waits for the reply.
     fn confirm(&self, sentence: String) -> LocalBoxFuture<'_, Result<Reply>>;
@@ -488,7 +501,7 @@ impl Gate for SafetyGate<'_> {
                     None => Verdict::Go,
                 },
                 Answer::Change => Verdict::Refused(format!("The user wants a change first. They said: \"{}\"", reply.text)),
-                _ => Verdict::Refused("The user said no. Do not try this action again. Tell the user that you did not do it.".into()),
+                _ => Verdict::Refused(refusal(&reply.text)),
             })
         })
     }
