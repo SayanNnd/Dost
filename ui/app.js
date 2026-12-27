@@ -3,6 +3,7 @@ import { bird, looks, tint } from './bird.js';
 import { chat } from './chat.js';
 import { home } from './home.js';
 import { settings, onSaved } from './settings.js';
+import { tiles } from './tiles.js';
 import { welcome } from './welcome.js';
 
 const PAGES = ['welcome', 'home', 'chat', 'settings'];
@@ -13,26 +14,31 @@ $('minimize').onclick = () => win.minimize();
 $('maximize').onclick = () => win.toggleMaximize();
 $('close').onclick = () => win.close();
 
+// `#settings` shows a tile for each page of the settings, and `#settings/safe` opens one. The list on the left does the same.
+const GROUPS = { you: 'Bird and voice', talk: 'Talking', can: 'What Dost can do', safe: 'Privacy', sarvam: 'Sarvam', more: 'General' };
+$('sections').append(...Object.entries(GROUPS).map(([id, title]) => Object.assign(document.createElement('a'), { href: `#settings/${id}`, textContent: title })));
+const place = tiles(GROUPS);
+
 const choice = () => ({ id: settings.mascot, custom: settings.custom });
-const birds = [...document.querySelectorAll('#brand .bird, #perch .bird, #empty .bird')].map((canvas) => bird(canvas, { ...choice(), branch: false }));
+const birds = [...document.querySelectorAll('#brand .bird, #perch .bird, #empty .bird, #tiles .bird')].map((canvas) => bird(canvas, { ...choice(), branch: false }));
 const pages = { home: home(), chat: chat(birds), welcome: welcome(settings) };
 if (settings.userName) document.querySelector('#home h1').textContent = `Namaste, ${settings.userName}`;
 $('tour-again').onclick = () => { location.hash = 'welcome'; };
 
-// The settings have some pages. The list on the left shows them while the settings are open, and `#settings/safe` opens one.
-const GROUPS = { you: 'Bird and voice', talk: 'Talking', can: 'What Dost can do', safe: 'Privacy', sarvam: 'Sarvam', more: 'General' };
-$('sections').append(...Object.entries(GROUPS).map(([id, title]) => Object.assign(document.createElement('a'), { href: `#settings/${id}`, textContent: title })));
-
 function showGroup(wanted) {
+  const group = wanted in GROUPS ? wanted : undefined;
   // Without a key, the first page has only what Dost needs to start.
-  const setup = !settings.hasKey && !(wanted in GROUPS);
-  const group = wanted in GROUPS ? wanted : 'you';
-  for (const part of document.querySelectorAll('#settings section')) part.toggleAttribute('data-away', setup ? !['key', 'speech'].includes(part.id) : part.dataset.group !== group);
+  const setup = !settings.hasKey && !group;
   for (const link of document.querySelectorAll('#sections a')) {
-    if (!setup && link.hash === `#settings/${group}`) link.setAttribute('aria-current', 'true');
+    if (link.hash === `#settings/${group}`) link.setAttribute('aria-current', 'true');
     else link.removeAttribute('aria-current');
   }
-  $('group-title').textContent = setup ? '' : GROUPS[group];
+  $('settings-title').textContent = setup ? 'Set up Dost' : 'Settings';
+  $('group-title').textContent = GROUPS[group] ?? '';
+  place(group, () => {
+    $('tiles').hidden = setup;
+    for (const part of document.querySelectorAll('#settings section')) part.toggleAttribute('data-away', setup ? !['key', 'speech'].includes(part.id) : part.dataset.group !== group);
+  });
 }
 
 let last = '';

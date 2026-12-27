@@ -18,7 +18,6 @@ export const settings = await ask('settings');
 let saved = () => {};
 /** Calls back after each save, when `settings` has the new choices. */
 export const onSaved = (callback) => { saved = callback; };
-document.getElementById('settings-title').textContent = settings.hasKey ? 'Settings' : 'Set up Dost';
 document.body.classList.toggle('new', !settings.hasKey);
 
 fields.language.replaceChildren(...settings.languages.map(([code, name]) => new Option(name, code)));

@@ -303,7 +303,7 @@ async fn the_app_window_chats_and_counts_what_it_used() {
     let dost = start(&mock, json!([{ "id": "a", "task": "Bijli ka bill", "at": 4_000_000_000_000_i64, "repeat": "none" }])).await;
     dost.overlay().eval(APP).await.unwrap();
     let app = dost.settings();
-    app.see("select[name=language]", "தமிழ்").await; // The page is ready.
+    app.see("#tiles", "Privacy").await; // The page is ready.
     app.eval("location.hash = 'chat'").await.unwrap();
     app.see("#empty h1", " ").await;
     let greet = "import('/greetings.js').then(({ greeting }) => [[2026, 11, 25, 9], [2027, 2, 22, 9], [2026, 11, 31, 9], [2027, 5, 7, 8], [2027, 5, 9, 2]] \
@@ -342,7 +342,7 @@ async fn the_app_window_has_its_own_title_bar() {
     let dost = start(&mock, json!([])).await;
     dost.overlay().eval(APP).await.unwrap();
     let app = dost.settings();
-    app.see("select[name=language]", "தமிழ்").await;
+    app.see("#tiles", "Privacy").await;
     let window = "window.__TAURI__.window.getCurrentWindow()";
     let width = async || app.eval("innerWidth").await.unwrap().as_u64().unwrap();
     let small = width().await;
@@ -358,6 +358,14 @@ async fn the_app_window_has_its_own_title_bar() {
     wait_for("the window closes", 5_000, async || Ok(app.eval("1").await.is_err().then_some(()))).await;
     dost.overlay().eval(APP).await.unwrap();
     app.see("#settings-title", "Settings").await;
+    // A tile grows into its page, and the same tile goes back to the grid.
+    app.click("#tile-safe").await;
+    app.see("#hero", "Privacy").await;
+    app.see("#asking h2", "Asking you").await;
+    app.see("#tiles", "Talking").await;
+    app.click("#tile-safe").await;
+    app.see("#tiles", "Privacy").await;
+    app.gone("#asking").await;
     dost.close().await;
 }
 
@@ -367,7 +375,7 @@ async fn a_chat_stops_and_an_error_can_be_tried_again() {
     let dost = start(&mock, json!([])).await;
     dost.overlay().eval(APP).await.unwrap();
     let app = dost.settings();
-    app.see("select[name=language]", "தமிழ்").await;
+    app.see("#tiles", "Privacy").await;
     app.eval("location.hash = 'chat'").await.unwrap();
     mock.state().delay_ms = 3000;
     mock.plan([step(|_| words("Bahut der se.")), step(|_| words("")), step(|_| words("Ab theek hai."))]);
@@ -395,7 +403,7 @@ async fn do_it_gives_the_words_to_the_bird_and_the_app_window_makes_room() {
     let dost = start(&mock, json!([])).await;
     dost.overlay().eval(APP).await.unwrap();
     let app = dost.settings();
-    app.see("select[name=language]", "தமிழ்").await;
+    app.see("#tiles", "Privacy").await;
     app.eval("location.hash = 'chat'").await.unwrap();
     mock.plan(mail_plan());
     let ask = "(() => { document.querySelector('[name=way][value=do]').click(); document.getElementById('message').value = 'Asha ko mail karo'; \
@@ -711,7 +719,7 @@ async fn the_size_from_the_settings_changes_the_whole_window_at_once() {
     dost.shown(true).await;
     dost.overlay().eval("window.__TAURI__.core.invoke('open_settings')").await.unwrap();
     let settings = dost.settings();
-    settings.see("select[name=language]", "தமிழ்").await; // The page is ready.
+    settings.see("#tiles", "Privacy").await; // The page is ready.
     assert_eq!(settings.eval("document.getElementById('form').elements.size.value").await.unwrap(), "medium");
     let page = settings.eval("devicePixelRatio").await.unwrap();
 
@@ -906,7 +914,7 @@ async fn multi_agent_planning_is_on_until_the_user_turns_it_off() {
     let dost = start(&mock, json!([])).await;
     dost.overlay().eval("window.__TAURI__.core.invoke('open_settings')").await.unwrap();
     let settings = dost.settings();
-    settings.see("select[name=language]", "தமிழ்").await; // The page is ready.
+    settings.see("#tiles", "Privacy").await; // The page is ready.
     assert_eq!(settings.eval("document.querySelector('[name=planning]').checked").await.unwrap(), true);
     let begin = || {
         let look = || step(|_| Say::Tool("read_screen", json!({})));
@@ -939,7 +947,7 @@ async fn remembers_only_after_a_yes_and_the_user_can_change_the_list_and_turn_it
     let dost = start(&mock, json!([])).await;
     dost.overlay().eval("window.__TAURI__.core.invoke('open_settings')").await.unwrap();
     let settings = dost.settings();
-    settings.see("select[name=language]", "தமிழ்").await; // The page is ready.
+    settings.see("#tiles", "Privacy").await; // The page is ready.
     assert_eq!(settings.eval("document.getElementById('memory-on').checked").await.unwrap(), true);
 
     mock.plan([step(|_| Say::Tool("remember", json!({ "kind": "preference", "text": "Use the Brave browser" }))), step(|_| words("Yaad rakhunga."))]);
@@ -1068,7 +1076,7 @@ async fn a_weekly_task_from_when_dost_was_closed_comes_one_time_and_the_next_wee
     assert_eq!(dost.done().await["sent"], json!([]));
     let list = "window.__TAURI__.core.invoke('home').then((h) => h.tasks)";
     dost.overlay().eval("window.__TAURI__.core.invoke('open_settings')").await.unwrap();
-    dost.settings().see("select[name=language]", "தமிழ்").await;
+    dost.settings().see("#tiles", "Privacy").await;
     let tasks = dost.settings().eval(list).await.unwrap();
     let next = tasks[0]["at"].as_i64().unwrap();
     assert_eq!(tasks.as_array().unwrap().len(), 1, "{tasks}");
@@ -1133,7 +1141,7 @@ async fn reads_a_bill_and_saves_a_reminder_only_after_the_click_of_the_user() {
     let dost = start(&mock, json!([])).await;
     dost.overlay().eval(APP).await.unwrap();
     let app = dost.settings();
-    app.see("select[name=language]", "தமிழ்").await;
+    app.see("#tiles", "Privacy").await;
     app.eval("location.hash = 'home'").await.unwrap();
     app.see("#bill", "The file goes to Sarvam").await;
     assert!(mock.state().uploads.is_empty());
@@ -1180,7 +1188,7 @@ async fn the_problem_report_has_steps_and_no_words_of_the_user() {
     dost.answer("Gopniya jawab").await;
     dost.overlay().eval("window.__TAURI__.core.invoke('open_settings')").await.unwrap();
     let settings = dost.settings();
-    settings.see("select[name=language]", "தமிழ்").await;
+    settings.see("#tiles", "Privacy").await;
     settings.eval("location.hash = 'settings/more'").await.unwrap();
     settings.eval("document.getElementById('report-show').click()").await.unwrap();
     settings.see("#report-note", "op").await;

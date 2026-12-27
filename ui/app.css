@@ -235,11 +235,57 @@ pre code { padding: 0; background: none; }
 
 /* ---------------------------------------------------------------- settings */
 
-#settings { container-type: inline-size; overflow-x: hidden; }
+#settings { container: page / inline-size; overflow-x: hidden; }
 #settings .top { border: 0; justify-content: flex-start; gap: 0; }
 #settings .body { max-width: 1160px; margin: 0 auto; padding: 10px 16px 16px; }
 /* The colour is on the titles, and the rows are plain. One column, in the order of the list on the left. */
 #settings [data-away] { display: none; }
+#settings-title { text-decoration: none; }
+/* One tile for each page. A tile keeps its place in the grid, and only its skin moves: see tiles.js. All sizes in a skin follow the size of the skin. */
+#tiles { display: grid; gap: 12px; }
+#hero:empty ~ #tiles {
+  height: calc(100vh / 1.12 - 126px); min-height: 480px; grid-template: repeat(6, minmax(0, 1fr)) / repeat(12, minmax(0, 1fr));
+  grid-template-areas: "you you you you you you you talk talk talk talk talk" "you you you you you you you talk talk talk talk talk"
+    "you you you you you you you safe safe safe more more" "you you you you you you you safe safe safe more more"
+    "sarvam sarvam sarvam sarvam can can can can can can can can" "sarvam sarvam sarvam sarvam can can can can can can can can";
+}
+#hero:not(:empty) { margin-bottom: 12px; }
+#hero .tile { height: 148px; }
+#hero:not(:empty) ~ #tiles { margin-top: 28px; grid-template-columns: repeat(12, minmax(0, 1fr)); }
+#hero:not(:empty) ~ #tiles .tile { grid-area: auto; grid-column: span 2; height: 112px; }
+#hero:not(:empty) ~ #tiles .tile:nth-child(3n + 1) { grid-column: span 3; }
+.tile { position: relative; display: block; min-width: 0; text-decoration: none; outline-offset: 4px; border-radius: 28px; --big: 130px; }
+#hero .tile { --big: 74px; }
+#hero:not(:empty) ~ #tiles .tile { --big: 48px; }
+.skin { position: absolute; inset: 0; container: tile / size; overflow: hidden; background: var(--tile); color: var(--on); border-radius: calc(28px + var(--tl, 0) * var(--big)) calc(28px + var(--tr, 0) * var(--big)) calc(28px + var(--br, 0) * var(--big)) 28px; }
+.name { position: absolute; left: clamp(16px, 5cqmin, 28px); right: 12px; bottom: clamp(12px, 5cqmin, 26px); }
+.name b { display: block; font: 400 clamp(17px, min(13cqi, 30cqb), 66px)/1 var(--title); letter-spacing: -.01em; }
+.name small { display: block; margin-top: 6px; font-size: 13px; font-weight: 500; }
+@container tile (max-height: 124px) { .name small { display: none; } }
+/* Each picture has a place that fits the corners of its tile, with the same air to the edge and to the words. */
+.art { position: absolute; top: var(--t); right: var(--r); width: var(--w); aspect-ratio: 1; }
+.art svg { width: 100%; height: 100%; overflow: visible; fill: var(--art); transition: rotate 1s cubic-bezier(.2, .9, .2, 1), scale .5s cubic-bezier(.2, .9, .2, 1); }
+.art .stroke { fill: none; stroke: var(--art); stroke-width: 11; stroke-linecap: round; stroke-linejoin: round; }
+.art canvas { position: absolute; inset: 0; margin: auto; width: 66%; translate: var(--middle); }
+#tile-can b { max-width: 62cqi; text-wrap: balance; }
+.tile:hover .shape { rotate: 45deg; }
+.tile:hover .art svg:not(.shape) { scale: 1.12; }
+#hero:empty ~ #tiles #tile-you { --w: min(42cqi, 50cqb); --t: 9cqmin; --r: 9cqmin; }
+#hero:empty ~ #tiles #tile-talk { --w: 46cqb; --t: 27cqb; --r: 24cqb; }
+#hero:empty ~ #tiles #tile-safe { --w: 34cqb; --t: 14cqb; --r: calc(50cqi - 17cqb); }
+#hero:empty ~ #tiles #tile-more { --w: 28cqb; --t: 15cqb; --r: calc(100cqi - 28cqb - clamp(16px, 5cqmin, 28px)); --big: 50px; }
+#hero:empty ~ #tiles #tile-sarvam { --w: min(34cqi, 46cqb); --t: 13cqmin; --r: 13cqmin; }
+#hero:empty ~ #tiles #tile-can { --w: 48cqb; --t: 26cqb; --r: 30cqb; }
+#hero .tile { --w: 52cqb; --t: 24cqb; --r: 36cqb; }
+#hero:not(:empty) ~ #tiles .tile { --w: min(30cqi, 42cqb); --t: 15cqb; --r: 15cqmin; }
+#hero:not(:empty) ~ #tiles :is(#tile-talk, #tile-safe, #tile-more) { --r: 26cqmin; }
+#hero:not(:empty) ~ #tiles #tile-more { --big: 24px; }
+#tile-you { grid-area: you; --tile: var(--accent); --on: var(--on-accent); --art: var(--second); --tl: 1; }
+#tile-talk { grid-area: talk; --tile: var(--second); --on: var(--on-second); --art: var(--on-second); --tr: 1; --br: 1; }
+#tile-safe { grid-area: safe; --tile: var(--chest); --on: var(--on-chest); --art: var(--accent); --tl: 1; --tr: 1; }
+#tile-more { grid-area: more; --tile: var(--accent); --on: var(--on-accent); --art: var(--chest); --tr: 1; }
+#tile-sarvam { grid-area: sarvam; --tile: var(--second); --on: var(--on-second); --art: var(--chest); --tl: 1; }
+#tile-can { grid-area: can; --tile: var(--bold); --on: var(--on-bold); --art: var(--accent); --br: 1; }
 #group-title { font-size: 14px; color: var(--soft); }
 #group-title:not(:empty)::before { content: "/"; margin: 0 8px; }
 #form { display: flex; flex-direction: column; gap: 12px; }
@@ -342,7 +388,16 @@ dialog::backdrop { background: rgb(0 0 0 / .45); }
   #models tbody small { display: none; }
   label { grid-template-columns: minmax(0, 1fr) minmax(0, 220px); }
 }
-@container (max-width: 700px) {
+@container page (max-width: 700px) {
+  #hero:empty ~ #tiles {
+    height: auto; grid-template: repeat(7, 84px) / repeat(6, minmax(0, 1fr));
+    grid-template-areas: "you you you you you you" "you you you you you you" "you you you you you you" "talk talk talk safe safe safe" "talk talk talk safe safe safe" "sarvam sarvam sarvam more more more" "can can can can can can";
+  }
+  #hero:empty ~ #tiles #tile-can { height: 132px; }
+  #hero:not(:empty) ~ #tiles .tile, #hero:not(:empty) ~ #tiles .tile:nth-child(3n + 1) { grid-column: span 4; }
+  #hero:not(:empty) ~ #tiles .tile:nth-child(n + 4) { grid-column: span 6; }
+  #hero:empty ~ #tiles #tile-talk { --w: 38cqb; --t: 16cqb; --r: 25cqb; }
+  #hero:empty ~ #tiles #tile-more { --w: 50cqb; --t: 18cqb; --r: 34cqb; }
   #settings section { grid-template-columns: minmax(0, 1fr); gap: 6px; }
   #settings #form h2, #settings #memory h2, #settings #connections h2, #settings #help h2 { padding: 18px 26px; border-radius: 28px 60px 28px 28px; }
 }
