@@ -171,11 +171,13 @@ Each decision has a number that never changes. To add one, copy the template at 
 
 ## D-18: A cursor of its own
 
-- **Decision:** Dost has a cursor in the colour of its bird that glides to the next target and shows a short wave when the action worked. It is a small window that lets clicks through. The mouse of the user is not part of it: most actions go through UI Automation and move no mouse.
+- **Decision:** Dost has a cursor that looks like the beak of its bird and glides to the next target and shows a short wave when the action worked. It is a small window that lets clicks through. The mouse of the user is not part of it: most actions go through UI Automation and move no mouse.
 - **Other choice:** move the real mouse slowly to each target. The user then loses it, and the watch for a takeover cannot tell who moves it.
 - **Price:** one more window, and at most 400 ms before a click. The frame before took 260 ms.
 - **Gain:** the user sees where Dost will act, in time to stop it.
 - **Limit:** Windows has only one real mouse. Where UI Automation cannot click, Dost borrows it for one call and puts it back. On the machines of GitHub it was away for about 9 ms at each click, which is less than one picture of the screen. In a game, for a long press and for a drag it is away for as long as the action takes, and then it comes back.
+- **Smoothness:** the window moves one time for each picture that Windows shows (`DwmFlush`), and not by a timer. We recorded three ways on a laptop with 240 Hz at 150 %, two times each. Places that the screen showed in one long move of about 315 ms: 21 with the timer, 53 to 63 with a page that moves the cursor inside a still window, 60 to 62 with one move for each picture. The page also showed 17 to 24 small steps back in each run, so we removed it. Seven more runs of the final build gave 47 to 55, and one of them 24: there the recording itself caught only half of its usual pictures, and we do not know why.
+- **Not tried:** two displays. The laptop has one.
 - **Proof:** `crates/desktop/src/glide.rs`, `crates/desktop/tests/glide.rs`, `crates/app/src/windows.rs`.
 
 ## D-19: All keys and all mouse buttons

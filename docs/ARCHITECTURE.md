@@ -72,7 +72,7 @@ The tests need a page that is not on the internet, and Dost refuses 127.0.0.1. S
 
 ## Using programs
 
-- Buttons, links and checkboxes are used through UI Automation, so the user's mouse pointer stays where it is. The mouse is the second choice. Windows has only one, so Dost borrows it: it goes to the item, clicks and comes back in one call (`at_once` in `input.rs`), about 10 ms later. In a game, for a long press and for a drag it has to stay there for a moment, and then it comes back too.
+- Buttons, links and checkboxes are used through UI Automation, so the user's mouse pointer stays where it is. The mouse is the second choice. Windows has only one, so Dost borrows it: it goes to the item, clicks and comes back in one call (`at_once` in `input.rs`), about 10 ms later. In a game, for a long press and for a drag it has to stay there for a moment, and then it comes back too. A drag moves like a hand: soft at both ends, 240 to 480 ms, with a new place about every 8 ms.
 - Before Dost types, it checks that the cursor is in the right field. If not, it does not type.
 - A new line in a text is Shift+Enter, because Enter alone sends the message in most chat programs.
 - Dost's own window cannot take the cursor, and the driver never reads it.
@@ -127,7 +127,7 @@ A lesson does not use the first look. The price of it: the text of the window go
 
 ## Drawing over the screen
 
-`draw` (`draw.rs`) puts rings, boxes, arrows, lines and words over all windows, for "show me where" and for drawings. The cursor, the frame and the drawings have the colour of the bird (`ui/plumage.js`). A mark is on an item or a text of the view, on a thing in the picture, or at points in percent of the display. The app shows them in a window as large as the display, `ui/drawing.html`, that lets every click through. The drawing goes away after its time, with a word from the user, when the user closes Dost, or, when it marks an item, before the next action. Pictures of the screen do not show it.
+`draw` (`draw.rs`) puts rings, boxes, arrows, lines and words over all windows, for "show me where" and for drawings. The frame and the drawings have the colour of the bird (`ui/plumage.js`). A mark is on an item or a text of the view, on a thing in the picture, or at points in percent of the display. The app shows them in a window as large as the display, `ui/drawing.html`, that lets every click through. The drawing goes away after its time, with a word from the user, when the user closes Dost, or, when it marks an item, before the next action. Pictures of the screen do not show it.
 
 `paint` is for a drawing that stays: it moves the mouse with the button down inside the canvas of the program in front, such as Paint. The driver finds the canvas by its name in UI Automation, or takes the largest empty part of the window (`drawing_place`).
 
@@ -199,7 +199,7 @@ Some rules do not depend on a model, because they are in the driver: no typing i
 
 ## Dost's own cursor
 
-1. `act` asks the driver for the item and its box. `point_at` in `windows.rs` moves the cursor window there and frames the item. The path is in `glide.rs`: soft at both ends, 150 to 340 ms, by the clock and not by frames.
+1. `act` asks the driver for the item and its box. `point_at` in `windows.rs` moves the cursor window there and frames the item. The path is in `glide.rs`: soft at both ends, 150 to 340 ms, by the clock and not by frames. On Windows the window moves one time for each picture that the screen shows. The cursor is the beak of the bird (`cursor` in `ui/birds.js`, drawn by `ui/cursor.js`), and its tip is the place of the click. A bird that the user makes has the beak of its base in the user's colours.
 2. Then the driver describes the item again. Another role, name or program means no action. When only the box moved, the cursor follows one time. For a place in a picture the driver compares the window and its area.
 3. A stop, a takeover or a closed window drops the whole action, so the move ends and no click follows. The cursor hides when Dost is not at work.
 4. All places are real pixels of the whole desktop, also below zero. The size follows the scale of the display with the target. When animations are off in Windows, the cursor is at the target at once.

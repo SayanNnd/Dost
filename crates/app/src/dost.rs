@@ -113,6 +113,8 @@ pub enum Ask {
     ChatStop,
     /// Only in tests: a command for the driver.
     Drive(u64, String),
+    /// Only in tests: Dost's own cursor goes along these places. No places: it goes away.
+    Glide(u64, Vec<(i32, i32)>),
 }
 
 /// The way to the engine, from any thread.
@@ -478,6 +480,18 @@ impl Dost {
                 });
             }
             (Ask::ChatStop, _) => self.chatting.borrow().cancel(),
+            (Ask::Glide(id, places), _) => {
+                spawn_local(async move {
+                    for (x, y) in &places {
+                        windows::point_at(&self.app, &json!({ "x": x - 40, "y": y - 20, "width": 80, "height": 40 }), (*x, *y)).await;
+                        windows::pulse(&self.app);
+                    }
+                    if places.is_empty() {
+                        windows::hide_cursor(&self.app);
+                    }
+                    testing::answer(&json!({ "id": id, "ok": true }));
+                });
+            }
             (Ask::Drive(id, name), _) => {
                 spawn_local(async move {
                     testing::answer(&match self.driver.call(&name, json!({})).await {

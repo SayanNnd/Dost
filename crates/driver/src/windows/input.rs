@@ -14,7 +14,7 @@ use windows::Win32::{
 use super::{native, pause};
 use crate::{
     Result,
-    rules::{ENTER, SHIFT},
+    rules::{ENTER, SHIFT, drag_time, on_desk, on_the_way},
     takeover,
 };
 
@@ -119,9 +119,8 @@ fn mouse(flags: MOUSE_EVENT_FLAGS, data: i32) -> INPUT {
 /// Moves the mouse as input and not with SetCursorPos, because only input has the mark that a program made it.
 fn to((x, y): (i32, i32)) -> INPUT {
     let [left, top, width, height] = [SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN, SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN].map(|n| unsafe { GetSystemMetrics(n) });
-    let part = |at: i32, size: i32| ((f64::from(at) + 0.5) * 65536.0 / f64::from(size.max(1))) as i32;
     let flags = MOUSEEVENTF_MOVE | MOUSEEVENTF_ABSOLUTE | MOUSEEVENTF_VIRTUALDESK;
-    let mi = MOUSEINPUT { dx: part(x - left, width), dy: part(y - top, height), dwFlags: flags, ..Default::default() };
+    let mi = MOUSEINPUT { dx: on_desk(x - left, width), dy: on_desk(y - top, height), dwFlags: flags, ..Default::default() };
     INPUT { r#type: INPUT_MOUSE, Anonymous: INPUT_0 { mi } }
 }
 
@@ -210,14 +209,22 @@ pub fn shift(x: i32, y: i32) -> Result<()> {
     Ok(())
 }
 
-/// Goes there in small steps, because games look at the way and not only at the end.
-pub fn drag(from: (i32, i32), to: (i32, i32)) -> Result<()> {
-    const STEPS: i32 = 12;
+/// Goes there as a hand does: slow, fast, slow. Games look at the way and not only at the end.
+pub fn drag(from: (i32, i32), end: (i32, i32)) -> Result<()> {
     let _back = Borrowed::now();
     go(from)?;
     send(&[mouse(MOUSEEVENTF_LEFTDOWN, 0)])?;
     pause(60);
-    let moved = (1..=STEPS).try_for_each(|i| go((from.0 + (to.0 - from.0) * i / STEPS, from.1 + (to.1 - from.1) * i / STEPS)));
+    let (start, time) = (Instant::now(), drag_time(from, end));
+    let moved = loop {
+        // The place depends on the clock, so a slow moment makes one longer step and not a later end.
+        let part = start.elapsed().as_secs_f64() / time.as_secs_f64();
+        let sent = send(&[to(on_the_way(from, end, part))]);
+        if sent.is_err() || part >= 1.0 {
+            break sent;
+        }
+        pause(8);
+    };
     pause(80);
     // The button goes up also when the user took over on the way, so nothing stays down.
     unsafe { SendInput(&[mouse(MOUSEEVENTF_LEFTUP, 0)], size_of::<INPUT>() as i32) };
