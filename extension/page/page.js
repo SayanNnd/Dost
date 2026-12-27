@@ -12,7 +12,10 @@
   const ROLES = new Set(['button', 'link', 'textbox', 'searchbox', 'combobox', 'checkbox', 'radio', 'switch', 'tab',
     'menuitem', 'menuitemcheckbox', 'menuitemradio', 'option', 'slider', 'spinbutton', 'treeitem']);
   const refs = new Map();
+  const numbers = new WeakMap(); // The other way round, so that a page with thousands of links stays fast.
   let next = 1;
+  // The name of an item when the safety gate read it. The user says yes to this name and to nothing else.
+  const checked = new WeakMap();
   // What Dost typed. Other values can come from the browser, which fills in names, mails and addresses.
   const typed = new WeakMap();
   let signIn = false;
@@ -72,9 +75,10 @@
   }
 
   function refOf(el) {
-    for (const [ref, known] of refs) if (known === el) return ref;
-    refs.set(next, el);
-    return next++;
+    const ref = numbers.get(el) ?? next++;
+    numbers.set(el, ref);
+    refs.set(ref, el);
+    return ref;
   }
 
   function stateOf(el, role) {
@@ -185,7 +189,62 @@
   function describe(ref) {
     const el = find(ref);
     const role = roleOf(el) || 'item';
-    return { role, name: nameOf(el), href: el.tagName === 'A' ? el.href : '', host: location.host, title: document.title };
+    const name = nameOf(el);
+    checked.set(el, name);
+    return { role, name, href: el.tagName === 'A' ? el.href : '', host: location.host, title: document.title };
+  }
+
+  /** The page can give a button another job while the user reads the question. */
+  function unchanged(el, ref) {
+    const name = checked.get(el);
+    checked.delete(el);
+    if (name !== undefined && name !== nameOf(el)) {
+      throw new Error(`Nothing was done. Item [${ref}] was "${name}" and is now "${nameOf(el)}". Read the page again.`);
+    }
+  }
+
+  // How long the page must rest before Dost reads it, and the longest wait. A click can start a request, and a plain field cannot.
+  const REST = 350;
+  const LONGEST = 700;
+  // A page that says that it is loading gets more time: to look too early costs a whole step of the model.
+  const LOADING = 2500;
+  const LOADS = /^\s*(loading\b.{0,60}(…|\.{3})|loading|please wait\b.{0,40}|लोड हो रहा है.{0,20})\s*$/im;
+  let rest = REST;
+  let watch = null;
+
+  /** Notes each change of the page from now on. The orange ring is not a change of the page. */
+  function observe(ms) {
+    watch?.observer.disconnect();
+    rest = ms;
+    const now = performance.now();
+    const own = (record) => rings.has(record.target) || [...record.addedNodes, ...record.removedNodes].some((node) => rings.has(node));
+    const mine = { start: now, last: now, changed: false };
+    mine.observer = new MutationObserver((records) => {
+      if (records.every(own)) return;
+      mine.last = performance.now();
+      mine.changed = true;
+    });
+    mine.observer.observe(document, { subtree: true, childList: true, attributes: true, characterData: true });
+    watch = mine;
+  }
+
+  /** Resolves when the page rests after an action. After a click with no effect yet it waits for the longest time. */
+  async function settled() {
+    const fresh = !watch;
+    if (fresh) observe(REST); // A new page.
+    const mine = watch;
+    for (;;) {
+      await new Promise((r) => setTimeout(r, 25));
+      const now = performance.now();
+      const waits = !fresh && rest === REST && !mine.changed;
+      const loads = [...document.querySelectorAll('[aria-busy="true"], [role="progressbar"]')].some(isVisible);
+      if (now - mine.start < LONGEST && (waits || loads || now - mine.last < rest)) continue;
+      if (now - mine.start >= LOADING || !LOADS.test(document.body?.innerText ?? '')) break;
+      await new Promise((r) => setTimeout(r, 75)); // This look at the text is not free on a long page.
+    }
+    mine.observer.disconnect();
+    if (watch === mine) watch = null;
+    return true;
   }
 
   /** Where a private value would go, for the question to the user. Null when the field is not private. */
@@ -211,17 +270,21 @@
     }
   }
 
+  const rings = new WeakSet();
+
+  /** Shows the item before Dost uses it. The ring stays while the page answers, so the action does not wait for it. */
   async function point(el) {
     el.scrollIntoView({ block: 'center', behavior: 'instant' });
     const box = el.getBoundingClientRect();
     const ring = document.createElement('div');
+    rings.add(ring);
     ring.style.cssText = `position:fixed;z-index:2147483647;pointer-events:none;left:${box.left - 5}px;top:${box.top - 5}px;`
       + `width:${box.width + 10}px;height:${box.height + 10}px;border:3px solid #ff7a1a;border-radius:8px;`
       + 'box-shadow:0 0 0 4px rgba(255,122,26,.25);transition:opacity .25s';
     document.documentElement.append(ring);
-    await new Promise((r) => setTimeout(r, 220));
-    ring.style.opacity = '0';
-    setTimeout(() => ring.remove(), 300);
+    setTimeout(() => { ring.style.opacity = '0'; }, 220);
+    setTimeout(() => ring.remove(), 520);
+    await new Promise((r) => setTimeout(r, 60));
   }
 
   function key(el, name) {
@@ -250,7 +313,9 @@
     async click({ ref }) {
       const el = find(ref);
       if (el.disabled) throw new Error(`Item [${ref}] is disabled.`);
+      unchanged(el, ref);
       await point(el);
+      observe(REST);
       const box = el.getBoundingClientRect();
       const at = { bubbles: true, cancelable: true, composed: true, view: window, clientX: box.left + box.width / 2, clientY: box.top + box.height / 2 };
       el.dispatchEvent(new PointerEvent('pointerdown', at));
@@ -275,7 +340,10 @@
       }
       if (!/^(INPUT|TEXTAREA)$/.test(el.tagName) && !el.isContentEditable) throw new Error(`Item [${ref}] is not a text field.`);
       if (isSecret(el)) throw new Error('This is a password, OTP or card field. Dost never fills these. Call wait_for_user, so that the user can type it.');
+      if (submit) unchanged(el, ref);
       await point(el);
+      // A field with suggestions, or Enter, can start a request.
+      observe(submit || /^(combobox|searchbox)$/.test(el.getAttribute('role')) || el.type === 'search' || el.list || el.hasAttribute('aria-autocomplete') ? REST : 120);
       setText(el, String(text));
       typed.set(el, squash(String(text)));
       if (submit && key(el, 'Enter') && el.form && el.tagName !== 'TEXTAREA') el.form.requestSubmit();
@@ -289,6 +357,7 @@
       const match = all.find((o) => squash(o.text).toLowerCase() === want) || all.find((o) => squash(o.text).toLowerCase().includes(want));
       if (!match) throw new Error(`"${option}" is not one of the options.`);
       await point(el);
+      observe(REST); // The next list can depend on this one.
       el.value = match.value;
       el.dispatchEvent(new Event('input', { bubbles: true }));
       el.dispatchEvent(new Event('change', { bubbles: true }));
@@ -297,6 +366,7 @@
     async scroll({ direction }) {
       const by = innerHeight * 0.85 * (direction === 'up' ? -1 : 1);
       const before = scrollY;
+      observe(200);
       scrollBy({ top: by, behavior: 'instant' });
       if (scrollY === before) {
         // Apps such as mail clients scroll an inner area and not the page.
@@ -314,6 +384,7 @@
   globalThis.__dost = {
     view,
     read,
+    settled,
     describe,
     secret,
     fillSecret,

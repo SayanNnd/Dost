@@ -64,6 +64,46 @@ async fn no_means_the_mail_stays_a_draft() {
     dost.close().await;
 }
 
+/// Dost asks before "Place order". The page changes while the question is open, and then the user says yes.
+async fn order_after(change: impl AsyncFnOnce(&Extension, &Tab<'_>)) -> (Vec<Value>, String) {
+    let (mock, dost) = start().await;
+    let page = dost.page("shop.html").await;
+    let panel = dost.open_dost().await;
+    let (tell, result) = std::sync::mpsc::channel();
+    mock.plan([
+        step(|_| Say::Tool("read_page", json!({}))),
+        step(|v| Say::Tool("click", json!({ "ref": v.item("Add Tea 250 g") }))),
+        step(|v| Say::Tool("click", json!({ "ref": v.item("Place order") }))),
+        step(move |v| {
+            tell.send(v.0.clone()).unwrap();
+            words("Nahi hua.")
+        }),
+    ]);
+    panel.ask("chai order karo").await;
+    panel.see("#ask", "Place order").await;
+    change(&dost, &page).await;
+    panel.click("#yes").await;
+    panel.see(".dost", "Nahi hua").await;
+    let orders = dost.site.all("order");
+    dost.close().await;
+    (orders, result.recv().unwrap())
+}
+
+#[tokio::test]
+async fn a_yes_does_not_count_for_a_button_that_changed() {
+    let rename = "(() => { [...document.querySelectorAll('button')].find((b) => b.textContent.includes('Place order')).textContent = 'Buy membership'; })()";
+    let (orders, result) = order_after(async |_, page| drop(page.eval(rename).await.unwrap())).await;
+    assert_eq!(orders, Vec::<Value>::new());
+    assert!(result.contains("is now \"Buy membership\""), "{result}");
+}
+
+#[tokio::test]
+async fn a_yes_does_not_count_in_another_tab() {
+    let (orders, result) = order_after(async |dost, _| drop(dost.page("form.html").await)).await;
+    assert_eq!(orders, Vec::<Value>::new());
+    assert!(result.contains("another tab is in front"), "{result}");
+}
+
 #[tokio::test]
 async fn listens_to_the_microphone_and_accepts_a_spoken_yes() {
     let (mock, dost) = start().await;

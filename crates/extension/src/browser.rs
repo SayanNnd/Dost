@@ -9,7 +9,7 @@ use dost_core::{
         web::web_tools,
     },
     engine::Hands,
-    rt::{ms, now_ms, sleep},
+    rt::{ms, now_ms, sleep, within},
     settings::Settings,
 };
 use js_sys::Function;
@@ -24,6 +24,8 @@ use crate::{
 };
 
 const SETTLE_MS: u64 = 350;
+/// The page says when it rests. A page that goes away never answers.
+const REST_LIMIT_MS: u64 = 3500;
 const LOAD_LIMIT_MS: i64 = 8000;
 
 #[wasm_bindgen]
@@ -92,12 +94,14 @@ pub struct Browser {
     in_page: Function,
     /// The pages that the present request read behind the page in front.
     pub pages: Cell<u32>,
+    /// The tab of the last view, or 0. The numbers of the items belong to it.
+    seen: Cell<i32>,
 }
 
 impl Browser {
     /// What the engine needs to work with this browser.
     pub fn hands(in_page: Function, settings: &Settings) -> Hands {
-        let browser = Rc::new(Self { in_page, pages: Cell::new(0) });
+        let browser = Rc::new(Self { in_page, pages: Cell::new(0), seen: Cell::new(0) });
         let mut tools = page_tools(&browser);
         if settings.background_lookup {
             tools.extend(web_tools(&browser));
@@ -136,6 +140,15 @@ impl Browser {
 
     async fn in_page(&self, name: &str, args: Value) -> Result<JsValue> {
         let tab = self.tab().await?;
+        match name {
+            "view" => self.seen.set(tab.id),
+            "settled" => {}
+            // [6] is another thing in another tab.
+            _ if self.seen.get() != 0 && self.seen.get() != tab.id => {
+                return Err(Error::new("Nothing was done, because another tab is in front now. Read the page again."));
+            }
+            _ => {}
+        }
         self.in_tab(tab.id, name, args).await.map_err(|error| {
             let error = problem(error);
             let text = error.to_string().to_lowercase();
@@ -147,16 +160,20 @@ impl Browser {
         })
     }
 
-    /// Waits until the page stops loading, but not for ever: some pages never do.
+    /// Waits until the page stops loading and rests, but not for ever: some pages never do.
     pub async fn settle(&self) -> Result<()> {
-        sleep(ms(SETTLE_MS)).await;
         let end = now_ms() + LOAD_LIMIT_MS;
         while now_ms() < end {
             if self.tab().await?.status == "complete" {
-                sleep(ms(SETTLE_MS)).await;
-                return Ok(());
+                if !matches!(within(ms(REST_LIMIT_MS), self.in_page("settled", json!([]))).await, Some(Ok(_))) {
+                    sleep(ms(SETTLE_MS)).await; // The page goes away, or Chrome lets nobody in.
+                }
+                // A click on a link shows in the tab only after a moment.
+                if self.tab().await?.status == "complete" {
+                    return Ok(());
+                }
             }
-            sleep(ms(150)).await;
+            sleep(ms(50)).await;
         }
         Ok(())
     }
