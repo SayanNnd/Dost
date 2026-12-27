@@ -839,6 +839,23 @@ async fn a_spoken_stop_ends_the_task_and_holds_the_list() {
 }
 
 #[tokio::test]
+async fn a_spoken_stop_at_the_question_about_two_tasks_ends_both() {
+    for words in ["ruko", "Rukiye", "Nahi, ruko"] {
+        let (session, world) = setup([held(&Rc::default(), say(""))], None);
+        world.follow.set("not sure");
+        join!(session.submit(MAIL), async {
+            tick().await;
+            join!(session.submit("Open the bank page"), async {
+                tick().await;
+                assert_eq!(world.open_questions(), 1, "{words}");
+                session.submit(words).await;
+            });
+        });
+        assert!(world.did().is_empty() && !session.busy(), "{words}");
+    }
+}
+
+#[tokio::test]
 async fn stop_during_an_urgent_task_brings_nothing_back() {
     let steps = [tool("send", to("Ravi")), held(&Rc::default(), tool("open", to("Calculator"))), tool("send", to("Ravi")), say("Sent.")];
     let (session, world) = setup(steps, None);

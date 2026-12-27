@@ -768,7 +768,7 @@ impl Session {
                 self.s.borrow_mut().queued = false; // They know this task, and leave it.
                 Some(Follow::New)
             }
-            Answer::No if is_stop(&reply.text) => None,
+            Answer::No if is_stop(&reply.text) || ends_all(&reply.text) => None,
             Answer::No => Some(Follow::Change),
             Answer::Change | Answer::Unclear => {
                 let mut s = self.s.borrow_mut();
@@ -1262,18 +1262,27 @@ impl Session {
         }
         // Prism says no to the action before it says anything about the other words.
         let refused = answer == Answer::No && !step;
-        if let Some((when, other)) = later.as_ref().filter(|_| matches!(answer, Answer::Yes | Answer::No)) {
+        let both = match answer {
+            Answer::Yes | Answer::No => true,
+            // A reminder cannot do anything with other words, so the second task would be lost.
+            Answer::Change => !task && step,
+            Answer::Unclear => !task,
+        };
+        if let Some((when, other)) = later.as_ref().filter(|_| both) {
             // "Yes, open Calculator now, then go on": it is not sure what the yes is for. So Calculator comes first, and the task asks again after it.
-            let unsure = answer == Answer::Yes && *when == When::Now && task && !step;
+            let unsure = answer == Answer::Unclear || answer == Answer::Yes && *when == When::Now && task && !step;
             if !unsure {
                 self.settle(Some(id), answer.into());
             }
-            return self.queue(*when, other).await;
+            // What the user said yes to begins first. To change places now would end it before it began.
+            let when = if !task && !step && *when == When::Now { When::Next } else { *when };
+            return self.queue(when, other).await;
         }
         // "Open Calculator" is no answer. A plain no needs no second look.
         if answer != Answer::Yes && !plain && task {
             let request = self.s.borrow().request.clone();
-            let follow = match clear_follow(text) {
+            let sure = later.as_ref().map(|(when, _)| Follow::Queue(*when)).or_else(|| clear_follow(text));
+            let follow = match sure {
                 Some(follow) => Some(follow),
                 None => read_follow(decide, &request, &asked, text).await.unwrap_or_default().or((asks && answer != Answer::No).then_some(Follow::Ask)),
             };

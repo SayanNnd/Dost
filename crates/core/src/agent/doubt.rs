@@ -204,8 +204,11 @@ impl Watch {
         }
         let loading = view && !only_looks(name) && name != "scroll" && still_starts(text).is_some();
         if view {
-            // A look shows that the thing is here now, or the screen says that it does not come. Then the next click is a new one.
-            let came = only_looks(name) && still_starts(&self.view).is_some() && still_starts(text).is_none();
+            // A look shows that something new is here now, or the screen says that it does not come. Then the next click is a new one.
+            // When only the message "Preparing..." is gone, nobody knows, so Dost still holds the button back.
+            let known: HashSet<&str> = lines(&self.view).chain(lines(&self.earlier)).collect();
+            let news = lines(text).any(|line| !line.starts_with('[') && !known.contains(line));
+            let came = only_looks(name) && still_starts(&self.view).is_some() && still_starts(text).is_none() && news;
             if !self.pressed.is_empty() && (came || did_not_start(text, &self.view)) {
                 self.pressed.clear();
             }

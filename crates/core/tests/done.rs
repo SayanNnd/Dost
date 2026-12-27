@@ -223,6 +223,12 @@ async fn a_button_that_starts_a_game_is_pressed_one_time_while_the_game_starts()
     let (click, runs) = app("click", &[starts(), clicked(&["[1] button \"Play\"", "Hades could not start."]), starts()]);
     run(&[click], vec![call("click", "Play"), call("click", "Hades"), call("click", "Play"), say("Hades is still starting.")], None).await;
     assert_eq!(runs.get(), 3);
+    // The message is gone, and nothing says that the game is here.
+    let (click, runs) = app("click", &[starts(), starts()]);
+    let (read, _) = app("read_screen", &[screen("", "Notes", &["[1] button \"Play\""])]);
+    let answers = vec![call("click", "Play"), call("read_screen", ""), call("click", "Play"), say("Hades is still starting.")];
+    run(&[click, read], answers, None).await;
+    assert_eq!(runs.get(), 1);
     // The first song plays, and the user wanted another one after it.
     let (click, runs) = app("click", &[clicked(&["[1] button \"Play\"", "Loading..."]), clicked(&["[1] button \"Play\"", "Now: Tum Hi Ho"])]);
     let (read, _) = app("read_screen", &[screen("", "Notes", &["[1] button \"Play\"", "Now: Kesariya"])]);
