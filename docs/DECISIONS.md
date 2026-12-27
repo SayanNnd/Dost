@@ -266,6 +266,15 @@ Each decision has a number that never changes. To add one, copy the template at 
 - **Limit:** the list of secrets that are taken out of an output is short. `git status` in a folder from a stranger can start a filter of that folder. A program that needs answers works only with `window`.
 - **Proof:** `crates/desktop/src/terminal.rs`, `crates/desktop/tests/terminal.rs`, `a_command_that_failed_is_never_called_done` in `crates/core/tests/done.rs`. The list was compared with the parser of PowerShell on 6,000 random commands that it lets pass. Not yet tried on Windows.
 
+## D-29: The first connection reads GitHub issues, with a token of the user
+
+- **Decision:** a small MCP client of our own, one server, one repository, only reading. The user pastes a token that GitHub limits to reading issues.
+- **Other choice:** the Rust SDK `rmcp`, a sign-in in the browser, or a list of any MCP servers.
+- **Price:** to make a token takes a minute. A token that starts with `ghp_` can do more than read, and Dost cannot see that. A fine-grained token does not work for a repository of another person, so there the user needs a `ghp_` one.
+- **Gain:** no server of ours, no secret in the program, and no new package. A sign-in in the browser needs a registered GitHub App and can come later behind the same page.
+- **Limit:** one repository at a time. Questions about code or pull requests still use the browser.
+- **Proof:** `crates/desktop/src/mcp.rs`, `crates/desktop/src/github.rs`, `crates/desktop/tests/github.rs`. The requests and answers were compared with the real server.
+
 ## Template
 
 ```

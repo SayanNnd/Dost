@@ -13,6 +13,7 @@
 - A bill that you choose with "Read a bill" (desktop app): the whole file, to Sarvam Document AI, and your language. Nothing goes before you choose the file, and the name of your file stays on your computer. Sarvam's answer also has links to the file. Dost does not keep them, log them or give them to a model. The sentence about the bill, with the sender and the amounts, goes to Sarvam for the translation and the voice.
 - With "Hold to dictate" (desktop app, Ctrl+Shift+D): your voice while you hold the keys, to Saaras, and then the words as heard to Sarvam 105B, one time, to clean them. Nothing else goes with them: no screen, no field, no chat. In a private field, a terminal or the registry editor the microphone does not open. With "Tasks and chat" off, the words are typed as heard.
 - What a command wrote, after Dost ran it (Windows desktop): at most about 7,000 letters, with the folder and the command. Dost takes out what looks like a key or a password, but it cannot find everything. Turn off "Run commands" in the settings to stop this.
+- The issues and comments that Dost read on GitHub for your question, if you connected GitHub.
 
 Use Dost only on windows that you are comfortable to share in this way. Sarvam's own terms apply to the data that it receives.
 
@@ -30,9 +31,14 @@ An extension cannot open a hidden window. Dost opens the search or the website i
 
 Dost cannot click or type in this tab, and it does not read an address on your computer or in your home network, also after a redirect.
 
+**Reads GitHub** (desktop, only after you connect it)
+
+Dost reads the issues of the one repository that you name in the settings. The token goes only to GitHub's own server, `api.githubcopilot.com`, and never to Sarvam, to a page or into a log. Dost has no way to write, close or change anything there. Choose a token that can only read issues of this repository. "Disconnect GitHub" deletes the token from this computer. It still works until you delete it on GitHub.
+
 **Keeps on your computer**
 
 - Your API key. The desktop app lets Windows encrypt it for your user account. The extension keeps it in Chrome's storage for this extension, and Chrome does not encrypt that.
+- The connection to GitHub, in `%APPDATA%\Dost\connections.json`: the repository, the name of the account and the token. Windows encrypts the token for your user account.
 - Your settings, your name, your choice of microphone and speaker, and your saved tasks, as plain files in `%APPDATA%\Dost`, or in the same Chrome storage.
 - What you say to the bird is only in memory. It is gone when you quit Dost.
 - The last 50 chats of the app window, as plain text in the storage of that window. Dost does not encrypt them. You can delete one chat or all of them on the chat page.

@@ -92,6 +92,18 @@ An exit code that is not 0 is a failed step. With `window`, the command opens in
 
 `enter_command` is another tool: it types into a terminal that is open already, and needs the switch in the Privacy settings.
 
+## Connections: GitHub through MCP
+
+`mcp.rs` is a small client for the Model Context Protocol, version 2026-07-28: one POST for each request, and no session. `github.rs` uses it for one thing: to read the issues of one repository. The model gets `read_github_issue` and `list_github_issues`, and never the tools of the server.
+
+1. The user gives the repository and a token in the settings. Dost asks GitHub for the account and for one issue, and saves the connection only when both work.
+2. Before the first call, Dost reads the list of tools. Each tool that it uses must be there, must say that it only reads, and must know the arguments of Dost. Else Dost does not use it.
+3. The owner and the repository come from the settings, not from the model. The address of the server is fixed, and a redirect is an error.
+4. The newest comments are on the last page. Dost says how many it shows and what it left out.
+5. "Disconnect" stops the calls and deletes the token from this computer.
+
+Without a connection the tools do not exist, and nothing goes to GitHub.
+
 ## Drawing over the screen
 
 `draw` (`draw.rs`) puts rings, boxes, arrows, lines and words over all windows, for "show me where" and for drawings. The cursor, the frame and the drawings have the colour of the bird (`ui/plumage.js`). A mark is on an item or a text of the view, on a thing in the picture, or at points in percent of the display. The app shows them in a window as large as the display, `ui/drawing.html`, that lets every click through. The drawing goes away after its time, with a word from the user, when the user closes Dost, or, when it marks an item, before the next action. Pictures of the screen do not show it.

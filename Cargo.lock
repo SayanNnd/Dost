@@ -1015,6 +1015,7 @@ dependencies = [
  "base64 0.23.1",
  "dost-core",
  "image",
+ "reqwest",
  "serde_json",
  "tempfile",
  "tokio",

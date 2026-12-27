@@ -5,8 +5,10 @@ pub mod driver;
 #[cfg(feature = "eyes")]
 pub mod eyes;
 pub mod glide;
+pub mod github;
 mod guarded;
 mod guide;
+pub mod mcp;
 pub mod pictures;
 #[cfg(feature = "eyes")]
 pub mod shots;

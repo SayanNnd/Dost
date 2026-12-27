@@ -34,6 +34,7 @@ pub fn handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
         settings,
         save_settings,
         memory,
+        connections,
         voice,
         sample,
         home,
@@ -156,13 +157,19 @@ async fn save_settings(mail: State<'_, Mail>, value: Value) -> Result<(), String
     answer(mail, |reply| Ask::Save(value, reply)).await?
 }
 
-/// The voice that these choices give, before the user saves them.
+/// Null shows the connections. The answer never has a token.
+#[tauri::command]
+async fn connections(mail: State<'_, Mail>, value: Value) -> Result<Value, String> {
+    answer(mail, |reply| Ask::Connections(value, reply)).await?
+}
+
 /// Null reads the list of what Dost remembers.
 #[tauri::command]
 async fn memory(mail: State<'_, Mail>, value: Value) -> Result<Value, String> {
     answer(mail, |reply| Ask::Memory(value, reply)).await?
 }
 
+/// The voice that these choices give, before the user saves them.
 #[tauri::command]
 async fn voice(mail: State<'_, Mail>, value: Value) -> Result<Value, String> {
     answer(mail, |reply| Ask::Voice(value, reply)).await

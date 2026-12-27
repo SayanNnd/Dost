@@ -58,6 +58,8 @@ const STEP = {
   fill_private_field: () => 'Filling a private field',
   enter_command: () => 'Entering the command',
   run_command: (a) => `Running ${a.command}`,
+  read_github_issue: (a) => `Reading issue ${a.number} on GitHub`,
+  list_github_issues: () => 'Reading the issues on GitHub',
   do_later: (a) => `Saving for later: ${a.task}`,
   list_later: () => 'Looking at saved tasks',
   cancel_later: () => 'Removing a saved task',
@@ -86,7 +88,9 @@ function draw() {
 
 // The website behind the answer, for the button that opens it in the browser of the user.
 let source = null;
-function sourceOf(name, args) {
+function sourceOf(name, args, text) {
+  // The first line of these is the address on GitHub.
+  if (name.endsWith('_github_issue') || name.endsWith('_github_issues')) return { url: text, label: 'Open on GitHub' };
   if (name === 'read_website') return { url: /^https?:/i.test(args.url) ? args.url : `https://${args.url}`, label: `Open ${siteOf(args.url)}` };
   // A website that Dost read says more than the search that found it.
   return name === 'look_up' && !source ? { url: `https://duckduckgo.com/?${new URLSearchParams({ q: args.query })}`, label: 'Open the search' } : source;
@@ -185,7 +189,7 @@ const show = {
     draw();
   },
   step({ name, args, state, text }) {
-    if (state === 'done') source = sourceOf(name, args);
+    if (state === 'done') source = sourceOf(name, args, text);
     const words = STEP[name]?.(args) || name;
     now.step = { refused: `Not done: ${words}`, failed: `Did not work: ${words}`, done: name === 'click' ? text : words }[state] || words;
     draw();

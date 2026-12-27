@@ -28,9 +28,10 @@ use dost_desktop::{
     Desktop, Driver, World,
     draw::Drawing,
     eyes::{self, Shot},
+    github::{GITHUB, Github, Repo, check_token, github_tools},
     pictures::{Seen, Sight},
     shots,
-    store::{ListStore, MemoStore, SettingsStore, UsageStore, system_vault},
+    store::{ConnectionStore, GithubAccount, ListStore, MemoStore, SettingsStore, UsageStore, system_vault},
     web::is_public,
 };
 use serde_json::{Value, json};
@@ -94,6 +95,8 @@ pub enum Ask {
     Save(Value, oneshot::Sender<Result<(), String>>),
     /// Reads or changes what Dost remembers.
     Memory(Value, oneshot::Sender<Result<Value, String>>),
+    /// Shows, makes or ends the connections to other services.
+    Connections(Value, oneshot::Sender<Result<Value, String>>),
     Voice(Value, oneshot::Sender<Value>),
     Sample(Value, oneshot::Sender<Result<Vec<u8>, String>>),
     /// The report about problems, for the user to copy.
@@ -136,6 +139,7 @@ struct Dost {
     fixed: Value,
     testing: bool,
     store: SettingsStore,
+    connections: ConnectionStore,
     settings: RefCell<Settings>,
     driver: Rc<Driver>,
     usage: Rc<UsageStore>,
@@ -180,6 +184,7 @@ async fn run(app: AppHandle, mut inbox: mpsc::UnboundedReceiver<Ask>, test: Opti
     let (folder, fixed) = test.map_or_else(|| (dirs::config_dir().unwrap_or_default().join("Dost"), json!({})), |t| (t.folder, t.settings));
     let _ = tokio::fs::create_dir_all(&folder).await;
     let store = SettingsStore::new(&folder, if testing { None } else { system_vault() });
+    let connections = ConnectionStore::new(&folder, if testing { None } else { system_vault() });
     let settings = RefCell::new(fix(store.load().await, &fixed));
     let counts = Rc::new(UsageStore::load(&folder).await);
     let counter = counts.clone();
@@ -198,6 +203,7 @@ async fn run(app: AppHandle, mut inbox: mpsc::UnboundedReceiver<Ask>, test: Opti
         fixed,
         testing,
         store,
+        connections,
         settings,
         driver: Rc::new(make_driver()),
         usage: counts,
@@ -420,6 +426,9 @@ impl Dost {
             (Ask::Memory(change, reply), _) => {
                 spawn_local(async move { reply.send(self.memory.change(&change).await.map(|list| json!(list)).map_err(|e| e.to_string())) });
             }
+            (Ask::Connections(change, reply), _) => {
+                spawn_local(async move { reply.send(self.connect(&change).await.map_err(|e| e.to_string())) });
+            }
             (Ask::Voice(wanted, reply), _) => {
                 let _ = reply.send(self.with(&wanted).voice_shown());
             }
@@ -512,11 +521,47 @@ impl Dost {
         let emit: Emit = Rc::new(move |event| dost.emit(event));
         self.dictation.replace(Some(Dictation::new(self.settings.borrow().clone(), self.driver.clone(), emit.clone())));
         self.set_dictation_key();
-        let hands = Desktop::new(self.driver.clone(), Computer(self.clone())).hands(&self.settings.borrow());
+        let mut hands = Desktop::new(self.driver.clone(), Computer(self.clone())).hands(&self.settings.borrow());
+        // Without a connection there is no tool, and nothing goes to GitHub.
+        if let Some(github) = self.github().await {
+            hands.tools.extend(github_tools(&Rc::new(github)));
+        }
         let later = Rc::new(Later::new(ListStore::new(&self.folder, "later")));
         let engine = Engine::new(self.settings.borrow().clone(), hands, later, self.memory.clone(), emit);
         self.engine.replace(Some(engine.clone()));
         engine.start().await;
+    }
+
+    fn open_github(&self, repo: Repo, token: String) -> Result<Github> {
+        // A test has an imitation of GitHub. The real token goes only to GitHub.
+        let url = self.fixed["githubUrl"].as_str().filter(|_| self.testing).unwrap_or(GITHUB);
+        Github::new(url, repo, token)
+    }
+
+    async fn github(&self) -> Option<Github> {
+        let saved = self.connections.github().await?;
+        self.open_github(Repo::parse(&saved.repo).ok()?, saved.token).ok()
+    }
+
+    /// The answer says what is connected, without the token.
+    async fn connect(self: &Rc<Self>, change: &Value) -> Result<Value> {
+        if change["disconnect"] == true {
+            self.connections.disconnect_github().await?;
+            self.start_engine().await; // The old engine ends its calls, and forgets what it read.
+        } else if let Some(repo) = change["repo"].as_str() {
+            let repo = Repo::parse(repo)?;
+            let mut token = text(change, "token").trim().to_owned();
+            if token.is_empty() {
+                // The user changes only the repository.
+                token = self.connections.github().await.map(|saved| saved.token).unwrap_or_default();
+            }
+            check_token(&token)?;
+            let account = self.open_github(repo.clone(), token.clone())?.account().await?;
+            self.connections.connect_github(&GithubAccount { repo: repo.full(), account, token }).await?;
+            self.start_engine().await;
+        }
+        let github = self.connections.github().await.map(|saved| json!({ "repo": saved.repo, "account": saved.account }));
+        Ok(json!({ "github": github }))
     }
 
     async fn save(self: &Rc<Self>, change: &Value) -> Result<()> {

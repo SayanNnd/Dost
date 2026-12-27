@@ -3,6 +3,7 @@ import { choose, chosen, find, list, onChange } from './audio/devices.js';
 import { openMic, micProblem } from './audio/mic.js';
 import { Speaker } from './audio/speaker.js';
 import { ask, plain } from './bridge.js';
+import { connections } from './connections.js';
 import { guards } from './guards.js';
 import { mascots } from './mascots.js';
 import { memory } from './memory.js';
@@ -25,6 +26,7 @@ fields.language.value = settings.language;
 fields.userName.value = settings.userName ?? '';
 guards(settings, (change) => ask('save_settings', change));
 memory(settings, (change) => ask('save_settings', change), (change) => ask('memory', change));
+connections((change) => ask('connections', change));
 document.getElementById('terminals').hidden = document.getElementById('commands').hidden = document.getElementById('screens').hidden = !settings.windows;
 
 const switches = [...form.querySelectorAll('input[type=checkbox][name]')];

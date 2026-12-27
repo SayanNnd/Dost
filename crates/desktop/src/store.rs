@@ -123,6 +123,54 @@ impl SettingsStore {
     }
 }
 
+/// The GitHub account that the user connected.
+#[derive(Clone)]
+pub struct GithubAccount {
+    pub repo: String,
+    /// The name of the account, for the settings page.
+    pub account: String,
+    pub token: String,
+}
+
+/// The connections to other services, in a file of their own. A token is locked like the API key. It never goes in the settings, to a page or to a model.
+pub struct ConnectionStore {
+    file: PathBuf,
+    vault: Option<Box<dyn Vault>>,
+}
+
+impl ConnectionStore {
+    pub fn new(folder: &Path, vault: Option<Box<dyn Vault>>) -> Self {
+        Self { file: folder.join("connections.json"), vault }
+    }
+
+    pub async fn github(&self) -> Option<GithubAccount> {
+        let saved = read(&self.file).await?;
+        let word = |key: &str| saved["github"][key].as_str().map(str::to_owned);
+        let locked = word("token")?;
+        let token = match &self.vault {
+            Some(vault) => vault.open(&BASE64_STANDARD.decode(locked).ok()?)?,
+            None => locked,
+        };
+        Some(GithubAccount { repo: word("repo")?, account: word("account")?, token })
+    }
+
+    pub async fn connect_github(&self, account: &GithubAccount) -> Result<()> {
+        let token = match &self.vault {
+            Some(vault) => BASE64_STANDARD.encode(vault.lock(&account.token).ok_or_else(|| Error::new("Windows could not encrypt the token."))?),
+            None => account.token.clone(),
+        };
+        write(&self.file, &json!({ "github": { "repo": account.repo, "account": account.account, "token": token } })).await
+    }
+
+    /// The token is gone from this computer after this.
+    pub async fn disconnect_github(&self) -> Result<()> {
+        match tokio::fs::remove_file(&self.file).await {
+            Err(e) if e.kind() != io::ErrorKind::NotFound => Err(Error::new(format!("Dost could not delete the connection: {e}"))),
+            _ => Ok(()),
+        }
+    }
+}
+
 pub struct ListStore(PathBuf);
 
 impl ListStore {

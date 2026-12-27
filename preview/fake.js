@@ -110,6 +110,15 @@
     if (change?.edit) memories = memories.map((m) => (m.id === change.edit ? { ...m, text: change.text, fails: 0 } : m));
     return memories;
   };
+  let github = null;
+  const connections = async (change) => {
+    if (change?.disconnect) github = null;
+    if (change?.repo) {
+      if (!/^[\w.-]+\/[\w.-]+$/.test(change.repo)) throw 'Write the repository as owner/name, for example asha/shop.';
+      github = { repo: change.repo, account: 'asha' };
+    }
+    return { github };
+  };
   window.preview = { start, answer, tables, tone, voice, memory, defaults };
 
   // ---------------------------------------------------------------- Tauri and Chrome
@@ -148,6 +157,7 @@
       settings: async () => ({ ...defaults, hasKey: false, hotkey: 'Control+Shift+Space', windows: true, ...saved(), ...(await tables()) }),
       save_settings: ({ value }) => save(value),
       memory: ({ value }) => memory(value),
+      connections: ({ value }) => connections(value),
       report: async () => 'Dost, in the preview\n12:00:00 a request',
       voice: ({ value }) => voice(value),
       sample: () => tone().buffer,
