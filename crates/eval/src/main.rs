@@ -14,7 +14,7 @@ mod tasks;
 mod web;
 
 use std::{
-    cell::RefCell,
+    cell::{Cell, RefCell},
     process::exit,
     rc::{Rc, Weak},
     slice,
@@ -65,7 +65,10 @@ const PARTS: [&str; 6] = ["planning", "notepad", "think-harder", "checklist", "s
 /// What happened in one attempt.
 #[derive(Default, Clone)]
 pub struct Report {
+    /// The last words of Dost.
     pub said: String,
+    /// All that Dost said, in order.
+    pub answers: Vec<String>,
     pub asked: bool,
     pub later: Value,
     /// The game has a window of its own.
@@ -243,10 +246,13 @@ async fn in_desktop(task: &Task, settings: &Settings, game: Option<&str>) -> Rep
     let report = Rc::new(RefCell::new(Report::default()));
     let engine_of_emit: Rc<RefCell<Weak<Engine>>> = Rc::default();
     let (seen, reachable, approve) = (report.clone(), engine_of_emit.clone(), task.approve);
+    let (talk, talking) = (Cell::new(task.talk()), Rc::new(Cell::new(false)));
+    let talks = talking.clone();
     let emit: Emit = Rc::new(move |event| {
         let mut report = seen.borrow_mut();
         match event {
             Event::Dost(text) => {
+                report.answers.push(text.clone());
                 report.said = text;
                 report.total_ms = started.elapsed().as_millis() as u64; // Without the time to say it, as in the extension.
             }
@@ -269,12 +275,23 @@ async fn in_desktop(task: &Task, settings: &Settings, game: Option<&str>) -> Rep
             Event::Ask(Some(question)) => {
                 report.asked = true;
                 report.questions.push(question);
-                let engine = reachable.borrow().clone();
+                let Some(engine) = reachable.borrow().upgrade() else { return };
+                let words = talk.take();
+                if words.is_empty() && talks.get() {
+                    return; // The same question again, after an answer in between.
+                }
+                talks.set(!words.is_empty());
+                let talks = talks.clone();
                 spawn_local(async move {
                     sleep(200).await;
-                    if let Some(engine) = engine.upgrade() {
-                        engine.press(if approve { Answer::Yes } else { Answer::No });
+                    if words.is_empty() {
+                        return engine.press(if approve { Answer::Yes } else { Answer::No });
                     }
+                    for text in words {
+                        engine.submit(text).await;
+                        sleep(500).await;
+                    }
+                    talks.set(false);
                 });
             }
             _ => {}
@@ -299,7 +316,13 @@ async fn in_desktop(task: &Task, settings: &Settings, game: Option<&str>) -> Rep
     } else {
         LIMIT
     };
-    let in_time = timeout(limit, engine.clone().submit(task.say)).await.is_ok();
+    let work = async {
+        engine.submit(task.say).await;
+        while talking.get() {
+            sleep(100).await;
+        }
+    };
+    let in_time = timeout(limit, work).await.is_ok();
     sleep(300).await;
     engine.close().await;
     let mut running = false;
