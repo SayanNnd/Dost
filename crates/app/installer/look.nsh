@@ -691,19 +691,22 @@ Var DostMode    ; 1 while an update goes past Tauri's question about the old ver
   ${EndIf}
 !macroend
 
+; Right after another installation, something such as a virus scanner can still hold the new file. The installer waits up to 20 seconds for it.
+; Without that, Windows shows a grey box: "Error opening file for writing".
 !macro NSIS_HOOK_PREINSTALL
   !insertmacro DostQuit
-  ; Something else, such as a virus scanner, can hold the old Dost.exe for a moment. Wait for at most 10 seconds.
   ${If} ${FileExists} "$INSTDIR\${MAINBINARYNAME}.exe"
-    ${For} $1 1 50
+    StrCpy $2 0
+    ${Do}
       ClearErrors
-      FileOpen $0 "$INSTDIR\${MAINBINARYNAME}.exe" a
+      FileOpen $1 "$INSTDIR\${MAINBINARYNAME}.exe" a
       ${IfNot} ${Errors}
-        FileClose $0
-        ${ExitFor}
+        FileClose $1
+        ${ExitDo}
       ${EndIf}
-      Sleep 200
-    ${Next}
+      Sleep 250
+      IntOp $2 $2 + 1
+    ${LoopUntil} $2 > 80
     ClearErrors
   ${EndIf}
 !macroend
