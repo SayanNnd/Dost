@@ -24,6 +24,7 @@ use dost_core::{
 };
 use dost_desktop::{
     github::{GITHUB, Github, Repo, check_token, github_tools},
+    mcp::McpGate,
     report::Report,
     store::{ConnectionStore, GithubAccount, ListStore, MemoStore, SettingsStore, UsageStore, Vault},
 };
@@ -76,6 +77,7 @@ struct Dost {
     display: String,
     store: SettingsStore,
     connections: ConnectionStore,
+    mcp_gate: Rc<McpGate>,
     settings: RefCell<Settings>,
     usage: Rc<UsageStore>,
     /// One for the engine and the settings, so their changes cannot mix.
@@ -118,6 +120,7 @@ pub(crate) async fn run(config: Config, safe: Option<Safe>, mut inbox: mpsc::Unb
         display,
         store,
         connections,
+        mcp_gate: Rc::default(), // It asks until the settings say more.
         settings,
         usage: counts,
         remote: Remote::new(screen.clone()),
@@ -311,6 +314,7 @@ impl Dost {
             old.close().await;
         }
         let settings = self.settings.borrow().clone();
+        self.mcp_gate.set(settings.mcp_gate.as_str().into());
         let mut hands = hands(self.remote.clone(), settings.clone());
         // Without a connection there is no tool, and nothing goes to GitHub.
         if let Some(github) = self.github().await {
@@ -386,7 +390,7 @@ impl Dost {
 
     fn open_github(&self, repo: Repo, token: String) -> Result<Github> {
         // A test has an imitation of GitHub. The real token goes only to GitHub.
-        Github::new(self.fixed["githubUrl"].as_str().unwrap_or(GITHUB), repo, token)
+        Github::new(self.fixed["githubUrl"].as_str().unwrap_or(GITHUB), repo, token, self.mcp_gate.clone())
     }
 
     async fn github(&self) -> Option<Github> {
@@ -412,6 +416,6 @@ impl Dost {
             self.start_engine().await;
         }
         let github = self.connections.github().await.map(|saved| json!({ "repo": saved.repo, "account": saved.account }));
-        Ok(json!({ "github": github }))
+        Ok(json!({ "github": github, "requests": self.mcp_gate.seen() }))
     }
 }
