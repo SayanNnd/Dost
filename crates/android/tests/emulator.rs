@@ -107,6 +107,22 @@ impl Phone {
     }
 }
 
+/// A test that fails keeps the log of the phone and a picture in DOST_PICTURES. The next test clears both.
+impl Drop for Phone {
+    fn drop(&mut self) {
+        let Some(folder) = std::env::var_os("DOST_PICTURES").filter(|_| std::thread::panicking()) else {
+            return;
+        };
+        let name = std::thread::current().name().unwrap_or("test").replace("::", "-");
+        let file = |end: &str| std::path::Path::new(&folder).join(format!("failed-{name}{end}"));
+        let adb = |args: &[&str]| Command::new("adb").args(["-s", &self.0]).args(args).output().map(|out| out.stdout).unwrap_or_default();
+        // The questions of the test itself are most of the log.
+        let log = String::from_utf8_lossy(&adb(&["logcat", "-d"])).lines().filter(|line| !line.contains("TestReceiver")).collect::<Vec<_>>().join("\n");
+        let _ = std::fs::write(file(".log"), log);
+        let _ = std::fs::write(file(".png"), adb(&["exec-out", "screencap", "-p"]));
+    }
+}
+
 /// The app, new and with everything allowed, that talks to this imitation of Sarvam.
 async fn start(mock: &Mock) -> Phone {
     static INSTALLED: OnceLock<()> = OnceLock::new();
