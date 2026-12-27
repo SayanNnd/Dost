@@ -402,6 +402,13 @@ async fn run(app: AppHandle, mut inbox: mpsc::UnboundedReceiver<Ask>, test: Opti
     dost.take_later(meet).await;
     let devices = dost.devices.clone();
     spawn_local(async move { devices.run().await });
+    let meetings = dost.meetings.clone();
+    spawn_local(async move {
+        loop {
+            tokio::time::sleep(Duration::from_secs(60 * 60)).await;
+            meetings.tidy();
+        }
+    });
     let mut first = true;
     while let Some(ask) = inbox.recv().await {
         let connected = matches!(ask, Ask::Connect(_));
@@ -432,7 +439,9 @@ fn open_meetings(dost: Weak<Dost>, folder: &Path, watch: Watch) -> Rc<Meetings> 
     Meetings::open(folder, settings, move |what| match what {
         Tell::Recorder(on) => {
             let Some(dost) = dost.upgrade() else { return };
-            dost.tell_overlay(&json!({ "type": "recorder", "payload": on }));
+            // The recorder says for which meeting its news is.
+            let id = if on { dost.meetings.id() } else { String::new() };
+            dost.tell_overlay(&json!({ "type": "recorder", "payload": id }));
             // The user sees all the time that the microphone is open.
             if on { dost.open_overlay() } else { dost.hide_soon() }
         }
@@ -718,7 +727,7 @@ impl Dost {
             }
             (Ask::SyncWatch(channel), _) => {
                 self.sync_watch.replace(Some(channel));
-                self.tell_sync(&self.devices.list(Kind::Chat));
+                self.tell_sync(&self.devices.chats_for_page());
             }
             (Ask::Glide(id, places), _) => {
                 spawn_local(async move {
@@ -913,6 +922,7 @@ impl Dost {
                     devices.put(Kind::Chat, &text(chat, "id"), chat["body"].clone())?;
                 }
             }
+            "cleared" => devices.page_forgot(&ids().collect::<Vec<_>>())?,
             "forget" => ids().try_for_each(|id| devices.remove(Kind::Chat, id))?,
             "forget-all" => devices.list(Kind::Chat).iter().try_for_each(|chat| devices.remove(Kind::Chat, &chat.id))?,
             _ => {}
@@ -988,6 +998,8 @@ impl Dost {
                 return Ok(json!(written.check));
             }
             "type" => posts.typed(&text(change, "text"))?,
+            // An answer from the chat. The user can go back to the draft before it.
+            "take" => posts.write(&text(change, "text"))?,
             "audience" => posts.choose_audience(serde_json::from_value(change["audience"].clone())?)?,
             "undo" => posts.undo()?,
             "detach" => posts.detach()?,
@@ -1086,8 +1098,10 @@ impl Dost {
     }
 
     fn meeting(&self, change: &Value) -> Result<Value> {
-        let why = text(change, "why");
-        match text(change, "do").as_str() {
+        let (what, id, why) = (text(change, "do"), text(change, "id"), text(change, "why"));
+        match what.as_str() {
+            // The recorder of a meeting that the user deleted. There can be a new one already.
+            "began" | "failed" | "ended" if id != self.meetings.id() => {}
             "start" => return self.meetings.start().map(Value::from),
             "began" => self.meetings.began(),
             "failed" => self.meetings.failed(&why),
@@ -1095,7 +1109,7 @@ impl Dost {
             "ended" => self.meetings.ended(change["pieces"].as_u64().unwrap_or_default() as u32, &why),
             "delete" => self.meetings.discard(),
             "again" => self.meetings.again(),
-            "taken" => self.meetings.taken(&text(change, "id")),
+            "taken" => self.meetings.taken(&id),
             _ => {}
         }
         Ok(Value::Null)

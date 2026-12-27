@@ -471,6 +471,28 @@ Each decision has a number that never changes. To add one, copy the template at 
 - **Limit:** a page that shows a new text each time, such as a clock, hides the round. Games, media keys and scrolling do not count.
 - **Proof:** `rounds` in `crates/core/src/agent/detour.rs`, `the_same_round_again_and_again_ends_with_what_is_not_there`, the tasks `hard-shop-missing` and `claim-popup-gone`
 
+## D-54: An answer belongs to the open question first
+
+- **Found:** a reader of the code looked for words that do the wrong thing. "Nahi, iske baad Calendar kholo" went to the list, and the question before a send stayed open. "Mat karo" could take a waiting task off the list and not answer the question. A task from the list could begin in the short time between two sentences of the user.
+- **Decision:** while a question is open, code reads a clear yes or no at the start of the words before it looks at the list. What follows ("after this, ...") goes to the list and allows nothing. The list begins its next task only when no question is open and nobody talks. "Stop" as a word does the same as the hotkey. While a question is open it is also a no, and the list waits.
+- **Other choice:** Prism for all of it. It is right in most cases, and a wrong send cannot be taken back.
+- **Proof:** `opening`, `cancels` and `ends_all` in `crates/core/src/agent/follow.rs`, `crates/core/tests/controls.rs`
+
+## D-55: A yes is only for the words that the question showed
+
+- **Found:** after the yes, the gate looked again at the button and its window, but not at the text in the fields. A page or a second person could change the mail while the question was open.
+- **Decision:** Dost reads the filled fields again after the yes. When one of them is another one now, nothing goes out. The model hears that the action was not done, and a new question shows the new words.
+- **Price:** one more look at the screen for each question that showed fields.
+- **Proof:** `still_there` in `crates/core/src/agent/safety.rs`
+
+## D-56: A copy of the secret does not link a device
+
+- **Found:** the secret of the synced devices never changes. A device that the user unlinked still knew it, and the server let it come in again as a new device.
+- **Decision:** the server gives a pass together with the letter of a code. The pass works one time and for ten minutes, and without it no device comes in. When a device is unlinked, all open codes and passes of the account end.
+- **Also:** a device that comes back to the same account has its old number again. Without that, nobody could start the weekly tasks that it had saved.
+- **Limit:** who has a copy of the secret and also the data of the server can read the letters. A new secret for all devices after an unlink would close that. It is not there yet.
+- **Proof:** `a_device_that_comes_back_is_the_same_one_and_a_copy_of_its_secret_opens_no_door` in `crates/desktop/tests/sync.rs`
+
 ## Template
 
 ```

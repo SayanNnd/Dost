@@ -192,6 +192,7 @@
         return text ? [] : ['4', '5'];
       }
       if (value.do === 'type') draft.tell({ stage: 'draft', text: value.text, links: value.text.match(/https?:\/\/\S+/g) ?? [], problem: '' });
+      if (value.do === 'take') draft.text(value.text);
       if (value.do === 'audience') draft.tell({ audience: value.audience });
       if (value.do === 'undo') { const old = draft.old.pop(); draft.tell({ text: old, canUndo: draft.old.length > 0 }); }
       if (value.do === 'detach') draft.tell({ media: null });

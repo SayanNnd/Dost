@@ -210,6 +210,6 @@ export function post() {
   return {
     show: () => requestAnimationFrame(grow), // A hidden page has no height.
     /** From the chat: an answer becomes the draft. */
-    take: async (text) => { check = []; await act('type', { text }); },
+    take: async (text) => { await settle(); check = []; await act('take', { text }); },
   };
 }

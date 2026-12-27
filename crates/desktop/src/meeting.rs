@@ -81,6 +81,10 @@ fn problem(error: std::io::Error) -> Error {
     Error::new(format!("Dost cannot save the recording on this computer: {error}"))
 }
 
+fn too_old(changed: SystemTime) -> bool {
+    SystemTime::now().duration_since(changed).is_ok_and(|age| age > KEEP_FOR)
+}
+
 impl Meetings {
     pub fn open(folder: &Path, settings: impl Fn() -> Settings + 'static, tell: impl Fn(Tell) + 'static) -> Rc<Self> {
         let meetings =
@@ -104,7 +108,6 @@ impl Meetings {
             // The sound and the words of the same meeting: only the words are of use.
             let _ = fs::remove_file(old);
         }
-        let too_old = SystemTime::now().duration_since(changed).is_ok_and(|age| age > KEEP_FOR);
         let id = path.file_stem().and_then(|name| name.to_str()).unwrap_or_default().to_owned();
         let saved: Option<Value> = path.extension().filter(|end| *end == WORDS).and_then(|_| serde_json::from_slice(&fs::read(&path).ok()?).ok());
         let words: Option<Transcript> = saved.as_ref().and_then(|saved| serde_json::from_value(saved["transcript"].clone()).ok());
@@ -113,7 +116,7 @@ impl Meetings {
         let begun = id.strip_prefix("m-").and_then(|at| at.parse().ok());
         let mut now = self.now.borrow_mut();
         now.stage = match (words, begun) {
-            _ if too_old || empty => Stage::Idle,
+            _ if too_old(changed) || empty => Stage::Idle,
             (Some(words), Some(_)) => Stage::Ready(words),
             (None, Some(_)) if path.extension().is_some_and(|end| end == SOUND) => Stage::Failed,
             _ => Stage::Idle,
@@ -132,6 +135,11 @@ impl Meetings {
 
     fn file(&self, end: &str) -> PathBuf {
         self.folder.join(&self.now.borrow().id).with_extension(end)
+    }
+
+    /// The meeting of now. Empty when there is none.
+    pub fn id(&self) -> String {
+        self.now.borrow().id.clone()
     }
 
     pub fn state(&self) -> Value {
@@ -405,6 +413,18 @@ impl Meetings {
             (self.tell)(Tell::Recorder(false));
         }
         self.show();
+    }
+
+    /// A recording or a transcript that waits for too long goes away, also when Dost runs for many days.
+    pub fn tidy(&self) {
+        if !matches!(self.now.borrow().stage, Stage::Failed | Stage::Ready(_)) {
+            return;
+        }
+        let changed = [SOUND, WORDS].into_iter().filter_map(|end| fs::metadata(self.file(end)).ok()?.modified().ok()).max();
+        if changed.is_some_and(too_old) {
+            self.remove();
+            self.show();
+        }
     }
 
     fn remove(&self) {

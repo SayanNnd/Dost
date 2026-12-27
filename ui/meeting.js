@@ -145,7 +145,8 @@ async function write(id, thing, changed) {
     thing.problem = plain(error);
   }
   writing.delete(id);
-  await keep(id, thing).catch(() => {});
+  // The user can delete the chat while Gemma writes. Then nothing of the meeting comes back.
+  if (await find(id).catch(() => null)) await keep(id, thing).catch(() => {});
   changed();
 }
 
@@ -192,7 +193,7 @@ export function card(meeting) {
       over = true;
       if (save) {
         thing.transcript.names = { ...thing.transcript.names, [speaker]: field.value.trim() };
-        keep(meeting.id, thing).catch(() => {});
+        find(meeting.id).then((there) => there && keep(meeting.id, thing)).catch(() => {});
       }
       draw();
     };

@@ -104,7 +104,7 @@ async fn a_recording_becomes_a_transcript_with_voices_and_the_sound_goes_away() 
         mock.state().job_waits = 2;
         let desk = Desk::new(&mock);
         let id = desk.meetings.start().unwrap();
-        assert!(desk.meetings.recording() && desk.state() == "opening");
+        assert!(desk.meetings.recording() && desk.state() == "opening" && desk.meetings.id() == id);
         assert!(desk.meetings.start().is_err(), "one at a time");
         desk.meetings.began();
         // The pieces can overtake each other on their way.
@@ -254,6 +254,15 @@ async fn what_an_older_run_left_is_for_the_user_and_not_for_ever() {
             [("m-1798400000000.sound", &old[..], 4), ("m-1798400000000.sound", &wav(b""), 0), ("m-1.json", b"{", 0), ("other.sound", &old, 0)]
         {
             let desk = make(name, text, days);
+            assert_eq!((desk.state().as_str(), desk.files()), ("idle", 0), "{name}");
+        }
+        // Dost can also run for many days without a new start.
+        for (name, text, state) in [("m-1798400000000.sound", &old[..], "failed"), ("m-1798400000000.json", words.as_bytes(), "ready")] {
+            let desk = make(name, text, 2);
+            desk.meetings.tidy();
+            assert_eq!((desk.state().as_str(), desk.files()), (state, 1), "{name}");
+            age(&desk.folder.path().join("meetings").join(name), 4);
+            desk.meetings.tidy();
             assert_eq!((desk.state().as_str(), desk.files()), ("idle", 0), "{name}");
         }
     })

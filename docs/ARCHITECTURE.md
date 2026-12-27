@@ -176,9 +176,10 @@ The chat page keeps its text in the local storage of the window, and pictures an
 
 - **A picture** (`ui/pictures.js`): the page looks at the first bytes of the file, makes a smaller JPEG and shows it. The core checks it again (`check_picture`). The page has no way to take a picture of the screen.
 - **A meeting** (`crates/desktop/src/meeting.rs`, `crates/core/src/sarvam/meetings.rs`):
-  1. The recorder is in the floating window, because that window is always there. It sends 3 s of sound at a time, with a number. The app puts the pieces in order in one file.
+  1. The recorder is in the floating window, because that window is always there. It sends 3 s of sound at a time, with a number. The app puts the pieces in order in one file. The recorder also says for which meeting its news is, because the user can delete one and begin the next at once.
   2. After "Stop" the app waits for the last piece, writes the head of the WAV file and starts a batch job: create, get an address for the file, put it there, start, ask every 2 s, get the result. The address of the file is not a part of the API, so the key of the user never goes there.
   3. The app window takes the transcript, and then the app deletes its files.
+     A recording or a transcript that nobody takes goes away after three days, also while Dost runs.
   4. The page asks for the notes. When they do not work, the transcript stays and the user can try again.
   5. A question in the chat takes the transcript with it, with the names that the user gave to the voices.
 
@@ -199,10 +200,10 @@ The client accepts JPEG, PNG and GIF pictures and MP4 videos. LinkedIn needs a p
 
 1. A job starts from the Work page, or when the user asks Dost for a report. The disk knows about it first.
 2. A worker gets the order: the words, what the user added, and the limit in rupees. `Researcher` (`agent/research.rs`) works in Dost with `look_up` and `read_website`. `Managed` (`desktop/src/managed.rs`) gives the order to an agent at Sarvam.
-3. The worker ends with JSON. The code reads the source page of each row and looks for the price there. A wrong shape gets two more tries.
+3. The worker ends with JSON. The code reads the source page of each row and looks for the price there. Two addresses with another product number are two pages. A wrong shape gets two more tries.
 4. The PDF goes to a place of its own first. When it is whole, it gets its name in Documents, and the user gets one card with "Open the PDF".
 
-A cancel ends the worker and deletes the agent at Sarvam. Without the internet, a job waits ten minutes. After a crash, an agent at Sarvam goes on, and the job of Dost begins again.
+A cancel ends the worker and deletes the agent at Sarvam. When Sarvam cannot be reached at that moment, `jobs-left.json` remembers the agent, and Dost tries it again after the next job and at the next start. Without the internet, a job waits ten minutes. After a crash, an agent at Sarvam goes on, and the job of Dost begins again.
 
 **Managed Agents** (docs.sarvam.ai/managed-agents, tried on 28 Dec 2026): an agent, a conversation and a question with a number of its own. The same number twice is one piece of work: we sent it twice and got `duplicate: true`. The documents give no price, no limit for requests and no time after which Sarvam deletes the data. The usage has only tokens, so the rupees in Dost are the token prices of 105B, and a search can cost more.
 
@@ -330,7 +331,11 @@ An answer that does not say that something failed goes back to the model one tim
 
 After a yes, the gate looks at the screen again. When the button or its window is another one now, Dost does nothing and looks again.
 
-"Stop" ends everything and holds the list. Nothing starts by itself until the user presses "Start these" or says "continue".
+The question before a send shows filled fields. Dost reads them again too, and other words there need a new question.
+
+**An open question comes first.** A clear yes or no at the start of the words is the answer to it. "Nahi, iske baad Calendar kholo" is a no, and Calendar goes to the list. The next task of the list waits until no question is open and the user does not talk.
+
+"Stop", as the hotkey or as a word, ends everything and holds the list. Nothing starts by itself until the user presses "Start these" or says "continue".
 
 The language stays until the user asks for another one. Without such a wish, Dost follows the language that it hears.
 

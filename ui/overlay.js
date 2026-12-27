@@ -147,8 +147,9 @@ async function hear(on) {
 // The recorder of a meeting. It has its own microphone, and Dost can listen and talk at the same time.
 let recording = null; // The recorder, or the promise of one.
 let clock;
-async function recorder(on) {
-  if (!on) {
+/** `id` is the meeting that begins. Without one, the recorder stops. */
+async function recorder(id) {
+  if (!id) {
     const old = recording;
     recording = null;
     clearInterval(clock);
@@ -156,15 +157,18 @@ async function recorder(on) {
     return (await old?.catch(() => null))?.stop();
   }
   if (recording) return;
-  const sound = (number, bytes) => {
+  // The end of an old meeting can come when a new one is on already. It must not get into the new one.
+  const old = () => recording && recording !== mine;
+  const sound = async (number, bytes) => {
+    if (old()) return;
     const piece = new Uint8Array(bytes.length + 4);
     new DataView(piece.buffer).setUint32(0, number, true);
     piece.set(bytes, 4);
     return upload('meeting_sound', piece);
   };
   const mine = recording = find('audioinput', chosen().mic).then((device) => record(device, sound, (pieces, why) => {
-    if (recording === mine) recorder(false); // It ended by itself.
-    send('meeting', { do: 'ended', pieces, why });
+    if (recording === mine) recorder(''); // It ended by itself.
+    if (!old()) send('meeting', { do: 'ended', id, pieces, why });
   }, heard));
   const words = $('recording').querySelector('p');
   let quiet = 0;
@@ -183,12 +187,12 @@ async function recorder(on) {
     const from = performance.now();
     clearInterval(clock);
     clock = setInterval(() => { $('recording').querySelector('time').textContent = time((performance.now() - from) / 1000); }, 500);
-    send('meeting', { do: 'began' });
+    send('meeting', { do: 'began', id });
   } catch (error) {
     if (recording !== mine) return;
     recording = null;
     $('recording').hidden = true;
-    send('meeting', { do: 'failed', why: micProblem(error) });
+    send('meeting', { do: 'failed', id, why: micProblem(error) });
   }
 }
 
