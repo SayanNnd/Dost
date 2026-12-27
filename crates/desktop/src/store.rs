@@ -4,6 +4,7 @@ use std::{
     collections::BTreeMap,
     io,
     path::{Path, PathBuf},
+    time::Duration,
 };
 
 use base64::{Engine, prelude::BASE64_STANDARD};
@@ -18,7 +19,7 @@ use serde_json::{Map, Value, json};
 
 use crate::linkedin::Account;
 
-/// Encrypts the API key.
+/// Encrypts the API key and other secrets of the user.
 pub trait Vault {
     fn lock(&self, text: &str) -> Option<Vec<u8>>;
     fn open(&self, bytes: &[u8]) -> Option<String>;
@@ -27,6 +28,10 @@ pub trait Vault {
 async fn read(file: &Path) -> Option<Value> {
     serde_json::from_slice(&tokio::fs::read(file).await.ok()?).ok()
 }
+
+/// On Windows a virus scanner can hold a file for a moment after it was written. Then the swap works a little later.
+const SWAPS: usize = 8;
+const SWAP: Duration = Duration::from_millis(25);
 
 /// Writes a new file and then swaps it in, so a crash cannot leave half a file.
 async fn write(file: &Path, value: &Value) -> Result<()> {
@@ -41,7 +46,15 @@ async fn write(file: &Path, value: &Value) -> Result<()> {
         tokio::io::AsyncWriteExt::write_all(&mut out, &text).await?;
         out.sync_all().await?;
         drop(out);
-        tokio::fs::rename(&new, file).await
+        let mut tries = 1;
+        while let Err(error) = tokio::fs::rename(&new, file).await {
+            if error.kind() != io::ErrorKind::PermissionDenied || tries == SWAPS {
+                return Err(error);
+            }
+            tries += 1;
+            tokio::time::sleep(SWAP).await;
+        }
+        Ok(())
     };
     work.await.map_err(|e: io::Error| Error::new(format!("Dost could not save the file: {e}")))
 }
@@ -60,7 +73,14 @@ pub(crate) fn put(file: &Path, value: &impl serde::Serialize) -> io::Result<()> 
     io::Write::write_all(&mut out, &serde_json::to_vec_pretty(value)?)?;
     out.sync_all()?;
     drop(out);
-    std::fs::rename(new, file)
+    let mut tries = 1;
+    loop {
+        match std::fs::rename(&new, file) {
+            Err(error) if error.kind() == io::ErrorKind::PermissionDenied && tries < SWAPS => std::thread::sleep(SWAP),
+            result => return result,
+        }
+        tries += 1;
+    }
 }
 
 /// What the settings window can change. Everything else stays as it is in the file.

@@ -20,6 +20,7 @@ pub mod report;
 #[cfg(feature = "eyes")]
 pub mod shots;
 pub mod store;
+pub mod sync;
 pub mod terminal;
 pub mod web;
 

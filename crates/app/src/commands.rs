@@ -55,6 +55,8 @@ pub fn handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
         post_watch,
         job,
         job_watch,
+        sync,
+        sync_watch,
         test_result
     ]
 }
@@ -289,6 +291,17 @@ async fn job(mail: State<'_, Mail>, value: Value) -> Result<Value, String> {
 #[tauri::command]
 fn job_watch(mail: State<Mail>, channel: Channel<Value>) {
     mail.send(Ask::JobWatch(channel));
+}
+
+/// The other devices of the user: a chat for them, a code for a new one, or the end of a link.
+#[tauri::command]
+async fn sync(mail: State<'_, Mail>, value: Value) -> Result<Value, String> {
+    answer(mail, |reply| Ask::Sync(value, reply)).await?
+}
+
+#[tauri::command]
+fn sync_watch(mail: State<Mail>, channel: Channel<Value>) {
+    mail.send(Ask::SyncWatch(channel));
 }
 
 #[tauri::command]

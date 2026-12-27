@@ -56,13 +56,16 @@ The commands for the tests are in [ARCHITECTURE.md](ARCHITECTURE.md#tests).
 | 17 | Take a correction, a question in between, a task for later and an urgent task while it works, without a second action and without an old permission | Tests in `controls.rs`, `a_question_in_between_keeps_the_approval_and_a_stop_holds_the_next_task` |
 | 18 | Answer questions about a picture that the user attached in Chat, and say when it is not readable | Tests in `sarvam/chat.rs`, `a_picture_in_the_chat_is_the_one_that_the_user_chose` |
 | 19 | Write down a meeting with times and voices, and make notes that name only what somebody said | Tests in `meeting.rs` and `meetings.rs`, `a_meeting_is_recorded_until_the_user_stops_it_and_then_it_answers_questions` |
+| 20 | Write a LinkedIn draft and post it only after a yes to exactly that post, one time | Tests in `crates/desktop/tests/posts.rs`, `a_linkedin_draft_goes_out_only_after_a_yes_to_the_whole_post` |
+| 21 | Make a report as a PDF in the background, with sources, marked doubts, a cost limit and a cancel | Tests in `crates/desktop/tests/jobs.rs`, `a_job_in_the_background_ends_with_a_real_pdf_and_one_card` |
+| 22 | Share chats, reminders and the state of tasks between two devices, and never start or allow a task that way | Tests in `crates/desktop/tests/sync.rs`, `two_devices_share_a_chat_a_reminder_and_the_state_of_a_task` |
 
 ## Why each Sarvam product is there
 
 | Product | Job in Dost | Why not something simpler |
 |---|---|---|
 | **Saaras v4** (realtime) | Turns speech into text while the user talks | It handles code-mixed speech, detects the language and finds the end of a sentence |
-| **Sarvam 105B** | Plans and picks the next action with tool calls | It understands requests in Indian languages directly, with no translation step |
+| **Sarvam 105B** | Plans and picks the next action with tool calls | It understands requests in Indian languages directly, with no translation step. The user can choose GLM 5.3 Flash on Sarvam for this in the settings |
 | **Sarvam Prism** | Decides if an action is risky, and if a reply means yes | It returns a probability, so code can set a strict limit. A text answer has no such number |
 | **Bulbul v4 Flash** | Speaks the answers and questions | Audio starts before the sentence is complete |
 | **Mayura / Sarvam Translate** | Puts the permission question in the user's language | The question must state exactly what the code will do, so the model does not write it |

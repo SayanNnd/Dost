@@ -12,6 +12,8 @@ pub mod memory;
 pub mod rt;
 pub mod sarvam;
 pub mod settings;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod sync;
 pub mod timing;
 pub mod usage;
 

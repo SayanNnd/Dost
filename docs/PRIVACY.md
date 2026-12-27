@@ -42,11 +42,26 @@ Dost reads the issues of the one repository that you name in the settings. The t
 
 The "MCP gate" in the settings decides about these requests: let them through, ask you each time with the exact request, or closed. The settings show the last 20 requests. This list is only in memory.
 
+**Posts on LinkedIn** (desktop, only after you connect it)
+
+A draft stays on this computer, and its words go to Sarvam when Dost writes or changes it. LinkedIn gets the words and the picture or video only after your yes to the whole post. Dost reads your name and the number of your account from LinkedIn, and nothing else. "Disconnect LinkedIn" deletes the token from this computer.
+
+**Research jobs** (desktop, off until you turn them on)
+
+A job sends its words, what you added, and the text of public websites to Sarvam. It gets nothing from your screen, your chats, your memory or your accounts. With "An agent at Sarvam", Sarvam also reads the websites itself and keeps the conversation until the job is over. Then Dost deletes the agent and the conversation there. The documents of Sarvam do not say if a copy stays for some time.
+
+**Shares with your other devices** (desktop, only after you link them)
+
+The words of your chats, your reminders, and the words and the state of your tasks go to the server whose address you gave. This device closes them first, so the server cannot read them. It sees how many there are, how large they are and when they change. Pictures, meetings, your key, your settings, your memory and private fields never go there. When you unlink a device, it loses what came from the others the next time it is online. [SYNC.md](SYNC.md) says more.
+
 **Keeps on your computer**
 
 - Your API key. On Windows, the desktop app lets the system encrypt it for your user account. **On Linux it is not encrypted**: it is in a file in `~/.config/Dost` that only your user can read. The extension keeps it in Chrome's storage for this extension, and Chrome does not encrypt that.
 - The connection to GitHub, in `%APPDATA%\Dost\connections.json`: the repository, the name of the account and the token. Windows encrypts the token for your user account. On Linux it is in `~/.config/Dost`, not encrypted, and only your user can read it.
 - Your settings, your name, your choice of microphone and speaker, and your saved tasks, as plain files in `%APPDATA%\Dost`, or in the same Chrome storage.
+- The connection to LinkedIn, in the same file, in the same way. The draft and its picture or video are in `%APPDATA%\Dost\post`.
+- The list of the last 20 research jobs in `%APPDATA%\Dost\jobs.json`, and their PDFs in your Documents, in the folder Dost.
+- When devices are linked: a second copy of the shared chats and reminders in `%APPDATA%\Dost\sync.json`. Windows encrypts the secret in it, and not the chats.
 - What you say to the bird is only in memory. It is gone when you quit Dost.
 - The last 50 chats of the app window, as plain text in the storage of that window, with the pictures that you attached and the transcripts and notes of your meetings. Dost does not encrypt them. You can delete one chat or all of them on the chat page, and their pictures and meetings go with them.
 - The sound of a meeting, in `%APPDATA%\Dost\meetings`, only until its transcript is ready. Dost deletes it then, when you press "Delete", and three days after a recording that you did not come back for. While the microphone is open for a meeting, the floating window and the chat page show it all the time.

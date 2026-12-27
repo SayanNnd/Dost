@@ -386,6 +386,37 @@ Each decision has a number that never changes. To add one, copy the template at 
 - **Limit:** two hours for one recording, and one at a time. With headphones, only the voice of the user is in it. Voices have no names until the user gives them one. A long file that the user chose needs much memory while Dost reads it. We tested with voices of a computer, not with a real meeting.
 - **Proof:** the real service with a Hindi and English meeting of two voices: all words and both voices right, 2.3 s for 23 s of talk. `crates/desktop/tests/meeting.rs`, tests in `sarvam/meetings.rs`, app test `a_meeting_is_recorded_until_the_user_stops_it_and_then_it_answers_questions`
 
+## D-42: The user posts on LinkedIn, and Dost carries the exact post
+
+- **Decision:** a draft is on the Work page and costs no request to LinkedIn. Each post needs a yes to a look at the whole post: the account, who sees it, the words, the links and the file. Any change after that look makes the yes worthless. Dost never tries a post a second time by itself.
+- **Other choice:** to click through the website of LinkedIn like a person. That breaks its terms, and nobody knows if a click worked.
+- **Access:** posting needs only the open permission `w_member_social`. Reading the user's own posts needs `r_member_social`, which LinkedIn gives to few apps. So when an answer gets lost, Dost cannot look if the post is there. It says so, blocks a second post, and asks the user to look.
+- **Limit:** a sign-in from the app needs a client secret, which a program on a computer cannot keep. So the user makes a token on the page of LinkedIn, for 60 days. A real product needs a small server for the sign-in. No test talks to the real LinkedIn.
+- **Proof:** `crates/desktop/tests/posts.rs`, app tests with "linkedin" in the name
+
+## D-43: Research jobs in the background, off by default
+
+- **Decision:** a job for a report goes on while the user works. Its worker gets the words of the job and what the user added, and only the two web tools. It cannot reach the screen, the mouse, the accounts or the memory. One job works at a time, with a limit in rupees.
+- **The code decides what is ready:** it reads each source page and looks for each price there. A price that is not on its page is marked "not verified" in the PDF. "Ready" means that a whole PDF is on the disk. A report without its PDF is a failure, and another try costs nothing.
+- **Two workers:** Dost itself, or an agent of Sarvam Managed Agents, which also goes on when the computer is off. Dost checks the prices of both. See "Jobs in the background" in [ARCHITECTURE.md](ARCHITECTURE.md) for what we measured.
+- **Other choice:** a cloud worker of ours. It needs a server, a queue and an account, for one kind of task.
+- **Price:** the PDF comes only on Windows, because WebView2 prints it.
+- **Proof:** `crates/desktop/tests/jobs.rs`, `crates/core/src/jobs.rs`, app test `a_job_in_the_background_ends_with_a_real_pdf_and_one_card`
+
+## D-44: Sync shares what the devices know, and never what they may do
+
+- **Decision:** devices of one user share chats, reminders and the state of tasks. A task starts only on its own device, and an answer to a question counts only there. The server gets closed letters.
+- **Other choice:** one list of tasks from which any device takes the next one. After a bad connection two devices could take the same task, and a mail goes out twice.
+- **Other choice:** a server that reads the data. Then D-02 is over: we would see what people talk about.
+- **Price:** a user who loses all devices loses the shared data. The server cannot search or help.
+- **Proof:** `docs/SYNC.md`, `crates/desktop/tests/sync.rs`
+
+## D-45: Sarvam 105B thinks unless a request says "enable_thinking: false"
+
+- **Found:** on 28 Dec 2026 Sarvam 105B wrote thoughts before the answer with each value of `reasoning_effort`, also with `null`. The thoughts cost tokens and time, and a short limit for the answer can end inside them. Only `"chat_template_kwargs": {"enable_thinking": false}` turned them off.
+- **Decision:** dictation, translations and the notes of a meeting turn the thoughts off. The agent keeps them at Low.
+- **Proof:** `crates/core/src/sarvam/chat.rs`
+
 ## Template
 
 ```

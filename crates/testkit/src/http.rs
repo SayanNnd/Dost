@@ -6,6 +6,8 @@ use tokio::{
     net::TcpStream,
 };
 
+const LARGEST: usize = 100_000_000;
+
 pub struct Request {
     pub method: String,
     /// Without the query.
@@ -40,6 +42,9 @@ pub async fn read(stream: &mut BufReader<TcpStream>) -> Option<Request> {
         headers.insert(name.to_lowercase(), value.trim().to_owned());
     }
     let length = headers.get("content-length").and_then(|n| n.parse().ok()).unwrap_or(0);
+    if length > LARGEST {
+        return None;
+    }
     let mut body = vec![0; length];
     stream.read_exact(&mut body).await.ok()?;
     Some(Request { method, path: target.split('?').next()?.to_owned(), headers, body })

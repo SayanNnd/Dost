@@ -6,6 +6,7 @@ pub mod linkedin;
 pub mod managed;
 pub mod pages;
 pub mod sarvam;
+pub mod sync;
 
 use std::{
     path::PathBuf,

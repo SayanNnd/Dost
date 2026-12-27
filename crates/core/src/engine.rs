@@ -219,10 +219,15 @@ impl Engine {
                             engine.link.show_later().await;
                         }
                     };
+                    // The user can answer on another device. Then the question here has no sense any more.
+                    let gone = engine.link.later.gone(&task);
                     if task.remind {
-                        engine.session.remind(&task.task, settled).await;
+                        engine.session.remind(&task.task, gone, settled).await;
+                    } else if task.on.is_empty() {
+                        engine.session.offer(&task.task, gone, settled).await;
                     } else {
-                        engine.session.offer(&task.task, settled).await;
+                        engine.session.point_to(&task.task, &task.on, gone, settled).await;
+                        asked.insert((task.id.clone(), task.at));
                     }
                 }
                 tokio::select! {

@@ -1,6 +1,7 @@
 use std::{
     cell::{Cell, RefCell},
     collections::VecDeque,
+    future::pending,
     rc::Rc,
     time::Duration,
 };
@@ -310,7 +311,7 @@ async fn dost_becomes_quiet_when_the_user_talks_but_not_for_its_own_echo() {
 async fn a_saved_task_starts_only_after_a_yes() {
     for (button, runs) in [(Answer::Yes, 1), (Answer::No, 0)] {
         let (session, world) = setup([now(call()), now(say("ok"))], "yes", 0.0, Voice::Quick);
-        join!(session.offer("bijli ka bill", async { world.settled.set(world.settled.get() + 1) }), async {
+        join!(session.offer("bijli ka bill", pending(), async { world.settled.set(world.settled.get() + 1) }), async {
             tick().await;
             assert!(world.asked.borrow()[0].as_ref().unwrap().contains("time for this task: bijli ka bill"));
             session.press(button);
@@ -321,12 +322,51 @@ async fn a_saved_task_starts_only_after_a_yes() {
 }
 
 #[tokio::test]
+async fn an_answer_on_another_device_closes_the_question_and_starts_nothing() {
+    let answered = Rc::new(Notify::new());
+    for task in [true, false] {
+        let (session, world) = setup([now(call()), now(say("ok"))], "yes", 0.0, Voice::Quick);
+        let settled = async { world.settled.set(world.settled.get() + 1) };
+        join!(
+            async {
+                if task {
+                    session.offer("bijli ka bill", answered.notified(), settled).await
+                } else {
+                    session.remind("bijli ka bill", answered.notified(), settled).await
+                }
+            },
+            async {
+                tick().await;
+                assert!(world.asked.borrow()[0].as_ref().unwrap().contains("bijli ka bill"));
+                answered.notify_one();
+            }
+        );
+        assert_eq!((world.sent.get(), world.requests.borrow().len(), world.settled.get()), (0, 0, 1));
+        assert!(world.asked.borrow().last().unwrap().is_none() && !session.busy());
+    }
+}
+
+#[tokio::test]
+async fn a_task_of_another_device_never_starts_here() {
+    for (button, skipped) in [(Answer::Yes, 0), (Answer::No, 1)] {
+        let (session, world) = setup([now(call()), now(say("ok"))], "yes", 0.0, Voice::Quick);
+        join!(session.point_to("bijli ka bill", "Laptop", pending(), async { world.settled.set(world.settled.get() + 1) }), async {
+            tick().await;
+            assert!(world.asked.borrow()[0].as_ref().unwrap().contains("You can start it here: Laptop"));
+            session.press(button);
+        });
+        assert_eq!((world.sent.get(), world.requests.borrow().len(), world.settled.get()), (0, 0, skipped), "{button:?}");
+        assert!(!session.busy());
+    }
+}
+
+#[tokio::test]
 async fn a_saved_task_waits_until_the_present_work_is_finished() {
     let release = Rc::new(Notify::new());
     let (session, world) = setup([held(&release, say("ho gaya"))], "yes", 0.9, Voice::Quick);
     join!(session.submit("x"), async {
         tick().await;
-        join!(session.offer("bill", async {}), async {
+        join!(session.offer("bill", pending(), async {}), async {
             tick().await;
             assert!(world.asked.borrow().is_empty());
             release.notify_one();
@@ -343,7 +383,7 @@ async fn a_stop_also_drops_the_words_and_the_saved_task_that_waited() {
     let (session, world) = setup([held(&release, say("ho gaya"))], "yes", 0.9, Voice::Quick);
     join!(session.submit("x"), async {
         tick().await;
-        join!(session.offer("bill", async {}), session.submit("y"), session.stop());
+        join!(session.offer("bill", pending(), async {}), session.submit("y"), session.stop());
     });
     assert!(world.asked.borrow().is_empty() && world.said.borrow().is_empty());
     assert_eq!(world.requests.borrow().len(), 1);

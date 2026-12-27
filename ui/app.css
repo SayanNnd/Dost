@@ -160,6 +160,11 @@ kbd { display: inline-block; padding: 1px 5px; border: 1px solid var(--line); bo
 #waiting li small { margin-left: 10px; font-size: 12px; color: var(--soft); }
 #waiting li button:not(:last-child):hover { color: var(--ink); }
 #waiting-start { margin-top: 10px; }
+#elsewhere { margin-top: 22px; }
+#elsewhere h3 { margin: 6px 0 0; font-size: 13px; font-weight: 600; color: var(--soft); }
+#elsewhere li span { flex: 1; overflow-wrap: anywhere; }
+#elsewhere li small, #tasks li small { margin-left: 10px; font-size: 12px; color: var(--soft); }
+#elsewhere li[data-state=asks] small { color: var(--ink); font-weight: 600; }
 #models table { width: 100%; margin-top: 8px; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 #models th, #models td { height: 34px; padding: 0 0 0 14px; text-align: right; font-weight: 400; white-space: nowrap; border-top: 1px solid var(--line-soft); }
 #models :is(th, td):first-child { text-align: left; padding-left: 0; }
@@ -520,3 +525,14 @@ dialog::backdrop { background: rgb(0 0 0 / .45); }
   #settings #form h2, #settings #memory h2, #settings #connections h2, #settings #help h2 { padding: 18px 26px; border-radius: 28px 60px 28px 28px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } .dots i { animation-duration: 3s; transform: none !important; } }
+/* The devices of the user, in the settings. */
+#device-list { margin: 0; padding: 0; list-style: none; }
+#device-list li { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+#device-list span { flex: 1; font-weight: 600; overflow-wrap: anywhere; }
+#device-list small { margin-left: 10px; font-weight: 400; color: var(--soft); }
+#linked-state.problem { color: var(--alarm); }
+#link-form button, #linked > button { margin-top: 16px; }
+#linked > button + button { margin-left: 6px; }
+#linked > #code { margin: 18px 0 6px; }
+#code strong { display: block; margin-top: 10px; font-size: 26px; letter-spacing: .06em; color: var(--ink); font-variant-numeric: tabular-nums; user-select: all; }
+#lines small.left { display: block; margin-bottom: 6px; font-size: 12.5px; opacity: .75; }

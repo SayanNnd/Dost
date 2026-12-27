@@ -19,7 +19,7 @@ use dost_core::{
     engine::{Emit, Engine, Event},
     jobs::{Order, Worker},
     languages::{LANGUAGES, sample, voices},
-    later::{Later, Store, local},
+    later::{Later, Task, local},
     memory::Memory,
     rt,
     sarvam::{
@@ -31,6 +31,10 @@ use dost_core::{
         tts::open_speech,
     },
     settings::{Model, Settings},
+    sync::{
+        self, Devices, Kind, Thing,
+        list::{SharedList, apply, meet},
+    },
     timing::{PICTURE, part},
     usage,
 };
@@ -50,6 +54,7 @@ use dost_desktop::{
     report::Report,
     shots,
     store::{ConnectionStore, GithubAccount, ListStore, MemoStore, SettingsStore, UsageStore, system_vault},
+    sync::{Board, SyncFile},
     web::is_public,
 };
 use serde_json::{Value, json};
@@ -150,6 +155,9 @@ pub enum Ask {
     /// A job in the background: a new one, or a button of one.
     Job(Value, oneshot::Sender<Result<Value, String>>),
     JobWatch(Channel<Value>),
+    /// A chat that changed in the app window, or a button for the devices of the user.
+    Sync(Value, oneshot::Sender<Result<Value, String>>),
+    SyncWatch(Channel<Value>),
     /// Only in tests: a command for the driver.
     Drive(u64, String),
     /// Only in tests: Dost's own cursor goes along these places. No places: it goes away.
@@ -220,6 +228,12 @@ struct Dost {
     /// The work in the background. It goes on when the engine starts again.
     jobs: Rc<Jobs>,
     job_watch: Watch,
+    /// The saved tasks. One list for every engine, so their changes cannot mix.
+    later: Rc<Later>,
+    /// The other devices of the user. They share what they know. They never start anything here.
+    devices: Rc<Devices>,
+    board: Board,
+    sync_watch: Watch,
     /// The card of a job that ended is on the screen, so the floating window stays longer.
     news: Cell<bool>,
     engine: RefCell<Option<Rc<Engine>>>,
@@ -278,6 +292,9 @@ impl Office for Back {
     }
 
     fn show(&self, state: Value) {
+        if let Some(dost) = self.dost.upgrade() {
+            dost.board.jobs(&state);
+        }
         (self.tell)(state);
     }
 
@@ -323,41 +340,55 @@ async fn run(app: AppHandle, mut inbox: mpsc::UnboundedReceiver<Ask>, test: Opti
     let meeting_watch = Watch::default();
     let (post_watch, tell_post) = watcher();
     let (job_watch, tell_job) = watcher();
+    let sync_file = SyncFile::new(&folder, if testing { None } else { system_vault() });
     // A test never writes in the documents of the person who runs it.
     let documents = dirs::document_dir().filter(|_| !testing).map_or_else(|| folder.join("Documents"), |place| place.join("Dost"));
-    let dost = Rc::new_cyclic(|dost: &Weak<Dost>| Dost {
-        app,
-        posts: Posts::open(&folder, tell_post),
-        post_watch,
-        jobs: Jobs::open(&folder, documents, Back { dost: dost.clone(), tell: Box::new(tell_job) }),
-        job_watch,
-        news: Cell::default(),
-        meetings: open_meetings(dost.clone(), &folder, meeting_watch.clone()),
-        meeting_watch,
-        memory: Rc::new(Memory::new(MemoStore::new(&folder))),
-        folder,
-        fixed,
-        testing,
-        store,
-        connections,
-        mcp_gate: Rc::default(), // It asks until the settings say more.
-        settings,
-        driver: Rc::new(make_driver()),
-        usage: counts,
-        chatting: RefCell::default(),
-        chat_id: format!("chat-{}", rt::now_ms()),
-        engine: RefCell::default(),
-        dictation: RefCell::default(),
-        copying: Cell::default(),
-        screen: RefCell::default(),
-        hiding: RefCell::default(),
-        report: RefCell::default(),
-        reply_reader: RefCell::default(),
-        drawing: RefCell::default(),
-        closed: Cell::default(),
-        guiding: Cell::default(),
-        reading: Cell::new(HIDE_AFTER),
-        secret: RefCell::default(),
+    let dost = Rc::new_cyclic(|dost: &Weak<Dost>| {
+        let there = dost.clone();
+        let hear = move |news| {
+            if let Some(dost) = there.upgrade() {
+                dost.hear(news);
+            }
+        };
+        let devices = Rc::new(Devices::new(sync_file, hear));
+        Dost {
+            app,
+            later: Rc::new(Later::new(SharedList::new(ListStore::new(&folder, "later"), devices.clone()))),
+            board: Board::new(devices.clone()),
+            devices,
+            sync_watch: Watch::default(),
+            posts: Posts::open(&folder, tell_post),
+            post_watch,
+            jobs: Jobs::open(&folder, documents, Back { dost: dost.clone(), tell: Box::new(tell_job) }),
+            job_watch,
+            news: Cell::default(),
+            meetings: open_meetings(dost.clone(), &folder, meeting_watch.clone()),
+            meeting_watch,
+            memory: Rc::new(Memory::new(MemoStore::new(&folder))),
+            folder,
+            fixed,
+            testing,
+            store,
+            connections,
+            mcp_gate: Rc::default(), // It asks until the settings say more.
+            settings,
+            driver: Rc::new(make_driver()),
+            usage: counts,
+            chatting: RefCell::default(),
+            chat_id: format!("chat-{}", rt::now_ms()),
+            engine: RefCell::default(),
+            dictation: RefCell::default(),
+            copying: Cell::default(),
+            screen: RefCell::default(),
+            hiding: RefCell::default(),
+            report: RefCell::default(),
+            reply_reader: RefCell::default(),
+            drawing: RefCell::default(),
+            closed: Cell::default(),
+            guiding: Cell::default(),
+            reading: Cell::new(HIDE_AFTER),
+            secret: RefCell::default(),
+        }
     });
 
     let paused = Rc::downgrade(&dost);
@@ -368,6 +399,9 @@ async fn run(app: AppHandle, mut inbox: mpsc::UnboundedReceiver<Ask>, test: Opti
     });
 
     dost.open_linkedin().await;
+    dost.take_later(meet).await;
+    let devices = dost.devices.clone();
+    spawn_local(async move { devices.run().await });
     let mut first = true;
     while let Some(ask) = inbox.recv().await {
         let connected = matches!(ask, Ask::Connect(_));
@@ -679,6 +713,13 @@ impl Dost {
                 let _ = channel.send(self.jobs.state());
                 self.job_watch.replace(Some(channel));
             }
+            (Ask::Sync(change, reply), _) => {
+                spawn_local(async move { reply.send(self.sync(&change).await.map_err(|e| e.to_string())) });
+            }
+            (Ask::SyncWatch(channel), _) => {
+                self.sync_watch.replace(Some(channel));
+                self.tell_sync(&self.devices.list(Kind::Chat));
+            }
             (Ask::Glide(id, places), _) => {
                 spawn_local(async move {
                     for (x, y) in &places {
@@ -797,8 +838,7 @@ impl Dost {
             let dost = Rc::downgrade(self);
             hands.tools.push(job_tool(&self.jobs, move |request| dost.upgrade().map(|dost| dost.order(request, "")).unwrap_or_default()));
         }
-        let later = Rc::new(Later::new(ListStore::new(&self.folder, "later")));
-        let engine = Engine::new(self.settings.borrow().clone(), hands, later, self.memory.clone(), emit);
+        let engine = Engine::new(self.settings.borrow().clone(), hands, self.later.clone(), self.memory.clone(), emit);
         engine.set_reader(self.reader());
         if self.settings.borrow().reply_reader != readers::INSIDE {
             self.reply_reader.take();
@@ -814,6 +854,70 @@ impl Dost {
         if self.has_key() {
             self.jobs.wake();
         }
+    }
+
+    // ---------------------------------------------------------------- the other devices
+
+    /// News from the other devices. It changes lists and pages. It starts no task, and it answers a question here only by taking it away.
+    fn hear(self: &Rc<Self>, news: sync::News) {
+        match news {
+            sync::News::State => {
+                self.board.jobs(&self.jobs.state()); // A new link knows nothing about them.
+                self.tell_sync(&[]);
+                let dost = self.clone();
+                spawn_local(async move { dost.take_later(meet).await });
+            }
+            sync::News::Things(things) | sync::News::Unlinked(things) => {
+                self.tell_sync(&things);
+                if things.iter().any(|thing| thing.kind == Kind::Reminder) {
+                    let dost = self.clone();
+                    spawn_local(async move { dost.take_later(|devices, list| Ok(apply(devices, list, &things))).await });
+                }
+            }
+        }
+    }
+
+    async fn take_later(self: &Rc<Self>, change: impl FnOnce(&Devices, Vec<Task>) -> Result<Vec<Task>>) {
+        let changed = async {
+            self.later.set(|list| change(&self.devices, list)).await?;
+            self.later.list().await
+        };
+        match changed.await {
+            Ok(list) => self.show(&Event::Later(list)),
+            Err(error) => self.show(&Event::Error(error.to_string())),
+        }
+    }
+
+    /// The page gets the state, the tasks of the other devices, and the chats that changed.
+    fn tell_sync(&self, things: &[Thing]) {
+        let mut state = self.devices.state();
+        // What the settings suggest as the name of this device.
+        state["name"] = std::env::var("COMPUTERNAME").unwrap_or_default().into();
+        let chats = things.iter().filter(|thing| thing.kind == Kind::Chat).map(|chat| json!({ "id": chat.id, "gone": chat.gone, "body": chat.body }));
+        if let Some(watch) = &*self.sync_watch.borrow() {
+            let _ = watch.send(json!({ "state": state, "tasks": self.board.others(), "chats": chats.collect::<Vec<_>>() }));
+        }
+    }
+
+    async fn sync(self: &Rc<Self>, change: &Value) -> Result<Value> {
+        let devices = &self.devices;
+        let ids = || change["ids"].as_array().into_iter().flatten().filter_map(Value::as_str);
+        match text(change, "do").as_str() {
+            "begin" => devices.begin(&text(change, "server"), &text(change, "name")).await?,
+            "join" => devices.join(&text(change, "server"), &text(change, "code"), &text(change, "name")).await?,
+            "code" => return devices.code().await.map(Value::from),
+            "unlink" => devices.unlink(&text(change, "id")).await?,
+            "leave" => devices.leave().await?,
+            "chats" => {
+                for chat in change["chats"].as_array().into_iter().flatten() {
+                    devices.put(Kind::Chat, &text(chat, "id"), chat["body"].clone())?;
+                }
+            }
+            "forget" => ids().try_for_each(|id| devices.remove(Kind::Chat, id))?,
+            "forget-all" => devices.list(Kind::Chat).iter().try_for_each(|chat| devices.remove(Kind::Chat, &chat.id))?,
+            _ => {}
+        }
+        Ok(Value::Null)
     }
 
     /// A job with the limit and the worker of the settings.
@@ -964,7 +1068,7 @@ impl Dost {
     }
 
     async fn home(&self) -> Result<Value> {
-        let tasks = ListStore::new(&self.folder, "later").load().await?;
+        let tasks = self.later.list().await?;
         let waiting = self.engine.borrow().as_ref().map(|engine| engine.list()).unwrap_or_default();
         Ok(json!({ "today": today(), "days": self.usage.show(), "tasks": tasks, "waiting": waiting, "pricesFrom": usage::PRICES_FROM }))
     }
@@ -1059,6 +1163,7 @@ impl Dost {
     fn emit(self: &Rc<Self>, event: Event) {
         self.show(&event);
         self.note(&event);
+        self.board.see(&event);
         self.report.borrow_mut().add(&event);
         if let Event::Guide(card) = &event {
             self.guiding.set(card.is_some());

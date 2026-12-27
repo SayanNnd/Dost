@@ -255,6 +255,35 @@
       work.show();
     },
   };
+  // The other devices. `?linked` begins with a phone, and `?linked=late` without a way to the server.
+  const linked = new URLSearchParams(location.search).get('linked');
+  const link = {
+    me: linked === null ? null : { id: 'pc', name: 'Asha laptop' },
+    others: linked === null ? [] : [{ id: 'phone', name: 'Asha phone' }],
+    chats: linked === null ? [] : [{ id: 'from-phone', gone: false, body: { title: 'Jaipur trip', dropped: [], lines: [
+      { id: 'a', at: Date.now() - 900_000, role: 'user', content: 'Yeh hotel kaisa hai?', left: 'picture' },
+      { id: 'b', at: Date.now() - 890_000, role: 'assistant', content: 'Hotel **Pearl Palace** accha hai: Hawa Mahal se 15 minute, aur ₹2,400 ek raat.' }] } }],
+    now: () => {
+      const chats = link.chats.splice(0);
+      const late = linked === 'late';
+      return {
+        state: { server: 'https://sync.dost.example', me: link.me, others: link.others, at: Date.now(), waiting: late ? 2 : 0, name: 'ASHA-LAPTOP', problem: late ? 'The server for your devices does not answer. Your changes are safe here and go out later.' : '' },
+        tasks: link.others.length ? [
+          { device: 'Asha phone', text: 'Asha ko mail karo ki kal 5 baje milte hain', state: 'asks', over: false, at: Date.now() - 120_000 },
+          { device: 'Asha phone', text: 'Bijli ka bill dekho aur draft banao', state: 'waits', over: false, at: Date.now() - 240_000 },
+          { device: 'Asha phone', text: 'Kal ka alarm lagao', state: 'ended', over: true, at: Date.now() - 5_400_000 }] : [],
+        chats,
+      };
+    },
+    async act(value) {
+      await new Promise((done) => { setTimeout(done, 300); });
+      if (value.do === 'code') return '7K3M-0QXV-P4ZT-91HB';
+      if (value.do === 'begin' || value.do === 'join') Object.assign(link, { me: { id: 'pc', name: value.name }, others: value.do === 'join' ? [{ id: 'phone', name: 'Asha phone' }] : [] });
+      if (value.do === 'leave') Object.assign(link, { me: null, others: [] });
+      if (value.do === 'unlink') link.others = [];
+      if (value.do !== 'chats') link.tell();
+    },
+  };
   /** Numbers that look real, for the dashboard. `?usage=none` shows the first day. */
   function usage() {
     if (new URLSearchParams(location.search).get('usage') === 'none') return {};
@@ -311,6 +340,8 @@
       meeting_notes: async () => { await new Promise((done) => { setTimeout(done, 900); }); return MEETING.notes; },
       job_watch: ({ channel }) => { work.tell = (state) => channel.onmessage(state); work.show(); },
       job: async ({ value }) => work.act(value),
+      sync_watch: ({ channel }) => { link.tell = () => channel.onmessage(link.now()); link.tell(); },
+      sync: async ({ value }) => link.act(value),
       post_watch: ({ channel }) => { draft.tell = (state) => channel.onmessage(draft.now = { ...draft.now, ...state }); draft.tell({}); },
       post: ({ value }) => draft.act(value),
       post_file: async (bytes, name) => { draft.file = bytes; draft.tell({ media: { id: `file-${Date.now()}`, name, kind: name.endsWith('.mp4') ? 'video' : 'picture', size: bytes.length, mark: '' } }); },

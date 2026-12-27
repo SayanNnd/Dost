@@ -1,0 +1,95 @@
+# Sync between devices
+
+**Status:** it works between two copies of the desktop app and a small server for tests. No server of ours is on the internet, and nobody has an account. This page says how it works, what we propose for the real service, and what the team must decide first.
+
+## What the user gets
+
+1. On the first device: Settings, General, "Your devices". The user gives the address of the server and a name, and Dost shows a code of 16 letters.
+2. On the second device: the same page, the same address, the code.
+3. After that both devices have the same chats and reminders. The home page shows how a task goes on the other device: it works, it asks, it waits, it ended.
+
+A reminder that the user closes on one device goes away on the other one, also when its question is open there.
+
+| Goes to the other devices | Stays on its device |
+|---|---|
+| The words of the chats | Pictures and meetings, with their transcripts. The other device says that something is there |
+| Reminders and saved tasks | The API key, tokens of GitHub and LinkedIn, all settings, the memory |
+| The words of a task and its state | What Dost read, typed, asked or answered in a task, and private fields |
+| The state of a job in the background | Its PDF |
+
+## Rules that code keeps
+
+- **Sync never acts.** It changes lists. No code in it starts a task, sends something or gives an answer (`crates/core/src/sync/`).
+- **A task belongs to the device where the user saved or started it.** The other devices show "You can start it here: Asha laptop". They can skip it, and they have no way to start it.
+- **A yes counts only on the device that asks.** A question of a task never goes to another device, and an answer does not either.
+- **An unknown end is not "done".** The other device sees "ended". Only a job whose PDF code has checked is "ready".
+
+## How two copies become one
+
+Each thing (a chat, a reminder, the state of a task) has a number that never changes, the device that made it, and a clock. The clock of a change is higher than everything that the device knew then.
+
+| Case | Result |
+|---|---|
+| Both devices write in one chat without the internet | All messages of both, in the order of their time |
+| "Try again" in a chat | The old answer goes away on both |
+| One deletes a thing, the other changes it | It is deleted |
+| Both answer the same weekly reminder | It moves on by one week, not two |
+| A letter comes twice, late, or its answer gets lost | No difference: a letter that a device knows changes nothing |
+
+The server helps with one rule only: it takes a new version from a device that knows the last one. A device that does not gets the last one first, makes one version from both, and tries again.
+
+## What the server knows
+
+A device closes everything with AES-256-GCM before it goes out. The key comes from a secret of 32 random bytes that only the devices of the user have. The server sees how many things there are, how large they are and when they change. It cannot read them, also not the names of the devices. It could lose things, but it cannot change them: a letter that no device wrote does not open, and the devices send the good one again.
+
+The code for a new device carries the secret. The server keeps a closed copy of it for ten minutes and gives it out one time. The code itself never goes to the server.
+
+On Windows the secret is encrypted for the account of the user, like the API key. The shared chats and reminders are plain text in `%APPDATA%\Dost\sync.json`, like the chats in the app window.
+
+## The end of a link
+
+The user can unlink the device in front of them, or another one that is away. The server refuses its key at once. The next time that device is online it learns this, and deletes what came from the other devices. It keeps what began on it, also what it wrote in the meantime. A device that never goes online again keeps its copy: nobody can delete something on a computer that is off.
+
+When the last device leaves, the server deletes the account and all its letters.
+
+There is no way back into an account without one of its devices. That is the price of a server that cannot read.
+
+## Try it
+
+```
+cargo run -p dost-testkit --bin sync-server -- 127.0.0.1:5200
+```
+
+Then link two copies of Dost with `http://127.0.0.1:5200`. For another device in the home network, start it with `0.0.0.0:5200 sync.json` and use the address of this computer. Dost accepts `http` only for this computer and for the home network. Everything else must be `https`.
+
+The tests: `crates/desktop/tests/sync.rs` (two devices, two users, letters that come twice, changes without the internet, a device that was unlinked while it was away, a server that spoils letters), and `two_devices_share_a_chat_a_reminder_and_the_state_of_a_task` with two real copies of the app.
+
+## What we propose for the real service
+
+**Account:** none in the usual sense. No name, no mail, no password. The account is the secret, and a code links a device. This is enough for the promise of the demo, and we have no personal data to protect, to give out or to delete. A sign-in with Google or a phone number would let a user come back after they lose all devices. But then we know who they are, and we need a second secret that they can lose too.
+
+**Storage:** one table with the account, the number of the thing, the number of its last change, and the closed letter. One table with the devices and the hash of their keys. The test server has the same rules in about 200 lines, so it can be the model for the real one.
+
+| Limit | Proposal | Why |
+|---|---|---|
+| One letter | 1 MB | A chat with more than 80,000 words stays on its device |
+| One account | 50 MB, 10 devices | 50 long chats need about 5 MB |
+| An account that nobody uses | Deleted after 12 months | We keep nothing that nobody needs |
+| New accounts | 5 in an hour for each address | There is no sign-up that stops a program |
+
+**Hosting:** a small server with Postgres or SQLite in India (Mumbai) is enough for some thousand users. Cloudflare Workers with D1 costs less at the start, but its place for the data is only a hint. A device asks every 5 seconds while Dost runs: about 17,000 small requests a day. Before many people use it, the server must hold a request until something is new. For a phone that sleeps, it needs a message through Firebase, without any words of the user in it.
+
+## What the team must decide
+
+1. **Do we host this at all before the end of the hackathon?** Our proposal: no. Show it with the server on the laptop. A service needs someone who watches it.
+2. **Who pays for it and owns the domain and the cloud account?** Nobody has one for Dost now.
+3. **An account without a way back, or a sign-in?** Our proposal: without a sign-in, plus a page to print the secret later.
+4. **Where is the data?** Our proposal: India only.
+5. **Who answers a request to delete data?** With this design the user does it: unlink the last device.
+
+## What is not there yet
+
+- **Android.** Sync is in `crates/core` and `ui/`, and the phone app on the branch `mobile-port` uses both. It still needs its own file for the copy, the lock for the secret (Android Keystore) and the two commands `sync` and `sync_watch`. We did not test it on a phone.
+- **Chrome.** The extension compiles to WebAssembly, and this part is not in it: `ring` needs another random source there. WebCrypto can do the same with AES-GCM and HKDF. Its chats are also of another kind.
+- **Pictures and meetings** between devices. They are large, and a meeting has the voices of other people.
+- **A task from the phone that runs on the computer.** It needs a rule for the approval first, so it is a decision of its own.

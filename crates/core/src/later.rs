@@ -3,7 +3,7 @@ use std::fmt;
 
 use chrono::{DateTime, Days, Local, NaiveDate, NaiveDateTime, TimeDelta, TimeZone};
 use serde::{Deserialize, Serialize};
-use tokio::sync::Mutex;
+use tokio::sync::{Mutex, Notify};
 
 use crate::{Error, LocalBoxFuture, Result};
 
@@ -47,6 +47,9 @@ pub struct Task {
     /// Dost only says it at its time. It does not offer to do it.
     #[serde(default)]
     pub remind: bool,
+    /// The name of the other device that can start it. Empty when it is a task of this one.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub on: String,
 }
 
 pub trait Store {
@@ -57,11 +60,12 @@ pub trait Store {
 pub struct Later {
     /// The lock keeps two changes from mixing.
     store: Mutex<Box<dyn Store>>,
+    changed: Notify,
 }
 
 impl Later {
     pub fn new(store: impl Store + 'static) -> Self {
-        Self { store: Mutex::new(Box::new(store)) }
+        Self { store: Mutex::new(Box::new(store)), changed: Notify::new() }
     }
 
     pub async fn list(&self) -> Result<Vec<Task>> {
@@ -90,7 +94,7 @@ impl Later {
     async fn keep(&self, task: &str, at: i64, repeat: Repeat, remind: bool) -> Result<Task> {
         let mut id = uuid::Uuid::new_v4().simple().to_string();
         id.truncate(8);
-        let item = Task { id, task: task.to_owned(), at, repeat, remind };
+        let item = Task { id, task: task.to_owned(), at, repeat, remind, on: String::new() };
         let store = self.store.lock().await;
         let mut all = sorted(&**store).await?;
         all.push(item.clone());
@@ -106,7 +110,32 @@ impl Later {
         if all.len() == before {
             return Err(Error::new("There is no saved task with that id."));
         }
-        store.save(all).await
+        store.save(all).await?;
+        self.changed.notify_waiters();
+        Ok(())
+    }
+
+    /// Changes the whole list at once: what another device of the user knows comes in here.
+    pub async fn set(&self, change: impl FnOnce(Vec<Task>) -> Result<Vec<Task>>) -> Result<()> {
+        let store = self.store.lock().await;
+        let old = store.load().await?;
+        let new = change(old.clone())?;
+        if new != old {
+            store.save(new).await?;
+            self.changed.notify_waiters();
+        }
+        Ok(())
+    }
+
+    /// Waits until this occurrence is not in the list any more: the user took it away, or answered on another device.
+    pub async fn gone(&self, task: &Task) {
+        loop {
+            let changed = self.changed.notified();
+            if self.list().await.is_ok_and(|all| !all.iter().any(|t| t.id == task.id && t.at == task.at)) {
+                return;
+            }
+            changed.await;
+        }
     }
 
     /// The tasks whose time has come. They stay saved until `settle`, so a task that nobody answered comes again after a restart.

@@ -40,6 +40,8 @@ const COMMANDS: &[&str] = &[
     "post_watch",
     "job",
     "job_watch",
+    "sync",
+    "sync_watch",
     "test_result",
 ];
 

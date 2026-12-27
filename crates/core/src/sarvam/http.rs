@@ -81,7 +81,7 @@ fn make_client(_quiet: Duration) -> reqwest::Client {
     builder.build().expect("the TLS library starts")
 }
 
-pub(super) fn client() -> reqwest::Client {
+pub(crate) fn client() -> reqwest::Client {
     thread_local!(static CLIENT: reqwest::Client = make_client(Duration::from_secs(300)));
     CLIENT.with(Clone::clone) // It shares its connections, so the next request does not connect again.
 }

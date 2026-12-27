@@ -139,7 +139,7 @@
           <button class="key go" type="submit">Save reminder</button>
         </form>
       </section>
-      <section id="next"><h2>Later</h2><div id="waiting" hidden><h3></h3><ul></ul><button id="waiting-start" class="key go" type="button" hidden>Start these</button></div><ul id="tasks"></ul></section>
+      <section id="next"><h2>Later</h2><div id="waiting" hidden><h3></h3><ul></ul><button id="waiting-start" class="key go" type="button" hidden>Start these</button></div><ul id="tasks"></ul><div id="elsewhere" hidden><h3>On your other devices</h3><ul></ul></div></section>
     </div>
   </main>
 
@@ -390,6 +390,26 @@
       <div id="memory-list"></div>
       <p id="memory-note" role="status"></p>
       <button id="memory-clear" class="key" type="button" hidden>Delete everything</button>
+        </div>
+    </section>
+    <section id="devices" data-group="more">
+      <h2>Your devices</h2>
+        <div class="rows">
+      <p>Link your phone or another computer. Then your chats and reminders are on both, and you see how a task goes on the other one. This device locks everything before it goes out, so the server cannot read it. Pictures, meetings, your key and private fields stay here.</p>
+      <form id="link-form">
+        <label>Name of this device <input class="field" name="name" maxlength="40" autocomplete="off" required></label>
+        <label><span>Server<small>The address of the sync server of your team.</small></span> <input class="field" name="server" type="url" placeholder="https://" autocomplete="off" spellcheck="false" required></label>
+        <label><span>Code<small>Your other device shows it. Leave this empty on the first device.</small></span> <input class="field" name="code" placeholder="7K3M-0QXV-…" autocomplete="off" spellcheck="false"></label>
+        <button class="key go" type="submit">Begin with this device</button>
+      </form>
+      <div id="linked" hidden>
+        <p id="linked-state" role="status"></p>
+        <ul id="device-list"></ul>
+        <button id="device-code" class="key go" type="button">Link another device</button>
+        <p id="code" hidden>Write this on your other device, with the same server. It works once, in the next ten minutes. <strong></strong></p>
+        <button id="device-leave" class="key" type="button">Unlink this device</button>
+      </div>
+      <p id="devices-note" role="status"></p>
         </div>
     </section>
     <section id="help" data-group="more">

@@ -4,6 +4,7 @@ use std::{
     cell::{Cell, RefCell},
     collections::HashSet,
     mem,
+    pin::pin,
     rc::Rc,
 };
 
@@ -32,6 +33,7 @@ use crate::{
     Error, LocalBoxFuture, Result, Signal,
     languages::can_be_in,
     memory::{Kind, Memo, Memory, advice},
+    rt::{ms, sleep},
     sarvam::chat::{ChatReply, ChatRequest},
     settings::{Habits, Model},
 };
@@ -735,13 +737,14 @@ impl Session {
 
     /// Starts a conversation about a saved task. Dost asks first and begins only after a yes.
     /// `settled` runs when the user has answered or stopped the question, and before the work. Until then the task stays saved.
-    pub async fn offer(&self, task: &str, settled: impl Future<Output = ()>) {
+    /// `gone` ends when the user has answered it on another device. Then the question goes away, and nothing starts.
+    pub async fn offer(&self, task: &str, gone: impl Future<Output = ()>, settled: impl Future<Output = ()>) {
         if !self.turn().await {
             return;
         }
         let (run, finish) = self.begin();
         let sentence = format!("It is time for this task: {task}. Should I start?");
-        let reply = self.confirm_with(Question { buttons: YES_NO, sentence: &sentence, exact: "", step: false, task: false }, &run.abort).await;
+        let reply = self.confirm_until(Question { buttons: YES_NO, sentence: &sentence, exact: "", step: false, task: false }, &run.abort, gone).await;
         settled.await;
         drop(finish);
         if run.abort.is_cancelled() {
@@ -783,15 +786,31 @@ impl Session {
     }
 
     /// The time of a reminder has come. Dost says it and waits until the user has seen it. No answer starts anything.
-    pub async fn remind(&self, what: &str, settled: impl Future<Output = ()>) {
+    pub async fn remind(&self, what: &str, gone: impl Future<Output = ()>, settled: impl Future<Output = ()>) {
+        self.tell(("OK", "Close"), &format!("Reminder: {what}."), gone, async |_| settled.await).await;
+    }
+
+    /// The time of a task has come that only another device can start. "OK" leaves it to that device.
+    /// "Skip it" takes this time away on all devices, and then `skipped` runs.
+    pub async fn point_to(&self, task: &str, device: &str, gone: impl Future<Output = ()>, skipped: impl Future<Output = ()>) {
+        let sentence = format!("It is time for this task: {task}. You can start it here: {device}.");
+        let skip = async |answer| {
+            if answer == Answer::No {
+                skipped.await
+            }
+        };
+        self.tell(("OK", "Skip it"), &sentence, gone, skip).await;
+    }
+
+    async fn tell(&self, buttons: (&'static str, &'static str), sentence: &str, gone: impl Future<Output = ()>, then: impl AsyncFnOnce(Answer)) {
         if !self.turn().await {
             return;
         }
         let (run, finish) = self.begin();
         // As a step: every reply closes it, and a reply is not read as a permission.
-        let ask = Question { buttons: ("OK", "Close"), sentence: &format!("Reminder: {what}."), exact: "", step: true, task: false };
-        let _ = self.confirm_with(ask, &run.abort).await;
-        settled.await;
+        let ask = Question { buttons, sentence, exact: "", step: true, task: false };
+        let reply = self.confirm_until(ask, &run.abort, gone).await;
+        then(reply.map_or(Answer::Yes, |reply| reply.answer)).await;
         drop(finish);
         if !run.abort.is_cancelled() {
             self.state(if self.paused() { State::Paused } else { State::Idle });
@@ -1064,6 +1083,25 @@ impl Session {
         crate::until(signal, quiet).await?;
         let buttons = if step { ("Continue", "Stop") } else { YES_NO };
         self.confirm_with(Question { buttons, sentence, exact, step, task: true }, signal).await
+    }
+
+    /// The same until `gone` ends. Then nobody needs the answer any more, and the question closes with a no.
+    async fn confirm_until(&self, ask: Question<'_>, signal: &Signal, gone: impl Future<Output = ()>) -> Result<Reply> {
+        let mut asking = pin!(self.confirm_with(ask, signal));
+        tokio::select! {
+            biased;
+            reply = &mut asking => return reply,
+            () = gone => {}
+        }
+        loop {
+            // It can still be on its way to the screen.
+            self.press(Answer::No);
+            tokio::select! {
+                biased;
+                reply = &mut asking => return reply,
+                () = sleep(ms(50)) => {}
+            }
+        }
     }
 
     async fn confirm_with(&self, ask: Question<'_>, signal: &Signal) -> Result<Reply> {

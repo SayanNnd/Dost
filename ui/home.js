@@ -126,7 +126,7 @@ export function home() {
       remove.setAttribute('aria-label', `Remove: ${task.task}`);
       remove.onclick = () => { send('remove-later', task.id); data.tasks = data.tasks.filter((t) => t.id !== task.id); render(); };
       const when = new Date(task.at).toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
-      return make('li', {}, make('time', { textContent: task.repeat === 'none' ? when : `${when}, ${task.repeat}` }), make('span', { textContent: task.task }), remove);
+      return make('li', {}, make('time', { textContent: task.repeat === 'none' ? when : `${when}, ${task.repeat}` }), make('span', { textContent: task.task }, ...(task.on ? [make('small', { textContent: `Starts on ${task.on}` })] : [])), remove);
     }) : [make('li', { className: 'none', textContent: 'Say "Kal subah 9 baje bijli ka bill" and it waits here.' })]));
   }
 

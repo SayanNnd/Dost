@@ -26,12 +26,19 @@ function load() {
   }
 }
 
-/** A chat is { id, title, lines }. A line is { role, content }, and `task` when it was for the computer and not for the chat.
- *  `image` is { id, name } and `meeting` is { id, at, seconds }: the picture and the transcript themselves are in store.js. */
+/** A chat is { id, title, lines, dropped }. A line is { id, at, role, content }, and `task` when it was for the computer and not for the chat.
+ *  `image` is { id, name } and `meeting` is { id, at, seconds }: the picture and the transcript themselves are in store.js.
+ *  `left` is 'picture' or 'meeting' when that stayed on another device. `dropped` has the lines that the user took away. */
 export function chat(birds, draft) {
   const mascot = { state: (name) => birds.forEach((b) => b.state(name)) };
   let chats = load();
-  let now = { id: crypto.randomUUID(), title: '', lines: [] };
+  const fresh = () => ({ id: crypto.randomUUID(), title: '', lines: [], dropped: [] });
+  // The chats from before the sync have no numbers.
+  for (const c of chats) {
+    c.dropped ??= [];
+    c.lines.forEach((l, i) => { l.id ??= crypto.randomUUID(); l.at ??= Date.now() - 1000 * (c.lines.length - i); });
+  }
+  let now = fresh();
   let greeted = 0;
   let busy = null; // The answer that arrives now.
   let attached = null; // The picture that goes with the next message.
@@ -45,6 +52,87 @@ export function chat(birds, draft) {
     chats = [...last, ...chats.filter((c) => c.id !== now.id)].slice(0, KEEP);
     localStorage.setItem(KEY, JSON.stringify(chats));
     clean();
+    share();
+  }
+
+  /** The clocks of two devices differ. A new line still comes after the last one. */
+  const add = (to, line) => {
+    const made = { id: crypto.randomUUID(), at: Math.max(Date.now(), (to.lines.at(-1)?.at ?? 0) + 1), ...line };
+    to.lines.push(made);
+    return made;
+  };
+
+  // ---------------------------------------------------------------- the other devices
+
+  let linked = false;
+  const sent = new Map(); // What the other devices have of each chat.
+  /** The words of a chat, without its pictures and meetings, and without errors and an answer that still comes. */
+  const body = (c) => ({
+    title: c.title,
+    dropped: c.dropped,
+    lines: c.lines.filter((l) => !l.error && l !== busy).map(({ id, at, role, content, task, image, meeting: talk, left }) => {
+      const stays = left ?? (image ? 'picture' : talk ? 'meeting' : undefined);
+      return { id, at, role, content, ...(task && { task }), ...(stays && { left: stays }) };
+    }),
+  });
+
+  function share() {
+    if (!linked) return;
+    const news = chats.map((c) => ({ id: c.id, body: body(c) })).filter((c) => c.body.lines.length && sent.get(c.id) !== JSON.stringify(c.body));
+    if (!news.length) return;
+    for (const c of news) sent.set(c.id, JSON.stringify(c.body));
+    // Without an answer the next change tries it again.
+    ask('sync', { do: 'chats', chats: news }).catch((error) => { sent.clear(); console.warn('sync', plain(error)); });
+  }
+
+  function forget(what) {
+    if (linked) ask('sync', what).catch((error) => note(plain(error)));
+  }
+
+  /** Chats that changed on another device. They are the whole truth, but for lines that did not go out yet. */
+  function heard(on, news) {
+    if (on !== linked) sent.clear();
+    linked = on;
+    const open = now;
+    let changed = false;
+    for (const { id, gone, body: theirs } of news) {
+      let mine = [now, ...chats].find((c) => c.id === id);
+      if (gone) {
+        chats = chats.filter((c) => c.id !== id);
+        sent.delete(id);
+        if (mine === now) changed = 'gone';
+        continue;
+      }
+      if (!mine) chats.push(mine = { id, title: '', lines: [], dropped: [] });
+      const own = new Map(mine.lines.map((l) => [l.id, l]));
+      const theirIds = new Set(theirs.lines.map((l) => l.id));
+      const dropped = new Set([...theirs.dropped, ...mine.dropped]);
+      const lines = [...theirs.lines.map((l) => {
+        const old = own.get(l.id);
+        if (!old) return l;
+        // The picture is still here, so nothing is missing.
+        return old === busy ? old : Object.assign(old, { ...l, ...((old.image || old.meeting) && { left: undefined }) });
+      }), ...mine.lines.filter((l) => !theirIds.has(l.id))].filter((l) => !dropped.has(l.id));
+      lines.sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : 1));
+      Object.assign(mine, { title: theirs.title, lines, dropped: [...dropped] });
+      sent.set(id, JSON.stringify(theirs));
+      changed ||= mine === now;
+    }
+    if (news.length) {
+      const last = (c) => c.lines.at(-1)?.at ?? 0;
+      chats = chats.sort((a, b) => last(b) - last(a)).slice(0, KEEP);
+      localStorage.setItem(KEY, JSON.stringify(chats));
+      clean();
+      if (changed === 'gone') {
+        go();
+        note('You deleted this chat on another device.');
+      } else {
+        const follow = changed && open === now && atEnd();
+        render();
+        if (follow) toEnd();
+      }
+    }
+    share();
   }
 
   /** A picture goes away with the last chat that has it. */
@@ -96,11 +184,12 @@ export function chat(birds, draft) {
   }
 
   /** What goes to the model: the words, and the picture or the meeting of each message that has one. */
-  async function outgoing({ role, content, image, meeting }) {
+  async function outgoing({ role, content, image, meeting, left }) {
     if (meeting) {
       const words = await transcript(meeting.id).catch(() => null);
       return words ? { role, content, meeting: words } : { role, content: '(A meeting was here. It is not on this computer any more, so nobody can read it.)' };
     }
+    if (left) return { role, content: `(A ${left} was here. It is on another device of the user, so nobody can see it here.)\n${content}`.trim() };
     if (!image) return { role, content };
     const blob = await find(image.id).catch(() => null);
     if (!blob) return { role, content: `(The picture of this message is not on this computer any more, so nobody can see it.)\n${content}` };
@@ -108,6 +197,12 @@ export function chat(birds, draft) {
   }
 
   // ---------------------------------------------------------------- drawing
+
+  /** For another try. The line goes away on all devices. */
+  function drop(line) {
+    now.lines = now.lines.filter((l) => l !== line);
+    if (!line.error) now.dropped.push(line.id);
+  }
 
   function actions(line) {
     const copy = make('button', { type: 'button', textContent: 'Copy' });
@@ -121,7 +216,7 @@ export function chat(birds, draft) {
     if (now.lines.some((l) => l.role === 'user' && /linked\s?-?in|लिंक्ड/i.test(l.content))) row.append(make('button', { type: 'button', textContent: 'Use as LinkedIn draft', onclick: () => draft(line.content.replaceAll('**', '')) }));
     if (line === now.lines.at(-1)) {
       const again = make('button', { type: 'button', textContent: 'Try again' });
-      again.onclick = () => { now.lines.pop(); answer(); };
+      again.onclick = () => { drop(line); answer(); };
       row.append(again);
     }
     return row;
@@ -146,10 +241,11 @@ export function chat(birds, draft) {
     if (line.role === 'user' || line.error || line.task) el.textContent = line.content;
     else el.append(...markdown(line.content));
     if (line.image) el.prepend(picture(line.image));
+    if (line.left) el.prepend(make('small', { className: 'left', textContent: `The ${line.left} is on your other device.` }));
     if (line === busy) wait(el, line);
     if (line.error && now.lines.at(-1) === line) {
       const again = make('button', { type: 'button', textContent: 'Try again' });
-      again.onclick = () => { now.lines.pop(); answer(); };
+      again.onclick = () => { drop(line); answer(); };
       el.append(again);
     } else if (line.role === 'assistant' && !line.task && line !== busy) {
       el.append(actions(line));
@@ -169,7 +265,7 @@ export function chat(birds, draft) {
       open.onclick = () => { go(c); location.hash = 'chat'; };
       const remove = make('button', { type: 'button', className: 'remove', textContent: '×' });
       remove.setAttribute('aria-label', `Delete: ${c.title}`);
-      remove.onclick = () => { chats = chats.filter((x) => x !== c); if (c.id === now.id) go(); else { save(); render(); } };
+      remove.onclick = () => { chats = chats.filter((x) => x !== c); forget({ do: 'forget', ids: [c.id] }); if (c.id === now.id) go(); else { save(); render(); } };
       return make('li', {}, open, remove);
     }));
     $('forget').hidden = !chats.length;
@@ -192,12 +288,7 @@ export function chat(birds, draft) {
     }));
   }
 
-  /** On a phone the cursor would open the keyboard, so the user taps the field. */
-  function ready() {
-    if (!place.touch) box.focus();
-  }
-
-  function go(to = { id: crypto.randomUUID(), title: '', lines: [] }) {
+  function go(to = fresh()) {
     stop();
     attach(null); // It was for the other chat.
     now = to;
@@ -233,14 +324,16 @@ export function chat(birds, draft) {
     await keep(id, { transcript: words, notes: null });
     const line = { role: 'user', content: '', meeting: { id, at, seconds, ...(problem && { note: problem }) } };
     if (busy || now.lines.length) {
-      chats = [{ id: crypto.randomUUID(), title: nameOf(at), lines: [line] }, ...chats];
+      const other = { ...fresh(), title: nameOf(at) };
+      add(other, line);
+      chats = [other, ...chats];
       save();
       render();
       note(`“${nameOf(at)}” is in the list of chats.`);
       return;
     }
     now.title = nameOf(at);
-    now.lines.push(line);
+    add(now, line);
     save();
     render();
     toEnd();
@@ -252,8 +345,7 @@ export function chat(birds, draft) {
   async function answer() {
     const mine = now;
     const said = mine.lines.filter((l) => !l.error && !l.task);
-    const line = busy = { role: 'assistant', content: '' };
-    mine.lines.push(line);
+    const line = busy = add(mine, { role: 'assistant', content: '' });
     mascot.state('thinking');
     render();
     toEnd();
@@ -272,8 +364,7 @@ export function chat(birds, draft) {
       });
     } catch (error) {
       if (busy !== line) return;
-      const problem = { role: 'assistant', content: plain(error), error: true };
-      mine.lines.push(problem);
+      add(mine, { role: 'assistant', content: plain(error), error: true });
     }
     end(line);
   }
@@ -295,20 +386,21 @@ export function chat(birds, draft) {
     fit();
     now.title ||= (text || image.name).slice(0, 60);
     if (does()) {
-      now.lines.push({ role: 'user', content: text, task: true }, { role: 'assistant', content: 'On it. Watch the bird at the top of the screen.', task: true });
+      add(now, { role: 'user', content: text, task: true });
+      add(now, { role: 'assistant', content: 'On it. Watch the bird at the top of the screen.', task: true });
       save();
       render();
       toEnd();
       try {
         await ask('do_task', text);
       } catch (error) {
-        now.lines.push({ role: 'assistant', content: plain(error), error: true });
+        add(now, { role: 'assistant', content: plain(error), error: true });
         render();
       }
       return;
     }
     now.lines = now.lines.filter((l) => !l.error);
-    now.lines.push({ role: 'user', content: text, ...(image && { image: { id: image.id, name: image.name } }) });
+    add(now, { role: 'user', content: text, ...(image && { image: { id: image.id, name: image.name } }) });
     save();
     if (image) attach(null);
     answer();
@@ -339,7 +431,8 @@ export function chat(birds, draft) {
   $('forget').onclick = () => {
     if ($('forget').dataset.sure) {
       chats = [];
-      now = { id: '', title: '', lines: [] };
+      now = fresh();
+      forget({ do: 'forget-all' });
       go();
     }
     $('forget').dataset.sure = $('forget').dataset.sure ? '' : 'yes';
@@ -356,6 +449,7 @@ export function chat(birds, draft) {
   render();
   greet();
   return {
+    heard,
     show() {
       // The hour and the day go on while the window is open.
       if (!now.lines.length && Date.now() - greeted > 30 * 60_000) greet();

@@ -1,6 +1,7 @@
 // The app window: its title bar, the list on the left, its pages, and the bird. Each page has a file of its own.
 import { bird, looks, tint } from './bird.js';
 import { chat } from './chat.js';
+import { devices } from './devices.js';
 import { home } from './home.js';
 import { jobs } from './jobs.js';
 import { post } from './post.js';
@@ -26,6 +27,7 @@ const birds = [...document.querySelectorAll('#brand .bird, #perch .bird, #empty 
 const draft = post();
 const work = jobs();
 const pages = { home: home(), chat: chat(birds, (text) => { draft.take(text); location.hash = 'work'; }), work: { show: () => { work.show(); draft.show(); } }, welcome: welcome(settings) };
+devices(pages.chat.heard);
 if (settings.userName) document.querySelector('#home h1').textContent = `Namaste, ${settings.userName}`;
 $('tour-again').onclick = () => { location.hash = 'welcome'; };
 

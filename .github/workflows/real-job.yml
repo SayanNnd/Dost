@@ -1,0 +1,35 @@
+# A research job with the real models and the real web, once with each worker, and its PDF. It costs a few rupees, so it runs only when
+# somebody asks for it: with "Run workflow" on the Actions page, or with a push to a branch whose name starts with real-job/.
+name: real-job
+on:
+  workflow_dispatch:
+    inputs:
+      job: { description: 'What the job is. Empty: three laptops under 80,000 rupees', default: '' }
+  push:
+    branches: ['real-job/**']
+permissions:
+  contents: read
+concurrency: { group: real-job, cancel-in-progress: false }
+env:
+  CARGO_INCREMENTAL: 0
+jobs:
+  job:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    strategy: { fail-fast: false, matrix: { worker: [dost, managed] } }
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/cache@v4
+        with: { path: "~/.cargo/registry\ntarget", key: "app-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}" }
+      - run: cargo test --locked -p dost-app --test app --no-run
+      - name: Work
+        env: { SARVAM_API_KEY: '${{ secrets.SARVAM_API_KEY }}', JOB: '${{ inputs.job }}', JOB_WORKER: '${{ matrix.worker }}' }
+        run: |
+          set -o pipefail
+          export JOB_OUT="$(cygpath -w "$PWD/job.pdf")"
+          cargo test --locked -p dost-app --test app a_real_job -- --ignored --nocapture | tee job.txt
+          { echo '```'; cat job.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with: { name: 'job-${{ matrix.worker }}', path: 'job.*', retention-days: 14 }

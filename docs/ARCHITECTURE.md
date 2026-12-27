@@ -14,7 +14,7 @@ This page says how. [DECISIONS.md](DECISIONS.md) says why.
 
 The picture shows the desktop app. In the extension, `browser.rs` and `page.js` take the place of `computer.rs` and the driver.
 
-There is no server. Dost talks to Sarvam directly with the user's own key.
+There is no server. Dost talks to Sarvam directly with the user's own key. Only a user who links two devices also needs a server between them, and it cannot read anything: see [SYNC.md](SYNC.md).
 
 ## The parts
 
@@ -181,6 +181,34 @@ The chat page keeps its text in the local storage of the window, and pictures an
   3. The app window takes the transcript, and then the app deletes its files.
   4. The page asks for the notes. When they do not work, the transcript stays and the user can try again.
   5. A question in the chat takes the transcript with it, with the names that the user gave to the voices.
+
+## LinkedIn drafts
+
+`crates/desktop/src/posts.rs` keeps one draft on the disk, with its versions, and `linkedin.rs` is the client. The Work page and the tools of the agent change the same draft.
+
+1. The model writes a draft and says which facts it could not prove. The draft tool only changes the draft.
+2. For a post, `exact()` takes a picture of the whole post: account, readers, words, links, the file with its size. The page or the question of the gate shows all of it.
+3. `publish()` needs that same picture back. When one letter, the file or the account is another one now, it refuses.
+4. Before the request goes out, the disk knows that a post is on its way. No answer from LinkedIn means "unclear": no second try, and the user says if the post is there.
+
+The client accepts JPEG, PNG and GIF pictures and MP4 videos. LinkedIn needs a permission that few apps have before an app can read posts, so Dost cannot look by itself.
+
+## Jobs in the background
+
+`crates/core/src/jobs.rs` has the report, its checks and its page. `crates/desktop/src/jobs.rs` has the queue. `paper.rs` in the app prints the page to a PDF with a hidden WebView2 window.
+
+1. A job starts from the Work page, or when the user asks Dost for a report. The disk knows about it first.
+2. A worker gets the order: the words, what the user added, and the limit in rupees. `Researcher` (`agent/research.rs`) works in Dost with `look_up` and `read_website`. `Managed` (`desktop/src/managed.rs`) gives the order to an agent at Sarvam.
+3. The worker ends with JSON. The code reads the source page of each row and looks for the price there. A wrong shape gets two more tries.
+4. The PDF goes to a place of its own first. When it is whole, it gets its name in Documents, and the user gets one card with "Open the PDF".
+
+A cancel ends the worker and deletes the agent at Sarvam. Without the internet, a job waits ten minutes. After a crash, an agent at Sarvam goes on, and the job of Dost begins again.
+
+**Managed Agents** (docs.sarvam.ai/managed-agents, tried on 28 Dec 2026): an agent, a conversation and a question with a number of its own. The same number twice is one piece of work: we sent it twice and got `duplicate: true`. The documents give no price, no limit for requests and no time after which Sarvam deletes the data. The usage has only tokens, so the rupees in Dost are the token prices of 105B, and a search can cost more.
+
+## Sync
+
+`crates/core/src/sync/` has the copy of a device, the rules for two versions (`things.rs`), the keys and the closed letters (`seal.rs`) and the exchange (`mod.rs`). `list.rs` shares each change of the saved tasks. `crates/desktop/src/sync.rs` has the file, and `Board`, which tells the other devices how the tasks here go. `crates/testkit/src/sync.rs` is the server for tests. [SYNC.md](SYNC.md) has the rest.
 
 ## Hold to dictate
 

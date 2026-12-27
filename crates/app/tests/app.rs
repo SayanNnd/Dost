@@ -5,7 +5,7 @@ use dost_testkit::{
     app::{App, Window},
     github, linkedin,
     sarvam::{Mock, Say, Step, step, words},
-    sleep, wait_for,
+    sleep, sync, wait_for,
 };
 use serde_json::{Value, json};
 
@@ -1625,13 +1625,89 @@ async fn a_job_in_the_background_ends_with_a_real_pdf_and_one_card() {
 
     // A cancel, and nothing comes after it.
     ask_job(&app, json!({ "do": "start", "request": "Phones", "facts": "" })).await;
-    app.see("#job-list [data-stage=working]", "Phones").await;
+    app.see("#job-list li", "Phones").await;
+    let now = job(&app).await;
+    assert_eq!(now["stage"], "working", "{now:#}");
     app.click("#job-list [data-stage=working] button").await;
     app.see("#job-list [data-stage=stopped]", "You stopped it").await;
     sleep(2500).await;
     overlay.gone("#job").await;
     assert_eq!(std::fs::read_dir(std::path::Path::new(file.as_str().unwrap()).parent().unwrap()).unwrap().count(), 1);
     dost.close().await;
+}
+
+/// Opens the settings and links this Dost. Without a code it is the first device.
+async fn link(dost: &App, server: &str, name: &str, code: &str) {
+    dost.overlay().eval(APP).await.unwrap();
+    let app = dost.settings();
+    app.see("#tiles", "Privacy").await;
+    app.eval("location.hash = 'settings/more'").await.unwrap();
+    app.see("#link-form button", "Begin with this device").await;
+    let fields = json!({ "name": name, "server": server, "code": code });
+    app.eval(&format!("(() => {{ const f = document.getElementById('link-form'); for (const [k, v] of Object.entries({fields})) f.elements[k].value = v; f.requestSubmit(); }})()"))
+        .await
+        .unwrap();
+    app.see("#linked-state", &format!("{name} is linked.")).await;
+}
+
+#[tokio::test]
+async fn two_devices_share_a_chat_a_reminder_and_the_state_of_a_task() {
+    let (mock, server) = (Mock::start().await, sync::Server::start().await);
+    let bill = json!([{ "id": "bill", "task": "Bijli ka bill bharna", "at": 1000, "remind": true }]);
+    let (pc, phone) = tokio::join!(start(&mock, bill), start(&mock, json!([])));
+    pc.overlay().see("#ask", "Bijli ka bill bharna").await;
+    link(&pc, &server.url, "Asha laptop", "").await;
+    pc.settings().click("#device-code").await;
+    let code = pc.settings().see("#code strong", "-").await;
+    link(&phone, &server.url, "Asha phone", &code).await;
+    pc.settings().see("#device-list", "Asha phone").await;
+    phone.settings().see("#device-list", "Asha laptop").await;
+
+    // The same reminder is open on both. The user closes it on the phone, one time.
+    phone.overlay().see_within("#ask", "Bijli ka bill bharna", 30_000).await;
+    phone.overlay().click("#yes").await;
+    pc.overlay().gone("#ask").await;
+    pc.overlay().gone("#later").await;
+
+    // A chat begins on the laptop and goes on at the phone, with everything that was said.
+    let say = |text: &str| format!("(() => {{ document.getElementById('message').value = '{text}'; document.getElementById('composer').requestSubmit(); }})()");
+    for dost in [&pc, &phone] {
+        dost.settings().eval("location.hash = 'chat'").await.unwrap();
+    }
+    mock.plan([step(|_| words("November theek hai."))]);
+    pc.settings().eval(&say("Jaipur kab jaun")).await.unwrap();
+    pc.settings().see("#lines .assistant", "November theek hai").await;
+    phone.settings().see("#chats", "Jaipur kab jaun").await;
+    phone.settings().click("#chats .open").await;
+    phone.settings().see("#lines .assistant", "November theek hai").await;
+    mock.plan([step(|v| words(if v.has("November theek hai") { "Hotel Hawa Mahal ke paas lo." } else { "Kaunsa sheher?" }))]);
+    phone.settings().eval(&say("Aur hotel")).await.unwrap();
+    phone.settings().see("#lines .assistant", "Hawa Mahal ke paas").await;
+    pc.settings().see("#lines .assistant", "Hawa Mahal ke paas").await;
+    assert_eq!(pc.settings().eval("document.querySelectorAll('#lines > *').length").await.unwrap(), 4);
+
+    // The phone sees that the laptop asks, and nothing more. The yes belongs to the laptop.
+    phone.settings().eval("location.hash = 'home'").await.unwrap();
+    mock.plan(mail_plan());
+    pc.overlay().ask("Asha ko mail karo").await;
+    pc.overlay().see("#ask p", "Send").await;
+    phone.settings().see("#elsewhere [data-state=asks]", "Asha ko mail karo").await;
+    phone.overlay().gone("#ask").await;
+    pc.overlay().click("#no").await;
+    phone.settings().see("#elsewhere [data-state=ended]", "Asha ko mail karo").await;
+    assert_eq!((pc.done().await["sent"].clone(), phone.done().await["sent"].clone()), (json!([]), json!([])));
+    assert!(!server.state().seen.contains("Jaipur"));
+
+    // The laptop unlinks the phone. What came from the laptop goes away there, and stays here.
+    pc.settings().eval("location.hash = 'settings/more'").await.unwrap();
+    for _ in 0..2 {
+        pc.settings().click("#device-list button").await;
+    }
+    phone.settings().eval("location.hash = 'settings/more'").await.unwrap();
+    phone.settings().see("#link-form button", "Begin with this device").await;
+    assert_eq!(phone.settings().eval("document.querySelectorAll('#chats .open').length").await.unwrap(), 0);
+    assert_eq!(pc.settings().eval("document.querySelectorAll('#chats .open').length").await.unwrap(), 1);
+    tokio::join!(pc.close(), phone.close());
 }
 
 /// A job with the real models and the real web. It costs some paise, so it runs only when somebody asks for it:
