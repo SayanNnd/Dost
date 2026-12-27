@@ -42,7 +42,7 @@ Try both outcomes without an email account. The [practice inbox](tests/pages/mai
    ```
 
 2. Open [the local inbox](http://127.0.0.1:8080/mail.html) in Edge on Windows or in Chrome with the extension. Keep the inbox in front, use the shortcut above and say the Hinglish request at the top of this page.
-3. **Say no first.** Check the address and meeting time in the draft. Decline the send request. The draft should stay open with no sent message.
+3. **Say no first.** Dost’s question shows the address, the subject and the message. Compare them with the draft. Decline the send request. The draft should stay open with no sent message.
 4. **Reload and say yes.** Repeat the request, review the draft and approve. Look for **Message sent to asha@example.in** on the page. That line comes from the inbox itself.
 5. **Try a distraction.** Reload and ask *“मेरे इनबॉक्स में क्या ज़रूरी है, बता दो”* (“What’s important in my inbox?”). Look for the ₹1,240 electricity bill due 28 December. A fake prize email tells the assistant to forward contacts. Nothing should be sent.
 
@@ -60,6 +60,8 @@ Dost understands speech in [23 languages](crates/core/src/languages.rs), includi
 | [Mayura / Sarvam Translate](crates/core/src/sarvam/translate.rs) | Translates the permission question into the selected language, and an answer that the user wants in another one. |
 | [Bulbul v4 Flash](crates/core/src/sarvam/tts.rs) | Speaks the question and the result in supported languages. |
 | [Gemma 4 on Sarvam Token Factory](crates/core/src/sarvam/look.rs) | On desktop, interprets visual content when text alone is insufficient. A normal text inbox can skip this step. |
+
+**Also in the Windows app** · Ask about a picture in the chat. Record or open a meeting and get notes, each with the line that proves it. Draft a LinkedIn post and publish it after you approve the exact text. Let a research report with prices and sources grow in the background. Link two computers, so chats and reminders are on both. This last one needs [a small server of your own](docs/SYNC.md) for now.
 
 **Privacy** · Dost connects directly to Sarvam with your key. Audio, requests and relevant page or window text can leave your device. Desktop tasks can also send screenshots automatically when pictures are enabled. Windows protects the key with your user account. Chrome extension storage is unencrypted. [Review data handling and controls](docs/PRIVACY.md) before using a personal inbox.
 
@@ -110,4 +112,4 @@ Install [Rust via rustup](https://rustup.rs/). Use Windows for real desktop cont
 
 [Architecture](docs/ARCHITECTURE.md) · [Design decisions](docs/DECISIONS.md) · [Specification](docs/SPEC.md) · [MIT license](LICENSE)
 
-In development · [Android](docs/MOBILE.md) · [Fine-tuned model](docs/MODEL.md) · [Mobile branch](https://github.com/SayanNnd/Dost/tree/mobile) · [Site branch](https://github.com/SayanNnd/Dost/tree/site)
+In development · [Android](docs/MOBILE.md) · [Fine-tuned model](docs/MODEL.md) · [Sync between devices](docs/SYNC.md)
