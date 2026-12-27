@@ -141,6 +141,7 @@ const show = {
     const look = mascot.wear(choice);
     tint(document.documentElement, look);
     localStorage.setItem('plumage', document.documentElement.style.getPropertyValue('--accent')); // For plumage.js.
+    localStorage.setItem('mascot', JSON.stringify(choice)); // For cursor.js.
     light.colors(look.colors);
     $('talk').setAttribute('aria-label', `Talk to ${look.name}`);
     $('pat').setAttribute('aria-label', `Pat ${look.name}`);
