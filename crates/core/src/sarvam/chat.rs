@@ -78,8 +78,10 @@ struct Request<'a> {
     tool_choice: Option<&'a str>,
     #[serde(skip_serializing_if = "Option::is_none")]
     parallel_tool_calls: Option<bool>,
-    /// Sarvam takes no value as its own level, and null as no thinking, so this always goes.
+    /// Sarvam takes no value as its own level, so this always goes.
     reasoning_effort: Option<&'a str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    chat_template_kwargs: Option<Value>,
     temperature: f64,
     max_tokens: u32,
 }
@@ -92,16 +94,24 @@ struct Response {
     usage: Value,
 }
 
+/// Turns the thinking of Sarvam 105B off. Its levels do not do that: on 28 December 2026 it also thought with the level null, sometimes until no room
+/// was left for the answer. For an agent the thinking is good. For writing down what is there it only costs time.
+pub(super) fn no_thinking() -> Value {
+    json!({ "enable_thinking": false })
+}
+
 pub async fn chat(settings: &Settings, request: ChatRequest<'_>, session: &str) -> Result<ChatReply> {
     settings.need(Model::Chat)?;
     let has_tools = !request.tools.is_null();
+    let effort = settings.effort(request.stuck);
     let body = Request {
         model: &settings.chat_model,
         messages: &request.messages,
         tools: request.tools,
         tool_choice: has_tools.then_some("auto"),
         parallel_tool_calls: has_tools.then_some(false),
-        reasoning_effort: settings.effort(request.stuck),
+        reasoning_effort: effort,
+        chat_template_kwargs: effort.is_none().then(no_thinking),
         temperature: 0.2,
         // The thinking counts too, so a longer one needs room.
         max_tokens: 4096,

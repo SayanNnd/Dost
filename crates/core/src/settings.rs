@@ -165,7 +165,8 @@ pub enum Model {
 }
 
 impl Settings {
-    /// The `reasoning_effort` of a request. A step after a problem gets one level more. None turns the thinking off.
+    /// The `reasoning_effort` of a request. A step after a problem gets one level more. None asks for no thinking, and the model
+    /// can still think: see `no_thinking` in `sarvam::chat`.
     pub fn effort(&self, harder: bool) -> Option<&'static str> {
         const LEVELS: [&str; 3] = ["low", "medium", "high"];
         if self.reasoning == "none" {

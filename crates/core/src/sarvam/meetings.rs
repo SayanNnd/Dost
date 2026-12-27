@@ -12,6 +12,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use super::{
+    chat::no_thinking,
     documents::Pace,
     http::{fetch, get, post, put},
 };
@@ -268,7 +269,7 @@ pub async fn write_notes(settings: &Settings, transcript: &Transcript, signal: &
         "max_tokens": 4096,
     });
     if !gemma {
-        body["reasoning_effort"] = Value::Null; // It thinks until its room is gone.
+        body["chat_template_kwargs"] = no_thinking(); // It thinks until its room is gone.
     }
     // A second try is cheap, and a broken JSON is rare.
     for _ in 0..2 {
@@ -291,7 +292,7 @@ fn words(text: &str) -> Vec<String> {
 }
 
 /// The numbers of a text without commas, so that ₹8,000 and 8000 are the same. Digits of Indian scripts count too.
-fn numbers(text: &str) -> HashSet<String> {
+pub(super) fn numbers(text: &str) -> HashSet<String> {
     let digit = |c: char| {
         let code = u32::from(c);
         let place = code % 0x80;
