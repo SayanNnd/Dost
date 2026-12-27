@@ -165,7 +165,8 @@ fn a_list_of_things_keeps_only_the_ones_with_a_name_and_a_place() {
 ```"#;
     let (shows, things) = look::read_list(answer).unwrap();
     assert_eq!((shows.as_str(), things.len(), things[0].words.as_str(), things[0].left), ("A menu.", 1, "green PLAY button", 0.354));
-    let (_, things) = look::read_list(r#"{"shows":"A level","things":[["red flag",400,354,500,416],["blue wheel",[1,2,3,4]],["half",1,2],["",1,2,3,4]]}"#).unwrap();
+    let (_, things) =
+        look::read_list(r#"{"shows":"A level","things":[["red flag",400,354,500,416],["blue wheel",[1,2,3,4]],["half",1,2],["",1,2,3,4]]}"#).unwrap();
     assert_eq!(things.iter().map(|t| (t.words.as_str(), t.left)).collect::<Vec<_>>(), [("red flag", 0.354), ("blue wheel", 0.002)]);
     assert!(look::read_list("{\"shows\": \"A menu").is_none() && look::read_list("I see a pig.").is_none());
 }

@@ -148,8 +148,8 @@ The packages and their versions are in `requirements.txt`. `train.py --base sarv
 This is a test. No test set of real replies exists yet, and a model can read a no as a yes. Use it only for actions that you can undo.
 
 1. Install the packages of `training/requirements.txt`.
-2. Get the weights, or make them with `run.sh`. They are not in git. `sarvam-1` needs none. `sarvam-1-lora` needs `sarvam-1/adapter.safetensors`, and `muril` needs `muril/classifier.safetensors`.
+2. Get the weights, or make them with `run.sh`. They are not in git. `sarvam-1` needs none. `sarvam-1-lora` needs `sarvam-1/adapter.safetensors`, and `muril` needs `muril/classifier.safetensors`. `sarvam-1-lora-v2` and `muril-v2` need the same files in `sarvam-1-v2/` and `muril-v2/`. Version 2 comes from the branch `trideep-training`.
 3. Run `python training/serve.py sarvam-1-lora --weights <folder>` and wait for "ready". The first start downloads the base model. For `sarvam-1` this is about 5 GB.
-4. In Dost, open Settings, then Models, and choose the same model under "Who reads your yes or no".
+4. In Dost, open Settings, then Sarvam, and choose the same model under "Who reads your yes or no".
 
 If the program does not run, has an error or needs more than 2 seconds, Prism reads the reply. The limits for a yes are in `crates/core/src/sarvam/local.rs`. They come from the first training runs: change them when you train again.

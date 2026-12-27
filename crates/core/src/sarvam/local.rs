@@ -14,8 +14,9 @@ use crate::{
 const ADDRESS: &str = "http://127.0.0.1:8425/read";
 /// The user waits for this answer, and Prism can still come after it.
 const LIMIT: Duration = Duration::from_secs(2);
-/// The least probability for a yes, from the hold-out replies: see `training/results/compare.md`. A new training run needs new numbers.
-const YES_ABOVE: [(&str, f64); 3] = [("sarvam-1", 0.99), ("sarvam-1-lora", 0.5), ("muril", 0.3)];
+/// The least probability for a yes, from the hold-out replies: see `training/results/compare.md`, and for version 2 `bench.md` on the branch
+/// `trideep-training`. A new training run needs new numbers.
+const YES_ABOVE: [(&str, f64); 5] = [("sarvam-1", 0.99), ("sarvam-1-lora", 0.5), ("muril", 0.3), ("sarvam-1-lora-v2", 0.3), ("muril-v2", 0.3)];
 
 /// The answer of the model that the user chose. None means that Prism must read the reply.
 pub async fn read_reply(settings: &Settings, question: &str, reply: &str) -> Option<Answer> {
@@ -62,6 +63,7 @@ mod tests {
         assert_eq!(choose(&answer(0.6), "muril", 0.7), Some(Answer::Unclear));
         assert_eq!(choose(&answer(0.1), "muril", 0.3), Some(Answer::No));
         assert_eq!(choose(&answer(0.6), "sarvam-1", 0.3), None);
+        assert_eq!(choose(&answer(0.6), "muril-v2", 0.3), None); // The old version may not answer for the new one.
         assert_eq!(choose(&json!({ "model": "muril", "probabilities": { "yes": 1.0 } }), "muril", 0.3), None);
     }
 }

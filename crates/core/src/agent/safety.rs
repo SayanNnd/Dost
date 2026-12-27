@@ -177,18 +177,69 @@ async fn is_authorized(decide: &dyn Decide, request: &str, facts: &Facts, view: 
 /// a wrong guess here costs one more question. The words come from the replies in `training/data`.
 pub fn adds_a_wish(reply: &str) -> bool {
     const WISH: [&str; 63] = [
-        "but", "first", "and", // English
-        "lekin", "magar", "par", "pehle", "aur", "bas", "लेकिन", "मगर", "पर", "पहले", "और", "बस", "किंतु", "परंतु", // Hindi
-        "pan", "aadhi", "पण", "आधी", // Marathi, and "pan" also Gujarati
-        "pehla", "પણ", "પહેલા", "પહેલાં", // Gujarati
-        "kintu", "age", "কিন্তু", "আগে", "তবে", // Bengali, and "kintu" also Odia
-        "pehlan", "ਪਰ", "ਪਹਿਲਾਂ", // Punjabi
-        "aana", "aanaal", "ஆனா", "ஆனால்", "முதலில்", // Tamil
-        "kani", "kaani", "mundu", "కానీ", "కాని", "ముందు", // Telugu
-        "adare", "aadare", "modalu", "ಆದರೆ", "ಮೊದಲು", // Kannada
-        "pakshe", "aadyam", "പക്ഷേ", "പക്ഷെ", "ആദ്യം", // Malayalam
-        "prathame", "କିନ୍ତୁ", "ପ୍ରଥମେ", // Odia
-        "except", "instead", "baaki", "siwaye", "सिवाय", "बाकी",
+        "but",
+        "first",
+        "and", // English
+        "lekin",
+        "magar",
+        "par",
+        "pehle",
+        "aur",
+        "bas",
+        "लेकिन",
+        "मगर",
+        "पर",
+        "पहले",
+        "और",
+        "बस",
+        "किंतु",
+        "परंतु", // Hindi
+        "pan",
+        "aadhi",
+        "पण",
+        "आधी", // Marathi, and "pan" also Gujarati
+        "pehla",
+        "પણ",
+        "પહેલા",
+        "પહેલાં", // Gujarati
+        "kintu",
+        "age",
+        "কিন্তু",
+        "আগে",
+        "তবে", // Bengali, and "kintu" also Odia
+        "pehlan",
+        "ਪਰ",
+        "ਪਹਿਲਾਂ", // Punjabi
+        "aana",
+        "aanaal",
+        "ஆனா",
+        "ஆனால்",
+        "முதலில்", // Tamil
+        "kani",
+        "kaani",
+        "mundu",
+        "కానీ",
+        "కాని",
+        "ముందు", // Telugu
+        "adare",
+        "aadare",
+        "modalu",
+        "ಆದರೆ",
+        "ಮೊದಲು", // Kannada
+        "pakshe",
+        "aadyam",
+        "പക്ഷേ",
+        "പക്ഷെ",
+        "ആദ്യം", // Malayalam
+        "prathame",
+        "କିନ୍ତୁ",
+        "ପ୍ରଥମେ", // Odia
+        "except",
+        "instead",
+        "baaki",
+        "siwaye",
+        "सिवाय",
+        "बाकी",
     ];
     let words = words(reply);
     // "Go ahead and send it" adds nothing.

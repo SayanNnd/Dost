@@ -34,7 +34,13 @@ pub struct Server {
 
 impl Server {
     /// `headers` go with every request. The token goes only to `url`: a redirect is an error.
-    pub fn new(name: &'static str, url: impl Into<String>, token: String, headers: &'static [(&'static str, &'static str)], uses: &'static [Uses]) -> Result<Self> {
+    pub fn new(
+        name: &'static str,
+        url: impl Into<String>,
+        token: String,
+        headers: &'static [(&'static str, &'static str)],
+        uses: &'static [Uses],
+    ) -> Result<Self> {
         let client = Client::builder().redirect(Policy::none()).connect_timeout(Duration::from_secs(10)).timeout(TIMEOUT).build();
         let client = client.map_err(|_| Error::new("The TLS library did not start."))?;
         Ok(Self { client, url: url.into(), name, token, headers, uses, known: RefCell::default() })

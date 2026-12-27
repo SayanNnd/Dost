@@ -99,7 +99,13 @@ async fn a_weak_yes_is_not_a_yes() {
 #[tokio::test]
 async fn a_yes_with_a_wish_is_a_change() {
     let prism = Prism(Ok(json!({ "answer": { "choice": "yes", "probabilities": { "yes": 0.98 } } })));
-    for reply in ["haan, lekin subject mein meeting likho", "हाँ, पर पहले एक बार मुझे दिखा दो", "yes, but show it to me first", "சரி, ஆனா முதல்ல படிச்சு காட்டு", "sare, kani mundu chadivi vinipinchu"] {
+    for reply in [
+        "haan, lekin subject mein meeting likho",
+        "हाँ, पर पहले एक बार मुझे दिखा दो",
+        "yes, but show it to me first",
+        "சரி, ஆனா முதல்ல படிச்சு காட்டு",
+        "sare, kani mundu chadivi vinipinchu",
+    ] {
         assert_eq!(read_reply(&prism, "q", reply).await, Ok(Answer::Change), "{reply}");
     }
     for reply in ["haan", "okay, go ahead and order", "koi baat nahi, bhej do", "हाँ, भेज दो", "kar do na"] {

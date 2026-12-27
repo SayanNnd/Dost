@@ -94,7 +94,8 @@ fn on_this_computer(folder: &Path) -> bool {
 
 /// Signs that show the user another text than the one that runs.
 fn hides(c: char) -> bool {
-    (c.is_control() && !matches!(c, '\n' | '\t')) || matches!(c, '\u{ad}' | '\u{200b}' | '\u{200e}' | '\u{200f}' | '\u{2028}'..='\u{202e}' | '\u{2060}'..='\u{2069}' | '\u{feff}')
+    (c.is_control() && !matches!(c, '\n' | '\t'))
+        || matches!(c, '\u{ad}' | '\u{200b}' | '\u{200e}' | '\u{200f}' | '\u{2028}'..='\u{202e}' | '\u{2060}'..='\u{2069}' | '\u{feff}')
 }
 
 impl Order {
@@ -142,25 +143,113 @@ impl Order {
 
 /// Commands that change nothing with any argument from `SWITCHES`. What reads the inside of a file is not here, because that text goes to Sarvam.
 const LOOKS: &[&str] = &[
-    "get-childitem", "gci", "dir", "ls", "get-item", "test-path", "resolve-path", "get-location", "pwd", "get-date", "get-process", "ps", "get-service", // files and programs
-    "get-command", "get-volume", "get-psdrive", "get-nettcpconnection", "get-netipaddress", "get-netadapter", // the computer
-    "select-object", "sort-object", "where-object", "measure-object", "group-object", "format-table", "format-list", // after a |
+    "get-childitem",
+    "gci",
+    "dir",
+    "ls",
+    "get-item",
+    "test-path",
+    "resolve-path",
+    "get-location",
+    "pwd",
+    "get-date",
+    "get-process",
+    "ps",
+    "get-service", // files and programs
+    "get-command",
+    "get-volume",
+    "get-psdrive",
+    "get-nettcpconnection",
+    "get-netipaddress",
+    "get-netadapter", // the computer
+    "select-object",
+    "sort-object",
+    "where-object",
+    "measure-object",
+    "group-object",
+    "format-table",
+    "format-list", // after a |
 ];
 
 /// Only these can follow a command from `LOOKS`. One that is not here, such as -ComputerName or -OutVariable, asks the user.
 const SWITCHES: &[&str] = &[
-    "-path", "-name", "-id", "-recurse", "-depth", "-file", "-directory", "-filter", "-include", "-exclude", "-force", "-hidden", // what to look at
-    "-first", "-last", "-skip", "-property", "-expandproperty", "-unique", "-descending", "-sum", "-average", "-maximum", "-minimum", "-line", // how much
-    "-word", "-character", "-autosize", "-wrap", "-noelement", "-state", "-localport", "-remoteport", "-owningprocess", "-addressfamily", "-driveletter", // of what
-    "-eq", "-ne", "-gt", "-ge", "-lt", "-le", "-like", // comparisons
+    "-path",
+    "-name",
+    "-id",
+    "-recurse",
+    "-depth",
+    "-file",
+    "-directory",
+    "-filter",
+    "-include",
+    "-exclude",
+    "-force",
+    "-hidden", // what to look at
+    "-first",
+    "-last",
+    "-skip",
+    "-property",
+    "-expandproperty",
+    "-unique",
+    "-descending",
+    "-sum",
+    "-average",
+    "-maximum",
+    "-minimum",
+    "-line", // how much
+    "-word",
+    "-character",
+    "-autosize",
+    "-wrap",
+    "-noelement",
+    "-state",
+    "-localport",
+    "-remoteport",
+    "-owningprocess",
+    "-addressfamily",
+    "-driveletter", // of what
+    "-eq",
+    "-ne",
+    "-gt",
+    "-ge",
+    "-lt",
+    "-le",
+    "-like", // comparisons
 ];
 
 /// Programs that only look, with exactly these words. Many of them can do more with others: `ipconfig /release`, `git branch new`.
 const EXACT: &[&str] = &[
-    "ipconfig", "ipconfig /all", "whoami", "hostname", "systeminfo", "tasklist", "netstat -ano", "get-computerinfo", "$psversiontable", "ping google.com", "ping 8.8.8.8",
-    "git status", "git status -s", "git branch", "git branch -a", "git remote", "git log --oneline -5", "git log --oneline -10", "git log --oneline -20", // git
-    "git --version", "node --version", "npm --version", "python --version", "py --version", "pip --version", "cargo --version", "rustc --version", "java --version",
-    "docker --version", "docker ps", "code --version",
+    "ipconfig",
+    "ipconfig /all",
+    "whoami",
+    "hostname",
+    "systeminfo",
+    "tasklist",
+    "netstat -ano",
+    "get-computerinfo",
+    "$psversiontable",
+    "ping google.com",
+    "ping 8.8.8.8",
+    "git status",
+    "git status -s",
+    "git branch",
+    "git branch -a",
+    "git remote",
+    "git log --oneline -5",
+    "git log --oneline -10",
+    "git log --oneline -20", // git
+    "git --version",
+    "node --version",
+    "npm --version",
+    "python --version",
+    "py --version",
+    "pip --version",
+    "cargo --version",
+    "rustc --version",
+    "java --version",
+    "docker --version",
+    "docker ps",
+    "code --version",
 ];
 
 /// True only when code can see that the command changes nothing, sends nothing and starts nothing else.
@@ -315,7 +404,9 @@ async fn run(shell: &Shell, order: &Order) -> Result<String> {
         command.env("GIT_CONFIG_COUNT", "1").env("GIT_CONFIG_KEY_0", "core.fsmonitor").env("GIT_CONFIG_VALUE_0", "false");
     }
     if order.window {
-        command.arg((shell.wrap)("Start-Process powershell.exe -ArgumentList '-NoLogo','-NoExit','-ExecutionPolicy','RemoteSigned','-Command','Invoke-Expression $env:DOST_COMMAND'"));
+        command.arg((shell.wrap)(
+            "Start-Process powershell.exe -ArgumentList '-NoLogo','-NoExit','-ExecutionPolicy','RemoteSigned','-Command','Invoke-Expression $env:DOST_COMMAND'",
+        ));
         command.env("DOST_COMMAND", &order.command);
     } else {
         command.arg((shell.wrap)(&order.command));

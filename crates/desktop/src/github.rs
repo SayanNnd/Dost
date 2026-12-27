@@ -95,7 +95,10 @@ impl Github {
     fn explain(&self, error: Error, what: &str) -> Error {
         let text = error.to_string();
         if text.contains("404") || text.contains("Could not resolve") {
-            return Error::new(format!("GitHub shows no {what} {} to this token. The number or the name is wrong, or the token may not read it.", self.repo.full()));
+            return Error::new(format!(
+                "GitHub shows no {what} {} to this token. The number or the name is wrong, or the token may not read it.",
+                self.repo.full()
+            ));
         }
         error
     }

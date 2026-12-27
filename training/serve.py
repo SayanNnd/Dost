@@ -4,7 +4,8 @@ Dost asks it when "Who reads your yes or no" in the settings is not Sarvam Prism
 not run, has an error, or needs more than 2 seconds.
   python training/serve.py sarvam-1-lora --weights $T/training-out
 sarvam-1 needs no weights of ours. sarvam-1-lora needs <weights>/sarvam-1/adapter.safetensors, and muril needs
-<weights>/muril/classifier.safetensors. They are not in git: train.py writes them. The first start downloads the base model.
+<weights>/muril/classifier.safetensors. Version 2 is the same in sarvam-1-v2/ and muril-v2/, from the branch trideep-training.
+They are not in git: train.py writes them. The first start downloads the base model.
 When Dost asks for another model, this one makes room for it, and Prism answers until the new one is ready.
 """
 import argparse
@@ -19,19 +20,19 @@ from prepare import ANSWERS
 from train import BASES, muril, predict, sarvam_1
 
 PORT = 8425  # ADDRESS in crates/core/src/sarvam/local.rs.
-MODELS = ("sarvam-1", "sarvam-1-lora", "muril")
+MODELS = ("sarvam-1", "sarvam-1-lora", "sarvam-1-lora-v2", "muril", "muril-v2")
 LONGEST = 64 * 1024
 
 
 def load(name, weights):
     """The model and its function for the logits, as train.py makes them, with the trained weights on top."""
-    if name == "muril":
-        saved = load_file(weights / "muril" / "classifier.safetensors")
+    if name.startswith("muril"):
+        saved = load_file(weights / name / "classifier.safetensors")
         model, logits, _ = muril(BASES["muril"])
         model.load_state_dict(saved)
         return model, logits
     # A new LoRA adapter changes nothing until it is trained, so without our weights this is sarvam-1 as it is.
-    saved = load_file(weights / "sarvam-1" / "adapter.safetensors") if name == "sarvam-1-lora" else None
+    saved = load_file(weights / name.replace("-lora", "") / "adapter.safetensors") if name != "sarvam-1" else None
     model, logits, _ = sarvam_1(BASES["sarvam-1"])
     if saved:
         from peft import set_peft_model_state_dict
@@ -103,7 +104,7 @@ def handler(reader):
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("model", choices=MODELS)
-    parser.add_argument("--weights", type=Path, default=Path(__file__).resolve().parent / "out", help="folder with sarvam-1/ and muril/ from train.py")
+    parser.add_argument("--weights", type=Path, default=Path(__file__).resolve().parent / "out", help="folder with sarvam-1/, muril/, sarvam-1-v2/ or muril-v2/ from train.py")
     args = parser.parse_args()
     reader = Reader(args.weights)
     reader.want(args.model)

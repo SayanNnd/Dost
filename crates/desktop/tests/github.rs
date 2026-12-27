@@ -52,7 +52,9 @@ fn result(fake: &Fake, body: &Value) -> Value {
     }
     match (params["name"].as_str().unwrap(), args["method"].as_str()) {
         ("get_me", _) => good(json!({ "login": "asha" })),
-        ("list_issues", _) => good(json!({ "issues": [{ "number": 30, "title": "Slow start", "comments": 2, "updated_at": "2026-12-26T20:12:26Z", "user": { "login": "om" } }], "totalCount": 13 })),
+        ("list_issues", _) => good(
+            json!({ "issues": [{ "number": 30, "title": "Slow start", "comments": 2, "updated_at": "2026-12-26T20:12:26Z", "user": { "login": "om" } }], "totalCount": 13 }),
+        ),
         (_, Some("get")) if args["issue_number"] == 30 => good(json!({ "issue": {
             "number": 30, "title": "Slow start", "state": "open", "body": "It is slow.", "comments": fake.comments,
             "html_url": "https://github.com/asha/shop/issues/30", "updated_at": "2026-12-26T20:12:26Z", "user": { "login": "om" },
@@ -123,7 +125,10 @@ async fn reads_an_issue_with_its_newest_comments() {
         let fake = fake.borrow();
         assert_eq!(fake.seen.iter().filter(|(method, ..)| method == "tools/list").count(), 2, "one time, with two pages");
         for (method, head, body) in &fake.seen {
-            assert!(head.contains("x-mcp-readonly: true") && head.contains("mcp-protocol-version: 2026-07-28") && head.contains(&format!("mcp-method: {method}")), "{head}");
+            assert!(
+                head.contains("x-mcp-readonly: true") && head.contains("mcp-protocol-version: 2026-07-28") && head.contains(&format!("mcp-method: {method}")),
+                "{head}"
+            );
             assert_eq!(body["params"]["_meta"]["io.modelcontextprotocol/protocolVersion"], "2026-07-28");
             if method == "tools/call" {
                 assert!(head.contains("mcp-name: issue_read") && head.contains("mcp-param-owner: asha") && head.contains("mcp-param-repo: shop"), "{head}");

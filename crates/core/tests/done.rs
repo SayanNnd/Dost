@@ -209,7 +209,11 @@ fn commands(results: &[bool]) -> Tool {
     let results = RefCell::new(results.iter().copied().collect::<VecDeque<_>>());
     Tool::new(RUN_COMMAND, "", json!({}), &[], move |_| {
         let works = results.borrow_mut().pop_front().expect("no more commands");
-        std::future::ready(if works { Ok(Output::text("The command ended without an error.")) } else { Err(Error::new("the command ended with code 1.\nno space")) })
+        std::future::ready(if works {
+            Ok(Output::text("The command ended without an error."))
+        } else {
+            Err(Error::new("the command ended with code 1.\nno space"))
+        })
     })
 }
 

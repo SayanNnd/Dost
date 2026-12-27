@@ -80,7 +80,8 @@ pub struct Settings {
     pub chat_model: String,
     /// How long Sarvam 105B thinks: none, low, medium or high. Everything else counts as low. The settings do not offer "none".
     pub reasoning: String,
-    /// Who reads a spoken yes or no: prism, sarvam-1, sarvam-1-lora or muril. Everything else counts as prism. See `sarvam::local`.
+    /// Who reads a spoken yes or no: prism, sarvam-1, sarvam-1-lora, muril, or version 2 of the last two with -v2.
+    /// Everything else counts as prism. See `sarvam::local`.
     pub reply_reader: String,
     /// "Multi-agent planning": a second request to Sarvam 105B plans beside the one that acts.
     pub planning: bool,
