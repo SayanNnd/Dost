@@ -4,7 +4,6 @@
 mod commands;
 mod dost;
 mod reader;
-mod report;
 mod screen;
 mod testing;
 mod windows;

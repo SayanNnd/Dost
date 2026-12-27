@@ -115,7 +115,7 @@ impl SettingsStore {
         }
         let key = match &self.vault {
             _ if next.api_key.is_empty() => String::new(),
-            Some(vault) => BASE64_STANDARD.encode(vault.lock(&next.api_key).ok_or_else(|| Error::new("Windows could not encrypt the API key."))?),
+            Some(vault) => BASE64_STANDARD.encode(vault.lock(&next.api_key).ok_or_else(|| Error::new("Dost could not encrypt the API key."))?),
             None => next.api_key.clone(),
         };
         let mut file = serde_json::to_value(Settings { api_key: String::new(), ..next.clone() })?;
@@ -158,7 +158,7 @@ impl ConnectionStore {
 
     pub async fn connect_github(&self, account: &GithubAccount) -> Result<()> {
         let token = match &self.vault {
-            Some(vault) => BASE64_STANDARD.encode(vault.lock(&account.token).ok_or_else(|| Error::new("Windows could not encrypt the token."))?),
+            Some(vault) => BASE64_STANDARD.encode(vault.lock(&account.token).ok_or_else(|| Error::new("Dost could not encrypt the token."))?),
             None => account.token.clone(),
         };
         write(&self.file, &json!({ "github": { "repo": account.repo, "account": account.account, "token": token } })).await
