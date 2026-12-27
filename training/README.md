@@ -87,6 +87,9 @@ Each file is JSON Lines in UTF-8. One line is one reply.
 | `data/hold.jsonl` | `prepare.py` | Training replies with a part that `train.jsonl` never has. We choose the limit for a yes with them |
 | `data/dev.jsonl` | `prepare.py` | Development only. We compare models on it until the test set exists |
 | `data/test.jsonl` | Real people | The test. It does not exist yet |
+| `data/train2.jsonl`, `data/hold2.jsonl` | `collect.py` | The second training and its hold-out replies. Models wrote and labelled them |
+| `data/bench.jsonl` | `collect.py` | The written benchmark. Never used for training |
+| `data/bench-spoken.jsonl` | `speak.py` | The spoken benchmark: Bulbul says a reply and Saaras writes it down |
 | `results/` | `baseline.py`, `train.py`, `compare.py` | The answer of each model for each reply, and the numbers. In git |
 | `out/` | `train.py` | Weights, adapters and logs. Not in git |
 
@@ -143,15 +146,9 @@ A useful size is 300 replies or more from 20 people or more, with 200 or more th
 
 The packages and their versions are in `requirements.txt`. `train.py --base sarvam-1 --max-steps 10` measures the time of a step before a long run.
 
-## Try a model in Dost
+## Version 2
 
-**MuRIL version 2** needs no Python. Put `reply-reader.gguf` (248 MB, not in git) in the settings folder of Dost: `%APPDATA%\Dost` on Windows. Choose "MuRIL, version 2" in Settings, Sarvam, Fine-tuned. The line under the list says if it runs. A yes then needs Prism and this model. For the other models:
-
-This is a test. No test set of real replies exists yet, and a model can read a no as a yes. Use it only for actions that you can undo.
-
-1. Install the packages of `training/requirements.txt`.
-2. Get the weights, or make them with `run.sh`. They are not in git. `sarvam-1` needs none. `sarvam-1-lora` needs `sarvam-1/adapter.safetensors`, and `muril` needs `muril/classifier.safetensors`. `sarvam-1-lora-v2` and `muril-v2` need the same files in `sarvam-1-v2/` and `muril-v2/`. Version 2 comes from the branch `trideep-training`.
-3. Run `python training/serve.py sarvam-1-lora --weights <folder>` and wait for "ready". The first start downloads the base model. For `sarvam-1` this is about 5 GB.
-4. In Dost, open Settings, then Sarvam, and choose the same model under "Who reads your yes or no".
-
-If the program does not run, has an error or needs more than 2 seconds, Prism reads the reply. The limits for a yes are in `crates/core/src/sarvam/local.rs`. They come from the first training runs: change them when you train again.
+1. Collect and label, on a computer with the key: `collect.py questions`, `write`, `judge`, `build` and `bench`, then `speak.py`. Every call is kept in `out/calls/`.
+2. Measure Prism and the chat models: `measure.py`. Run one model at a time, because the API refuses fast calls.
+3. Train on the build machine: `train.py --base sarvam-1 --data train2` and `train.py --base muril --data train2 --epochs 4`. `predict.py` runs an older adapter on the benchmark.
+4. Bring `results/` back and run `python3 training/report.py`. It writes `results/bench.md`.

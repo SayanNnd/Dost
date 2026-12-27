@@ -10,7 +10,7 @@ from compare import APP_LIMIT, RESULTS, answer, choose, numbers, rows, share
 from prepare import DATA, key, read
 
 MODELS = {
-    "prism": "Prism, the question of the app today", "prism-strict": "Prism, the strict question", "sarvam-105b": "Sarvam 105B", "glm5.3-flash": "GLM 5.3 Flash",
+    "prism": "Prism, the first question of the app", "prism-strict": "Prism, the stricter question", "sarvam-105b": "Sarvam 105B", "glm5.3-flash": "GLM 5.3 Flash",
     "sarvam-1": "sarvam-1 + LoRA, version 1", "sarvam-1-v2": "sarvam-1 + LoRA, version 2", "muril-v2": "MuRIL, version 2",
 }
 TRAINED = {"sarvam-1": "hold", "sarvam-1-v2": "hold2", "muril-v2": "hold2"}

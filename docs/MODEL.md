@@ -1,6 +1,6 @@
 # The fine-tuned model
 
-**Status:** first results, on generated replies only. The code is in `training/`. Sarvam Prism does the job in Dost. For a test, "Who reads your yes or no" in the settings can choose one of the three models below.
+**Status:** first results, on generated replies only. The newest numbers are under "Version 2". The code is in `training/`. Dost does not use a trained model: Sarvam Prism does the job.
 
 ## The question
 
@@ -51,7 +51,29 @@ All of these must be true:
 
 If one is not true, we publish the numbers and keep Prism. That is also a result.
 
-## Results
+## Version 2, 27 December 2026
+
+All replies here are generated, so these numbers cannot let a model into the app. All tables: `training/results/bench.md`.
+
+| Model | Written, correct | Written, false yes | Spoken, correct | Spoken, false yes |
+|---|---|---|---|---|
+| Sarvam Prism, first question of the app | 950 (65.5%) | 182 of 1,126 | 504 (64.3%) | 121 of 609 |
+| Sarvam Prism, stricter question | 1,215 (83.8%) | 48 of 1,126 | 646 (82.4%) | 39 of 609 |
+| Sarvam 105B | 1,318 (90.9%) | 12 of 1,126 | 719 (91.7%) | 4 of 609 |
+| GLM 5.3 Flash | 1,344 (92.7%) | 14 of 1,126 | 710 (90.6%) | 14 of 609 |
+| sarvam-1 with LoRA, version 1 | 1,248 (86.1%) | 27 of 1,126 | 684 (87.2%) | 11 of 609 |
+| sarvam-1 with LoRA, version 2 | 1,370 (94.5%) | 15 of 1,126 | 733 (93.5%) | 13 of 609 |
+| MuRIL, version 2 | 1,341 (92.5%) | 15 of 1,126 | 717 (91.5%) | 21 of 609 |
+
+- **Benchmark:** 1,450 written and 784 spoken replies, fixed before the training. The writers are other models than those of the training replies. Three models labelled them, and a second reader decided the disputed ones.
+- **Training:** 26,124 replies, of which 22,446 are new. sarvam-1 took 146.5 minutes and MuRIL 67.6 minutes, without a GPU.
+- **The limit for a yes** of a trained model is 0.3 for both, chosen on `hold2.jsonl` only.
+- **The stricter question** gives Prism about a quarter (written) to a third (spoken) of the earlier false yes. It needs no new model. It is in the release branch, in `crates/core/src/agent/safety.rs`.
+- **sarvam-1 version 2** has the most correct replies. Its licence keeps it out of the app. "agu" (stop, in Telugu) is still read as yes.
+- **MuRIL** is nearly as good on written replies and answers in about 0.02 s. Its licence permits use in the app. Spoken Malayalam is weak (71%).
+- **The rules above still hold:** no test set of real replies, no fallback in the code, no option. So no trained model goes into the app.
+
+## Results of version 1
 
 These numbers come from the generated development set. The test set of real replies does not exist yet, so these numbers cannot let a model into the app.
 
