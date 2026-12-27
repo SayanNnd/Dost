@@ -1,11 +1,5 @@
 //! Work in windows that only a picture shows, such as games: find a thing in the picture, click or drag there, and look again.
-use std::{
-    cell::RefCell,
-    fmt::Write,
-    rc::Rc,
-    sync::LazyLock,
-    time::Duration,
-};
+use std::{cell::RefCell, fmt::Write, rc::Rc, sync::LazyLock, time::Duration};
 
 use dost_core::{
     Error, Result,
@@ -393,9 +387,11 @@ impl<W: World> Desktop<W> {
         let name = text(&args, "name").trim().trim_start_matches("picture ").trim_matches('"').to_lowercase();
         let short = args.get("ref").and_then(Value::as_u64).filter(|n| (1..FIRST).contains(n) && !name.is_empty());
         let Some(short) = short else { return args };
-        let window = self.raw.borrow()["text"].as_str().unwrap_or_default().lines().any(|line| {
-            line.trim_start().strip_prefix(&format!("[{short}]")).is_some_and(|item| item.to_lowercase().contains(&name))
-        });
+        let window = self.raw.borrow()["text"]
+            .as_str()
+            .unwrap_or_default()
+            .lines()
+            .any(|line| line.trim_start().strip_prefix(&format!("[{short}]")).is_some_and(|item| item.to_lowercase().contains(&name)));
         let known = self.scene.borrow();
         let thing = known.as_ref().and_then(|known| known.scene.things.get(short as usize - 1));
         if !window && thing.is_some_and(|thing| thing.words.to_lowercase() == name) {
@@ -515,7 +511,8 @@ pub fn each_move(args: &Args) -> Result<Vec<Vec<Value>>> {
         None => Value::Null,
     };
     let there = |value: &Value| !(value.is_null() || value.as_str().is_some_and(|text| text.trim().is_empty()));
-    let moves: Vec<Vec<Value>> = list.as_array().into_iter().flatten().map(|one| ["from", "to"].map(|key| one[key].clone()).into_iter().filter(there).collect()).collect();
+    let moves: Vec<Vec<Value>> =
+        list.as_array().into_iter().flatten().map(|one| ["from", "to"].map(|key| one[key].clone()).into_iter().filter(there).collect()).collect();
     let right = |(targets, one): (&Vec<Value>, &Value)| there(&one["from"]) && !targets.is_empty();
     if moves.is_empty() || !moves.iter().zip(list.as_array().into_iter().flatten()).all(right) {
         return Err(Error::new("Each move needs \"from\", and a drag also needs \"to\". Nothing was done."));

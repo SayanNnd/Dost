@@ -3,6 +3,7 @@
 use dost_testkit::{
     Page,
     app::{App, Window},
+    github,
     sarvam::{Mock, Say, Step, step, words},
     sleep, wait_for,
 };
@@ -1197,6 +1198,69 @@ async fn the_problem_report_has_steps_and_no_words_of_the_user() {
         report.contains("read_screen done") && report.contains("scale") && !report.to_lowercase().contains("gopniya") && !report.contains("test-key"),
         "{report}"
     );
+    dost.close().await;
+}
+
+/// Waits for words in the settings, also while their page is closed.
+async fn text_of(settings: &Window<'_>, id: &str, words: &str) {
+    wait_for(words, 10_000, async || {
+        let text = settings.eval(&format!("document.getElementById('{id}').textContent")).await?;
+        Ok(text.as_str().is_some_and(|text| text.contains(words)).then_some(()))
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn github_answers_without_a_window_and_a_stop_ends_a_late_answer() {
+    let (mock, hub) = (Mock::start().await, github::Mock::start().await);
+    let settings = json!({ "apiKey": "test-key", "apiBase": mock.url, "githubUrl": hub.url, "language": "hi-IN" });
+    let dost = App::launch(env!("CARGO_BIN_EXE_dost"), settings, "practice", json!([])).await;
+    dost.overlay().eval(APP).await.unwrap();
+    let app = dost.settings();
+    app.see("#tiles", "Privacy").await;
+    let connect = |token: &str| {
+        format!(
+            "(() => {{ const f = document.getElementById('github'); f.elements.repo.value = 'asha/shop'; f.elements.token.value = '{token}'; f.requestSubmit(); return true; }})()"
+        )
+    };
+    app.eval(&connect("github_pat_old")).await.unwrap();
+    text_of(&app, "github-note", "did not accept the token").await;
+    app.eval(&connect(github::TOKEN)).await.unwrap();
+    text_of(&app, "github-state", "Connected to asha/shop as asha").await;
+
+    let read = || step(|_| Say::Tool("read_github_issue", json!({ "number": 30, "comments": 2 })));
+    mock.plan([read(), step(|v| words(if v.has("Only the release note is left") { "Sirf release note baaki hai." } else { "Pata nahi." }))]);
+    dost.overlay().ask("GitHub issue 30 ke latest comments padh ke batao kya pending hai").await;
+    dost.answer("Sirf release note baaki hai").await;
+    assert_eq!(dost.done().await["opened"], json!([]), "no window of the user changes");
+    dost.overlay().see("#source", "Open on GitHub").await;
+    dost.overlay().click("#source").await;
+    wait_for("the issue in the browser", 5_000, async || Ok((dost.done().await["opened"] == json!([github::ISSUE])).then_some(()))).await;
+
+    // A stop while GitHub still answers: the late answer goes nowhere.
+    hub.state().delay_ms = 2000;
+    let (calls, asked) = (hub.state().calls.len(), mock.state().bodies.len());
+    mock.plan([read(), step(|_| words("Bahut der se."))]);
+    dost.overlay().ask("issue 30 phir se padho").await;
+    wait_for("the request to GitHub", 10_000, async || Ok((hub.state().calls.len() > calls).then_some(()))).await;
+    dost.overlay().click("#talk").await;
+    sleep(5000).await;
+    assert_eq!(hub.state().calls.len(), calls + 1, "no other request after the stop");
+    assert_eq!(mock.state().plan.len(), 1, "the model gets no answer from GitHub");
+    assert!(mock.state().bodies.len() > asked);
+    hub.state().delay_ms = 0;
+
+    // Without the connection the tool is gone.
+    app.eval("(() => { document.getElementById('github-off').click(); return true; })()").await.unwrap();
+    text_of(&app, "github-note", "Disconnected").await;
+    let calls = hub.state().calls.len();
+    mock.plan([step(|_| words("GitHub juda nahi hai."))]);
+    let before = mock.state().bodies.len();
+    dost.overlay().ask("issue 30 padho").await;
+    dost.answer("GitHub juda nahi hai").await;
+    assert!(mock.state().bodies[before..].iter().all(|body| !body.contains("\"read_github_issue\"")));
+    assert_eq!(hub.state().calls.len(), calls);
+    assert!(hub.state().calls.iter().all(|call| ["get_me", "list_issues", "issue_read get", "issue_read get_comments"].contains(&call.as_str())));
     dost.close().await;
 }
 

@@ -46,7 +46,13 @@ pub fn again(area: [i32; 4]) -> Option<Shot> {
     let (at, whole, shot) = LAST.take()?;
     let ends = |[x, y, width, height]: [i32; 4]| (x + width, y + height);
     let inside = area[0] >= whole[0] && area[1] >= whole[1] && ends(area).0 <= ends(whole).0 && ends(area).1 <= ends(whole).1;
-    if at.elapsed() > YOUNG || !inside { None } else if area == whole { Some(shot) } else { cut_out(&shot.picture, (shot.left, shot.top), area) }
+    if at.elapsed() > YOUNG || !inside {
+        None
+    } else if area == whole {
+        Some(shot)
+    } else {
+        cut_out(&shot.picture, (shot.left, shot.top), area)
+    }
 }
 
 fn take_window(area: [i32; 4]) -> Option<Shot> {
