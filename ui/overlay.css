@@ -51,7 +51,7 @@ body { --ring: #ff9a4d; padding: 0 8px 6px; font-size: 15px; user-select: none; 
 #recording p { margin: 0; display: flex; align-items: center; gap: 9px; }
 #recording p::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: #ff5147; animation: beat 1.6s ease-in-out infinite; }
 #recording time { flex: 1; font-variant-numeric: tabular-nums; color: var(--soft); }
-#recording .key { padding: 5px 16px; font-size: 13.5px; }
+#recording .key { flex: none; padding: 5px 16px; font-size: 13.5px; overflow-wrap: normal; }
 @keyframes beat { 50% { opacity: .35; } }
 @media (prefers-reduced-motion: reduce) { #recording p::before { animation: none; } }
 #later, #next { max-height: 130px; overflow-y: auto; }
