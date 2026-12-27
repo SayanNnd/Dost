@@ -1195,7 +1195,7 @@ dependencies = [
 
 [[package]]
 name = "dost-app"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "dirs 7.0.0",
  "dost-core",
@@ -1222,7 +1222,7 @@ dependencies = [
 
 [[package]]
 name = "dost-core"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "base64 0.23.1",
  "chrono",
@@ -1249,7 +1249,7 @@ dependencies = [
 
 [[package]]
 name = "dost-desktop"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "base64 0.23.1",
  "candle-core",
@@ -1273,7 +1273,7 @@ dependencies = [
 
 [[package]]
 name = "dost-driver"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "dost-desktop",
  "dost-testkit",
@@ -1287,7 +1287,7 @@ dependencies = [
 
 [[package]]
 name = "dost-eval"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "chrono",
  "dost-core",
@@ -1301,7 +1301,7 @@ dependencies = [
 
 [[package]]
 name = "dost-extension"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "dost-core",
  "dost-testkit",
@@ -1316,7 +1316,7 @@ dependencies = [
 
 [[package]]
 name = "dost-testkit"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "futures-util",
  "regex-lite",
@@ -6891,7 +6891,7 @@ checksum = "b9cc00251562a284751c9973bace760d86c0276c471b4be569fe6b068ee97a56"
 
 [[package]]
 name = "xtask"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "serde_json",
  "wasm-bindgen-cli-support",
