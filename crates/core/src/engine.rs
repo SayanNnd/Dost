@@ -32,7 +32,7 @@ use crate::{
         chat::{ChatReply, ChatRequest, chat},
         decide::decide,
         documents::{Bill, Pace, read_bill, reminder},
-        local,
+        local::{self, Reader},
         stt::{Heard, Stt, open_stt},
         translate::translate,
         tts::{SAMPLE_RATE, open_speech, speakable},
@@ -167,7 +167,8 @@ impl Engine {
         let language = settings.language.clone();
         let conversation = uuid::Uuid::new_v4().to_string();
         timing::listen(&emit);
-        let link = Rc::new(Link { settings, conversation, place, later, memory, emit, voice: RefCell::new(None), voice_id: Cell::new(0) });
+        let link =
+            Rc::new(Link { settings, conversation, place, later, memory, emit, voice: RefCell::new(None), voice_id: Cell::new(0), reader: RefCell::default() });
         Rc::new(Self {
             session: Session::new(link.clone(), &language, &system, tools),
             link,
@@ -177,6 +178,10 @@ impl Engine {
             hold: RefCell::new(None),
             closed: Signal::new(),
         })
+    }
+
+    pub fn set_reader(&self, reader: Reader) {
+        self.link.reader.replace(Some(reader));
     }
 
     fn emit(&self, event: Event) {
@@ -521,6 +526,7 @@ struct Link {
     emit: Emit,
     voice: RefCell<Option<(u32, Signal)>>,
     voice_id: Cell<u32>,
+    reader: RefCell<Option<Reader>>,
 }
 
 impl Link {
@@ -581,7 +587,8 @@ impl Decide for Link {
     }
 
     fn read_here<'a>(&'a self, question: &'a str, reply: &'a str) -> LocalBoxFuture<'a, Option<Answer>> {
-        Box::pin(local::read_reply(&self.settings, question, reply))
+        let inside = self.reader.borrow().clone();
+        Box::pin(async move { local::read_reply(&self.settings, inside.as_ref(), question, reply).await })
     }
 }
 

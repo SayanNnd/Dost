@@ -1,10 +1,11 @@
-//! The reply readers from `training/`, on this computer. They are a test: Sarvam Prism is the default, and it answers when they do not.
-use std::time::Duration;
+//! The reply readers from `training/`, on this computer. They are a test, next to Sarvam Prism: a yes needs both, and Prism reads alone when they do not answer.
+use std::{rc::Rc, time::Duration};
 
 use serde_json::{Value, json};
 
 use super::http::client;
 use crate::{
+    LocalBoxFuture,
     agent::safety::Answer,
     rt,
     settings::{Model, Settings},
@@ -12,18 +13,28 @@ use crate::{
 
 /// `training/serve.py` listens here, for this computer only.
 const ADDRESS: &str = "http://127.0.0.1:8425/read";
-/// The user waits for this answer, and Prism can still come after it.
+/// The user waits for this answer.
 const LIMIT: Duration = Duration::from_secs(2);
 /// The least probability for a yes, from the hold-out replies: see `training/results/compare.md`, and for version 2 `bench.md` on the branch
 /// `trideep-training`. A new training run needs new numbers.
 const YES_ABOVE: [(&str, f64); 5] = [("sarvam-1", 0.99), ("sarvam-1-lora", 0.5), ("muril", 0.3), ("sarvam-1-lora-v2", 0.3), ("muril-v2", 0.3)];
 
-/// The answer of the model that the user chose. None means that Prism must read the reply.
-pub async fn read_reply(settings: &Settings, question: &str, reply: &str) -> Option<Answer> {
+/// The model that runs inside Dost itself, with no server: `crates/desktop/src/reply.rs`.
+pub const INSIDE: &str = "muril-v2";
+/// Reads the reply (the second text) to a question (the first). None when its file is not there.
+pub type Reader = Rc<dyn Fn(String, String) -> LocalBoxFuture<'static, Option<Answer>>>;
+
+/// The answer of the model that the user chose. None means that Prism reads the reply alone.
+pub async fn read_reply(settings: &Settings, inside: Option<&Reader>, question: &str, reply: &str) -> Option<Answer> {
     let (model, yes_above) = YES_ABOVE.into_iter().find(|(name, _)| *name == settings.reply_reader)?;
     // Without the risk check, only the buttons give permission.
     if !settings.allows(Model::Prism) {
         return None;
+    }
+    if let Some(inside) = inside.filter(|_| model == INSIDE)
+        && let Some(answer) = rt::within(LIMIT, inside(question.to_owned(), reply.to_owned())).await.flatten()
+    {
+        return Some(answer);
     }
     let body = serde_json::to_vec(&json!({ "model": model, "question": question, "reply": reply })).ok()?;
     // No API key here: this request does not go to Sarvam.

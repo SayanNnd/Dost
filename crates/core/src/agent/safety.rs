@@ -253,11 +253,18 @@ pub async fn read_reply(decide: &dyn Decide, question: &str, reply: &str) -> Res
 }
 
 async fn read_permission(decide: &dyn Decide, question: &str, reply: &str) -> Result<Answer> {
-    if let Some(answer) = decide.read_here(question, reply).await {
-        return Ok(answer);
-    }
     let ask = "The assistant asked the user for permission. What does the reply mean? The reply can be in any Indian language or in English.";
-    read(decide, question, reply, ask, "Clear permission to go ahead, exactly as asked.").await
+    let prism = read(decide, question, reply, ask, "Clear permission to go ahead, exactly as asked.");
+    let (prism, here) = tokio::join!(prism, decide.read_here(question, reply));
+    match here {
+        Some(here) => Ok(agree(prism.unwrap_or(Answer::Unclear), here)),
+        None => prism,
+    }
+}
+
+/// Prism and the model on this computer read the same reply. A yes needs both, so that model can never add a permission.
+pub fn agree(prism: Answer, here: Answer) -> Answer {
+    if here == Answer::Yes && prism != Answer::Yes { Answer::Unclear } else { here }
 }
 
 /// The same after the user had to do a step. "Done" means yes here, and only here.
