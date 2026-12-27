@@ -1678,10 +1678,13 @@ async fn two_devices_share_a_chat_a_reminder_and_the_state_of_a_task() {
     phone.settings().see("#chats", "Jaipur kab jaun").await;
     phone.settings().click("#chats .open").await;
     phone.settings().see("#lines .assistant", "November theek hai").await;
-    mock.plan([step(|v| words(if v.has("November theek hai") { "Hotel Hawa Mahal ke paas lo." } else { "Kaunsa sheher?" }))]);
+    mock.plan([step(|_| words("Hotel Hawa Mahal ke paas lo."))]);
     phone.settings().eval(&say("Aur hotel")).await.unwrap();
     phone.settings().see("#lines > :last-child", "Hawa Mahal ke paas").await;
     pc.settings().see("#lines > :last-child", "Hawa Mahal ke paas").await;
+    // The model of the phone knew what the laptop had talked about.
+    let sent = mock.state().bodies.iter().rfind(|body| body.contains("Aur hotel")).cloned().unwrap();
+    assert!(sent.contains("Jaipur kab jaun") && sent.contains("November theek hai"), "{sent}");
     assert_eq!(pc.settings().eval("document.querySelectorAll('#lines > *').length").await.unwrap(), 4);
 
     // The phone sees that the laptop asks, and nothing more. The yes belongs to the laptop.
