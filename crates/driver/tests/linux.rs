@@ -142,7 +142,7 @@ async fn types_and_clicks_in_a_gtk_window() {
             driver.call("press", json!({ "keys": "ctrl+a" })).await.unwrap();
             driver.call("press", json!({ "keys": "backspace" })).await.unwrap();
             assert!(line(&see(&driver, "textbox \"Full name\" (empty)").await, "Full name\"").contains("(cursor is here)"));
-            assert!(fails(&driver, "press", json!({ "keys": "win+r" })).await.contains("does not know the key"));
+            assert!(fails(&driver, "press", json!({ "keys": "win+r" })).await.contains("command box"));
             assert!(fails(&driver, "click", json!({ "ref": 99999 })).await.contains("Read the screen again"));
         })
         .await;
@@ -314,11 +314,14 @@ async fn pauses_when_the_user_takes_the_mouse_or_the_keyboard() {
             driver.call("press", json!({ "keys": "end" })).await.unwrap();
             sleep(500).await;
             assert!(taken.borrow().is_empty(), "{:?}", taken.borrow());
-            // A hand that moves the mouse does.
+            // Dost has a cursor of its own, so the user can move the mouse. A click is a takeover.
             for _ in 0..6 {
                 user(&["mousemove_relative", "--", "8", "6"]);
                 sleep(50).await;
             }
+            sleep(300).await;
+            assert!(taken.borrow().is_empty(), "{:?}", taken.borrow());
+            user(&["click", "1"]);
             wait_for("the pause", 5000, async || Ok((*taken.borrow() == ["mouse"]).then_some(()))).await;
             assert!(fails(&driver, "click", json!({ "ref": view.item("I am a student") })).await.contains("took over"));
             // After Continue, Dost reads the screen again before it acts.
@@ -337,6 +340,204 @@ async fn pauses_when_the_user_takes_the_mouse_or_the_keyboard() {
             sleep(500).await;
             assert!(fails(&driver, "click", json!({ "ref": view.item("I am a student") })).await.contains("took over"));
             assert_eq!(*taken.borrow(), ["mouse", "window"]);
+        })
+        .await;
+}
+
+/// Where the mouse of the user is.
+fn mouse() -> String {
+    let out = Command::new("xdotool").args(["getmouselocation", "--shell"]).output().expect("xdotool").stdout;
+    String::from_utf8_lossy(&out).lines().take(2).collect::<Vec<_>>().join(" ")
+}
+
+#[tokio::test]
+#[ignore = "it needs a screen, see the command at the top"]
+async fn presses_every_mouse_button_and_the_keys_that_are_not_letters() {
+    LocalSet::new()
+        .run_until(async {
+            let (_desktop, driver, site) = (Program::desktop(), driver(), Site::serve().await);
+            let _chromium = chromium(&driver, &format!("{}/input.html", site.url)).await;
+            let page = see(&driver, "Target here").await;
+            let target = page.item("Target here");
+            let heard = async |what: &str, fits: &dyn Fn(&Value) -> bool| {
+                wait_for(what, 5000, async || {
+                    let all = site.all("input");
+                    if all.iter().any(fits) { Ok(Some(())) } else { Err(format!("{all:?}")) }
+                })
+                .await;
+            };
+            let home = mouse();
+            driver.call("press", json!({ "keys": "Caps Lock", "times": 2 })).await.unwrap();
+            heard("caps lock", &|e| e["key"] == "CapsLock").await;
+            driver.call("press", json!({ "keys": "w", "hold_ms": 600 })).await.unwrap();
+            heard("a long W", &|e| e["key"] == "KeyW" && e["ms"].as_f64().is_some_and(|ms| ms > 500.0)).await;
+            driver.call("click", json!({ "ref": target, "hold_keys": "ctrl" })).await.unwrap();
+            heard("a click with ctrl", &|e| e["button"] == 0 && e["on"] == "target" && e["ctrl"] == true).await;
+            driver.call("click", json!({ "ref": target, "button": "middle" })).await.unwrap();
+            heard("the middle button", &|e| e["button"] == 1 && e["on"] == "target").await;
+            for (name, number) in [("back", 3), ("forward", 4)] {
+                assert_eq!(driver.call("under", json!({})).await.unwrap()["name"], "Target here");
+                driver.call("mouse", json!({ "button": name })).await.unwrap();
+                heard(name, &|e| e["button"] == number).await;
+            }
+            driver.call("mouse", json!({ "button": "left", "hold_ms": 500 })).await.unwrap();
+            heard("a long press", &|e| e["button"] == 0 && e["ms"].as_f64().is_some_and(|ms| ms > 400.0)).await;
+            driver.call("scroll", json!({ "direction": "right" })).await.unwrap();
+            heard("a scroll to the right", &|e| e["right"] == true).await;
+            assert_eq!(mouse(), home, "the mouse of the user stays where it is");
+            assert!(fails(&driver, "mouse", json!({ "button": "left", "move_x": 5 })).await.contains("move first"));
+
+            // Letters one by one do not get into a password field either.
+            driver.call("click", json!({ "ref": page.item("Portal password") })).await.unwrap();
+            assert!(fails(&driver, "press", json!({ "keys": "a" })).await.contains("never fills these"));
+
+            driver.call("click", json!({ "ref": target, "button": "right" })).await.unwrap();
+            see(&driver, "Open menu:").await;
+            driver.call("press", json!({ "keys": "escape" })).await.unwrap();
+        })
+        .await;
+}
+
+#[tokio::test]
+#[ignore = "it needs a screen, see the command at the top"]
+async fn a_held_key_goes_up_when_dost_stops_or_closes() {
+    LocalSet::new()
+        .run_until(async {
+            let (_desktop, driver, site) = (Program::desktop(), driver(), Site::serve().await);
+            let _chromium = chromium(&driver, &format!("{}/drive.html", site.url)).await;
+            see(&driver, "Drive the car").await;
+            let drives = async |count: usize| {
+                wait_for("the keys are up", 3000, async || {
+                    let all = site.all("drive");
+                    if all.len() >= count { Ok(Some(all)) } else { Err(format!("{all:?}")) }
+                })
+                .await
+            };
+            driver.call("press", json!({ "keys": "right+space", "hold_ms": 800 })).await.unwrap();
+            let both = drives(2).await;
+            assert!(both.iter().all(|d| d["together"] == true && d["ms"].as_f64().unwrap() > 700.0), "{both:?}");
+            let long = || driver.call("press", json!({ "keys": "right", "hold_ms": 8000 }));
+            driver.watch(true);
+            driver.call("view", json!({})).await.unwrap();
+            let (stopped, ()) = tokio::join!(long(), async {
+                sleep(600).await;
+                driver.watch(false);
+            });
+            assert!(stopped.is_err());
+            assert!(drives(3).await[2]["ms"].as_f64().unwrap() < 3000.0);
+            driver.watch(true);
+            driver.call("view", json!({})).await.unwrap();
+            tokio::select! {
+                _ = long() => panic!("the press ended too early"),
+                () = sleep(600) => driver.stop(),
+            }
+            assert!(drives(4).await[3]["ms"].as_f64().unwrap() < 3000.0);
+        })
+        .await;
+}
+
+#[tokio::test]
+#[ignore = "it needs a screen, see the command at the top"]
+async fn paints_lines_on_a_canvas_and_brings_the_mouse_back() {
+    LocalSet::new()
+        .run_until(async {
+            let (_desktop, driver, site) = (Program::desktop(), driver(), Site::serve().await);
+            let _chromium = chromium(&driver, &format!("{}/paint.html", site.url)).await;
+            see(&driver, "Erase all").await;
+            let home = mouse();
+            let place = driver.call("drawing_place", json!({})).await.unwrap();
+            let side = |key: &str| place["canvas"][key].as_f64().unwrap();
+            let at = |x: f64, y: f64| json!([side("x") + side("width") * x, side("y") + side("height") * y]);
+            driver.call("strokes", json!({ "lines": [[at(0.2, 0.2), at(0.8, 0.2), at(0.8, 0.8)], [at(0.5, 0.5), at(0.6, 0.9)]] })).await.unwrap();
+            assert_eq!(mouse(), home);
+            let lines = wait_for("two lines", 5000, async || Ok(Some(site.all("painted")).filter(|all| all.len() == 2))).await;
+            assert!(lines[0].as_array().unwrap().len() > 20, "a hand moves in small steps");
+        })
+        .await;
+}
+
+#[tokio::test]
+#[ignore = "it needs a screen, see the command at the top"]
+async fn hits_places_in_a_picture_and_stops_when_another_window_comes() {
+    LocalSet::new()
+        .run_until(async {
+            let (_desktop, driver, site) = (Program::desktop(), driver(), Site::serve().await);
+            let _chromium = chromium(&driver, &format!("{}/target.html", site.url)).await;
+            let page = see(&driver, "B48").await;
+            for name in ["B01", "B24", "B48"] {
+                let item = page.item(&format!("button \"{name}\""));
+                let area = driver.call("describe", json!({ "ref": item })).await.unwrap()["box"].take();
+                let middle = |at: &str, size: &str| area[at].as_i64().unwrap() + area[size].as_i64().unwrap() / 2;
+                driver.call("picture_place", json!({})).await.unwrap();
+                driver.call("click_at", json!({ "x": middle("x", "width"), "y": middle("y", "height") })).await.unwrap();
+                wait_for(name, 5000, async || {
+                    let hits = site.all("hit");
+                    if hits.contains(&json!(name)) { Ok(Some(())) } else { Err(format!("{hits:?}")) }
+                })
+                .await;
+                assert_eq!(driver.call("locate", json!({ "text": name })).await.unwrap()["box"], area);
+            }
+            assert_eq!(site.all("hit").len(), 3, "nothing else was hit");
+            let displays = driver.call("displays", json!({})).await.unwrap();
+            assert_eq!((&displays["front"], &displays["all"][0]["box"]["width"]), (&json!(1), &json!(1280)), "{displays}");
+
+            // Another window comes to the front while a task runs. The old number must not act in it.
+            driver.watch(true);
+            see(&driver, "B48").await;
+            let _second = Program::window();
+            wait_for("the other window", 15_000, async || {
+                let all = driver.call("windows", json!({})).await.map_err(|e| e.to_string())?;
+                Ok(all[0]["title"].as_str().is_some_and(|t| t == "Test Window").then_some(()))
+            })
+            .await;
+            let refusal = fails(&driver, "type", json!({ "ref": page.item("textbox"), "text": "wrong place" })).await;
+            assert!(refusal.contains("Read the screen again"), "{refusal}");
+        })
+        .await;
+}
+
+#[tokio::test]
+#[ignore = "it needs a screen, see the command at the top"]
+async fn writes_dictated_words_only_in_the_field_with_the_cursor() {
+    LocalSet::new()
+        .run_until(async {
+            let (_desktop, _window, driver) = (Program::desktop(), Program::window(), driver());
+            let view = see(&driver, "Hostel office").await;
+            driver.call("click", json!({ "ref": view.item("textbox \"Full name\"") })).await.unwrap();
+            let place = driver.call("field", json!({})).await.unwrap();
+            assert_eq!((&place["private"], &place["terminal"]), (&json!(false), &json!(false)));
+            assert_ne!(place["field"], "", "{place}");
+            let words = |text: &str| json!({ "window": place["window"], "field": place["field"], "text": text });
+            driver.call("dictate", words("Ravi दास, 5 baje\n")).await.unwrap();
+            assert!(line(&see(&driver, "baje").await, "textbox \"Full name\"").contains("Ravi दास, 5 baje"));
+            driver.call("click", json!({ "ref": view.item("textbox \"Portal password\"") })).await.unwrap();
+            assert_eq!(driver.call("field", json!({})).await.unwrap()["private"], true);
+            assert!(fails(&driver, "dictate", words("no")).await.contains("never fills these"));
+            driver.call("click", json!({ "ref": view.item("textbox \"Message\"") })).await.unwrap();
+            assert!(fails(&driver, "dictate", words("no")).await.contains("left the field"));
+        })
+        .await;
+}
+
+#[tokio::test]
+#[ignore = "it needs a screen, see the command at the top"]
+async fn enters_one_command_in_a_terminal_after_a_yes_to_this_window() {
+    LocalSet::new()
+        .run_until(async {
+            let (_desktop, driver) = (Program::desktop(), driver());
+            let file = std::env::temp_dir().join(format!("dost-command-{}", std::process::id()));
+            let _terminal = Program::start("sakura", &["-x", "bash --norc"]);
+            let place = wait_for("the terminal", 15_000, async || driver.call("command_place", json!({})).await.map(Some).map_err(|e| e.to_string())).await;
+            sleep(800).await; // The shell starts.
+            // What the user had begun to type must not run.
+            user(&["type", "echo wrong; "]);
+            let command = format!("echo 'नमस्ते' > {}", file.display());
+            let mut order = json!({ "text": command, "window": place["window"], "title": "Another window" });
+            assert!(fails(&driver, "enter_command", order.clone()).await.contains("Nothing was entered"));
+            order["title"] = driver.call("command_place", json!({})).await.unwrap()["title"].clone();
+            driver.call("enter_command", order).await.unwrap();
+            wait_for("the file", 5000, async || Ok(std::fs::read_to_string(&file).ok().filter(|text| text == "नमस्ते\n"))).await;
+            let _ = std::fs::remove_file(file);
         })
         .await;
 }

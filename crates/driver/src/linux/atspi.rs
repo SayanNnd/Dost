@@ -11,21 +11,25 @@ use zbus::{
 use crate::Result;
 
 // Roles and states, as AT-SPI 2 numbers them.
+pub const CANVAS: u32 = 6;
 pub const CAPTION: u32 = 81;
 pub const CHECK_BOX: u32 = 7;
 pub const CHECK_MENU_ITEM: u32 = 8;
 pub const COMBO_BOX: u32 = 11;
 pub const DOCUMENT_TEXT: u32 = 94;
 pub const DOCUMENT_WEB: u32 = 95;
+pub const DRAWING_AREA: u32 = 18;
 pub const ENTRY: u32 = 79;
 pub const HEADING: u32 = 83;
 pub const LABEL: u32 = 29;
 pub const LINK: u32 = 88;
 pub const LIST_ITEM: u32 = 32;
+pub const MENU: u32 = 33;
 pub const MENU_ITEM: u32 = 35;
 pub const PAGE_TAB: u32 = 37;
 pub const PARAGRAPH: u32 = 73;
 pub const PASSWORD_TEXT: u32 = 40;
+pub const POPUP_MENU: u32 = 41;
 pub const PUSH_BUTTON: u32 = 43;
 pub const PUSH_BUTTON_MENU: u32 = 129;
 pub const RADIO_BUTTON: u32 = 44;
@@ -40,6 +44,7 @@ pub const TERMINAL: u32 = 60;
 pub const TEXT: u32 = 61;
 pub const TOGGLE_BUTTON: u32 = 62;
 pub const TREE_ITEM: u32 = 91;
+pub const WINDOW: u32 = 69;
 
 pub const ACTIVE: u32 = 1;
 pub const CHECKED: u32 = 4;
@@ -159,6 +164,18 @@ impl Bus {
     /// x, y, width and height on the screen. It fails when the object is gone.
     pub fn extents(&self, node: &Node) -> zbus::Result<(i32, i32, i32, i32)> {
         self.call(node, COMPONENT, "GetExtents", &(0_u32,))
+    }
+
+    /// The child at a place of the screen.
+    pub fn child_at(&self, node: &Node, (x, y): (i32, i32)) -> Option<Node> {
+        let found: Node = self.call(node, COMPONENT, "GetAccessibleAtPoint", &(x, y, 0_u32)).ok()?;
+        Some(found).filter(|found| found != node && !found.1.as_str().ends_with("/null"))
+    }
+
+    /// The other windows of the program of this one. An open menu can be one.
+    pub fn siblings(&self, node: &Node) -> Vec<Node> {
+        let root = OwnedObjectPath::try_from("/org/a11y/atspi/accessible/root").expect("a path");
+        self.children(&(node.0.clone(), root)).into_iter().filter(|other| other != node).collect()
     }
 
     pub fn grab_focus(&self, node: &Node) -> bool {

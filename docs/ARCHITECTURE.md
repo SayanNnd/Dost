@@ -23,7 +23,7 @@ There is no server. Dost talks to Sarvam directly with the user's own key.
 | `crates/core` | The Sarvam clients, the agent loop, the safety gate, the conversation, saved tasks | Nothing outside itself. It compiles to a normal program and to WebAssembly, so the app and the extension share it, and a mobile app can use it as it is |
 | `crates/app` | The Tauri app: floating window, hotkey, tray icon, settings | The engine, the driver's commands and `ui/` |
 | `crates/desktop` | The tools for a computer, the client of the driver, the files with the settings, and with the feature `eyes` the pictures of the screen | The engine and the driver's commands |
-| `crates/driver` | Reads and uses other programs through UI Automation | Windows only. `practice.rs` is an imitation for tests and for work on Mac and Linux |
+| `crates/driver` | Reads and uses other programs through UI Automation | Windows, and Linux on X11 through AT-SPI 2 (`docs/LINUX.md`). `practice.rs` is an imitation for tests and for work on Mac |
 | `crates/extension` | The engine and the browser tools for Chrome, as WebAssembly | The engine and Chrome |
 | `ui/` | The pages of the app, the microphone and the speaker | The commands of the app. The extension uses `ui/audio` too |
 | `extension/` | The pages of the extension, its service worker, and `page.js`, which reads and uses a page | Chrome |
@@ -90,12 +90,12 @@ The tests need a page that is not on the internet, and Dost refuses 127.0.0.1. S
 
 ## Running commands
 
-`run_command` (`crates/desktop/src/terminal.rs`) gives one command to a hidden PowerShell process and returns its exit code and what it wrote. Dost does not type into a terminal window for this, so nothing can go to the wrong window.
+`run_command` (`crates/desktop/src/terminal.rs`) gives one command to a hidden PowerShell process (bash on Linux) and returns its exit code and what it wrote. Dost does not type into a terminal window for this, so nothing can go to the wrong window.
 
 1. Code decides if the command only looks. `only_looks` knows a short list of commands, switches and signs, such as `Get-ChildItem`, `-Recurse` and `|`. All that it does not know is a no.
 2. A command that only looks runs at once. For every other one the gate shows the folder and the exact command, and only a yes runs it. "Skip per-action prompts" does not change that. A text with hidden signs or long gaps is refused, because the user could not see all of it.
 3. The mouse and the keyboard stay free: the watch of the driver is off while the command runs.
-4. A stop, or the end of the time (60 seconds, at most 900), ends the command and all programs that it started. On Windows a job object keeps them together.
+4. A stop, or the end of the time (60 seconds, at most 900), ends the command and all programs that it started. A job object keeps them together on Windows, and a process group on Linux.
 5. A long output keeps its start and its end. Texts that look like a key or a password are taken out. The rest goes to the model, marked as information.
 
 An exit code that is not 0 is a failed step. With `window`, the command opens in a PowerShell window that stays, for a server or for a program that asks questions.
@@ -298,6 +298,7 @@ The logo is the bulbul itself, with nothing behind it. After a change to that bi
 | `cargo test -p dost-extension` | The real extension in Chromium, with an imitation of Sarvam | Everywhere |
 | `cargo test -p dost-driver --test windows -- --ignored --test-threads=1` | The real driver with Notepad, Edge and a terminal | Windows |
 | `cargo test -p dost-app --test windows` | The whole app together, with Edge | Windows |
+| The command in `docs/LINUX.md` | The real driver with a GTK window, Chromium and a terminal | Linux with X11 or Xvfb |
 | `cargo run -p dost-eval` | How often the real models finish everyday tasks, harder ones, two in a drawn game, two lookups in a small fixed web and three where a "done" comes easily, how often they say "done" when it is not, and what they did that nobody asked for | Windows, needs a key |
 | `cargo run -p dost-eval -- --extension` | The same tasks in the extension, without the drawings, the game and the lookups | Everywhere, needs a key |
 

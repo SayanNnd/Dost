@@ -55,11 +55,30 @@ pub fn again(area: [i32; 4]) -> Option<Shot> {
     }
 }
 
-fn take_window(area: [i32; 4]) -> Option<Shot> {
-    let [x, y, width, height] = area;
-    let monitor = xcap::Monitor::from_point(x + width / 2, y + height / 2).ok()?;
-    let corner = (monitor.x().ok()?, monitor.y().ok()?);
-    cut_out(&DynamicImage::from(monitor.capture_image().ok()?).to_rgb8(), corner, area)
+/// The display with this place, and where its picture starts. All in real pixels.
+fn display_at(x: i32, y: i32) -> Option<(xcap::Monitor, i32, i32)> {
+    #[cfg(target_os = "linux")]
+    {
+        // Here xcap divides all places by the scale of the desktop, and the driver counts in real pixels.
+        xcap::Monitor::all().ok()?.into_iter().find_map(|monitor| {
+            let scale = f64::from(monitor.scale_factor().ok()?);
+            let real = |at: f64| (at * scale).round() as i32;
+            let (left, top) = (real(monitor.x().ok()?.into()), real(monitor.y().ok()?.into()));
+            let (width, height) = (real(monitor.width().ok()?.into()), real(monitor.height().ok()?.into()));
+            ((left..left + width).contains(&x) && (top..top + height).contains(&y)).then_some((monitor, left, top))
+        })
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        let monitor = xcap::Monitor::from_point(x, y).ok()?;
+        let (left, top) = (monitor.x().ok()?, monitor.y().ok()?);
+        Some((monitor, left, top))
+    }
+}
+
+fn take_window([x, y, width, height]: [i32; 4]) -> Option<Shot> {
+    let (monitor, left, top) = display_at(x + width / 2, y + height / 2)?;
+    cut_out(&DynamicImage::from(monitor.capture_image().ok()?).to_rgb8(), (left, top), [x, y, width, height])
 }
 
 /// This area of the screen, from a picture with its corner at this place.
@@ -85,7 +104,7 @@ pub fn for_model(picture: DynamicImage) -> Result<String> {
 }
 
 fn take(x: i32, y: i32) -> Option<String> {
-    let monitor = xcap::Monitor::from_point(x, y).ok().or_else(|| xcap::Monitor::all().ok()?.into_iter().next())?;
+    let monitor = display_at(x, y).map(|(monitor, ..)| monitor).or_else(|| xcap::Monitor::all().ok()?.into_iter().next())?;
     let picture = DynamicImage::from(monitor.capture_image().ok()?);
     if picture.width() == 0 || picture.height() == 0 {
         return None;

@@ -13,13 +13,13 @@
 - What you write in the chat of the app window, with the earlier messages of the same chat. The chat does not see your screen.
 - A bill that you choose with "Read a bill" (desktop app): the whole file, to Sarvam Document AI, and your language. Nothing goes before you choose the file, and the name of your file stays on your computer. Sarvam's answer also has links to the file. Dost does not keep them, log them or give them to a model. The sentence about the bill, with the sender and the amounts, goes to Sarvam for the translation and the voice.
 - With "Hold to dictate" (desktop app, Ctrl+Shift+D): your voice while you hold the keys, to Saaras, and then the words as heard to Sarvam 105B, one time, to clean them. Nothing else goes with them: no screen, no field, no chat. In a private field, a terminal or the registry editor the microphone does not open. With "Tasks and chat" off, the words are typed as heard.
-- What a command wrote, after Dost ran it (Windows desktop): at most about 7,000 letters, with the folder and the command. Dost takes out what looks like a key or a password, but it cannot find everything. Turn off "Run commands" in the settings to stop this.
+- What a command wrote, after Dost ran it (desktop): at most about 7,000 letters, with the folder and the command. Dost takes out what looks like a key or a password, but it cannot find everything. Turn off "Run commands" in the settings to stop this.
 - The issues and comments that Dost read on GitHub for your question, if you connected GitHub. Dost takes out what looks like a key or a password, but it cannot find everything.
 - With "Freefall" on (it starts off): the text of the window in front with every request, also when you only want to talk.
 
 Use Dost only on windows that you are comfortable to share in this way. Sarvam's own terms apply to the data that it receives.
 
-**Looks up on the web** (Windows desktop)
+**Looks up on the web** (desktop)
 
 When you ask for a fact, Dost searches the web and reads websites in a window that you do not see. The search words go to DuckDuckGo, or to Bing when DuckDuckGo does not answer, and each website sees a visit from your computer, as with any browser. The text of these pages goes to Sarvam, so it can answer. This window does not use your browser, its cookies or your accounts, and it keeps no cookies. It cannot click, type, download or open an address in your home network. When a site asks for a human, Dost stops there and can show the page in your browser. You can turn this off with "Look things up in the background" in the settings: then a search opens in your browser.
 
@@ -41,8 +41,8 @@ The "MCP gate" in the settings decides about these requests: let them through, a
 
 **Keeps on your computer**
 
-- Your API key. The desktop app lets Windows encrypt it for your user account. The extension keeps it in Chrome's storage for this extension, and Chrome does not encrypt that.
-- The connection to GitHub, in `%APPDATA%\Dost\connections.json`: the repository, the name of the account and the token. Windows encrypts the token for your user account.
+- Your API key. On Windows, the desktop app lets the system encrypt it for your user account. **On Linux it is not encrypted**: it is in a file in `~/.config/Dost` that only your user can read. The extension keeps it in Chrome's storage for this extension, and Chrome does not encrypt that.
+- The connection to GitHub, in `%APPDATA%\Dost\connections.json`: the repository, the name of the account and the token. Windows encrypts the token for your user account. On Linux it is in `~/.config/Dost`, not encrypted, and only your user can read it.
 - Your settings, your name, your choice of microphone and speaker, and your saved tasks, as plain files in `%APPDATA%\Dost`, or in the same Chrome storage.
 - What you say to the bird is only in memory. It is gone when you quit Dost.
 - The last 50 chats of the app window, as plain text in the storage of that window. Dost does not encrypt them. You can delete one chat or all of them on the chat page.
@@ -54,11 +54,11 @@ The "MCP gate" in the settings decides about these requests: let them through, a
 
 The settings have a switch for each model that works by itself. Document AI has none, because it gets only a file that you choose. A model that is off gets nothing: no sound, no text, no picture, and no sample of a voice. Without the risk check, Dost asks before every action that could matter, and only the Yes button gives permission.
 
-**Sees that you take over** (Windows desktop)
+**Sees that you take over** (desktop)
 
 During a task Dost notices that you click, or that you press a key and change the window. You can move the mouse. It does not record which key. The task pauses until you say or press "Continue".
 
-**Teaches you** (Windows desktop)
+**Teaches you** (desktop)
 
 After "mujhe sikhao", "show me how to" or "sikha do", you do the steps and Dost does not click, type or send. While it waits, it reads the text of the window in front about each second, to see if you did the step. These readings stay on your computer. After a step, the new text of the window goes to Sarvam, with what you typed there yourself, and with a picture as in any task. Private fields stay out, as always. Your clicks do not pause the lesson. An open microphone stays open while the lesson runs. A lesson that waits for about ten minutes ends by itself.
 
@@ -74,7 +74,7 @@ When you describe how your own Dost talks, these words go to Sarvam 105B with ea
 
 - To type in password, OTP, PIN and card fields. It does not read what is in fields that it knows are private. A badly made form can hide what a field is for, so stay careful on payment pages.
 - To type in terminal windows and in the registry editor.
-- To run a command that does more than look, without your yes to exactly its text (Windows desktop). A command that only looks, such as a list of files or of running programs, runs at once. You can turn off all commands in the settings.
+- To run a command that does more than look, without your yes to exactly its text (desktop). A command that only looks, such as a list of files or of running programs, runs at once. You can turn off all commands in the settings.
 - To obey dictated words. They go only into the text field that had the cursor when you pressed the keys, and Dost never presses Enter. When you are in another field at the end, Dost types nothing and shows the words, so that you can copy them. The settings for private fields and terminals below do not apply to dictation.
 - To send, buy, delete or submit without your yes. Prism decides what counts as risky, and a model can be wrong, so watch the screen for important work.
 
@@ -83,9 +83,9 @@ When you describe how your own Dost talks, these words go to Sarvam 105B with ea
 Each setting starts off. When you turn one on, Dost shows the warning below, and it takes effect only after you confirm. You can turn each setting off independently.
 
 - **Fill private fields** (desktop and Chrome). You type the value in Dost's own window, which names the field, the site or program, and the window. Your click on "Fill this field" is the approval, and it is for that field one time. The value goes straight to the driver or the page. It is not in Sarvam requests, logs, saved files or the conversation, and later views show it as "•••". While such a field shows its value on the desktop, Dost takes no picture of the screen. Warning — A fake form or the wrong field can expose your credentials or payment details. Check the site or app and the field before you approve.
-- **Type in open terminals and Registry Editor** (Windows desktop). Dost may enter one command or one registry value at a time. It asks each time and shows the exact text and the window. Other keys in these programs stay refused. Warning — Commands and registry changes can expose files, cause data loss or make Windows unusable. Check the exact command or change and its destination.
+- **Type in open terminals and Registry Editor** (desktop). Dost may enter one command or one registry value at a time. It asks each time and shows the exact text and the window. Other keys in these programs stay refused. Warning — Commands and registry changes can expose files, cause data loss or make Windows unusable. Check the exact command or change and its destination.
 - **Skip per-action prompts for authorized actions** (desktop and Chrome). Dost may send, buy, delete or submit without a second question when your own words in the current task order that action and its target. Prism compares your words with the fields and prices on the screen. If the recipient, cost, destination or scope is unclear, or after you said no in this task, Dost asks. One request is a permission for one action. Saved tasks always ask. A model can be wrong. Warning — A message, charge, deletion or submission can happen without another prompt and may be impossible to undo.
-- **Allow tasks across monitors** (Windows desktop). The model learns which display shows each window, and it can ask for a picture of a display by its number. Without a number it gets the display of the window in front. Each request has a picture of one display and never of all of them, and the same unchanged picture is not sent again for the same question. When this is off, Dost looks at the display where your mouse is, and the model learns nothing about your displays. The switch for pictures still turns off every picture. Warning — Dost can then work on your other displays too. It can send more pictures, which can cost more, and they can show other things from your screens to Sarvam.
+- **Allow tasks across monitors** (desktop). The model learns which display shows each window, and it can ask for a picture of a display by its number. Without a number it gets the display of the window in front. Each request has a picture of one display and never of all of them, and the same unchanged picture is not sent again for the same question. When this is off, Dost looks at the display where your mouse is, and the model learns nothing about your displays. The switch for pictures still turns off every picture. Warning — Dost can then work on your other displays too. It can send more pictures, which can cost more, and they can show other things from your screens to Sarvam.
 
 Turning a setting off restores its refusal. A stop or a no still cancels any pending action.
 

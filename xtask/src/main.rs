@@ -11,7 +11,8 @@ type Result<T = ()> = std::result::Result<T, Box<dyn Error>>;
 
 const HELP: &str = "\
 cargo xtask extension    makes the browser extension in dist/extension, ready for \"Load unpacked\"
-cargo xtask dist         makes the Windows installer and the portable program in dist/. Needs: cargo install tauri-cli";
+cargo xtask dist         makes the Windows installer and the portable program in dist/, or on Linux the .deb and the AppImage.
+                         Needs: cargo install tauri-cli";
 
 fn main() -> Result {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).parent().ok_or("no parent folder")?;
@@ -84,13 +85,21 @@ fn extension(root: &Path) -> Result {
 }
 
 fn dist(root: &Path) -> Result {
-    if !cfg!(windows) {
-        return Err("The installer is made on Windows. GitHub does it for every tag.".into());
+    if !cfg!(any(windows, target_os = "linux")) {
+        return Err("The installer is made on Windows or on Linux.".into());
     }
     let version = env!("CARGO_PKG_VERSION");
-    run(cargo().current_dir(root.join("crates/app")).args(["tauri", "build"]))?;
+    // The tool that makes an AppImage is one too, and a build machine often has no FUSE to start it.
+    run(cargo().current_dir(root.join("crates/app")).args(["tauri", "build"]).env("APPIMAGE_EXTRACT_AND_RUN", "1"))?;
     let release = target(root).join("release");
     let out = root.join("dist");
+    if cfg!(target_os = "linux") {
+        for (folder, end) in [("deb", "deb"), ("appimage", "AppImage")] {
+            copy(&release.join(format!("bundle/{folder}/Dost_{version}_amd64.{end}")), &out.join(format!("Dost-{version}-linux-x86_64.{end}")))?;
+        }
+        println!("Built dist/Dost-{version}-linux-x86_64.deb and dist/Dost-{version}-linux-x86_64.AppImage.");
+        return Ok(());
+    }
     // The program is one file, so the portable version is the program itself.
     copy(&release.join("Dost.exe"), &out.join(format!("Dost-{version}-portable.exe")))?;
     copy(&release.join(format!("bundle/nsis/Dost_{version}_x64-setup.exe")), &out.join(format!("Dost-Setup-{version}.exe")))?;

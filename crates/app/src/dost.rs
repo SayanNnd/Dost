@@ -428,7 +428,7 @@ impl Dost {
                 settings["apiKey"] = "".into();
                 settings["hasKey"] = self.has_key().into();
                 settings["hotkey"] = HOTKEY.into();
-                settings["windows"] = cfg!(windows).into();
+                settings["system"] = std::env::consts::OS.into();
                 settings["languages"] = json!(LANGUAGES);
                 settings["voices"] = json!(voices());
                 let _ = reply.send(settings);

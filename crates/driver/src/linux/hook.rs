@@ -1,6 +1,6 @@
-//! Hears that the user moves the mouse or presses a key. XInput 2 gives the raw events of every device. Dost's own
-//! keys and pointer come from the XTEST devices, so those count only when Dost gave no input just before. It runs
-//! only during a task, and it does not look at which key it was.
+//! Hears that the user clicks or presses a key. XInput 2 gives the raw events of every device. Dost's own keys and
+//! buttons come from the XTEST devices, so those count only when Dost gave no input just before. It runs only during
+//! a task, and it does not look at which key it was. A mouse that only moves is no takeover: Dost has its own cursor.
 use std::{
     sync::{
         Arc, LazyLock, Mutex,
@@ -15,7 +15,6 @@ use x11rb::{
     protocol::{
         Event,
         xinput::{ConnectionExt as _, EventMask, XIEventMask},
-        xproto::ConnectionExt as _,
     },
 };
 
@@ -60,7 +59,7 @@ fn start() -> Option<Arc<AtomicBool>> {
     // Other programs can use XTEST too, and they count, as a remote desktop or a screen keyboard is the user.
     let devices = conn.xinput_xi_query_device(ALL_DEVICES).ok()?.reply().ok()?;
     let xtest: Vec<u16> = devices.infos.iter().filter(|d| String::from_utf8_lossy(&d.name).contains("XTEST")).map(|d| d.deviceid).collect();
-    let mask = XIEventMask::RAW_KEY_PRESS | XIEventMask::RAW_BUTTON_PRESS | XIEventMask::RAW_MOTION;
+    let mask = XIEventMask::RAW_KEY_PRESS | XIEventMask::RAW_BUTTON_PRESS;
     conn.xinput_xi_select_events(root, &[EventMask { deviceid: ALL_MASTERS, mask: vec![mask] }]).ok()?;
     conn.flush().ok()?;
     let stop = Arc::new(AtomicBool::new(false));
@@ -70,27 +69,13 @@ fn start() -> Option<Arc<AtomicBool>> {
             let last = LAST_INPUT.load(Ordering::Relaxed);
             xtest.contains(&source) && last > 0 && now() < last + OWN_MS
         };
-        let mut asked = 0;
         while !stopped.load(Ordering::Relaxed) {
             while let Ok(Some(event)) = conn.poll_for_event() {
-                let (source, button) = match event {
-                    Event::XinputRawKeyPress(key) => {
-                        if !own(key.sourceid) {
-                            takeover::key();
-                        }
-                        continue;
-                    }
-                    Event::XinputRawButtonPress(press) => (press.sourceid, true),
-                    Event::XinputRawMotion(motion) => (motion.sourceid, false),
-                    _ => continue,
-                };
-                // Raw events have no place on the screen, so ask for it, but not for every small move.
-                if own(source) || !button && now() < asked + 30 {
-                    continue;
-                }
-                asked = now();
-                if let Some(pointer) = conn.query_pointer(root).ok().and_then(|c| c.reply().ok()) {
-                    takeover::mouse((pointer.root_x.into(), pointer.root_y.into()), button);
+                match event {
+                    Event::XinputRawKeyPress(key) if !own(key.sourceid) => takeover::key(),
+                    // The wheel is a button too.
+                    Event::XinputRawButtonPress(press) if !own(press.sourceid) => takeover::click(),
+                    _ => {}
                 }
             }
             thread::sleep(Duration::from_millis(20));

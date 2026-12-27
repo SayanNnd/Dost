@@ -1,4 +1,6 @@
 //! Keys and the pointer. XTEST gives them to the X server as if they came from the keyboard and the mouse.
+use std::time::{Duration, Instant};
+
 use x11rb::{
     CURRENT_TIME, NONE,
     connection::Connection,
@@ -13,8 +15,15 @@ use x11rb::{
 };
 
 use super::{hook, native::X, pause};
-use crate::{Result, takeover};
+use crate::{
+    Result,
+    rules::{drag_time, on_the_way},
+    takeover,
+};
 
+/// A press for this long is a normal click.
+const SHORT_MS: u64 = 40;
+const LEFT: u8 = 1;
 const SHIFT: u32 = 0xffe1;
 const RETURN: u32 = 0xff0d;
 
@@ -31,6 +40,8 @@ fn keysym(code: u16) -> Option<u32> {
         0x10 => SHIFT,
         0x11 => 0xffe3, // Control_L
         0x12 => 0xffe9, // Alt_L
+        0x13 => 0xff13, // Pause
+        0x14 => 0xffe5, // Caps_Lock
         0x1B => 0xff1b, // Escape
         0x20 => 0x20,
         0x21 => 0xff55,                                 // Prior
@@ -38,18 +49,49 @@ fn keysym(code: u16) -> Option<u32> {
         0x23 => 0xff57,                                 // End
         0x24 => 0xff50,                                 // Home
         0x25..=0x28 => 0xff51 + u32::from(code - 0x25), // Left, Up, Right, Down
+        0x2C => 0xff61,                                 // Print
+        0x2D => 0xff63,                                 // Insert
         0x2E => 0xffff,                                 // Delete
         0x30..=0x39 => code.into(),
         0x41..=0x5A => u32::from(code) + 0x20,          // The small letter: Ctrl+A is not Ctrl+Shift+A.
-        0x70..=0x7B => 0xffbe + u32::from(code - 0x70), // F1 to F12
+        0x5B | 0x5C => 0xffeb + u32::from(code - 0x5B), // Super_L, Super_R
+        0x5D => 0xff67,                                 // Menu
+        0x60..=0x69 => 0xffb0 + u32::from(code - 0x60), // The digits of the number pad
+        0x6A => 0xffaa,                                 // KP_Multiply
+        0x6B => 0xffab,                                 // KP_Add
+        0x6D => 0xffad,                                 // KP_Subtract
+        0x6E => 0xffae,                                 // KP_Decimal
+        0x6F => 0xffaf,                                 // KP_Divide
+        0x70..=0x87 => 0xffbe + u32::from(code - 0x70), // F1 to F24
+        0x90 => 0xff7f,                                 // Num_Lock
+        0x91 => 0xff14,                                 // Scroll_Lock
+        0xA0..=0xA3 => 0xffe1 + u32::from(code - 0xA0), // Shift_L, Shift_R, Control_L, Control_R
+        0xA4 | 0xA5 => 0xffe9 + u32::from(code - 0xA4), // Alt_L, Alt_R
+        0xA6 | 0xA7 => 0x1008_ff26 + u32::from(code - 0xA6), // XF86Back, XF86Forward
         0xAD => 0x1008_ff12,                            // XF86AudioMute
         0xAE => 0x1008_ff11,                            // XF86AudioLowerVolume
         0xAF => 0x1008_ff13,                            // XF86AudioRaiseVolume
         0xB0 => 0x1008_ff17,                            // XF86AudioNext
         0xB1 => 0x1008_ff16,                            // XF86AudioPrev
         0xB3 => 0x1008_ff14,                            // XF86AudioPlay
+        0xBA => 0x3b,                                   // ;
+        0xBB => 0x3d,                                   // =
+        0xBC => 0x2c,                                   // ,
+        0xBD => 0x2d,                                   // -
+        0xBE => 0x2e,                                   // .
+        0xBF => 0x2f,                                   // /
+        0xC0 => 0x60,                                   // `
+        0xDB => 0x5b,                                   // [
+        0xDC => 0x5c,                                   // The other slash
+        0xDD => 0x5d,                                   // ]
+        0xDE => 0x27,                                   // '
         _ => return None,
     })
+}
+
+/// The X names of keys that go down together, in this order.
+fn keysyms(codes: &[u16]) -> Result<Vec<u32>> {
+    codes.iter().map(|code| keysym(*code).ok_or_else(|| "Dost does not know this key.".to_owned())).collect()
 }
 
 /// The keysym of a letter: Latin-1 has its own numbers, every other letter is Unicode plus 0x01000000.
@@ -63,7 +105,7 @@ fn keysym_of(letter: char) -> u32 {
 
 /// The keyboard map of the X server. A letter that no key has goes on a free key until the typing ends.
 // shortcut: Caps Lock and a second layout in use change the letters, upgrade to XKB state when users type with them.
-struct Keys {
+pub struct Keys {
     min: u8,
     per: usize,
     syms: Vec<u32>,
@@ -103,8 +145,12 @@ impl Keys {
         Ok((code, false))
     }
 
-    /// The free keys become free again.
-    fn give_back(&mut self, x: &X) {
+    /// The free keys become free again. The program reads the last keys with the map that has their letters, so this waits first.
+    pub fn give_back(&mut self, x: &X) {
+        if self.lent.is_empty() {
+            return;
+        }
+        pause(60);
         let empty = vec![0; self.per];
         for code in self.lent.drain(..) {
             let _ = x.conn.change_keyboard_mapping(1, code, self.per as u8, &empty);
@@ -113,10 +159,46 @@ impl Keys {
     }
 }
 
+/// A key or a button that goes down or up: the kind of the event, and the number of the key or the button.
+type Event = (u8, u8);
+
+/// A press of a mouse button.
+pub struct Press<'a> {
+    pub button: &'a str,
+    /// Keys such as Ctrl that stay down during the press.
+    pub keys: &'a [u16],
+    pub ms: u64,
+    pub times: u32,
+}
+
+/// The number that X gives a button of the mouse. 4 to 7 are the wheel.
+fn button(name: &str) -> Result<u8> {
+    Ok(match name {
+        "" | "left" => LEFT,
+        "middle" => 2,
+        "right" => 3,
+        // The two buttons on the side.
+        "back" => 8,
+        "forward" => 9,
+        _ => return Err(format!("There is no mouse button \"{name}\". Use left, right, middle, back or forward.")),
+    })
+}
+
+/// Brings the mouse of the user back to where it was, also after an error or a stop.
+struct Borrowed<'a> {
+    x: &'a X,
+    at: (i32, i32),
+}
+
+impl Drop for Borrowed<'_> {
+    fn drop(&mut self) {
+        let _ = self.x.put_pointer(self.at);
+    }
+}
+
 impl X {
-    /// Everything that Dost presses goes through here. Keys and buttons go down and up in one call, so nothing stays down.
-    fn send(&self, events: &[(u8, u8)]) -> Result<()> {
-        takeover::allow()?;
+    /// Without a look at who works now. Only for keys and buttons that go up again, and for the way back of the mouse.
+    fn raw(&self, events: &[Event]) -> Result<()> {
         hook::mine();
         for &(kind, detail) in events {
             self.conn.xtest_fake_input(kind, detail, CURRENT_TIME, NONE, 0, 0, 0).map_err(broken)?;
@@ -124,24 +206,62 @@ impl X {
         self.conn.sync().map_err(broken)
     }
 
-    fn keys(&self, keys: &mut Keys, held: &[u32], sym: u32) -> Result<()> {
-        let mut down = held.iter().map(|h| Ok(keys.code(self, *h)?.0)).collect::<Result<Vec<_>>>()?;
-        let (code, shift) = keys.code(self, sym)?;
-        if shift && !held.contains(&SHIFT) {
-            down.push(keys.code(self, SHIFT)?.0);
+    /// Everything that Dost presses goes through here.
+    fn send(&self, events: &[Event]) -> Result<()> {
+        takeover::allow()?;
+        self.raw(events)
+    }
+
+    /// Holds keys and buttons for some time. They always go up again, also when the user takes over or stops Dost.
+    fn hold(&self, down: &[Event], up: &[Event], ms: u64) -> Result<()> {
+        let mut done = self.send(down);
+        let end = Instant::now() + Duration::from_millis(ms);
+        while done.is_ok() && Instant::now() < end {
+            pause(10);
+            done = takeover::allow();
         }
-        let mut events: Vec<_> = down.iter().map(|c| (KEY_PRESS_EVENT, *c)).collect();
-        events.extend([(KEY_PRESS_EVENT, code), (KEY_RELEASE_EVENT, code)]);
-        events.extend(down.iter().rev().map(|c| (KEY_RELEASE_EVENT, *c)));
+        let _ = self.raw(up);
+        pause(30);
+        done
+    }
+
+    pub fn keyboard(&self) -> Result<Keys> {
+        Keys::read(self)
+    }
+
+    /// The two halves of a press of keys together. The last key gets Shift when it needs it.
+    fn chord(&self, keys: &mut Keys, all: &[u32]) -> Result<(Vec<Event>, Vec<Event>)> {
+        let mut codes = Vec::new();
+        for (i, sym) in all.iter().enumerate() {
+            let (code, shift) = keys.code(self, *sym)?;
+            if shift && i + 1 == all.len() && !all.contains(&SHIFT) {
+                codes.push(keys.code(self, SHIFT)?.0);
+            }
+            codes.push(code);
+        }
+        Ok((codes.iter().map(|c| (KEY_PRESS_EVENT, *c)).collect(), codes.iter().rev().map(|c| (KEY_RELEASE_EVENT, *c)).collect()))
+    }
+
+    /// Down and up in one call, so nothing stays down.
+    fn strike(&self, keys: &mut Keys, all: &[u32]) -> Result<()> {
+        let (mut events, up) = self.chord(keys, all)?;
+        events.extend(up);
         self.send(&events)
     }
 
+    /// Presses keys together, in this order.
+    pub fn press(&self, codes: &[u16], ms: u64) -> Result<()> {
+        let all = keysyms(codes)?;
+        let mut keys = self.keyboard()?;
+        let done = self.chord(&mut keys, &all).and_then(|(down, up)| self.hold(&down, &up, ms));
+        keys.give_back(self);
+        done
+    }
+
     pub fn combo(&self, held: &[u16], code: u16) -> Result<()> {
-        let unknown = || "Dost does not know this key.".to_owned();
-        let held = held.iter().map(|h| keysym(*h).ok_or_else(unknown)).collect::<Result<Vec<_>>>()?;
-        let sym = keysym(code).ok_or_else(unknown)?;
-        let mut keys = Keys::read(self)?;
-        let done = self.keys(&mut keys, &held, sym);
+        let all = keysyms(&[held, &[code]].concat())?;
+        let mut keys = self.keyboard()?;
+        let done = self.strike(&mut keys, &all);
         pause(30);
         keys.give_back(self);
         done
@@ -151,47 +271,148 @@ impl X {
         self.combo(&[], code)
     }
 
+    /// One letter, for a caller that looks at the field between the letters and gives the keys back at the end. Never a new line.
+    pub fn letter(&self, keys: &mut Keys, letter: char) -> Result<()> {
+        self.strike(keys, &[keysym_of(letter)])?;
+        pause(3);
+        Ok(())
+    }
+
     pub fn text(&self, text: &str) -> Result<()> {
-        let mut keys = Keys::read(self)?;
-        let mut done = Ok(());
-        for letter in text.replace("\r\n", "\n").chars() {
+        let mut keys = self.keyboard()?;
+        let done = text.replace("\r\n", "\n").chars().try_for_each(|letter| {
             // Shift+Enter makes a new line. Enter alone sends the message in most chat programs.
-            done = if letter == '\n' { self.keys(&mut keys, &[SHIFT], RETURN) } else { self.keys(&mut keys, &[], keysym_of(letter)) };
-            if done.is_err() {
-                break;
-            }
-            pause(3);
-        }
-        // The program reads the last keys with the map that has their letters.
+            if letter == '\n' { self.strike(&mut keys, &[SHIFT, RETURN]) } else { self.letter(&mut keys, letter) }
+        });
         pause(60);
         keys.give_back(self);
         done
     }
 
+    /// Shift, Ctrl, Alt and Super. While one is down, a letter can be a command of the program.
+    pub fn modifiers_are_up(&self) -> bool {
+        /// Shift, Control, Mod1 (Alt) and Mod4 (Super). Mod2 is Num Lock.
+        const HELD: u16 = 1 | 4 | 8 | 64;
+        let state = self.conn.query_pointer(self.root).ok().and_then(|c| c.reply().ok());
+        state.is_some_and(|state| u16::from(state.mask) & HELD == 0)
+    }
+
     /// Moves the pointer as input, like a mouse.
-    fn go(&self, (x, y): (i32, i32)) -> Result<()> {
-        takeover::allow()?;
-        hook::mine();
-        takeover::moved();
+    fn put_pointer(&self, (x, y): (i32, i32)) -> Result<()> {
         self.conn.xtest_fake_input(MOTION_NOTIFY_EVENT, 0, CURRENT_TIME, self.root, x as i16, y as i16, 0).map_err(broken)?;
-        self.conn.sync().map_err(broken)?;
-        takeover::moved();
+        self.conn.sync().map_err(broken)
+    }
+
+    fn move_to(&self, at: (i32, i32)) -> Result<()> {
+        takeover::allow()?;
+        self.put_pointer(at)
+    }
+
+    fn go(&self, at: (i32, i32)) -> Result<()> {
+        self.move_to(at)?;
         pause(30);
         Ok(())
     }
 
-    pub fn click(&self, at: (i32, i32), twice: bool) -> Result<()> {
-        self.go(at)?;
-        for _ in 0..if twice { 2 } else { 1 } {
-            self.send(&[(BUTTON_PRESS_EVENT, 1), (BUTTON_RELEASE_EVENT, 1)])?;
+    /// There is only one mouse, so Dost borrows it, and nothing that Dost does may leave it at another place.
+    fn borrow(&self) -> Borrowed<'_> {
+        Borrowed { x: self, at: self.pointer() }
+    }
+
+    pub fn click(&self, at: (i32, i32), press: &Press) -> Result<()> {
+        let button = button(press.button)?;
+        let held = keysyms(press.keys)?;
+        let mut keys = self.keyboard()?;
+        let done = self.chord(&mut keys, &held).and_then(|(mut down, key_up)| {
+            down.push((BUTTON_PRESS_EVENT, button));
+            let up: Vec<_> = [(BUTTON_RELEASE_EVENT, button)].into_iter().chain(key_up).collect();
+            let _back = self.borrow();
+            self.go(at)?;
+            // A program can look where the pointer is when the button goes up, so the pointer stays until then.
+            (0..press.times).try_for_each(|_| self.hold(&down, &up, press.ms.max(SHORT_MS)))
+        });
+        keys.give_back(self);
+        pause(30);
+        done
+    }
+
+    /// Moves the mouse from where it is, as a hand does. A game turns its camera with this.
+    pub fn shift(&self, x: i32, y: i32) -> Result<()> {
+        const STEPS: i32 = 12;
+        // A game that turns its camera hides the mouse. A mouse that shows is the one of the user, so it goes back.
+        let _back = self.pointer_shows().then(|| self.borrow());
+        let part = |all: i32, i: i32| (all * i / STEPS - all * (i - 1) / STEPS) as i16;
+        for i in 1..=STEPS {
+            takeover::allow()?;
+            // The 1 says that the numbers are a way and not a place.
+            self.conn.xtest_fake_input(MOTION_NOTIFY_EVENT, 1, CURRENT_TIME, NONE, part(x, i), part(y, i), 0).map_err(broken)?;
+            self.conn.sync().map_err(broken)?;
+            pause(12);
         }
-        pause(60);
         Ok(())
     }
 
-    pub fn wheel(&self, at: (i32, i32), steps: i32) -> Result<()> {
+    /// Goes there as a hand does: slow, fast, slow. Games look at the way and not only at the end.
+    pub fn drag(&self, from: (i32, i32), end: (i32, i32)) -> Result<()> {
+        let _back = self.borrow();
+        self.go(from)?;
+        self.send(&[(BUTTON_PRESS_EVENT, LEFT)])?;
+        pause(60);
+        let (start, time) = (Instant::now(), drag_time(from, end));
+        let moved = loop {
+            // The place depends on the clock, so a slow moment makes one longer step and not a later end.
+            let part = start.elapsed().as_secs_f64() / time.as_secs_f64();
+            let sent = self.move_to(on_the_way(from, end, part));
+            if sent.is_err() || part >= 1.0 {
+                break sent;
+            }
+            pause(8);
+        };
+        pause(80);
+        // The button goes up also when the user took over on the way, so nothing stays down.
+        let _ = self.raw(&[(BUTTON_RELEASE_EVENT, LEFT)]);
+        pause(60);
+        moved
+    }
+
+    /// Draws lines with the left button, as a hand with a pen does. The caller has checked every place.
+    pub fn strokes(&self, lines: &[Vec<(i32, i32)>]) -> Result<()> {
+        const STEP: f64 = 12.0;
+        let _back = self.borrow();
+        for line in lines {
+            let Some(first) = line.first() else { continue };
+            self.go(*first)?;
+            self.send(&[(BUTTON_PRESS_EVENT, LEFT)])?;
+            pause(30);
+            let drawn: Result<()> = line.windows(2).try_for_each(|pair| {
+                let [(ax, ay), (bx, by)] = [pair[0], pair[1]].map(|(x, y)| (f64::from(x), f64::from(y)));
+                let parts = ((bx - ax).hypot(by - ay) / STEP).ceil().max(1.0) as i32;
+                (1..=parts).try_for_each(|i| -> Result<()> {
+                    let part = f64::from(i) / f64::from(parts);
+                    self.move_to(((ax + (bx - ax) * part).round() as i32, (ay + (by - ay) * part).round() as i32))?;
+                    pause(6);
+                    Ok(())
+                })
+            });
+            pause(30);
+            // The button goes up also after a stop, so nothing stays down.
+            let _ = self.raw(&[(BUTTON_RELEASE_EVENT, LEFT)]);
+            pause(40);
+            drawn?;
+        }
+        Ok(())
+    }
+
+    /// Up and right are above zero.
+    pub fn wheel(&self, at: (i32, i32), steps: i32, sideways: bool) -> Result<()> {
+        let _back = self.borrow();
         self.go(at)?;
-        let button = if steps > 0 { 4 } else { 5 }; // 4 scrolls up.
+        let button = match (sideways, steps > 0) {
+            (false, true) => 4,
+            (false, false) => 5,
+            (true, false) => 6,
+            (true, true) => 7,
+        };
         for _ in 0..steps.abs() {
             self.send(&[(BUTTON_PRESS_EVENT, button), (BUTTON_RELEASE_EVENT, button)])?;
             pause(20);

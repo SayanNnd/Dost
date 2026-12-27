@@ -15,6 +15,8 @@ use serde_json::{Map, Value, json};
 
 #[cfg(target_os = "linux")]
 mod linux;
+#[cfg(target_os = "linux")]
+pub mod outside;
 pub mod practice;
 pub mod rules;
 pub mod space;
