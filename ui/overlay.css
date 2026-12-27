@@ -46,14 +46,19 @@ body { --ring: #ff9a4d; padding: 0 8px 6px; font-size: 15px; user-select: none; 
   #reply.telling span { position: relative; opacity: 0; animation: tell .4s ease-out forwards; }
 }
 @keyframes tell { from { opacity: 0; top: 4px; } to { opacity: 1; top: 0; } }
-#later { max-height: 130px; overflow-y: auto; }
-#later h2 { margin: 0 0 2px; font: 400 21px/1 var(--title); }
+#later, #next { max-height: 130px; overflow-y: auto; }
+#next { max-height: 170px; }
+#later h2, #next h2 { margin: 0 0 2px; font: 400 21px/1 var(--title); }
 #guide h2 { margin: 0 0 4px; font: 400 21px/1 var(--title); }
 #guide p { margin: 0 0 10px; font-weight: 600; overflow-wrap: anywhere; }
-#later ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 5px; }
-#later li { display: flex; gap: 10px; font-size: 13px; }
-#later li span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-#later button { background: none; border: 0; padding: 0; color: var(--soft); text-decoration: underline; }
+#later ul, #next ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 5px; }
+#later li, #next li { display: flex; gap: 10px; font-size: 13px; }
+#later li span, #next li span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+body:not(.near) #next.brief ul { display: none; }
+body:not(.near) #next.brief h2 { margin: 0; }
+#next li small { display: block; color: var(--soft); }
+#next #next-start { margin-top: 10px; width: 100%; }
+#later button, #next li button { background: none; border: 0; padding: 0; color: var(--soft); text-decoration: underline; }
 
 /* Each button is as wide as its words need, and the first one gets the rest. */
 #bubble .two { display: flex; gap: 8px; }

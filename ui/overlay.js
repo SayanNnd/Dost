@@ -7,6 +7,7 @@ import { connect, send } from './bridge.js';
 import { petting } from './petting.js';
 import { branch, glow } from './scene.js';
 import { telling } from './telling.js';
+import { waiting } from './waiting.js';
 
 const $ = (id) => document.getElementById(id);
 const speaker = new Speaker();
@@ -137,6 +138,7 @@ async function hear(on) {
   }
 }
 
+let folding;
 const show = {
   mascot(choice) {
     const look = mascot.wear(choice);
@@ -233,6 +235,18 @@ const show = {
     words.value = card.text;
     $('copy').textContent = 'Copy';
   },
+  /** The tasks that wait for their turn. After a stop they wait for the user. */
+  list(tasks) {
+    $('next').hidden = !tasks.length;
+    const held = tasks.length > 0 && tasks.every((t) => t.held);
+    $('next').querySelector('h2').textContent = held ? 'Waiting for you' : tasks.length > 1 ? `${tasks.length} after this` : 'After this';
+    $('next-start').hidden = !held;
+    // The user sees what changed. After that one line is enough, until the mouse is here.
+    clearTimeout(folding);
+    $('next').classList.remove('brief');
+    if (!held) folding = setTimeout(() => $('next').classList.add('brief'), 8000);
+    $('next').querySelector('ul').replaceChildren(...tasks.map((task, i) => waiting(task, i, (change) => send('change-list', change))));
+  },
   later(tasks) {
     $('later').hidden = !tasks.length;
     $('later').querySelector('ul').replaceChildren(...tasks.map((t) => {
@@ -271,6 +285,7 @@ $('secret').onsubmit = (event) => {
   if (value) send('secret', value);
 };
 $('secret-no').onclick = () => send('secret', null);
+$('next-start').onclick = () => send('change-list', { start: true });
 $('continue').onclick = () => send('press', 'yes');
 $('end').onclick = () => send('press', 'no');
 $('source').onclick = () => send('open-source', source.url);

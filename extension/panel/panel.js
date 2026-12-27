@@ -2,6 +2,7 @@
 import { micState, openMic, micProblem } from '../../ui/audio/mic.js';
 import { Speaker } from '../../ui/audio/speaker.js';
 import { bird, tint } from '../../ui/bird.js';
+import { waiting } from '../../ui/waiting.js';
 import { inPage } from '../page/inject.js';
 import init, { Dost } from '../wasm/dost.js';
 
@@ -112,6 +113,14 @@ const show = {
     $('ask').hidden = !sentence;
     if (sentence) $('ask').querySelector('p').textContent = sentence;
   },
+  /** The tasks that wait for their turn. After a stop they wait for the user. */
+  list(tasks) {
+    $('next').hidden = !tasks.length;
+    const held = tasks.length > 0 && tasks.every((t) => t.held);
+    $('next').querySelector('h2').textContent = held ? 'Waiting for you' : 'After this';
+    $('next-start').hidden = !held;
+    $('next').querySelector('ul').replaceChildren(...tasks.map((task, i) => waiting(task, i, (change) => engine.changeList(change))));
+  },
   later(tasks) {
     $('later').hidden = !tasks.length;
     $('later').querySelector('ul').replaceChildren(...tasks.map((t) => {
@@ -173,6 +182,7 @@ const type = (text) => (settings.apiKey ? engine.submit(text) : chrome.runtime.o
 $('talk').onclick = talk;
 $('yes').onclick = () => engine.press('yes');
 $('no').onclick = () => engine.press('no');
+$('next-start').onclick = () => engine.changeList({ start: true });
 $('settings').onclick = () => chrome.runtime.openOptionsPage();
 $('typed').onsubmit = (event) => {
   event.preventDefault();

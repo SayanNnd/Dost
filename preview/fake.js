@@ -7,6 +7,11 @@
     { id: 'a', at: Date.now() + 86400000, repeat: 'none', task: 'Pay the electricity bill' },
     { id: 'b', at: Date.now() + 172800000, repeat: 'daily', task: 'दवाई लेने की याद दिलाओ' },
   ];
+  const WAITING = [
+    { id: 1, task: 'Calculator kholo', held: false, begun: false },
+    { id: 2, task: 'Draft a mail to Ravi with the bill amount', held: false, begun: true },
+    { id: 3, task: 'कैलेंडर खोलो', held: false, begun: false },
+  ];
   /** Sound with the rhythm of speech: words, loud and soft, and a pause. */
   const babble = () => Int16Array.from({ length: 24000 * 4 }, (_, i) => {
     const t = i / 24000;
@@ -31,6 +36,8 @@
     'long reply': [[0, 'user', 'Is page ka summary do'], [0, 'dost', Array(12).fill('यह एक लंबा जवाब है, ताकि आप देख सकें कि पन्ना कैसे चलता है। It mixes scripts too.').join(' ')]],
     error: [[0, 'error', 'Sarvam did not accept the API key. Check it in the settings.']],
     'saved tasks': [[0, 'later', TASKS]],
+    'after this': [[0, 'user', REQUEST], [0, 'state', 'thinking'], [0, 'step', step('type', { text: 'Kal 5 baje milte hain' })], [0, 'list', WAITING]],
+    'after a stop': [[0, 'list', WAITING.map((t) => ({ ...t, held: true }))], [0, 'state', 'idle']],
     'whole task': [
       [300, 'listening', true], [500, 'live', 'Asha ko mail'], [500, 'live', REQUEST], [600, 'listening', false], [0, 'live', ''],
       [0, 'user', REQUEST], [0, 'state', 'thinking'], [900, 'step', step('scroll', { direction: 'down' })],
@@ -56,6 +63,7 @@
   let running = 0;
   let listening = false;
   let tasks = [];
+  let line = [];
 
   async function play(events) {
     const mine = ++running;
@@ -64,6 +72,7 @@
       if (mine !== running) return;
       if (type === 'listening') listening = payload;
       if (type === 'later') tasks = payload;
+      if (type === 'list') line = payload;
       // The extension asks for a private value itself, so there the engine only asks its hands.
       if (type === 'secret' && !desktop) askSecret();
       else emit(type, payload);
@@ -85,6 +94,11 @@
       press: () => play(value === 'yes' ? DONE : STOPPED),
       secret: () => play([[0, 'secret', null], ...(value === null ? STOPPED : DONE)]),
       'mic-failed': () => play([[0, 'listening', false], [0, 'error', value]]),
+      'change-list': () => {
+        const first = line.find((t) => t.id === (value.next ?? value.now));
+        const rest = line.filter((t) => t !== first && t.id !== value.remove).map((t) => ({ ...t, held: false }));
+        play([[0, 'list', first && value.next ? [first, ...rest] : rest], ...(value.now ? [[0, 'user', first.task], [0, 'state', 'thinking']] : [])]);
+      },
       'remove-later': () => play([[0, 'later', tasks.filter((t) => t.id !== value)]]),
       size: () => { if (window.frameElement) window.frameElement.style.height = `${value[1]}px`; },
       'open-settings': () => parent.location.assign('/#app/settings'),
@@ -167,7 +181,7 @@
       report: async () => 'Dost, in the preview\n12:00:00 a request',
       voice: ({ value }) => voice(value),
       sample: () => tone().buffer,
-      home: () => ({ today: new Date().toISOString().slice(0, 10), days: usage(), tasks: TASKS, pricesFrom: '25 December 2026' }),
+      home: () => ({ today: new Date().toISOString().slice(0, 10), days: usage(), tasks: TASKS, waiting: line, pricesFrom: '25 December 2026' }),
       chat: async ({ channel }) => {
         const words = new URLSearchParams(location.search).get('answer') ?? 'Try **khichdi**. It takes 25 minutes and one cooker:\n\n1. Wash 1 cup rice and half a cup moong dal.\n2. Fry jeera, haldi and *hing* in ghee.\n3. Add 4 cups water and `salt`, then three whistles.\n\nEat it with dahi and papad. Aur kuch hai ghar mein?';
         for (const word of words.match(/\S+\s*/g)) {

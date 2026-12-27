@@ -87,6 +87,8 @@ pub enum Ask {
     /// The user filled the local field for a private value, or closed it.
     Secret(Option<String>),
     RemoveLater(String),
+    /// A button in the list of tasks that wait.
+    ChangeList(Value),
     /// A bill that the user chose in the app window.
     ReadBill(Vec<u8>, oneshot::Sender<Result<Value, String>>),
     /// The user pressed "Save reminder" under a bill.
@@ -388,6 +390,10 @@ impl Dost {
                     }
                 });
             }
+            (Ask::ChangeList(change), Some(engine)) => {
+                self.closed.set(false);
+                spawn_local(async move { engine.change_list(&change).await });
+            }
             (Ask::ReadBill(file, reply), Some(engine)) => {
                 spawn_local(async move {
                     match engine.read_bill(&file).await {
@@ -583,8 +589,10 @@ impl Dost {
 
     async fn start_engine(self: &Rc<Self>) {
         let old = self.engine.borrow_mut().take();
+        let mut waiting = Vec::new();
         if let Some(old) = old {
             old.close().await;
+            waiting.extend(old.list().into_iter().map(|task| task.task));
         }
         if let Some(old) = self.dictation.take() {
             old.cancel();
@@ -611,6 +619,7 @@ impl Dost {
             dost.open_reply_reader(&settings).await;
         });
         self.engine.replace(Some(engine.clone()));
+        engine.keep_list(waiting); // A change in the settings does not lose what the user still wants.
         engine.start().await;
     }
 
@@ -678,7 +687,8 @@ impl Dost {
 
     async fn home(&self) -> Result<Value> {
         let tasks = ListStore::new(&self.folder, "later").load().await?;
-        Ok(json!({ "today": today(), "days": self.usage.show(), "tasks": tasks, "pricesFrom": usage::PRICES_FROM }))
+        let waiting = self.engine.borrow().as_ref().map(|engine| engine.list()).unwrap_or_default();
+        Ok(json!({ "today": today(), "days": self.usage.show(), "tasks": tasks, "waiting": waiting, "pricesFrom": usage::PRICES_FROM }))
     }
 
     /// Counts for the dashboard what the user asked and what Dost did, without the words.
@@ -764,15 +774,15 @@ impl Dost {
             Event::User(_) => self.copying.set(false),
             _ => {}
         }
-        // Dost uses the mouse and the keyboard only in the state "thinking". New words end what still runs.
+        // Dost uses the mouse and the keyboard only in the state "thinking". New words alone end nothing: they can be a question in between.
         // In a lesson the state is "guiding": the driver refuses to act, and the clicks of the user pause nothing.
         match &event {
             Event::State(state) => self.driver.watch(*state == "thinking"),
-            Event::User(_) => self.driver.watch(false),
+            Event::Halt => self.driver.watch(false),
             _ => {}
         }
         // Its own cursor is there only while it works. A stop already dropped the move, so nothing shows it again.
-        if matches!(&event, Event::User(_)) || matches!(&event, Event::State(state) if *state != "thinking") {
+        if matches!(&event, Event::Halt) || matches!(&event, Event::State(state) if *state != "thinking") {
             windows::hide_cursor(&self.app);
         }
         match &event {

@@ -19,11 +19,14 @@ main { flex: 1; min-height: 0; overflow-y: auto; padding: 16px; display: flex; f
 .step[data-state="done"]::before { background: var(--leaf); }
 .step[data-state="failed"]::before, .step[data-state="refused"]::before { background: var(--alarm); }
 
-#later { border-top: 3px solid var(--edge); padding: 10px 16px; max-height: 24vh; overflow-y: auto; background: var(--card); }
-#later h2 { margin: 0 0 4px; font: 400 21px/1 var(--title); }
-#later ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
-#later li { display: flex; gap: 8px; font-size: 13px; }
-#later li span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+:is(#later, #next) { border-top: 3px solid var(--edge); padding: 10px 16px; max-height: 24vh; overflow-y: auto; background: var(--card); }
+:is(#later, #next) h2 { margin: 0 0 4px; font: 400 21px/1 var(--title); }
+:is(#later, #next) ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+:is(#later, #next) li { display: flex; gap: 8px; font-size: 13px; }
+#next li button { padding: 0; border: 0; background: none; color: var(--soft); text-decoration: underline; }
+#next li small { display: block; color: var(--soft); }
+#next-start { margin-top: 8px; }
+:is(#later, #next) li span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 
 #ask, #secret { margin: 3px 16px 16px; padding: 12px; --edge: var(--saffron); }
 #ask p, #secret p { margin: 0 0 10px; font-weight: 600; overflow-wrap: anywhere; white-space: pre-line; max-height: 40vh; overflow-y: auto; }

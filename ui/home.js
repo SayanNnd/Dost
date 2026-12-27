@@ -2,6 +2,7 @@
 import { bill } from './bill.js';
 import { ask, place, plain, send } from './bridge.js';
 import { cookie } from './shape.js';
+import { waiting } from './waiting.js';
 
 const $ = (id) => document.getElementById(id);
 const MODELS = {
@@ -89,7 +90,7 @@ export function home() {
   let data = null;
 
   function render() {
-    const { days, today, tasks, pricesFrom } = data;
+    const { days, today, tasks, pricesFrom, waiting: line = [] } = data;
     const count = Number(document.querySelector('[name=range]:checked').value);
     const dates = lastDays(today, count);
     const here = dates.map((date) => days[date]).filter(Boolean);
@@ -113,6 +114,11 @@ export function home() {
     $('basis').replaceChildren(`${missing}Rupees are an estimate: the counts on this ${place.device} times Sarvam's public prices of ${pricesFrom}, without tax or a plan. Your real bill is on `,
       make('a', { href: 'https://indus.sarvam.ai/billing', target: '_blank', rel: 'noreferrer', textContent: 'Indus' }), '.');
 
+    const held = line.every((task) => task.held);
+    $('waiting').hidden = !line.length;
+    $('waiting').querySelector('h3').textContent = held ? 'Stopped. They wait for you.' : 'After what Dost does now';
+    $('waiting').querySelector('ul').replaceChildren(...line.map((task, i) => waiting(task, i, change)));
+    $('waiting-start').hidden = !held;
     $('tasks').replaceChildren(...(tasks.length ? tasks.sort((a, b) => a.at - b.at).map((task) => {
       const remove = make('button', { type: 'button', textContent: 'Remove' });
       remove.setAttribute('aria-label', `Remove: ${task.task}`);
@@ -122,6 +128,12 @@ export function home() {
     }) : [make('li', { className: 'none', textContent: 'Say "Kal subah 9 baje bijli ka bill" and it waits here.' })]));
   }
 
+  /** The list changes in the engine, so the page asks for the new one. */
+  function change(what) {
+    send('change-list', what);
+    setTimeout(() => page.show(), 200);
+  }
+  $('waiting-start').onclick = () => change({ start: true });
   for (const input of document.querySelectorAll('#filters input')) input.onchange = render;
   bill(() => page.show());
   setInterval(() => { if (data && !$('home').hidden && !document.hidden) page.show(); }, 5000);

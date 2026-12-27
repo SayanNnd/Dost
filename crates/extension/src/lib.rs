@@ -90,6 +90,7 @@ impl Dost {
                 let _ = js_sys::Reflect::set(object, &key.into(), &value);
             };
             let (kind, payload): (JsValue, JsValue) = match &event {
+                Event::Halt => return, // Dost has no hands of its own in the browser.
                 Event::Voice { id, block } => {
                     let part = js_sys::Object::new();
                     set(&part, "id", (*id).into());
@@ -135,6 +136,14 @@ impl Dost {
 
     pub fn press(&self, answer: &str) {
         self.0.press(Answer::parse(answer));
+    }
+
+    /// A button in the list of tasks that wait for their turn.
+    #[wasm_bindgen(js_name = changeList)]
+    pub fn change_list(&self, change: JsValue) {
+        let change: Value = serde_wasm_bindgen::from_value(change).unwrap_or_default();
+        let engine = self.0.clone();
+        wasm_bindgen_futures::spawn_local(async move { engine.change_list(&change).await });
     }
 
     pub fn audio(&self, pcm: Vec<u8>) {

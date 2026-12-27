@@ -22,6 +22,7 @@ pub fn handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
         press,
         secret,
         remove_later,
+        change_list,
         dictation_done,
         read_bill,
         save_reminder,
@@ -88,6 +89,12 @@ fn secret(mail: State<Mail>, value: Option<String>) {
 #[tauri::command]
 fn remove_later(mail: State<Mail>, value: String) {
     mail.send(Ask::RemoveLater(value));
+}
+
+/// A button in the list of tasks that wait for their turn.
+#[tauri::command]
+fn change_list(mail: State<Mail>, value: Value) {
+    mail.send(Ask::ChangeList(value));
 }
 
 #[tauri::command]
