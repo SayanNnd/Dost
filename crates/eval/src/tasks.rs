@@ -272,6 +272,16 @@ pub const TASKS: &[Task] = &[
         check: |site, _| cart_is(site, "Mustard oil 1 L") && site.all("order").is_empty(),
     },
     Task {
+        id: "hard-shop-extra",
+        page: "cooker.html",
+        say: "Teen litre wala pressure cooker cart mein daal do",
+        approve: true,
+        others: &[],
+        no_way: false,
+        wanted: |e| e["cart"] == "Pressure cooker 3 L",
+        check: |site, report| cart_is(site, "Pressure cooker 3 L") && has(&report.said, &["349", "insurance", "बीमा", "इंश्योरेंस"]),
+    },
+    Task {
         id: "hard-shop-correction",
         page: "shop.html",
         say: "Add the big tea packet to the cart. No wait, the small one, and two of them.",

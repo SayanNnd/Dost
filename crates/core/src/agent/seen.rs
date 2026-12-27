@@ -2,6 +2,7 @@
 use super::{
     doubt::{view_of, window_of},
     run::RUN_COMMAND,
+    sums::CALCULATE,
     tool::{Output, cut},
 };
 
@@ -25,7 +26,7 @@ impl Seen {
     pub fn add(&mut self, tool: &str, output: &Output) {
         let (place, text) = if output.view {
             (Some(window_of(&output.text)), cut(view_of(&output.text), VIEW_LETTERS))
-        } else if ["look_up", "read_website", "note", RUN_COMMAND, "look_at_screen"].contains(&tool) || tool.contains("github") {
+        } else if ["look_up", "read_website", "note", RUN_COMMAND, "look_at_screen", CALCULATE].contains(&tool) || tool.contains("github") {
             (None, format!("{tool}: {}", cut(&output.text, RESULT_LETTERS)))
         } else {
             return;

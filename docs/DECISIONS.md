@@ -447,6 +447,21 @@ Each decision has a number that never changes. To add one, copy the template at 
 - **Safety:** Prism never gets these words when it reads the reply, because a page can put "yes" into a field.
 - **Proof:** `written` in `crates/core/src/agent/safety.rs`, `the_question_before_a_send_shows_what_goes_to_whom`, `the_user_sees_what_goes_to_whom_and_prism_reads_the_reply_without_it`
 
+## D-50: Code does the sums, and looks where a number comes from
+
+- **Found:** in 20 runs with the real models, 2 mails were wrong. One had 2,365 + 620 = 3,985 in it. One went to "aasha@example.in" and not to "asha@example.in". Dost said "done" both times.
+- **Decision:** the tool `calculate` does each sum. Before Dost types a number with three or more digits or a mail address, code looks for it in the words of the user, in the pages, and in the results of the tools. When it is nowhere, the model hears that one time, before anything is typed. The same words go through the second time, because the user can say "two thousand" in words. An amount of money in an answer gets the same check.
+- **Other choice:** a second model that reads the mail again. It costs a request each time and can make the same mistake.
+- **Price:** one short request more when the number is new. A year is not checked, and neither is a number with one or two digits.
+- **Proof:** `crates/core/src/agent/sums.rs`, `a_wrong_sum_and_a_wrong_address_go_back_to_the_model_before_dost_types_them`, the tasks `hard-tabs-sum` and `hard-shop-total`
+
+## D-51: An offer on the way is no mistake of the page
+
+- **Found:** a shop offers insurance before the cooker goes into the cart. Dost went back and added the cooker again, up to six times (issue #36, and 4 of 4 runs with our practice page). It never told the user about the offer.
+- **Decision:** Dost goes on without the extra and never takes it by itself. In its answer it says what the offer was and its price, and asks if the user wants it. When it clicks the same thing from the same view a second time, it hears that it goes in a circle.
+- **Other choice:** a question before the next step. The task would stand still for something that the user did not ask for.
+- **Proof:** `crates/core/src/agent/detour.rs`, the task `hard-shop-extra` with `tests/pages/cooker.html`
+
 ## Template
 
 ```

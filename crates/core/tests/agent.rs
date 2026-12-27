@@ -9,6 +9,7 @@ use dost_core::{
         checklist::Checklist,
         run::{Agent, Chat, Gate, Message, Verdict, close_open_calls, for_model, trim},
         safety::Decide,
+        sums::calculate,
         tool::{Args, Output, Tool, note},
     },
     sarvam::chat::{ChatReply, ChatRequest, Think},
@@ -519,4 +520,56 @@ async fn a_long_page_and_a_step_back_are_no_problem() {
     assert_eq!(run(&mut messages, &[tool], &script(answers), None).await.unwrap(), "found");
     assert_eq!(runs.get(), 14);
     assert!(results(&messages).iter().all(|r| !r.contains("nothing new")));
+}
+
+/// A field, and what Dost typed into it.
+fn field() -> (Tool, std::rc::Rc<RefCell<Vec<String>>>) {
+    let typed = std::rc::Rc::new(RefCell::new(Vec::new()));
+    let into = typed.clone();
+    let tool = Tool::new("type", "", json!({}), &["text"], move |args| {
+        into.borrow_mut().push(args["text"].as_str().unwrap().to_owned());
+        std::future::ready(Ok(Output::view(format!("Typed.\n\n[1] textbox \"Message\" value={}", args["text"]))))
+    });
+    (tool, typed)
+}
+
+fn write(words: &str) -> Value {
+    raw("type", &json!({ "text": words }).to_string())
+}
+
+const BILLS: &str = "Mail the total to asha@example.in. The bill is Rs 2,365 and the rice is Rs 620.";
+
+#[tokio::test]
+async fn a_wrong_sum_and_a_wrong_address_go_back_to_the_model_before_dost_types_them() {
+    let (tool, typed) = field();
+    let mut messages = vec![Message::User(BILLS.into())];
+    let sum = raw("calculate", r#"{"sum":"2365 + 620"}"#);
+    let answers = [write("aasha@example.in"), write("asha@example.in"), write("Total: Rs 3,985"), sum, write("Total: Rs 2,985"), say("The total is Rs 2,985.")];
+    assert_eq!(run(&mut messages, &[tool, calculate()], &script(answers), None).await.unwrap(), "The total is Rs 2,985.");
+    assert_eq!(*typed.borrow(), ["asha@example.in", "Total: Rs 2,985"]);
+    let results = results(&messages);
+    assert!(
+        results[0].starts_with("Not typed yet: aasha@example.in is on no page") && results[2].starts_with("Not typed yet: 3985 is on no page"),
+        "{results:?}"
+    );
+    assert_eq!(results[3], "2365 + 620 = 2,985");
+}
+
+#[tokio::test]
+async fn a_number_that_the_model_is_sure_of_goes_through_the_second_time() {
+    let (tool, typed) = field();
+    let mut messages = vec![Message::User("Write that I pay two thousand rupees more".into())];
+    let answers = [write("I pay Rs 4,500 more"), write("I pay Rs 4,500 more"), say("Done.")];
+    assert_eq!(run(&mut messages, &[tool, calculate()], &script(answers), None).await.unwrap(), "Done.");
+    assert_eq!(*typed.borrow(), ["I pay Rs 4,500 more"]);
+}
+
+#[tokio::test]
+async fn an_amount_that_stands_nowhere_is_not_said_at_once() {
+    let mut messages = vec![Message::User(BILLS.into())];
+    let answers = [say("The total is Rs 3,985."), raw("calculate", r#"{"sum":"2365 + 620"}"#), say("The total is Rs 2,985.")];
+    assert_eq!(run(&mut messages, &[calculate()], &script(answers), None).await.unwrap(), "The total is Rs 2,985.");
+    // Common knowledge has no currency.
+    let mut messages = vec![Message::User("How high is Everest?".into())];
+    assert_eq!(run(&mut messages, &[calculate()], &script([say("It is 8,849 metres high.")]), None).await.unwrap(), "It is 8,849 metres high.");
 }

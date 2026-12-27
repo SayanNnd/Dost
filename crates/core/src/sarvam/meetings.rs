@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use super::{
-    chat::no_thinking,
+    chat::think_less,
     documents::Pace,
     http::{fetch, get, post, put},
 };
@@ -261,7 +261,7 @@ pub async fn write_notes(settings: &Settings, transcript: &Transcript, signal: &
     if !gemma {
         settings.need(Model::Chat)?;
     }
-    let (model, letters, counted) = if gemma { ("gemma4", LETTERS, usage::GEMMA) } else { (settings.chat_model.as_str(), LETTERS_105B, usage::CHAT) };
+    let (model, letters, counted) = if gemma { ("gemma4", LETTERS, usage::GEMMA) } else { (settings.chat_model.as_str(), LETTERS_105B, settings.chat_usage()) };
     let mut body = json!({
         "model": model,
         "messages": [{ "role": "system", "content": NOTES }, { "role": "user", "content": format!("<transcript>\n{}</transcript>", transcript.text(letters)) }],
@@ -269,7 +269,7 @@ pub async fn write_notes(settings: &Settings, transcript: &Transcript, signal: &
         "max_tokens": 4096,
     });
     if !gemma {
-        body["chat_template_kwargs"] = no_thinking(); // It thinks until its room is gone.
+        think_less(settings, &mut body); // It thinks until its room is gone.
     }
     // A second try is cheap, and a broken JSON is rare.
     for _ in 0..2 {
@@ -291,13 +291,15 @@ fn words(text: &str) -> Vec<String> {
     text.to_lowercase().split(|c| !is_letter(c)).filter(|w| !w.is_empty()).map(str::to_owned).collect()
 }
 
+/// A digit of any Indian script as 0 to 9.
+pub(crate) fn digit(c: char) -> Option<char> {
+    let code = u32::from(c);
+    let place = code % 0x80;
+    if (0x900..0xD80).contains(&code) && (0x66..=0x6F).contains(&place) { char::from_digit(place - 0x66, 10) } else { c.is_ascii_digit().then_some(c) }
+}
+
 /// The numbers of a text without commas, so that ₹8,000 and 8000 are the same. Digits of Indian scripts count too.
 pub(crate) fn numbers(text: &str) -> HashSet<String> {
-    let digit = |c: char| {
-        let code = u32::from(c);
-        let place = code % 0x80;
-        if (0x900..0xD80).contains(&code) && (0x66..=0x6F).contains(&place) { char::from_digit(place - 0x66, 10) } else { c.is_ascii_digit().then_some(c) }
-    };
     let mut all = HashSet::new();
     let mut now = String::new();
     for c in text.chars().chain([' ']) {

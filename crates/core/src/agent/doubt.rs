@@ -91,7 +91,7 @@ pub(super) fn view_of(text: &str) -> &str {
 }
 
 /// The lines of a view, without how far a page is scrolled.
-fn lines(text: &str) -> impl Iterator<Item = &str> {
+pub(super) fn lines(text: &str) -> impl Iterator<Item = &str> {
     view_of(text).lines().map(str::trim).filter(|line| !line.is_empty() && !line.starts_with("Scrolled: "))
 }
 

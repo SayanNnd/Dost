@@ -1,5 +1,6 @@
 pub mod checklist;
 pub mod computer_tools;
+mod detour;
 mod doubt;
 pub mod follow;
 pub mod guide;
@@ -13,5 +14,6 @@ pub mod run;
 pub mod safety;
 pub mod seen;
 pub mod session;
+pub mod sums;
 pub mod tool;
 pub mod web;

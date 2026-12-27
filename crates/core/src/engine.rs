@@ -21,6 +21,7 @@ use crate::{
         run::{Chat, Step, StepState},
         safety::{Answer, Decide},
         session::{Change, Deps, Session, Show, Waits},
+        sums::calculate,
         tool::{Tool, note},
     },
     dictation::Dictated,
@@ -159,6 +160,7 @@ impl Engine {
         let Hands { system, mut tools, place } = hands;
         tools.extend(later_tools(&later));
         tools.push(wait_for_user());
+        tools.push(calculate());
         if settings.memory {
             tools.extend(memory_tools(&memory));
         }

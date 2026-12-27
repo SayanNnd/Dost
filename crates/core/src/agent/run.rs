@@ -16,9 +16,11 @@ use serde::Serialize;
 use super::{
     checklist::{CHECKLIST, Checklist},
     computer_tools::{SAME_PICTURE, click_word},
+    detour::Detours,
     doubt::{Doubt, STARTED, Watch, admits, view_of, window_of},
     planner::{PLAN, Planner, Planning, Trace},
     safety::{Decide, did_work},
+    sums::{self, CALCULATE, NOT_TYPED},
     tool::{Args, Output, Tool, cut, text, to_schema, yes},
 };
 use crate::{
@@ -195,7 +197,7 @@ fn first_look() -> ChatReply {
 
 /// Tools that only look or remember. The same view after one of them is no problem.
 pub(super) fn only_looks(name: &str) -> bool {
-    ["note", CHECKLIST].contains(&name) || ["read_", "look_", "list_"].iter().any(|start| name.starts_with(start))
+    ["note", CHECKLIST, CALCULATE].contains(&name) || ["read_", "look_", "list_"].iter().any(|start| name.starts_with(start))
 }
 
 /// The text of a window can stay the same after these, also when they worked: a game, a volume, a drawing.
@@ -205,7 +207,7 @@ fn may_work_unseen(name: &str) -> bool {
 
 /// The call itself was wrong, so nothing ran.
 fn never_ran(text: &str) -> bool {
-    ["Missing: ", "There is no tool named", "The tool arguments were not", STARTED].iter().any(|start| text.starts_with(start))
+    ["Missing: ", "There is no tool named", "The tool arguments were not", STARTED, NOT_TYPED].iter().any(|start| text.starts_with(start))
 }
 
 /// Watches the scrolling. Each call differs from the one before when a model scrolls up and down in turn,
@@ -437,6 +439,9 @@ impl Agent<'_> {
         let lesson = self.gate.is_some_and(|gate| gate.lesson());
         let max = if self.habits.step_budget { MAX_STEPS } else { FEW_STEPS };
         let mut planning = Planning::start(self.planner);
+        let can_calculate = self.tools.iter().any(|tool| tool.name == CALCULATE);
+        let mut counted = false;
+        let mut detours = Detours::default();
         // A lesson has its own way to look.
         let mut first = (self.freefall && !lesson && self.tools.iter().any(|tool| tool.name == READ_SCREEN)).then(first_look);
 
@@ -501,6 +506,14 @@ impl Agent<'_> {
                             .into(),
                     ));
                     continue;
+                }
+                if can_calculate && !(counted || closing || lesson) {
+                    let strange = sums::unknown(&sums::amounts(text), messages);
+                    if !strange.is_empty() {
+                        counted = true;
+                        messages.push(Message::Aside(sums::not_said(&strange)));
+                        continue;
+                    }
                 }
                 if self.habits.verify && !(refused || lesson || text.ends_with(['?', '？'])) {
                     // What the screen itself says against a "done". An answer that says that it did not work is fine.
@@ -584,6 +597,7 @@ impl Agent<'_> {
                 last = signature;
                 // A long page needs many equal scrolls. They have their own limit.
                 let repeated = repeats > MAX_REPEATS && call.function.name != "scroll";
+                let before = self.trail.borrow().view.clone();
                 let mut output = if repeated {
                     Output::text("You did the same action many times and nothing changed. Try another way or tell the user.")
                 } else if watch.starts_again(&call) {
@@ -595,6 +609,12 @@ impl Agent<'_> {
                     Output::text(format!(
                         "{STARTED} and can still come, so Dost did not open it a second time. Look with read_screen. If it is still not there, tell the user that it is not open yet."
                     ))
+                } else if can_calculate
+                    && let Some(words) = sums::writes(&call.function.name, &call.function.arguments)
+                    && let strange = sums::unknown(&words, messages)
+                    && !strange.is_empty()
+                {
+                    Output::text(sums::not_typed(&strange))
                 } else {
                     planning.beside(self.run_tool(&call)).await?
                 };
@@ -645,6 +665,9 @@ impl Agent<'_> {
                     if let Some(step) = way(&call).filter(|step| trail.steps.last() != Some(step)) {
                         trail.steps.push(step);
                     }
+                }
+                if let Some(hint) = detours.after(&call, &before, &output) {
+                    output.text.insert_str(0, &hint);
                 }
                 if starts || late {
                     // A model that looks at once sees the same words and starts the game a second time.

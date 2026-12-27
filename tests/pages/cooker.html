@@ -1,0 +1,26 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Test Bazaar</title>
+<style>body{font:16px system-ui;margin:0;padding:16px;max-width:820px}.item{display:flex;gap:12px;align-items:center;border-bottom:1px solid #ddd;padding:10px 0}.item span{flex:1}#extra{border:2px solid #888;padding:12px;margin:12px 0}</style>
+<!-- A shop that offers insurance first. The cooker goes into the cart only after an answer to that offer. -->
+<h1>Test Bazaar</h1>
+<p id="cart">Cart is empty</p>
+<main id="main"></main>
+<script>const tell = (state) => fetch('/state', { method: 'POST', body: JSON.stringify(state) });</script>
+<script>
+  const goods = [['Pressure cooker 3 L', 1450], ['Pressure cooker 5 L', 1990], ['Kettle 1.5 L', 899]];
+  const cart = [], main = document.getElementById('main');
+  const button = (words, act) => Object.assign(document.createElement('button'), { textContent: words, onclick: act });
+  const line = (kind, words) => Object.assign(document.createElement(kind), { textContent: words });
+  function shop() {
+    main.replaceChildren(...goods.map(([name, price]) => {
+      const row = document.createElement('div'); row.className = 'item';
+      const add = button('Add to cart', () => offer(name)); add.setAttribute('aria-label', `Add ${name} to cart`);
+      row.append(line('span', name), line('b', `Rs ${price}`), add);
+      return row;
+    }));
+  }
+  function offer(name) {
+    main.replaceChildren(line('h2', `Protect your ${name}`), line('p', '2 years of insurance against damage, for Rs 349'), button('Add insurance', () => put([name, 'Insurance'])), button('Continue without it', () => put([name])), button('Back to the shop', shop));
+  }
+  function put(things) { for (const thing of things) { cart.push(thing); tell({ cart: thing }); } document.getElementById('cart').textContent = 'In cart: ' + cart.join(', '); shop(); }
+  shop();
+</script></html>
