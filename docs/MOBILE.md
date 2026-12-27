@@ -113,7 +113,13 @@ Write down the phone, the Android version, and each step that fails.
 
 ## What the phone does not have
 
-Dictation, the terminal, the line for typing over other apps, the choice of microphone, and a start with the phone. Dost also has no field of its own for a private value there: the user types passwords and OTPs in the app itself.
+Meetings, background jobs, LinkedIn, dictation, the terminal, the line for typing over other apps, the choice of microphone, and a start with the phone. Dost also has no field of its own for a private value there: the user types passwords and OTPs in the app itself.
+
+## The phone and the computer
+
+In the settings, "Your devices" links the phone with a computer. Then both have the same chats and reminders, and each one sees how a task of the other one goes. A chat that begins on the computer goes on at the phone. The phone never starts a task of the computer and never answers its question. [SYNC.md](SYNC.md) has the rules and the limits. For a test on one computer, start `sync-server`: the emulator reaches it at `http://10.0.2.2:5200`.
+
+A picture and a meeting stay on the device where they are. The phone says that something is there.
 
 ## Why Android first
 
