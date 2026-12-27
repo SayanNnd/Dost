@@ -283,6 +283,8 @@ The language stays until the user asks for another one. Without such a wish, Dos
 
 Tauri makes the installer with NSIS. `crates/app/installer/look.nsh` replaces only the pages: a hello with the birds, the progress, the end, and the two pages of the uninstaller. The installation, the shortcuts and the silent and passive modes are Tauri's. The buttons are real buttons with a picture on them, so the keyboard and screen readers work. An update goes over the old version without a question, and the settings stay.
 
+Dost nearly always runs while the user updates or removes it, because it lives in the tray. `DostQuit` closes it through the Restart Manager of Windows, only when it runs from the installed file, and asks nothing. When Windows does not allow that, the uninstaller says how to quit Dost and keeps a button to close itself.
+
 The pictures come from `preview/installer.html`, with the same birds and shapes as the app. After a change, `node crates/app/installer/draw.mjs` draws them again. GitHub clicks through the installer in two sizes (`.github/installer-look.ps1`) and keeps a picture of each page.
 
 The logo is the bulbul itself, with nothing behind it. After a change to that bird, `node crates/app/icons/draw.mjs` draws the icons of the app, the installer and the extension again.

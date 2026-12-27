@@ -69,10 +69,9 @@ Push-Button $start
 Wait-Until 'Dost starts' 30 { Get-Process Dost -ErrorAction SilentlyContinue }
 Wait-Until 'the shortcut on the desktop' 5 { Test-Path "$([Environment]::GetFolderPath('Desktop'))\Dost.lnk" }
 Start-Sleep 8; Save-Look '6 the welcome tour'
-Get-Process Dost | Stop-Process -Force
-Start-Sleep 2
 
-# An update with only the keyboard, on a screen with larger letters. No question about the old version comes, and "Later" starts nothing.
+# An update with only the keyboard, on a screen with larger letters. Dost still runs, as it does for every user: the installer closes it.
+# No question about that or about the old version comes, and "Later" starts nothing.
 $env:DOST_SETUP_DPI = '120'
 Start-Process $setup
 Find-Button 'Update Dost' | Out-Null
@@ -101,13 +100,35 @@ Start-Sleep 1; Save-Look '9 uninstall'
 [Windows.Forms.SendKeys]::SendWait('{ENTER}')
 Start-Sleep 3
 if (!(Test-Path "$folder\Dost.exe")) { throw 'The Enter key removed Dost' }
+# Windows does not let the uninstaller close Dost: it says so, removes nothing, and still has a button that closes it.
+$env:DOST_SETUP_STUCK = '1'
 Start-Process "$folder\uninstall.exe"
+Push-Button (Find-Button 'Remove Dost')
+$cancel = Find-Button 'Cancel'
+Start-Sleep 1; Save-Look '10 uninstall, Dost does not close'
+Push-Button $cancel
+$close = Find-Button 'Close'
+Wait-Until 'the button after a stop' 10 { $close.Current.IsEnabled }
+Start-Sleep 1; Save-Look '11 uninstall, nothing removed'
+Push-Button $close
+Start-Sleep 2
+if (!(Test-Path "$folder\Dost.exe")) { throw 'The stop removed Dost' }
+if (Get-Process | Where-Object Name -Match '^(uninstall|Un(_.*)?)$') { throw 'The uninstaller did not close' }
+$env:DOST_SETUP_STUCK = ''
+
+# Now as a user removes it: with the command that Windows Settings uses, and while Dost runs. The uninstaller closes it without a question.
+Start-Process "$folder\Dost.exe"
+Start-Sleep 8
+$command = (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Dost').UninstallString
+Start-Process $command.Trim('"')
 Push-Button (Find-Button 'Remove Dost')
 Wait-Until 'Dost is gone' 30 { !(Test-Path "$folder\Dost.exe") }
 $close = Find-Button 'Close'
 Wait-Until 'the end of the uninstaller' 20 { $close.Current.IsEnabled }
-Save-Look '10 uninstall, end'
+Save-Look '12 uninstall, end'
 Push-Button $close
 Start-Sleep 2
 if (Test-Path "$([Environment]::GetFolderPath('Desktop'))\Dost.lnk") { throw 'The shortcut stayed' }
+if (Get-Process Dost -ErrorAction SilentlyContinue) { throw 'Dost still runs' }
+if (Test-Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Dost') { throw 'Windows still lists Dost' }
 'All pages work.'

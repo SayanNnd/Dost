@@ -664,6 +664,55 @@ Var DostMode    ; 1 while an update goes past Tauri's question about the old ver
   FunctionEnd
 !macroend
 
+; ------------------------------------------------------------------ a Dost that still runs
+
+; Dost lives in the tray, so it nearly always runs while the user updates or removes it. Tauri then asks "Dost is running! Click OK to kill it"
+; in a grey box, and Cancel leaves a page without a button. The user already pressed our button, so this closes Dost without a question.
+; It closes only the programs that run from this file: no portable Dost, and no Dost that somebody builds. $0 is 234 when one still runs.
+!macro DostQuit
+  !insertmacro DostRunning "RmShutdown(p $RestartManagerSession, i ${RmForceShutdown}, p 0) i .r0"
+  ; A new session, because the first one still lists the programs that it closed.
+  !insertmacro DostRunning "RmGetList(p $RestartManagerSession, *i .r1, *i .r2, p 0, *i .r3) i .r0"
+  ; Only the tests of the look use this.
+  ReadEnvStr $1 DOST_SETUP_STUCK
+  ${If} $1 != ""
+    StrCpy $0 234
+  ${EndIf}
+!macroend
+!macro DostRunning ask
+  StrCpy $0 0
+  !insertmacro RestartManager_StartSession $RestartManagerSession
+  ${If} $RestartManagerSession != ""
+    !insertmacro RestartManager_RegisterFile $RestartManagerSession "$INSTDIR\${MAINBINARYNAME}.exe"
+    ${If} $0 = 0
+      System::Call 'RSTRTMGR::${ask}'
+    ${EndIf}
+    !insertmacro RestartManager_EndSession $RestartManagerSession
+  ${EndIf}
+!macroend
+
+!macro NSIS_HOOK_PREINSTALL
+  !insertmacro DostQuit
+!macroend
+
+; Without the rights to close Dost, for example when it runs as administrator, the user gets a way out and a button that works.
+!macro NSIS_HOOK_PREUNINSTALL
+  ${Do}
+    !insertmacro DostQuit
+    ${If} $0 <> 234
+    ${OrIf} ${Silent}
+    ${OrIf} $PassiveMode = 1
+      ${ExitDo}
+    ${EndIf}
+    MessageBox MB_RETRYCANCEL|MB_ICONINFORMATION "Dost still runs, and Windows does not let me close it. Perhaps it runs as administrator.$\n$\nClick the bird next to the clock with the right button and choose Quit Dost. Then press Retry." IDRETRY dost_again
+    GetDlgItem $R0 $HWNDPARENT 2
+    ${NSD_SetText} $R0 "Close"
+    !insertmacro DostShow 2 close ${DOST_SAND}
+    Abort "I am still here. Nothing was removed."
+    dost_again:
+  ${Loop}
+!macroend
+
 ; Tauri runs this when everything is gone. The button comes only now, because before that it does nothing.
 !macro NSIS_HOOK_POSTUNINSTALL
   ${IfNot} ${Silent}
