@@ -34,7 +34,7 @@ class TalkService : Service() {
         val notification = Notification.Builder(this, "talk")
             .setSmallIcon(R.drawable.small)
             .setContentTitle("Dost is with you")
-            .setContentText("It can hear you while the square behind the bird is orange.")
+            .setContentText("It can hear you while its microphone is orange.")
             .setContentIntent(open)
             .setOngoing(true)
             .addAction(Notification.Action.Builder(null, "Stop", stop).build())

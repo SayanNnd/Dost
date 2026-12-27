@@ -1,6 +1,12 @@
 // The only door between the pages and the app. capabilities/*.json says which page may call what.
 const { Channel, invoke } = window.__TAURI__.core;
 
+/** The words for the place where Dost runs. The phone brings its own: mobile/page/phone.js. */
+export const place = {
+  device: 'computer', bird: 'at the top of the screen', example: 'Notepad kholo aur shopping list likho', microphone: 'the Windows privacy settings', touch: false,
+  ...window.DOST_PLACE,
+};
+
 /** Problems arrive as text. */
 export const plain = (error) => error?.message ?? String(error);
 

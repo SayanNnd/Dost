@@ -1,6 +1,6 @@
 // The first page: what Dost did, what it used, and what it will do later. The numbers come from this computer.
 import { bill } from './bill.js';
-import { ask, plain, send } from './bridge.js';
+import { ask, place, plain, send } from './bridge.js';
 import { cookie } from './shape.js';
 
 const $ = (id) => document.getElementById(id);
@@ -110,7 +110,7 @@ export function home() {
     }));
     const unknown = sum((day) => models(day).reduce((n, c) => n + (c.unknown ?? 0), 0));
     const missing = unknown ? `For ${whole(unknown)} ${unknown === 1 ? 'request' : 'requests'} Sarvam gave no numbers, so the tokens and the rupees are too low. ` : '';
-    $('basis').replaceChildren(`${missing}Rupees are an estimate: the counts on this computer times Sarvam's public prices of ${pricesFrom}, without tax or a plan. Your real bill is on `,
+    $('basis').replaceChildren(`${missing}Rupees are an estimate: the counts on this ${place.device} times Sarvam's public prices of ${pricesFrom}, without tax or a plan. Your real bill is on `,
       make('a', { href: 'https://indus.sarvam.ai/billing', target: '_blank', rel: 'noreferrer', textContent: 'Indus' }), '.');
 
     $('tasks').replaceChildren(...(tasks.length ? tasks.sort((a, b) => a.at - b.at).map((task) => {

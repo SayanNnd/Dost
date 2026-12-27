@@ -17,7 +17,4 @@ object Native {
     external fun audio(session: Long, pcm: ByteArray)
 
     external fun close(session: Long)
-
-    /** The languages and voices, as JSON. */
-    external fun tables(): ByteArray
 }

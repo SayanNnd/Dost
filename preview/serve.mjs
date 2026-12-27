@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const port = Number(process.argv[2]) || 5173;
-const SHOWN = ['ui', 'extension', 'preview'];
+const SHOWN = ['ui', 'extension', 'preview', 'mobile/page'];
 const TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.json': 'application/json', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.png': 'image/png' };
 
 /** The languages and voices of the real app. */
@@ -47,6 +47,8 @@ const server = createServer(async (request, response) => {
     const type = TYPES[extname(file)] ?? 'application/octet-stream';
     let body = await readFile(file);
     if (type === 'text/html') body = String(body).replace('<head>', '<head>\n  <script src="/preview/fake.js"></script>');
+    // The Android app adds the same two files: Pages.kt.
+    if (new URL(request.url, 'http://localhost').searchParams.has('phone')) body = body.replace('</head>', '<link rel="stylesheet" href="/mobile/page/phone.css">\n<script defer src="/mobile/page/phone.js"></script>\n</head>');
     send(type, body);
   } catch (error) {
     response.writeHead(500).end(String(error));

@@ -15,7 +15,7 @@ object Hands {
     class Refused(message: String) : Exception(message)
 
     private fun service() = HandsService.now
-        ?: throw Refused("Dost cannot see or use other apps yet. The user must open the Dost app, tap the card about apps, and turn on Dost in the Accessibility settings.")
+        ?: throw Refused("Dost cannot see or use other apps yet. The user must open the Dost app, tap \"Let Dost use my apps\", and turn on Dost in the Accessibility settings.")
 
     fun run(context: Context, name: String, args: JSONObject): Any = when (name) {
         "screen" -> service().screen()
@@ -26,6 +26,9 @@ object Hands {
         "key" -> service().key(args.getString("key"))
         "scroll" -> service().scroll(args.getString("direction") == "down")
         "picture" -> service().picture()
+        "circle" -> service().circle(args.optInt("ref"), args.getLong("seconds"))
+        "wipe" -> HandsService.now?.wipe() ?: "Done."
+        "web" -> Reader.read(context, args.getString("url"), args.getString("script"))
         "apps" -> apps(context)
         "launch" -> {
             val intent = context.packageManager.getLaunchIntentForPackage(args.getString("package")) ?: throw Refused("This app cannot be opened.")

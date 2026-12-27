@@ -134,6 +134,13 @@ fn android(root: &Path, release: bool) -> Result {
     for (target, folder) in machines {
         copy(&self::target(root).join(target).join("release/libdost_android.so"), &libraries.join(folder).join("libdost_android.so"))?;
     }
+    // The app has the same pages as on a computer, and mobile/page/ changes them for a phone.
+    let pages = mobile.join("app/build/pages");
+    if pages.exists() {
+        fs::remove_dir_all(&pages)?;
+    }
+    copy(&root.join("ui"), &pages.join("ui"))?;
+    copy(&mobile.join("page"), &pages.join("page"))?;
     let kind = if release { "release" } else { "debug" };
     let gradle = mobile.join(if cfg!(windows) { "gradlew.bat" } else { "gradlew" });
     let tasks: &[&str] = if release { &[":app:assembleRelease"] } else { &[":app:assembleDebug", ":practice:assembleDebug"] };

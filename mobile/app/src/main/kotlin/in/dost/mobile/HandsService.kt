@@ -7,10 +7,13 @@ import android.graphics.Bitmap
 import android.graphics.Path
 import android.graphics.PixelFormat
 import android.graphics.Rect
+import android.graphics.drawable.Drawable
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.util.Base64
+import android.view.ContextThemeWrapper
 import android.view.Display
 import android.view.Gravity
 import android.view.View
@@ -38,7 +41,10 @@ class HandsService : AccessibilityService() {
     private val nodes = HashMap<Int, AccessibilityNodeInfo>()
     private var last = 0
 
-    private var panel: DostView? = null
+    private var panel: PanelView? = null
+    private var circle: View? = null
+    private var circled: Rect? = null
+    private val uncircle = Runnable { dropCircle() }
     private val watch: () -> Unit = ::showOrHide
 
     override fun onServiceConnected() {
@@ -52,6 +58,7 @@ class HandsService : AccessibilityService() {
         Dost.watchers -= watch
         panel?.let { windows.removeView(it) }
         panel = null
+        dropCircle()
         Dost.changed()
         super.onDestroy()
     }
@@ -227,51 +234,104 @@ class HandsService : AccessibilityService() {
         width, height, LayoutParams.TYPE_ACCESSIBILITY_OVERLAY, flags or LayoutParams.FLAG_NOT_FOCUSABLE or LayoutParams.FLAG_LAYOUT_IN_SCREEN, PixelFormat.TRANSLUCENT,
     )
 
-    /** An orange frame around the item that Dost is about to use, so the user can see it coming. */
+    /** Draws a frame around a place on the screen. It lets every touch through. On the main thread. */
     @SuppressLint("RtlHardcoded") // The place on the screen counts from the left, also in Urdu.
+    private fun frame(area: Rect, space: Int, look: Drawable?): View {
+        val edge = (space * resources.displayMetrics.density).toInt()
+        val frame = View(this).apply { background = look }
+        val place = params(area.width() + 2 * edge, area.height() + 2 * edge, LayoutParams.FLAG_NOT_TOUCHABLE or LayoutParams.FLAG_LAYOUT_NO_LIMITS).apply {
+            gravity = Gravity.TOP or Gravity.LEFT
+            x = area.left - edge
+            y = area.top - edge
+            layoutInDisplayCutoutMode = LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+        }
+        runCatching { windows.addView(frame, place) }
+        return frame
+    }
+
+    /** A frame around the item that Dost is about to use, so the user can see it coming. */
     private fun ring(area: Rect) {
         if (area.isEmpty) return
-        val edge = (4 * resources.displayMetrics.density).toInt()
         main.post {
-            val frame = View(this).apply { setBackgroundResource(R.drawable.ring) }
-            val place = params(area.width() + 2 * edge, area.height() + 2 * edge, LayoutParams.FLAG_NOT_TOUCHABLE or LayoutParams.FLAG_LAYOUT_NO_LIMITS).apply {
-                gravity = Gravity.TOP or Gravity.LEFT
-                x = area.left - edge
-                y = area.top - edge
-                layoutInDisplayCutoutMode = LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
-            }
-            runCatching { windows.addView(frame, place) }
+            dropCircle()
+            val frame = frame(area, 4, getDrawable(R.drawable.ring))
             main.postDelayed({ runCatching { windows.removeView(frame) } }, 260)
         }
         Thread.sleep(260)
     }
 
+    /** A circle in the colour of the bird, for "where is it?" and for a lesson. */
+    fun circle(number: Int, seconds: Long): String {
+        val area = Rect().also(find(number)::getBoundsInScreen)
+        if (area.isEmpty) throw Hands.Refused("This item is not in view. Scroll to it first.")
+        main.post {
+            main.removeCallbacks(uncircle)
+            // A lesson asks again and again. The same circle must not flicker.
+            if (area != circled) {
+                dropCircle()
+                val density = resources.displayMetrics.density
+                val look = GradientDrawable().apply {
+                    setStroke((5 * density).toInt(), Birds.look(Dost.choice).accent)
+                    cornerRadius = minOf(area.height() / 2f + 10 * density, 40 * density)
+                }
+                circle = frame(area, 10, look).apply {
+                    alpha = 0f
+                    scaleX = .86f
+                    scaleY = .86f
+                    animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(360).setInterpolator(Feel.CURVE)
+                }
+                circled = area
+            }
+            main.postDelayed(uncircle, seconds * 1000)
+        }
+        return "Done."
+    }
+
+    fun wipe(): String {
+        main.post(uncircle)
+        return "Done."
+    }
+
+    private fun dropCircle() {
+        circle?.let { old -> old.animate().alpha(0f).setDuration(160).withEndAction { runCatching { windows.removeView(old) } } }
+        circle = null
+        circled = null
+    }
+
     private fun <T> hidePanelFor(work: () -> T): T {
-        main.post { panel?.visibility = View.INVISIBLE }
+        main.post {
+            panel?.visibility = View.INVISIBLE
+            circle?.visibility = View.INVISIBLE
+        }
         Thread.sleep(80)
         try {
             return work()
         } finally {
-            main.post { panel?.visibility = View.VISIBLE }
+            main.post {
+                panel?.visibility = View.VISIBLE
+                circle?.visibility = View.VISIBLE
+            }
         }
     }
 
-    /** The panel is there while Dost works or listens and the user is in another app. */
+    /** The panel is there while the user is in another app and Dost has something to show. */
     private fun showOrHide() {
-        val wanted = !MainActivity.visible && (TalkService.running || Dost.busy)
+        val wanted = !MainActivity.visible && Dost.open
         val old = panel
         if (wanted && old == null) {
             val margin = (8 * resources.displayMetrics.density).toInt()
             val place = params(resources.displayMetrics.widthPixels - 2 * margin, LayoutParams.WRAP_CONTENT, 0).apply {
                 gravity = Gravity.BOTTOM
-                y = margin * 3
+                y = margin * 2
             }
-            val view = DostView(android.view.ContextThemeWrapper(this, R.style.Dost), overOthers = true)
+            val view = PanelView(ContextThemeWrapper(this, R.style.Panel), inApp = false)
             panel = view
             windows.addView(view, place)
+            view.enter()
         } else if (!wanted && old != null) {
-            windows.removeView(old)
             panel = null
+            // In the app itself the other panel takes over at once.
+            if (MainActivity.visible) windows.removeView(old) else old.leave { runCatching { windows.removeView(old) } }
         }
     }
 
@@ -282,5 +342,5 @@ class HandsService : AccessibilityService() {
     }
 
     /** For the tests. */
-    fun panelView(): DostView? = panel
+    fun panelView(): PanelView? = panel
 }

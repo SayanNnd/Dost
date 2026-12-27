@@ -1,6 +1,6 @@
 // Draws the icons of Dost again, after a change to the bulbul in ui/birds.js or ui/bird.js.
 //   node crates/app/icons/draw.mjs
-// The logo is the bulbul itself, with nothing behind it. It makes dost.svg, the PNG files and icon.ico, and needs no packages.
+// The logo is the bulbul itself, with nothing behind it. It makes dost.svg, the PNG files, icon.ico and the icons of the Android app, and needs no packages.
 import { writeFileSync } from 'node:fs';
 import { crc32, deflateSync } from 'node:zlib';
 
@@ -101,3 +101,16 @@ function ico(sizes) {
 save('dost.svg', svg());
 for (const size of [16, 48, 128, 512]) save(`${size}.png`, png(size));
 save('icon.ico', ico([48, 16, 32, 128, 256]));
+
+/** The same picture for Android. `size` is the room for it, and `space` is how much of that the bird gets. */
+function vector(size, space, about, plain) {
+  const scale = space / width;
+  const paths = svg().matchAll(/fill="(#\w+)" d="([^"]+)"/g);
+  const [right, down] = [width, height].map((side) => Math.floor((32 - side) / 2));
+  const at = [[width, right], [height, down]].map(([side, from]) => (size / 2 - (from + side / 2) * scale).toFixed(2));
+  const body = [...paths].map(([, fill, d]) => `        <path android:fillColor="${plain ?? fill.toUpperCase()}" android:pathData="${d}" />\n`).join('');
+  return `<?xml version="1.0" encoding="utf-8"?>\n<!-- ${about} crates/app/icons/draw.mjs makes this file. -->\n<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="${size}dp" android:height="${size}dp" android:viewportWidth="${size}" android:viewportHeight="${size}">\n    <group android:scaleX="${scale.toFixed(3)}" android:scaleY="${scale.toFixed(3)}" android:translateX="${at[0]}" android:translateY="${at[1]}">\n${body}    </group>\n</vector>\n`;
+}
+const android = '../../../mobile/app/src/main/res/drawable';
+save(`${android}/icon_bird.xml`, vector(108, 56, 'Inside the safe area of an adaptive icon.'));
+save(`${android}/small.xml`, vector(24, 22, 'For notifications: Android uses only the shape.', '#FFFFFF'));
