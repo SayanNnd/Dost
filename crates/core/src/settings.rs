@@ -133,7 +133,7 @@ impl Default for Settings {
             size: "medium".into(),
             start_with_computer: true,
             api_base: "https://api.sarvam.ai".into(),
-            chat_model: "sarvam-105b".into(),
+            chat_model: "glm5.3-flash".into(),
             reasoning: "low".into(),
             reply_reader: "prism".into(),
             planning: true,
@@ -154,10 +154,7 @@ impl Default for Settings {
             screens: false,
             background_lookup: true,
             mcp_gate: "read".into(),
-            freefall: false,
-            background_jobs: false,
-            job_worker: "dost".into(),
-            job_limit: 10.0,
+            freefall: true,
         }
     }
 }
@@ -174,8 +171,16 @@ pub enum Model {
 }
 
 impl Settings {
-    /// The `reasoning_effort` of a request. A step after a problem gets one level more. None asks for no thinking, and the model
-    /// can still think: see `no_thinking` in `sarvam::chat`.
+    /// The chat model as the user knows it.
+    pub fn model_name(&self) -> &str {
+        match self.chat_model.as_str() {
+            "glm5.3-flash" => "GLM 5.3 Flash",
+            "sarvam-105b" => "Sarvam 105B",
+            other => other,
+        }
+    }
+
+    /// The `reasoning_effort` of a request. A step after a problem gets one level more. None turns the thinking off.
     pub fn effort(&self, harder: bool) -> Option<&'static str> {
         const LEVELS: [&str; 3] = ["low", "medium", "high"];
         if self.reasoning == "none" {
@@ -221,7 +226,7 @@ impl Settings {
             Model::Gemma => "Pictures of the screen are off in Dost settings. Use the text of the window. If the task needs a picture, tell the user that.",
             Model::Mayura => "Translation is off in Dost settings.",
             Model::Prism => "The risk check is off in Dost settings.",
-            Model::Chat => "Sarvam 105B is off in Dost settings, so Dost cannot do tasks. Turn it on to continue.",
+            Model::Chat => "The chat model is off in Dost settings, so Dost cannot do tasks. Turn it on to continue.",
         }))
     }
 }

@@ -34,7 +34,8 @@ use crate::{
 const MAX_STEPS: usize = 60;
 /// The limit without the habit `step_budget`, as it was before.
 const FEW_STEPS: usize = 25;
-const READ_SCREEN: &str = "read_screen";
+/// The tool that looks at everything: in the desktop app and in the browser.
+const LOOKS: [&str; 2] = ["read_screen", "read_page"];
 const MAX_REPEATS: usize = 3;
 /// The same, when each one changes the screen: "add six of them".
 const MAX_ADDS: usize = 10;
@@ -188,11 +189,11 @@ pub struct Step {
 }
 
 /// The first step of nearly every task, without a request to the model. The history has it like a call of the model.
-fn first_look() -> ChatReply {
+fn first_look(tool: &str) -> ChatReply {
     static NUMBER: AtomicUsize = AtomicUsize::new(1); // Each call in a history needs a name of its own.
     let call = ToolCall {
         id: format!("first-look-{}", NUMBER.fetch_add(1, Ordering::Relaxed)),
-        function: Function { name: READ_SCREEN.into(), arguments: "{}".into() },
+        function: Function { name: tool.into(), arguments: "{}".into() },
         rest: Args::from_iter([("type".to_owned(), "function".into())]),
     };
     ChatReply { message: Incoming { content: None, tool_calls: Some(vec![call]) }, finish: None }
@@ -455,7 +456,7 @@ impl Agent<'_> {
         // "Save this note", and the model wrote only on its own scratchpad and said "Done".
         let (mut noted, mut used) = (false, false);
         // A lesson has its own way to look.
-        let mut first = (self.freefall && !lesson && self.tools.iter().any(|tool| tool.name == READ_SCREEN)).then(first_look);
+        let mut first = self.tools.iter().find(|tool| self.freefall && !lesson && LOOKS.contains(&tool.name)).map(|tool| first_look(tool.name));
 
         for step in 0..max {
             self.go_on()?;
@@ -486,7 +487,7 @@ impl Agent<'_> {
                     return Err(Error::new(if finish.as_deref() == Some("length") {
                         "The answer was too long. Please ask again."
                     } else {
-                        "Sarvam 105B sent an empty answer."
+                        "The chat model sent an empty answer."
                     }));
                 }
                 // After a no from the user, an open part is no mistake. A question to the user is no "done".

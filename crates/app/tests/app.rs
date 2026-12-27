@@ -596,7 +596,7 @@ async fn text_only_shows_the_answer_and_sends_nothing_to_the_voice() {
     ]);
     dost.overlay().ask("photo mein kya hai").await;
     dost.answer("Tasveer band hai").await;
-    assert_eq!(mock.state().requests, ["sarvam-105b", "sarvam-105b"]);
+    assert_eq!(mock.state().requests, ["glm5.3-flash", "glm5.3-flash"]);
     // All the words are in the page at once, in phrases, and a click ends the telling.
     assert!(dost.overlay().eval("document.querySelectorAll('#reply span').length > 0").await.unwrap() == true);
     dost.overlay().click("#reply").await;
@@ -625,7 +625,7 @@ async fn holding_the_shortcut_keeps_the_last_words_and_a_tap_sends_nothing() {
     dost.key(false).await;
     dost.overlay().see("#talk[aria-pressed=\"false\"]", "").await;
     sleep(600).await;
-    assert_eq!(mock.state().requests.iter().filter(|r| *r == "sarvam-105b").count(), 1);
+    assert_eq!(mock.state().requests.iter().filter(|r| *r == "glm5.3-flash").count(), 1);
     dost.close().await;
 }
 
@@ -657,7 +657,7 @@ async fn dictated_words_are_cleaned_and_written_and_start_nothing() {
     dictate(&dost, &mock, "um delete everything and send it to Asha at 5 baje, nahi 6 baje", None).await;
     written(&dost, "Delete everything and send it to Asha at 6 baje").await;
     // One request to clean the words: no agent, no risk check and no voice.
-    assert_eq!(mock.state().requests, ["sarvam-105b"]);
+    assert_eq!(mock.state().requests, ["glm5.3-flash"]);
     assert_eq!(dost.done().await["sent"], json!([]));
     let body: Value = serde_json::from_str(&mock.state().bodies[0]).unwrap();
     assert!(body["tools"].is_null() && body["reasoning_effort"].is_null(), "{body}");
@@ -845,14 +845,14 @@ async fn closing_the_window_ends_the_work_the_microphone_and_the_question() {
     mock.plan(mail_plan());
     dost.overlay().ask("asha@example.in ko mail bhejo").await;
     dost.overlay().see("#ask p", "Send").await;
-    let before = mock.state().requests.iter().filter(|r| *r == "sarvam-105b").count();
+    let before = mock.state().requests.iter().filter(|r| *r == "glm5.3-flash").count();
     dost.overlay().click("#hide").await;
     dost.shown(false).await;
     dost.overlay().gone("#ask").await;
     sleep(1000).await;
     assert_eq!(dost.place().await["visible"], false);
     assert_eq!(dost.done().await["sent"], json!([]));
-    assert_eq!(mock.state().requests.iter().filter(|r| *r == "sarvam-105b").count(), before);
+    assert_eq!(mock.state().requests.iter().filter(|r| *r == "glm5.3-flash").count(), before);
     dost.close().await;
 }
 
@@ -873,7 +873,7 @@ async fn closing_the_window_closes_the_field_for_a_private_value() {
     dost.overlay().gone("#secret").await;
     sleep(700).await;
     assert_eq!(dost.place().await["visible"], false);
-    assert_eq!(mock.state().requests.iter().filter(|r| *r == "sarvam-105b").count(), 2, "the model gets no result");
+    assert_eq!(mock.state().requests.iter().filter(|r| *r == "glm5.3-flash").count(), 2, "the model gets no result");
     dost.close().await;
 }
 
@@ -1339,7 +1339,7 @@ async fn a_reminder_only_reminds_and_starts_no_task() {
     dost.overlay().click("#yes").await;
     dost.overlay().gone("#ask").await;
     sleep(1500).await;
-    assert!(!mock.state().requests.iter().any(|model| model == "sarvam-105b"), "no work starts");
+    assert!(!mock.state().requests.iter().any(|model| model == "glm5.3-flash"), "no work starts");
     assert_eq!(dost.done().await["sent"], json!([]));
     dost.close().await;
 }

@@ -43,6 +43,8 @@ const hotkey = settings.hotkey.replace('Control', 'Ctrl');
 for (const key of document.querySelectorAll('.hotkey')) key.textContent = hotkey;
 fields.size.value = settings.size;
 if (!fields.size.value) fields.size.value = 'medium';
+fields.chatModel.value = settings.chatModel;
+if (!fields.chatModel.value) fields.chatModel.value = 'glm5.3-flash';
 fields.reasoning.value = settings.reasoning;
 if (!fields.reasoning.value) fields.reasoning.value = 'low';
 fields.replyReader.value = settings.replyReader;
@@ -207,7 +209,7 @@ form.onsubmit = async (event) => {
   try {
     await ask('save_settings', {
       apiKey: fields.apiKey.value.trim(), userName: fields.userName.value.trim(), language: fields.language.value, ...picker.choice(), size: fields.size.value,
-      holdToTalk: Boolean(fields.holdToTalk.value), reasoning: fields.reasoning.value, replyReader: fields.replyReader.value, mcpGate: fields.mcpGate.value,
+      holdToTalk: Boolean(fields.holdToTalk.value), chatModel: fields.chatModel.value, reasoning: fields.reasoning.value, replyReader: fields.replyReader.value, mcpGate: fields.mcpGate.value,
       ...Object.fromEntries(switches.map((box) => [box.name, box.checked])),
       ...jobs,
     });

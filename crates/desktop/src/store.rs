@@ -84,7 +84,8 @@ pub(crate) fn put(file: &Path, value: &impl serde::Serialize) -> io::Result<()> 
 }
 
 /// What the settings window can change. Everything else stays as it is in the file.
-const CHANGES: [&str; 30] = [
+const CHANGES: [&str; 28] = [
+    "chatModel",
     "mcpGate",
     "freefall",
     "dictation",
