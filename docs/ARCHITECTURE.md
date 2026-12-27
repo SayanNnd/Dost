@@ -84,6 +84,22 @@ The tests need a page that is not on the internet, and Dost refuses 127.0.0.1. S
 
 `paint` is for a drawing that stays: it moves the mouse with the button down inside the canvas of the program in front, such as Paint. The driver finds the canvas by its name in UI Automation, or takes the largest empty part of the window (`drawing_place`).
 
+## Teaching: "mujhe sikhao"
+
+In the desktop app, the user can ask to learn a task: "mujhe sikhao", "show me how to ..." or "sikha do". Then Dost teaches, and the user does the steps.
+
+1. `asks_to_learn` (`guide.rs` in the core) finds these words in the request. It is code, not the model.
+2. In a lesson the safety gate refuses every tool that can change something (`may_teach`). Dost can read, draw, wait and call `guide`. It cannot click, type, open or send, also not after a yes.
+3. The state is "guiding" and not "thinking". So the app keeps the watch of the driver off, the driver refuses to act, and the clicks of the user pause nothing.
+4. For each step the model calls `guide`: the number of the item, one sentence, the number of the step and of all steps, and what must be true after it: an item with this name is there, is gone, or has this value.
+5. Dost circles the item, says the sentence and shows "Step 2 of 5". It reads the window about each second, without pictures, and checks the goal in code. It must hold two times in a row. Another program in front proves nothing, unless the step names the program that it opens. "Gone" counts only in the same window, when the view shows all of it.
+6. After about half a minute Dost draws the circle again and says the sentence again, at most three times aloud. After about ten minutes the lesson ends.
+7. A stop, "ruko" or "Stop the lesson" ends it at once and takes the circle away.
+
+A goal that is true before the user did anything is refused. The lesson ends with the answer of Dost. When that answer is a question, the lesson stays for the reply, for two minutes. "Tum kar do" ends it, and then Dost can do the task, with its usual questions.
+
+"Kahan hai?" is no lesson: one circle with `draw`.
+
 ## Using websites in the extension
 
 `page.js` runs in the page and produces the same kind of text, with the same numbers and the same rule for private fields. The desktop app sees more programs. The extension works on more computers.

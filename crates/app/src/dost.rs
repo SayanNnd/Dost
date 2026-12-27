@@ -143,6 +143,8 @@ struct Dost {
     drawing: RefCell<Signal>,
     /// The user closed the window. What still arrives from the old work does not open it again.
     closed: Cell<bool>,
+    /// A step of a lesson is on the screen, so the floating window stays.
+    guiding: Cell<bool>,
     /// The tool that waits for a private value.
     secret: RefCell<Option<oneshot::Sender<Option<String>>>>,
     /// How long the user needs to read what is on the screen now.
@@ -193,6 +195,7 @@ async fn run(app: AppHandle, mut inbox: mpsc::UnboundedReceiver<Ask>, test: Opti
         report: RefCell::default(),
         drawing: RefCell::default(),
         closed: Cell::default(),
+        guiding: Cell::default(),
         reading: Cell::new(HIDE_AFTER),
         secret: RefCell::default(),
     });
@@ -513,7 +516,11 @@ impl Dost {
         self.show(&event);
         self.note(&event);
         self.report.borrow_mut().add(&event);
+        if let Event::Guide(card) = &event {
+            self.guiding.set(card.is_some());
+        }
         // Dost uses the mouse and the keyboard only in the state "thinking". New words end what still runs.
+        // In a lesson the state is "guiding": the driver refuses to act, and the clicks of the user pause nothing.
         match &event {
             Event::State(state) => self.driver.watch(*state == "thinking"),
             Event::User(_) => self.driver.watch(false),
@@ -535,7 +542,9 @@ impl Dost {
                 let _ = self.app.notification().builder().title("Dost: it is time").body(task).silent().show();
             }
             Event::State("idle") | Event::Listening(false) => self.hide_soon(),
-            Event::State(_) | Event::Listening(true) | Event::User(_) | Event::Ask(Some(_)) | Event::Dost(_) | Event::Error(_) => self.show_overlay(),
+            Event::State(_) | Event::Listening(true) | Event::User(_) | Event::Ask(Some(_)) | Event::Guide(Some(_)) | Event::Dost(_) | Event::Error(_) => {
+                self.show_overlay()
+            }
             _ => {}
         }
     }
@@ -565,7 +574,7 @@ impl Dost {
                 () = tokio::time::sleep(reading) => {}
             }
             let listening = dost.engine.borrow().as_ref().is_some_and(|e| e.listening());
-            if !listening && !windows::is_typing(&dost.app) {
+            if !listening && !dost.guiding.get() && !windows::is_typing(&dost.app) {
                 windows::hide_overlay(&dost.app);
             }
         });
@@ -706,6 +715,11 @@ impl World for Computer {
             });
             Ok(())
         })
+    }
+
+    fn erase(&self) {
+        self.0.drawing.replace(Signal::new()).cancel();
+        windows::hide_drawing(&self.0.app);
     }
 
     fn follow(&self) -> LocalBoxFuture<'_, ()> {

@@ -222,6 +222,15 @@ Each decision has a number that never changes. To add one, copy the template at 
 - **Gain:** one file to download, no second program, and the silent, passive and update modes are the tested ones of Tauri.
 - **Proof:** `crates/app/installer/look.nsh`, `.github/installer-look.ps1`.
 
+## D-24: In a lesson the user does the steps, and code decides when a step is done
+
+- **Decision:** after "mujhe sikhao", "show me how to" or "sikha do", a tool `guide` shows one step and waits until the window shows the wanted state. During the lesson the gate refuses every tool that can click, type, open or send.
+- **Other choice:** go on after any change of the screen, or let the model look and decide. Then a changed focus or a stray click counts as done.
+- **Price:** the model must name the wanted state before the step, and a wrong name makes Dost wait. The words that start a lesson are a list, so other phrases and most languages do not start one. A request that only quotes these words also starts a lesson, and then "tum kar do" or "stop" helps.
+- **Gain:** "done" comes from the screen. Dost cannot do the step for the user, also when the model wants to.
+- **Limit:** only the desktop app. The goal is about items with a name, so a step inside a picture or a game cannot be checked. Not yet tried with the real models.
+- **Proof:** `crates/core/src/agent/guide.rs`, `crates/core/tests/guide.rs`, `teaches_a_step_waits_for_the_user_and_does_not_click` in `crates/app/tests/app.rs`.
+
 ## Template
 
 ```

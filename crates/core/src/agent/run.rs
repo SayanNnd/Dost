@@ -234,7 +234,8 @@ fn way(call: &ToolCall) -> Option<String> {
     let args: Args = serde_json::from_str(&call.function.arguments).ok()?;
     let word = |key: &str| cut(text(&args, key).lines().next().unwrap_or_default(), 60);
     Some(match call.function.name.as_str() {
-        "scroll" | "remember" | "forget" | "do_later" | "cancel_later" | "wait_for_user" => return None,
+        // A step of a lesson is the work of the user, not a way of Dost.
+        "scroll" | "remember" | "forget" | "do_later" | "cancel_later" | "wait_for_user" | "guide" => return None,
         "click" if word("name").is_empty() => return None,
         "click" => format!("{} \"{}\"", click_word(&args), word("name")),
         "type" if yes(&args, "submit") => "type the text and press Enter".into(),
@@ -273,6 +274,10 @@ pub trait Gate {
     fn check<'a>(&'a self, tool: &'a Tool, args: &'a Args) -> LocalBoxFuture<'a, Result<Verdict>>;
     /// A new view of the screen, before the next action.
     fn saw(&self, _view: &str) {}
+    /// Dost teaches and does not act, so there is no result of its own to check.
+    fn lesson(&self) -> bool {
+        false
+    }
 }
 
 pub struct Agent<'a> {
@@ -322,6 +327,8 @@ impl Agent<'_> {
         let mut shown = false;
         // The next answer is the last one.
         let mut closing = false;
+        // The checks of an answer tell the model to act, and in a lesson it must not.
+        let lesson = self.gate.is_some_and(|gate| gate.lesson());
         let max = if self.habits.step_budget { MAX_STEPS } else { FEW_STEPS };
         let mut planning = Planning::start(self.planner);
 
@@ -351,7 +358,7 @@ impl Agent<'_> {
                 }
                 // After a no from the user, an open part is no mistake. A question to the user is no "done".
                 let open = checklist.open();
-                if !(open.is_empty() || reminded || refused || text.ends_with(['?', '？']) || closing) {
+                if !(open.is_empty() || reminded || refused || text.ends_with(['?', '？']) || closing || lesson) {
                     reminded = true;
                     messages.push(Message::Aside(format!(
                         "(Not from the user: a check by Dost. Nobody heard your answer yet.) Your checklist has open parts: {}. \
@@ -369,7 +376,8 @@ impl Agent<'_> {
                     ));
                     continue;
                 }
-                if let Some((decide, request)) = self.check.filter(|_| self.habits.verify && !(checked || refused || closing || text.ends_with(['?', '？']))) {
+                let unchecked = !(checked || refused || closing || lesson || text.ends_with(['?', '？']));
+                if let Some((decide, request)) = self.check.filter(|_| self.habits.verify && unchecked) {
                     let (steps, view) = {
                         let trail = self.trail.borrow();
                         (trail.steps.clone(), trail.view.clone())

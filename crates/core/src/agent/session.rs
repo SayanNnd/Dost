@@ -12,6 +12,7 @@ use tokio::sync::oneshot;
 use unicode_properties::{GeneralCategoryGroup as Group, UnicodeGeneralCategory};
 
 use super::{
+    guide::{Card, GUIDE, Lesson, Screen, Taught, Voice, asks_to_do, asks_to_learn, teach},
     planner::{PLAN, Planner},
     prompt::user_message,
     run::{Agent, Chat, Message, Step, StepState, Trail, close_open_calls, trim},
@@ -25,6 +26,10 @@ use crate::{
 };
 
 const ECHO_TAIL_MS: f64 = 1500.0;
+/// How long the answer to a question inside a lesson still belongs to that lesson.
+const LESSON_WAIT_MS: f64 = 120_000.0;
+const LESSON: &str = "(Not from the user: a note by Dost.) The user wants to learn to do this themselves. Read the screen, then teach with guide, one step at a time. \
+                      Do not click, type, open or send anything: Dost refuses it in a lesson. Write the sentence of each step in the language of the user.";
 
 pub(super) fn words(text: &str) -> Vec<String> {
     let is_word = |c: char| matches!(c.general_category_group(), Group::Letter | Group::Mark | Group::Number);
@@ -55,6 +60,8 @@ pub enum State {
     Asking,
     /// The user has the mouse. The task waits for "continue".
     Paused,
+    /// A lesson: the user does the steps, so Dost has no hands.
+    Guiding,
 }
 
 impl State {
@@ -65,6 +72,7 @@ impl State {
             Self::Speaking => "speaking",
             Self::Asking => "asking",
             Self::Paused => "paused",
+            Self::Guiding => "guiding",
         }
     }
 }
@@ -80,6 +88,8 @@ pub enum Show {
     Buttons(&'static str, &'static str),
     /// A question for the user, or None when it is answered.
     Ask(Option<String>),
+    /// The present step of a lesson, or None when it is over.
+    Guide(Option<Card>),
     Error(String),
     /// Why the task waits, in one short line.
     Paused(String),
@@ -151,6 +161,10 @@ struct Inner {
     spent: HashSet<String>,
     view: String,
     language: String,
+    /// The user asked to learn. It ends with the task, but not with a question of Dost.
+    lesson: bool,
+    /// When Dost asked that question.
+    asked_at: f64,
 }
 
 impl Inner {
@@ -159,6 +173,7 @@ impl Inner {
         self.request.clear();
         self.spent.clear();
         self.no_trust = false;
+        self.lesson = false;
     }
 }
 
@@ -220,12 +235,19 @@ impl Session {
                 spent: HashSet::new(),
                 view: String::new(),
                 language: language.to_owned(),
+                lesson: false,
+                asked_at: f64::NEG_INFINITY,
             }),
         }
     }
 
     pub fn busy(&self) -> bool {
         self.s.borrow().run.is_some()
+    }
+
+    /// Dost teaches now. Without the tool for it, such as in the extension, there are no lessons.
+    fn lesson(&self) -> bool {
+        self.s.borrow().lesson && self.tools.iter().any(|tool| tool.name == GUIDE)
     }
 
     fn id(&self) -> u64 {
@@ -277,8 +299,20 @@ impl Session {
         if paused && is_no(text) {
             return self.stop().await;
         }
+        // "Stop" or "ruko" ends a lesson, and starts nothing.
+        if self.busy() && self.lesson() && is_no(text) {
+            return self.stop().await;
+        }
         {
             let mut s = self.s.borrow_mut();
+            if !paused && s.run.is_none() && self.deps.clock() - s.asked_at > LESSON_WAIT_MS {
+                s.lesson = false;
+            }
+            if asks_to_learn(text) {
+                s.lesson = true;
+            } else if asks_to_do(text) {
+                s.lesson = false;
+            }
             s.no_step = false; // New words, new attempt.
             if !s.request.is_empty() {
                 s.request.push('\n');
@@ -413,7 +447,9 @@ impl Session {
                 self.deps.show(Show::Timing(name, (self.deps.clock() - started).round() as u64));
             }
         };
-        self.state(State::Thinking);
+        let lesson = self.lesson();
+        // In the state "guiding" the app keeps the hands of the driver off, and the clicks of the user pause nothing.
+        self.state(if lesson { State::Guiding } else { State::Thinking });
         let place = self.deps.place().await;
         let request = self.s.borrow().request.clone();
         let memory = self.deps.memory();
@@ -430,6 +466,9 @@ impl Session {
         let remembered = if known.is_empty() { String::new() } else { advice(&known) };
         if !remembered.is_empty() {
             messages.push(Message::Aside(remembered.clone()));
+        }
+        if lesson {
+            messages.push(Message::Aside(LESSON.into()));
         }
 
         let user = User { session: self, signal };
@@ -460,10 +499,18 @@ impl Session {
 
         match answer {
             Ok(answer) => {
-                self.s.borrow_mut().end_task();
+                {
+                    let mut s = self.s.borrow_mut();
+                    s.end_task();
+                    // The reply to a question of a lesson must not make Dost do the task.
+                    if lesson && answer.trim_end().ends_with(['?', '？']) {
+                        (s.lesson, s.asked_at) = (true, self.deps.clock());
+                    }
+                }
                 self.deps.show(Show::Dost(answer.clone()));
                 let learn = async {
-                    if let Some(memory) = &memory {
+                    // A lesson has no way of Dost to remember.
+                    if let Some(memory) = memory.as_ref().filter(|_| !lesson) {
                         learn(memory, decide, &request, &known, &trail.take(), &answer).await;
                     }
                 };
@@ -543,12 +590,27 @@ impl Session {
         self.deps.show(Show::Ask(None));
         self.deps.hush();
         if !signal.is_cancelled() {
-            self.state(State::Thinking);
+            self.state(if self.lesson() { State::Guiding } else { State::Thinking });
         }
         if !step && !matches!(result, Ok(Reply { answer: Answer::Yes, .. })) {
             self.s.borrow_mut().no_trust = true;
         }
         result.map_err(|_| Error::Aborted)
+    }
+
+    /// Shows and says one step of a lesson, and waits until the user has done it. A stop ends it at once.
+    async fn guide(&self, lesson: &Lesson, screen: &dyn Screen, signal: &Signal) -> Result<Taught> {
+        if signal.is_cancelled() {
+            return Err(Error::Aborted);
+        }
+        self.state(State::Guiding);
+        self.deps.show(Show::Guide(Some(lesson.card())));
+        let _over = Finally(|| {
+            self.deps.hush();
+            self.deps.show(Show::Guide(None));
+        });
+        let voice = Teacher(self);
+        crate::until(signal, teach(lesson, screen, &voice)).await
     }
 
     async fn reply(&self, text: &str) {
@@ -603,6 +665,18 @@ impl Decide for Stoppable<'_> {
     }
 }
 
+/// The voice of a lesson.
+struct Teacher<'a>(&'a Session);
+
+impl Voice for Teacher<'_> {
+    fn say<'a>(&'a self, text: &'a str) -> LocalBoxFuture<'a, ()> {
+        Box::pin(async move {
+            self.0.say(text, &|| {}).await;
+            self.0.state(State::Guiding);
+        })
+    }
+}
+
 /// The user, as the safety gate sees them.
 struct User<'a> {
     session: &'a Session,
@@ -648,5 +722,13 @@ impl Confirm for User<'_> {
 
     fn request(&self) -> String {
         self.session.s.borrow().request.clone()
+    }
+
+    fn lesson(&self) -> bool {
+        self.session.lesson()
+    }
+
+    fn guide<'a>(&'a self, lesson: &'a Lesson, screen: &'a dyn Screen) -> LocalBoxFuture<'a, Result<Taught>> {
+        Box::pin(self.session.guide(lesson, screen, self.signal))
     }
 }

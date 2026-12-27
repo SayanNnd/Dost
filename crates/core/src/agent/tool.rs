@@ -1,8 +1,11 @@
 //! What a tool is. The computer, the browser and the saved tasks each give the agent some.
+use std::rc::Rc;
+
 use serde_json::{Map, Value, json};
 
 use url::Url;
 
+use super::guide::Screen;
 use crate::{Error, LocalBoxFuture, Result};
 
 pub type Args = Map<String, Value>;
@@ -46,6 +49,8 @@ pub struct Tool {
     risky: Option<Risky>,
     /// The user must agree to the exact action each time, whatever the risk check says.
     pub always_ask: bool,
+    /// The computer of a lesson. Only `guide` has one.
+    screen: Option<Rc<dyn Screen>>,
 }
 
 impl Tool {
@@ -59,7 +64,17 @@ impl Tool {
     where
         F: Future<Output = Result<Output>> + 'static,
     {
-        Self { name, description, parameters, required, wanted: None, run: Box::new(move |args| Box::pin(run(args))), risky: None, always_ask: false }
+        let run: Run = Box::new(move |args| Box::pin(run(args)));
+        Self { name, description, parameters, required, wanted: None, run, risky: None, always_ask: false, screen: None }
+    }
+
+    /// The gate teaches with this screen when the tool is called.
+    pub fn teaches(self, screen: Rc<dyn Screen>) -> Self {
+        Self { screen: Some(screen), ..self }
+    }
+
+    pub fn screen(&self) -> Option<&dyn Screen> {
+        self.screen.as_deref()
     }
 
     pub fn wants(self, name: &'static str) -> Self {

@@ -11,6 +11,7 @@ use serde_json::{Value, json};
 
 use super::{
     computer_tools::LEAVES,
+    guide::{GUIDE, Lesson, Screen, Taught, may_teach},
     handoff::{WAIT_FOR_USER, own_words},
     run::{Gate, Verdict},
     session::words,
@@ -258,6 +259,14 @@ pub trait Confirm {
     }
     /// What the user asked for, in their words.
     fn request(&self) -> String;
+    /// True when the user asked to learn, so Dost only teaches.
+    fn lesson(&self) -> bool {
+        false
+    }
+    /// Teaches one step, and waits until the user has done it.
+    fn guide<'a>(&'a self, _lesson: &'a Lesson, _screen: &'a dyn Screen) -> LocalBoxFuture<'a, Result<Taught>> {
+        Box::pin(async { Err(Error::new("Dost cannot teach here.")) })
+    }
 }
 
 /// The gate for the agent loop.
@@ -274,11 +283,50 @@ impl<'a> SafetyGate<'a> {
     pub fn new(decide: &'a dyn Decide, user: &'a dyn Confirm) -> Self {
         Self { decide, user, told: Cell::new(false), done: RefCell::default() }
     }
+
+    /// The user does the step, and Dost waits for it.
+    async fn guide(&self, tool: &Tool, args: &Args) -> Result<Verdict> {
+        if !self.user.lesson() {
+            return Ok(Verdict::Look(
+                "Failed: the user did not ask to learn. Do the task yourself. When they only ask where something is, circle it with draw.".into(),
+            ));
+        }
+        let Some(screen) = tool.screen() else { return Ok(Verdict::Look("Failed: Dost cannot teach here.".into())) };
+        let lesson = match Lesson::read(args) {
+            Ok(lesson) => lesson,
+            Err(error) => return Ok(Verdict::Look(format!("Failed: {error}"))),
+        };
+        Ok(match self.user.guide(&lesson, screen).await? {
+            Taught::Done => Verdict::Answered(format!(
+                "The user did step {} of {}: the screen shows what was wanted. {}This is the screen now.",
+                lesson.step,
+                lesson.steps,
+                if lesson.step == lesson.steps { "That was the last step, so tell them in one short sentence that they did it. " } else { "" },
+            )),
+            Taught::Already => Verdict::Look(
+                "Failed: nothing was shown, because what you gave as the goal is true already. It cannot show that the user did the step. Name something that is not on the screen yet."
+                    .into(),
+            ),
+            Taught::GaveUp => Verdict::Refused(
+                "The user did not do this step for a long time. Tell them in one short sentence that the lesson stops here, and they can ask again.".into(),
+            ),
+        })
+    }
 }
 
 impl Gate for SafetyGate<'_> {
     fn check<'a>(&'a self, tool: &'a Tool, args: &'a Args) -> LocalBoxFuture<'a, Result<Verdict>> {
         Box::pin(async move {
+            // Before all else: in a lesson nothing is clicked, typed or sent, also not after a yes.
+            if self.user.lesson() && !may_teach(tool.name) {
+                return Ok(Verdict::Refused(
+                    "Dost teaches now, so it does not click, type, open or send anything. The user does each step: use guide. If they want you to do it, they can say \"tum kar do\"."
+                        .into(),
+                ));
+            }
+            if tool.name == GUIDE {
+                return self.guide(tool, args).await;
+            }
             if tool.name == WAIT_FOR_USER {
                 let reply = self.user.wait_for_step(text(args, "need")).await?;
                 return Ok(match reply.answer {
@@ -334,5 +382,9 @@ impl Gate for SafetyGate<'_> {
 
     fn saw(&self, view: &str) {
         self.user.saw(view);
+    }
+
+    fn lesson(&self) -> bool {
+        self.user.lesson()
     }
 }

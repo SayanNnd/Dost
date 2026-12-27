@@ -8,6 +8,7 @@ use dost_core::{
     Error, LocalBoxFuture, Result,
     agent::{
         computer_tools::{Computer, Item, Window, computer_tools},
+        guide::guide_tool,
         prompt::DESKTOP,
         tool::{Args, web_address},
     },
@@ -78,6 +79,8 @@ pub trait World {
     fn draw(&self, drawing: Option<Drawing>) -> LocalBoxFuture<'_, Result<()>> {
         Box::pin(async move { if drawing.is_none() { Ok(()) } else { Err(Error::new("Dost cannot draw here.")) } })
     }
+    /// Takes the drawing away at once, also when a stop drops the work that drew it.
+    fn erase(&self) {}
 }
 
 pub struct Desktop<W> {
@@ -99,6 +102,8 @@ pub struct Desktop<W> {
     pub(crate) useless: Cell<u32>,
     /// A drawing marks an item. The next action can move that item.
     pub(crate) marked: Cell<bool>,
+    /// The box around which a lesson drew its circle.
+    pub(crate) pointed: RefCell<Value>,
     /// The pages that the present request read in the background.
     pub(crate) pages: Cell<u32>,
 }
@@ -117,6 +122,7 @@ impl<W: World + 'static> Desktop<W> {
             settled: Cell::new(false),
             useless: Cell::new(0),
             marked: Cell::new(false),
+            pointed: RefCell::default(),
             pages: Cell::new(0),
         })
     }
@@ -127,6 +133,7 @@ impl<W: World + 'static> Desktop<W> {
         let mut tools = computer_tools(self.clone());
         tools.push(draw_tool(self));
         tools.push(paint_tool(self));
+        tools.push(guide_tool(self.clone()));
         if self.world.reads_web() && settings.background_lookup {
             tools.extend(web_tools(self));
         }

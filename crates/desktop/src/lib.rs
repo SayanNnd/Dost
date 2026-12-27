@@ -6,6 +6,7 @@ pub mod driver;
 pub mod eyes;
 pub mod glide;
 mod guarded;
+mod guide;
 pub mod pictures;
 #[cfg(feature = "eyes")]
 pub mod shots;

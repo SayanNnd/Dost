@@ -272,6 +272,11 @@ impl Commands for Practice {
                 crate::takeover::pretend();
                 Value::Null
             }
+            // Only for tests: the user opens a new mail themselves.
+            "compose" => {
+                self.click(Item::Compose);
+                Value::Null
+            }
             // What really happened. Only the tests ask for it.
             "done" => json!({ "sent": self.sent, "orders": self.orders, "opened": self.opened, "pressed": self.pressed, "password": self.password }),
             _ => return Err(format!("There is no command {name}.")),

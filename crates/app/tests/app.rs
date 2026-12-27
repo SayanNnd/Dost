@@ -928,6 +928,42 @@ async fn draws_over_the_screen_and_takes_the_drawing_away() {
 }
 
 #[tokio::test]
+async fn teaches_a_step_waits_for_the_user_and_does_not_click() {
+    let mock = Mock::start().await;
+    let dost = start(&mock, json!([])).await;
+    let guide = |say: &str, target: &str| Say::Tool("guide", json!({ "ref": 1, "say": say, "step": 1, "steps": 1, "until": "there", "target": target }));
+    let (first, second) = (guide("Compose dabaiye.", "Send"), guide("Ab yeh dabaiye.", "Nothing like this"));
+    mock.plan([
+        step(|_| Say::Tool("read_screen", json!({}))),
+        // The model tries to do it itself. Compose is the first item.
+        step(|_| Say::Tool("click", json!({ "ref": 1 }))),
+        step(move |_| first),
+        step(|v| words(if v.has("The user did step 1 of 1") { "Aapne kar liya." } else { "Nahi hua." })),
+    ]);
+    dost.overlay().ask("mujhe sikhao mail kaise likhte hain").await;
+    dost.overlay().see("#guide h2", "Step 1 of 1").await;
+    dost.overlay().see("#guide p", "Compose dabaiye.").await;
+    wait_for("the circle", 5_000, async || Ok((dost.place_of("drawing").await["visible"] == true).then_some(()))).await;
+    // A click that does not bring the wanted state pauses nothing and does not go on.
+    dost.user_clicks().await;
+    sleep(2000).await;
+    dost.overlay().see("#guide h2", "Step 1 of 1").await;
+    dost.user_composes().await;
+    dost.answer("Aapne kar liya").await;
+    dost.overlay().gone("#guide").await;
+    wait_for("the circle goes away", 5_000, async || Ok((dost.place_of("drawing").await["visible"] == false).then_some(()))).await;
+
+    mock.plan([step(|_| Say::Tool("read_screen", json!({}))), step(move |_| second)]);
+    dost.overlay().ask("show me how to use this").await;
+    dost.overlay().see("#guide p", "Ab yeh dabaiye.").await;
+    dost.overlay().click("#guide-end").await;
+    dost.overlay().gone("#guide").await;
+    wait_for("the circle goes away", 5_000, async || Ok((dost.place_of("drawing").await["visible"] == false).then_some(()))).await;
+    assert_eq!(dost.done().await["sent"], json!([]));
+    dost.close().await;
+}
+
+#[tokio::test]
 async fn paints_shapes_on_the_canvas_of_a_program() {
     let mock = Mock::start().await;
     let dost = start(&mock, json!([])).await;

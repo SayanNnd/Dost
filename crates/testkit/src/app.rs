@@ -89,6 +89,11 @@ impl App {
         self.call(json!({ "driver": "done" })).await.unwrap()
     }
 
+    /// The user of the practice computer opens a new mail.
+    pub async fn user_composes(&self) {
+        self.call(json!({ "driver": "compose" })).await.unwrap();
+    }
+
     /// The user of the practice computer clicks.
     pub async fn user_clicks(&self) {
         self.call(json!({ "driver": "move" })).await.unwrap();

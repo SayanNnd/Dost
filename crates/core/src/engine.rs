@@ -13,6 +13,7 @@ use crate::{
     LocalBoxFuture, Result, Signal,
     agent::{
         checklist::Checklist,
+        guide::Card,
         handoff::wait_for_user,
         later_tools::later_tools,
         memory_tools::memory_tools,
@@ -60,6 +61,8 @@ pub enum Event {
     /// The names of the two buttons under the next question.
     Buttons((&'static str, &'static str)),
     Ask(Option<String>),
+    /// The present step of a lesson, or None when it is over.
+    Guide(Option<Card>),
     Error(String),
     /// The task waits for "continue". The text says why.
     Paused(String),
@@ -593,6 +596,7 @@ impl Deps for Link {
             Show::Dost(text) => Event::Dost(text),
             Show::Buttons(yes, no) => Event::Buttons((yes, no)),
             Show::Ask(question) => Event::Ask(question),
+            Show::Guide(card) => Event::Guide(card),
             Show::Error(message) => Event::Error(message),
             Show::Paused(why) => Event::Paused(why),
             Show::Timing(name, ms) => Event::Timing((name, ms)),

@@ -16,7 +16,7 @@ const mascot = bird(document.querySelector('.bird'), { branch: false, voice: () 
 petting($('pat'), mascot.touch);
 const answer = telling($('reply'), (on) => {
   writing = on;
-  mascot.state(on ? 'speaking' : now.state);
+  mascot.state(on ? 'speaking' : look(now.state));
 });
 branch($('branch'));
 const light = glow((on) => send('glow', on), () => speaker.level);
@@ -24,7 +24,11 @@ const route = async () => speaker.route(await find('audiooutput', chosen().speak
 onChange(route);
 route();
 
-const STATUS = { idle: 'Ready', listening: 'Listening', thinking: 'Working on it', speaking: 'Speaking', asking: 'Waiting for your answer', paused: 'Paused' };
+const STATUS = { idle: 'Ready', listening: 'Listening', thinking: 'Working on it', speaking: 'Speaking', asking: 'Waiting for your answer', paused: 'Paused', guiding: 'Teaching you' };
+// In a lesson the bird waits for the user, as it does with a question.
+function look(state) {
+  return state === 'guiding' ? 'asking' : state;
+}
 const siteOf = (url) => url.replace(/^https?:\/\/(www\.)?/i, '').split('/')[0];
 const STEP = {
   read_screen: () => 'Reading the screen',
@@ -47,6 +51,7 @@ const STEP = {
   draw: (a) => (a.clear ? 'Removing the drawing' : 'Drawing on your screen'),
   media: (a) => `Sound: ${a.action.replace('_', ' ')}`,
   wait_for_user: () => 'Continuing',
+  guide: (a) => `Step ${a.step} of ${a.steps} done`,
   note: () => 'Making a note',
   checklist: () => 'Checking the list',
   plan: (a) => (a.again ? 'Planning another way' : 'Planning the steps'),
@@ -138,9 +143,9 @@ const show = {
   state(name) {
     document.body.dataset.state = now.state = name;
     answer.finish();
-    mascot.state(name);
-    light.state(name);
-    if (name === 'thinking') now.error = '';
+    mascot.state(look(name));
+    light.state(look(name));
+    if (name === 'thinking' || name === 'guiding') now.error = '';
     else now.step = '';
     if (name === 'idle' && silent) read(); // Dost finished without a voice.
     $('paused').hidden = name !== 'paused';
@@ -205,6 +210,13 @@ const show = {
     if (sentence) answer.finish();
     if (sentence) $('ask').querySelector('p').textContent = sentence;
   },
+  /** The present step of a lesson. */
+  guide(card) {
+    $('guide').hidden = !card;
+    if (!card) return;
+    $('guide').querySelector('h2').textContent = `Step ${card.step} of ${card.steps}`;
+    $('guide').querySelector('p').textContent = card.say;
+  },
   later(tasks) {
     $('later').hidden = !tasks.length;
     $('later').querySelector('ul').replaceChildren(...tasks.map((t) => {
@@ -231,6 +243,8 @@ const show = {
 connect((type, payload) => show[type]?.(payload));
 
 $('talk').onclick = () => send('talk');
+// During a lesson Dost is at work, so "talk" stops everything.
+$('guide-end').onclick = () => send('talk');
 $('yes').onclick = () => send('press', 'yes');
 $('no').onclick = () => send('press', 'no');
 const secret = $('secret').elements.value;

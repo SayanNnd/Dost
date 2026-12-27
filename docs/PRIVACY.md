@@ -44,6 +44,10 @@ The settings have a switch for each model. A model that is off gets nothing: no 
 
 During a task Dost notices that you click, or that you press a key and change the window. You can move the mouse. It does not record which key. The task pauses until you say or press "Continue".
 
+**Teaches you** (Windows desktop)
+
+After "mujhe sikhao", "show me how to" or "sikha do", you do the steps and Dost does not click, type or send. While it waits, it reads the text of the window in front about each second, to see if you did the step. These readings stay on your computer. After a step, the new text of the window goes to Sarvam, with what you typed there yourself, and with a picture as in any task. Private fields stay out, as always. Your clicks do not pause the lesson. An open microphone stays open while the lesson runs. A lesson that waits for about ten minutes ends by itself.
+
 **Sign-in**
 
 When a step needs you, such as a sign-in, a code or a CAPTCHA, Dost waits and says what it needs. On a page or window with a private field, Dost does not send values that it did not type itself, such as a name that the browser filled in.
