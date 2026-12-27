@@ -178,8 +178,8 @@ Each decision has a number that never changes. To add one, copy the template at 
 - **Price:** one more window, and at most 400 ms before a click. The frame before took 260 ms.
 - **Gain:** the user sees where Dost will act, in time to stop it.
 - **Limit:** Windows has only one real mouse. Where UI Automation cannot click, Dost borrows it for one call and puts it back. On the machines of GitHub it was away for about 9 ms at each click, which is less than one picture of the screen. In a game, for a long press and for a drag it is away for as long as the action takes, and then it comes back.
-- **Smoothness:** the window moves one time for each picture that Windows shows (`DwmFlush`), and not by a timer. We recorded three ways on a laptop with 240 Hz at 150 %, two times each. Places that the screen showed in one long move of about 315 ms: 21 with the timer, 53 to 63 with a page that moves the cursor inside a still window, 60 to 62 with one move for each picture. The page also showed 17 to 24 small steps back in each run, so we removed it. Seven more runs of the final build gave 47 to 55, and one of them 24: there the recording itself caught only half of its usual pictures, and we do not know why.
-- **Not tried:** two displays. The laptop has one.
+- **Smoothness (#38):** the window moves one time for each picture that Windows shows (`DwmFlush`), and not by a timer. We recorded three ways on a laptop with 240 Hz at 150 %, two times each. Places that the screen showed in one long move of about 315 ms: 21 with the timer, 53 to 63 with a page that moves the cursor inside a still window, 60 to 62 with one move for each picture. The page also showed 17 to 24 small steps back in each run, so we removed it. Seven more runs of the final build gave 47 to 55, and one of them 24: there the recording itself caught only half of its usual pictures, and we do not know why.
+- **Two displays:** GitHub tests one display at 100 % beside one at 150 %. A real pair of monitors was not tried.
 - **Proof:** `crates/desktop/src/glide.rs`, `crates/desktop/tests/glide.rs`, `crates/app/src/windows.rs`.
 
 ## D-19: All keys and all mouse buttons
@@ -254,7 +254,7 @@ Each decision has a number that never changes. To add one, copy the template at 
 
 ## D-27: Code reads the screen for reasons against a "done"
 
-- **Decision:** a new failure message, a box that went away without a word, and a program that is not there yet are found by code. The model hears it once. After that, only a clear yes of Prism lets a "done" through, and else the user hears a fixed sentence. A program that was late is not started a second time in the same task.
+- **Decision:** a new failure message, a box that went away without a word, and a program that is not there yet are found by code. The model hears it once. After that, only a clear yes of Prism lets a "done" through, and else the user hears a fixed sentence. A program that was late is not started a second time in the same task. The model also has a scratchpad that the user never sees. "Save this note" made it write there and say "Done, note saved!" (1 of 6 runs), so an answer that rests only on the scratchpad goes back one time.
 - **Other choice:** ask Prism after every action, or only tell the model. A model that insists was then believed (D-21).
 - **Price:** the failure messages are a list, mostly in English, with three Hindi ones. So are the words that count as "it did not work" in an answer: an honest answer in other words can be replaced by the fixed sentence. That sentence is in English. A box that closes after a real success can cost one more request to Sarvam 105B.
 - **Gain:** a Save that fails is not called done, also when Prism is off.
@@ -458,9 +458,17 @@ Each decision has a number that never changes. To add one, copy the template at 
 ## D-51: An offer on the way is no mistake of the page
 
 - **Found:** a shop offers insurance before the cooker goes into the cart. Dost went back and added the cooker again, up to six times (issue #36, and 4 of 4 runs with our practice page). It never told the user about the offer.
-- **Decision:** Dost goes on without the extra and never takes it by itself. In its answer it says what the offer was and its price, and asks if the user wants it. When it clicks the same thing from the same view a second time, it hears that it goes in a circle.
+- **Decision:** Dost goes on without the extra and never takes it by itself. In its answer it says what the offer was and its price, and asks if the user wants it. When it clicks the same thing from the same view a second time, it hears that it goes in a circle. When the price of the offer is not in the answer, the answer goes back to the model one time.
 - **Other choice:** a question before the next step. The task would stand still for something that the user did not ask for.
 - **Proof:** `crates/core/src/agent/detour.rs`, the task `hard-shop-extra` with `tests/pages/cooker.html`
+
+## D-53: The same round again is no progress
+
+- **Found:** in the runs with the real models, Dost typed "gud" and "jaggery" into a search in turn for 78 seconds, because the shop has none. In another run it pressed Save and OK ten times in 64 seconds. Each step changed the screen, so the limit for steps that change nothing did not count them.
+- **Decision:** code compares the view before, the action and the view after. The same three for the second time give a hint, and from the third time each step counts as two steps without a change. Dost then stops after about nine steps of such a round, and says what is not there or what does not work.
+- **Other choice:** fewer steps for each task. Long tasks that make progress would end too early.
+- **Limit:** a page that shows a new text each time, such as a clock, hides the round. Games, media keys and scrolling do not count.
+- **Proof:** `rounds` in `crates/core/src/agent/detour.rs`, `the_same_round_again_and_again_ends_with_what_is_not_there`, the tasks `hard-shop-missing` and `claim-popup-gone`
 
 ## Template
 

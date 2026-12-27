@@ -16,7 +16,7 @@ use serde::Serialize;
 use super::{
     checklist::{CHECKLIST, Checklist},
     computer_tools::{SAME_PICTURE, click_word},
-    detour::Detours,
+    detour::{Detours, ROUND, ROUNDS},
     doubt::{Doubt, STARTED, Watch, admits, view_of, window_of},
     planner::{PLAN, Planner, Planning, Trace},
     safety::{Decide, did_work},
@@ -442,6 +442,8 @@ impl Agent<'_> {
         let can_calculate = self.tools.iter().any(|tool| tool.name == CALCULATE);
         let mut counted = false;
         let mut detours = Detours::default();
+        // "Save this note", and the model wrote only on its own scratchpad and said "Done".
+        let (mut noted, mut used) = (false, false);
         // A lesson has its own way to look.
         let mut first = (self.freefall && !lesson && self.tools.iter().any(|tool| tool.name == READ_SCREEN)).then(first_look);
 
@@ -505,6 +507,20 @@ impl Agent<'_> {
                          When they did not ask for it, or when a detail is missing, give your question again."
                             .into(),
                     ));
+                    continue;
+                }
+                if self.habits.verify && noted && !(used || refused || closing || lesson || text.ends_with(['?', '？'])) {
+                    used = true; // One time is enough.
+                    messages.push(Message::Aside(
+                        "(Not from the user: a check by Dost. Nobody heard your answer yet.) Until now you wrote only on your own scratchpad. The user never sees it, \
+                         and nothing is saved or done on the screen. If the user asked for an action, such as to save a note, look at the screen and do it now. \
+                         If they asked for none, give your answer again."
+                            .into(),
+                    ));
+                    continue;
+                }
+                if let Some(hint) = detours.forgotten(text).filter(|_| !(refused || closing || lesson)) {
+                    messages.push(Message::Aside(hint));
                     continue;
                 }
                 if can_calculate && !(counted || closing || lesson) {
@@ -624,6 +640,11 @@ impl Agent<'_> {
                         gate.saw(&output.text);
                     }
                 }
+                match call.function.name.as_str() {
+                    "note" => noted = true,
+                    CHECKLIST => {}
+                    _ => used = true,
+                }
                 if call.function.name == CHECKLIST && self.habits.checklist {
                     if let Ok(args) = serde_json::from_str(&call.function.arguments) {
                         output.text = checklist.update(&args);
@@ -644,14 +665,17 @@ impl Agent<'_> {
                     output.view && !only_looks(&call.function.name) && !may_work_unseen(&call.function.name) && scrolls.last == Some(view_id(&output.text));
                 let lost = scrolls.after(&call, &output);
                 let starts = output.view && !only_looks(&call.function.name) && still_starts(&output.text).is_some();
+                let name = call.function.name.as_str();
+                let rounds = if only_looks(name) || may_work_unseen(name) || name == "scroll" { 0 } else { detours.rounds(&call, &before, &output) };
                 let failed = repeated
                     || unchanged
+                    || rounds >= ROUNDS
                     || lost >= LOST_HINT
                     || output.text.lines().next().is_some_and(|line| line.ends_with(SAME_PICTURE))
                     || output.text.starts_with("Failed:");
                 stuck |= failed;
                 if failed {
-                    idle += 1;
+                    idle += if rounds >= ROUNDS { 2 } else { 1 };
                     trace.failed(line(&call, &output.text));
                 } else if output.text.starts_with("Not done.") {
                     refused = true;
@@ -666,7 +690,10 @@ impl Agent<'_> {
                         trail.steps.push(step);
                     }
                 }
-                if let Some(hint) = detours.after(&call, &before, &output) {
+                let hint = detours.after(&call, &before, &output);
+                if rounds >= ROUNDS || rounds > 0 && call.function.name != "click" {
+                    output.text.insert_str(0, ROUND);
+                } else if let Some(hint) = hint {
                     output.text.insert_str(0, &hint);
                 }
                 if starts || late {
@@ -685,7 +712,7 @@ impl Agent<'_> {
                         .insert_str(0, "Scrolling shows nothing new. What you look for is not here. Take another way: a link, a search or another page. When there is none, tell the user that it is not here. ");
                 }
                 let blocked = self.habits.step_budget && idle >= BLOCKED;
-                if self.habits.step_budget && failed && !blocked && idle >= STALLED && call.function.name != "scroll" {
+                if self.habits.step_budget && failed && !blocked && idle >= STALLED && rounds < ROUNDS && call.function.name != "scroll" {
                     output.text.insert_str(0, "This is the wrong way: the last steps changed nothing. Take another safe one: another item, a direct address, a search or another page. ");
                 }
                 if unchanged && idle < STALLED {

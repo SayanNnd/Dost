@@ -133,7 +133,7 @@ impl Tool {
 pub fn note() -> Tool {
     Tool::new(
         "note",
-        "Write down something to remember during this task: a fact from the screen that you need on another page, exactly as it is there, such as a price, a date or a name. Never a password, OTP, PIN or card number.",
+        "Your own scratchpad: write down a fact from the screen that you need on another page, exactly as it is there, such as a price, a date or a name. The user never sees it, and it saves nothing for them. Never a password, OTP, PIN or card number.",
         json!({ "text": { "type": "string" } }),
         &["text"],
         |args| std::future::ready(Ok(Output::text(format!("Noted: {}", cut(&text(&args, "text"), 1000))))),

@@ -197,6 +197,46 @@ async fn a_note_stays_word_for_word_when_the_pages_are_gone() {
 }
 
 #[tokio::test]
+async fn the_same_round_again_and_again_ends_with_what_is_not_there() {
+    let search = || {
+        Tool::new("type", "", json!({}), &[], |args| {
+            std::future::ready(Ok(Output::view(format!("Typed.\n\nPage: Shop\n\n[1] textbox \"Search\" value={}\nNothing found", args["text"]))))
+        })
+    };
+    let words = |text: &str| raw("type", &json!({ "text": text }).to_string());
+    let turns = |n: usize| (0..n).map(move |i| words(["gud", "jaggery"][i % 2]));
+    let mut messages = vec![Message::User("Find gud".into())];
+    run(&mut messages, &[search()], &script(turns(9).chain([say("It is not here.")])), None).await.unwrap();
+    let said = results(&messages);
+    assert!(said[..3].iter().all(|text| text.starts_with("Typed.")), "{said:?}");
+    assert!(said[3..8].iter().all(|text| text.starts_with("You did exactly this before")), "{said:?}");
+    assert!(said[8].starts_with("No more actions are possible."), "{said:?}");
+    // The same words on a page that goes on are no round.
+    let count = Cell::new(0);
+    let chat = tool("type", &[], move || {
+        count.set(count.get() + 1);
+        Ok(Output::view(format!("Typed.\n\nPage: Chat\n\n{} messages", count.get())))
+    });
+    let mut messages = vec![Message::User("Say hi ten times".into())];
+    run(&mut messages, &[chat], &script(turns(10).chain([say("Done.")])), None).await.unwrap();
+    assert!(results(&messages).iter().all(|text| text.starts_with("Typed.")));
+}
+
+#[tokio::test]
+async fn a_note_on_the_scratchpad_is_not_a_saved_note() {
+    let save = || tool("click", &[], || Ok(Output::view("Clicked.\n\nSaved.")));
+    let wrote = || raw("note", r#"{"text":"Milk"}"#);
+    let mut messages = vec![Message::User("Save this note".into())];
+    let chat = script([wrote(), say("Done, note saved!"), call("click"), say("Saved.")]);
+    assert_eq!(run(&mut messages, &[save(), note()], &chat, None).await.unwrap(), "Saved.");
+    assert_eq!(results(&messages), ["Noted: Milk", "Clicked.\n\nSaved."]);
+    // One time is enough, and after another tool there is nothing to say.
+    let mut messages = vec![Message::User("Three plus four?".into())];
+    assert_eq!(run(&mut messages, &[note()], &script([wrote(), say("Seven."), wrote(), say("Seven.")]), None).await.unwrap(), "Seven.");
+    assert_eq!(run(&mut vec![], &[save(), note()], &script([call("click"), wrote(), say("Done.")]), None).await.unwrap(), "Done.");
+}
+
+#[tokio::test]
 async fn only_the_step_after_a_failure_thinks_harder() {
     let tools = || [tool("boom", &[], || Err(Error::new("no page"))), tool("same", &[], || Ok(Output::view("Clicked.\n\none page"))), note()];
     let answers = || script([call("same"), call("same"), call("boom"), raw("note", r#"{"text":"x"}"#), say("ok")]);

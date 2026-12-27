@@ -1,6 +1,10 @@
-//! Two ways to get lost in a shop. A page offers insurance before the thing goes into the cart, and a model takes that page for a mistake: it goes
-//! back and adds the thing again, and again. And when it leaves the offer out, the user never hears about it.
-use std::{collections::HashSet, sync::LazyLock};
+//! Ways to get lost, first of all in a shop. A page offers insurance before the thing goes into the cart, and a model takes that page for a mistake: it goes
+//! back and adds the thing again, and again. When it leaves the offer out, the user never hears about it. And when a thing is not there, it types two
+//! names of it into the search in turn, for more than a minute.
+use std::{
+    collections::{HashMap, HashSet},
+    sync::LazyLock,
+};
 
 use regex_lite::Regex;
 use serde_json::Value;
@@ -9,13 +13,23 @@ use super::{
     doubt::lines,
     tool::{Output, cut},
 };
-use crate::sarvam::chat::ToolCall;
+use crate::sarvam::{chat::ToolCall, meetings::numbers};
 
 const CIRCLE: &str = "You did this before from the same view, and then you went back. That goes in a circle. The view below is the next step and no mistake: read what it asks, and choose there. If only the user can choose, ask them one question. ";
 
-/// The views from which Dost clicked something, each with the name of the item.
+/// With so many equal rounds before it, an action counts as one that changed nothing.
+pub(super) const ROUNDS: usize = 2;
+pub(super) const ROUND: &str = "You did exactly this before from the same view, and it ended in the same place. One more time gives the same again. When what you look for is not here, or when it does not work, that is the answer: say now what you tried and what is not done. ";
+
 #[derive(Default)]
-pub(super) struct Detours(HashSet<(String, String)>);
+pub(super) struct Detours {
+    /// How many times an action led from one view to another one.
+    rounds: HashMap<(String, String, String), usize>,
+    /// The views from which Dost clicked something, each with the name of the item.
+    clicked: HashSet<(String, String)>,
+    /// The last offer that Dost left out, and its price.
+    offer: Option<(String, String)>,
+}
 
 /// A view without the numbers of its items and without the cursor, so that the same page looks the same the second time.
 fn plain(view: &str) -> String {
@@ -24,22 +38,40 @@ fn plain(view: &str) -> String {
 }
 
 /// "Continue without it" on a page that offers insurance, a longer warranty or a donation for money: the words of that offer.
-/// An advertisement for a subscription is no such offer.
-fn left_out(name: &str, view: &str) -> Option<String> {
+/// An advertisement for a subscription is no such offer. The second text is its price, only the digits.
+fn left_out(name: &str, view: &str) -> Option<(String, String)> {
     static WITHOUT: LazyLock<Regex> =
         LazyLock::new(|| Regex::new(r"(?i)\b(without|no,? thanks?|no thank you|skip|not now|decline|don['’]t (add|need|want))\b|बिना|नहीं|नही").unwrap());
     static EXTRA: LazyLock<Regex> =
         LazyLock::new(|| Regex::new(r"(?i)insurance|warrant|protection|protect your|donat|gift wrap|बीमा|इंश्योरेंस|इन्श्योरेंस|वारंटी").unwrap());
-    static PRICE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)(₹|\brs\.?|\binr)\s*\d").unwrap());
+    static PRICE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)(?:₹|\brs\.?|\binr)\s*(\d[\d,]*)").unwrap());
     if !(WITHOUT.is_match(name) && EXTRA.is_match(view)) {
         return None;
     }
     // The price can stand in a line of its own.
     let offer: Vec<_> = lines(view).filter(|line| !line.starts_with('[') && (EXTRA.is_match(line) || PRICE.is_match(line))).take(4).collect();
-    offer.iter().any(|line| PRICE.is_match(line)).then(|| cut(&offer.join(" / "), 300))
+    let price = offer.iter().find_map(|line| PRICE.captures(line))?[1].replace(',', "");
+    Some((cut(&offer.join(" / "), 300), price))
 }
 
 impl Detours {
+    /// How many times before did the model do exactly this from the same view, with the same view after it?
+    pub(super) fn rounds(&mut self, call: &ToolCall, before: &str, output: &Output) -> usize {
+        let Ok(Value::Object(mut args)) = serde_json::from_str(&call.function.arguments) else { return 0 };
+        let after = plain(&output.text);
+        // A click that changes nothing has its own rule.
+        if !output.view || before.is_empty() || plain(before) == after {
+            return 0;
+        }
+        // The number of an item can change when the page draws itself again. Its name stays.
+        if args.contains_key("name") {
+            args.remove("ref");
+        }
+        let times = self.rounds.entry((plain(before), format!("{} {}", call.function.name, Value::Object(args)), after)).or_default();
+        *times += 1;
+        *times - 1
+    }
+
     /// What the model hears with the result of a click. `before` is the view in which it clicked.
     pub(super) fn after(&mut self, call: &ToolCall, before: &str, output: &Output) -> Option<String> {
         if call.function.name != "click" || !output.view || before.is_empty() {
@@ -47,14 +79,27 @@ impl Detours {
         }
         let args: Value = serde_json::from_str(&call.function.arguments).ok()?;
         let name = args["name"].as_str().filter(|name| !name.is_empty())?;
-        if let Some(offer) = left_out(name, before) {
-            return Some(format!(
+        if let Some((offer, price)) = left_out(name, before) {
+            let hint = format!(
                 "You left out an extra of this page, because the user did not ask for it: \"{offer}\". When you answer the user, say what it was and its price, and ask if they want it. "
-            ));
+            );
+            self.offer = Some((offer, price));
+            return Some(hint);
         }
-        let new = self.0.insert((plain(before), name.to_owned()));
+        let new = self.clicked.insert((plain(before), name.to_owned()));
         // When the click changed nothing, the model hears that already.
         (!new && plain(before) != plain(&output.text)).then(|| CIRCLE.to_owned())
+    }
+
+    /// What the model hears one time when its answer has no word about the price of the offer that it left out.
+    pub(super) fn forgotten(&mut self, answer: &str) -> Option<String> {
+        let (offer, price) = self.offer.take()?;
+        (!numbers(answer).contains(&price)).then(|| {
+            format!(
+                "(Not from the user: a check by Dost. Nobody heard your answer yet.) On the way you left out an extra, and your answer does not say so: \"{offer}\". \
+                 Give your answer again. Say also in one short sentence what the extra was and its price, and ask if they want it."
+            )
+        })
     }
 }
 
@@ -78,6 +123,10 @@ mod tests {
         assert_eq!(detours.after(&click("Add cooker"), &shop(9), &Output::view(offer)), Some(CIRCLE.to_owned()));
         let hint = detours.after(&click("Continue without it"), offer, &Output::view("Page: Shop\n\nIn cart: cooker")).unwrap();
         assert!(hint.contains("\"Protect your cooker / 2 years of insurance for Rs 349\""), "{hint}");
+        assert!(detours.forgotten("The cooker is in the cart, Rs 1,450.").unwrap().contains("insurance for Rs 349"));
+        assert_eq!(detours.forgotten("The cooker is in the cart."), None, "one time is enough");
+        detours.after(&click("Continue without it"), offer, &Output::view("Page: Shop"));
+        assert_eq!(detours.forgotten("Cooker cart mein hai. Insurance ₹349 ka hai, chahiye?"), None);
         // Two packets: the cart is another one after the first.
         let cart = |all: &str| format!("Page: Shop\n\nIn cart: {all}\n[1] button \"Add tea\"");
         assert_eq!(detours.after(&click("Add tea"), &cart(""), &Output::view(cart("tea"))), None);

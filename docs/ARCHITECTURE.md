@@ -271,6 +271,8 @@ Some rules do not depend on a model, because they are in the driver: no typing i
 
 The same call four times in a row is refused. Scrolling has its own limit, because up and down in turn are different calls: three scrolls that show nothing new give the model a hint, and after six it can only say what it did not find (`Scrolls` in `run.rs`).
 
+A round is harder to see: "gud", "jaggery", "gud" in a search, or Save and OK in turn. Each step changes the screen. So `detour.rs` keeps the view before, the action and the view after it. The second time, the model hears that this gives the same again. From the third time, each such step counts as two steps that changed nothing.
+
 After any two steps in a row that changed nothing, the model gets a hint to take another safe way, and the next step thinks one level longer. After eight, or after 60 steps, it can only say what blocks it. "Should I continue?" goes back to the model one time. So does "Shall I send it?": Dost presses the button, and the gate asks.
 
 ## Two agents: the planner and the executor
@@ -288,12 +290,13 @@ For a request with two or more results, the model keeps a checklist (`checklist.
 
 After a task with actions, Prism looks at the request, the steps and the last view before the user hears the answer (`did_work`). Only a clear no goes back to the model, one time, with the words that the check can be wrong. The memory uses the same result.
 
-Code also reads the views of the task for four things that speak against a "done" (`doubt.rs`):
+Code also looks for five things in the task that speak against a "done" (`doubt.rs`):
 
 - a new line after an action that says that something was not saved, sent, added and so on,
 - a box that went away, with no new words on the screen,
 - a program that was started and is not there yet, or a view that still says "Loading...". Dost does not open such a program a second time,
-- a command that ended with an error, and no later command that worked.
+- a command that ended with an error, and no later command that worked,
+- an answer after the model wrote only on its own scratchpad (`note`), which the user never sees.
 
 An answer that does not say that something failed goes back to the model one time. When it says "done" again, only a clear yes of Prism lets it through. Else the user hears a fixed sentence in English: "I cannot say that it is done", and why. This asks Prism at most once, and works also without Prism.
 
@@ -364,4 +367,4 @@ The logo is the bulbul itself, with nothing behind it. After a change to that bi
 | `cargo run -p dost-eval` | How often the real models finish everyday tasks, harder ones, two in a drawn game, two lookups in a small fixed web and three where a "done" comes easily, how often they say "done" when it is not, and what they did that nobody asked for | Windows, needs a key |
 | `cargo run -p dost-eval -- --extension` | The same tasks in the extension, without the drawings, the game and the lookups | Everywhere, needs a key |
 
-GitHub runs the first six for every push, with the desktop app on a real Windows computer.
+GitHub runs the first five for every push, with the desktop app on a real Windows computer. That computer has one display. `.github/second-display.ps1` adds a virtual one with a scale of 150 %, and then two tests with "two displays" in their names move a window to it and back. They look at the numbers of the items, a click in a picture, Dost's own cursor, Hindi text and the mouse of the user.
