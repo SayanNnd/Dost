@@ -248,6 +248,15 @@ Each decision has a number that never changes. To add one, copy the template at 
 - **Gain:** "send it" or "delete everything" is only text. It cannot start a task, give a yes or press Enter.
 - **Proof:** `crates/core/src/dictation.rs`, `crates/core/tests/dictation.rs`, `dictated_words_are_cleaned_and_written_and_start_nothing` in `crates/app/tests/app.rs`. The reading of fields on Windows is not yet tried in real programs.
 
+## D-27: Code reads the screen for reasons against a "done"
+
+- **Decision:** a new failure message, a box that went away without a word, and a program that is not there yet are found by code. The model hears it once. After that, only a clear yes of Prism lets a "done" through, and else the user hears a fixed sentence. A program that was late is not started a second time in the same task.
+- **Other choice:** ask Prism after every action, or only tell the model. A model that insists was then believed (D-21).
+- **Price:** the failure messages are a list, mostly in English, with three Hindi ones. So are the words that count as "it did not work" in an answer: an honest answer in other words can be replaced by the fixed sentence. That sentence is in English. A box that closes after a real success can cost one more request to Sarvam 105B.
+- **Gain:** a Save that fails is not called done, also when Prism is off.
+- **Limit:** a failure in other words or in a picture is not found. A box is only guessed from the lines that went away. Not yet tried with the real models.
+- **Proof:** `crates/core/src/agent/doubt.rs`, `crates/core/tests/done.rs`, the `claim-` tasks in `crates/eval/src/tasks.rs`.
+
 ## Template
 
 ```

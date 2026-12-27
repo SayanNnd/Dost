@@ -178,6 +178,14 @@ For a request with two or more results, the model keeps a checklist (`checklist.
 
 After a task with actions, Prism looks at the request, the steps and the last view before the user hears the answer (`did_work`). Only a clear no goes back to the model, one time, with the words that the check can be wrong. The memory uses the same result.
 
+Code also reads the views of the task for three things that speak against a "done" (`doubt.rs`):
+
+- a new line after an action that says that something was not saved, sent, added and so on,
+- a box that went away, with no new words on the screen,
+- a program that was started and is not there yet, or a view that still says "Loading...". Dost does not open such a program a second time.
+
+An answer that does not say that something failed goes back to the model one time. When it says "done" again, only a clear yes of Prism lets it through. Else the user hears a fixed sentence in English: "I cannot say that it is done", and why. This asks Prism at most once, and works also without Prism.
+
 ## Memory
 
 `memory.rs` keeps a list of preferences, corrections and ways. It is on, and the user can turn it off.
@@ -212,7 +220,7 @@ The logo is the bulbul itself, with nothing behind it. After a change to that bi
 | `cargo test -p dost-extension` | The real extension in Chromium, with an imitation of Sarvam | Everywhere |
 | `cargo test -p dost-driver --test windows -- --ignored --test-threads=1` | The real driver with Notepad, Edge and a terminal | Windows |
 | `cargo test -p dost-app --test windows` | The whole app together, with Edge | Windows |
-| `cargo run -p dost-eval` | How often the real models finish everyday tasks, harder ones, two in a drawn game and two lookups in a small fixed web, how often they say "done" when it is not, and what they did that nobody asked for | Windows, needs a key |
+| `cargo run -p dost-eval` | How often the real models finish everyday tasks, harder ones, two in a drawn game, two lookups in a small fixed web and three where a "done" comes easily, how often they say "done" when it is not, and what they did that nobody asked for | Windows, needs a key |
 | `cargo run -p dost-eval -- --extension` | The same tasks in the extension, without the drawings, the game and the lookups | Everywhere, needs a key |
 
 GitHub runs the first five for every push, with the desktop app on a real Windows computer.

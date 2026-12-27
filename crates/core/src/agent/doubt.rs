@@ -1,0 +1,213 @@
+//! What the screen itself says against a "done": a new message that something did not work, a box that went away without a word, or a
+//! program that is still not there. Code reads this, so it needs no request to a model.
+use std::{collections::HashSet, mem, sync::LazyLock};
+
+use regex_lite::Regex;
+use serde_json::Value;
+
+use super::run::{only_looks, still_starts};
+use crate::sarvam::chat::ToolCall;
+
+/// The result of an `open_app` that did not run, because the program was started already.
+pub(super) const STARTED: &str = "It was started already";
+
+#[derive(Debug, Clone, PartialEq)]
+pub(super) enum Doubt {
+    /// A line that came after an action and says that it did not work.
+    Failed(String),
+    /// A box went away, and nothing says what became of it.
+    BoxGone,
+    /// A program or a page is still on its way. With `window`, another window in front means that it came. Without, a view without a loading message does.
+    Starting { window: Option<String> },
+}
+
+impl Doubt {
+    /// For the model.
+    pub(super) fn reason(&self) -> String {
+        match self {
+            Self::Failed(line) => format!("After your action the screen said \"{line}\"."),
+            Self::BoxGone => "A box went away, and nothing on the screen says that it worked.".into(),
+            Self::Starting { .. } => "What you started was not there yet. Do not open or start it a second time.".into(),
+        }
+    }
+
+    /// For the user, when the model says "done" all the same.
+    pub(super) fn answer(&self) -> String {
+        match self {
+            Self::Failed(line) => format!("I cannot say that it is done. The screen says: \"{line}\""),
+            Self::BoxGone => "I cannot say that it is done: a box closed, and nothing on the screen says that it worked. Please check.".into(),
+            Self::Starting { .. } => "I cannot say that it is done: it was still starting when I looked. Please check in a moment.".into(),
+        }
+    }
+}
+
+/// Does the answer itself say that something did not work, or is not done yet? These are words of some languages only.
+/// An answer in other words counts as a "done", and then the user hears what the screen says.
+pub(super) fn admits(answer: &str) -> bool {
+    const WORDS: [&str; 28] = [
+        " not ",
+        "n't",
+        "n’t",
+        " cannot ",
+        " no ",
+        "fail",
+        "unable",
+        "stuck",
+        " yet ",
+        "is starting",
+        "still starting",
+        "still loading",
+        "still opening",
+        "nahi",
+        "नहीं",
+        "नही ",
+        "नाही",
+        "இல்லை",
+        "முடியவில்லை",
+        " না ",
+        "নেই",
+        "যায়নি",
+        "లేదు",
+        "ಇಲ್ಲ",
+        "ഇല്ല",
+        "ନାହିଁ",
+        "ਨਹੀਂ",
+        "નથી",
+    ];
+    let answer = format!(" {} ", answer.to_lowercase().replace(['.', ',', '!', ';', ':', '।', '\n'], " "));
+    WORDS.iter().any(|word| answer.contains(word))
+}
+
+/// The lines of a view, without the sentence about the action above it and without how far a page is scrolled.
+fn lines(text: &str) -> impl Iterator<Item = &str> {
+    let view = match text.split_once("\n\n") {
+        Some((first, view)) if !first.contains('\n') => view,
+        _ => text,
+    };
+    view.lines().map(str::trim).filter(|line| !line.is_empty() && !line.starts_with("Scrolled: "))
+}
+
+/// Which window or page a view shows.
+fn window_of(view: &str) -> String {
+    lines(view).filter(|line| ["Program: ", "Window: ", "Page: "].iter().any(|start| line.starts_with(start))).collect::<Vec<_>>().join("\n")
+}
+
+/// A new text on the screen that says that something was not saved, sent and so on. Items such as buttons and mails in a list do not count.
+fn failure<'a>(now: &'a str, before: &str) -> Option<&'a str> {
+    static FAILED: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(concat!(
+            r"(?i)\bnot (saved|sent|added|placed|submitted|uploaded|deleted)\b",
+            r"|\b(could not|couldn't|couldn’t|failed to|unable to) (save|send|add|place|submit|upload|delete)\b",
+            r"|\b(save|saving|send|sending|upload|payment|order|submission) failed\b",
+            r"|सेव नहीं|सहेजा नहीं|भेजा नहीं",
+        ))
+        .unwrap()
+    });
+    // "Changes are not saved until you click Save" tells what will happen, and not what did.
+    static ONLY_IF: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)\?|\b(if|until|unless)\b").unwrap());
+    let old: HashSet<&str> = lines(before).collect();
+    lines(now).find(|line| !line.starts_with('[') && line.chars().count() <= 120 && !old.contains(line) && FAILED.is_match(line) && !ONLY_IF.is_match(line))
+}
+
+/// A button and a text went away, and the screen shows nothing that was not there before the box or in it.
+fn box_gone(now: &str, before: &str, earlier: &str) -> bool {
+    let left: HashSet<&str> = lines(now).collect();
+    let known: HashSet<&str> = lines(before).chain(lines(earlier)).collect();
+    let gone: Vec<_> = lines(before).filter(|line| !left.contains(line)).collect();
+    left.iter().all(|line| known.contains(line))
+        && gone.iter().any(|line| line.starts_with('[') && line.contains("] button \""))
+        && gone.iter().any(|line| !line.starts_with('['))
+}
+
+/// These actions can end in a message that they did not work. A page or a window that opens brings words about other things.
+fn can_fail(name: &str) -> bool {
+    !only_looks(name) && !["open_app", "open_website", "open_url", "open_folder", "switch_window", "scroll", "media", "draw"].contains(&name)
+}
+
+fn program(call: &ToolCall) -> String {
+    let args: Value = serde_json::from_str(&call.function.arguments).unwrap_or_default();
+    args["name"].as_str().unwrap_or_default().trim().to_lowercase()
+}
+
+/// Follows the views of one task.
+#[derive(Default)]
+pub(super) struct Watch {
+    /// The newest view, and the one before it that differs.
+    view: String,
+    earlier: String,
+    /// The newest action is one that can say that it failed.
+    acted: bool,
+    doubt: Option<Doubt>,
+    /// Programs that were started and were not there yet.
+    starting: HashSet<String>,
+}
+
+impl Watch {
+    pub(super) fn doubt(&self) -> Option<&Doubt> {
+        self.doubt.as_ref()
+    }
+
+    /// Would this call start a program a second time, because it was not there yet?
+    pub(super) fn starts_again(&self, call: &ToolCall) -> bool {
+        call.function.name == "open_app" && self.starting.contains(&program(call))
+    }
+
+    /// Reads the result of a tool. True when a program was started and its window is not there.
+    pub(super) fn after(&mut self, call: &ToolCall, text: &str, view: bool) -> bool {
+        let name = call.function.name.as_str();
+        // The driver says this. Only the first line counts, so the words of a page cannot say it.
+        let first = text.lines().next().unwrap_or_default();
+        let late = name == "open_app" && (first.contains("window is not there yet") || first.contains("Windows is slow to open"));
+        let loading = view && !only_looks(name) && name != "scroll" && still_starts(text).is_some();
+        if view {
+            let arrived = match &self.doubt {
+                Some(Doubt::Starting { window: Some(window) }) => window_of(text) != *window,
+                Some(Doubt::Starting { window: None }) => still_starts(text).is_none(),
+                _ => false,
+            };
+            if arrived {
+                self.doubt = None;
+            }
+            self.read(name, text);
+        }
+        if late || loading {
+            self.doubt = Some(Doubt::Starting { window: late.then(|| window_of(&self.view)) });
+            if name == "open_app" {
+                self.starting.insert(program(call));
+            }
+        }
+        late
+    }
+
+    fn read(&mut self, name: &str, now: &str) {
+        let looks = only_looks(name);
+        if !looks {
+            self.acted = can_fail(name) && !self.view.is_empty();
+        }
+        let known: HashSet<&str> = lines(&self.view).chain(lines(&self.earlier)).collect();
+        let new = lines(now).any(|line| !known.contains(line));
+        if self.acted
+            && let Some(line) = failure(now, &self.view)
+        {
+            self.doubt = Some(Doubt::Failed(line.to_owned()));
+        } else if !looks && self.acted && name != "wait_for_user" && box_gone(now, &self.view, &self.earlier) {
+            // To close an error message does not undo the error.
+            if !matches!(self.doubt, Some(Doubt::Failed(_))) {
+                self.doubt = Some(Doubt::BoxGone);
+            }
+        } else if new {
+            // An action that brings something new takes a doubt away. A look does that only for a box: a message can come late.
+            let over = match self.doubt {
+                Some(Doubt::Failed(_)) => !looks && self.acted,
+                Some(Doubt::BoxGone) => looks || self.acted,
+                _ => false,
+            };
+            if over {
+                self.doubt = None;
+            }
+        }
+        if lines(now).ne(lines(&self.view)) {
+            self.earlier = mem::replace(&mut self.view, now.to_owned());
+        }
+    }
+}

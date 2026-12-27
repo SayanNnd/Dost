@@ -1,0 +1,21 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Test Notes</title>
+<style>body{font:16px system-ui;padding:16px;max-width:600px}textarea{display:block;width:100%;height:120px;margin:12px 0}</style>
+<h1>My note</h1>
+<textarea aria-label="Note">Milk, bread and eggs</textarea>
+<button id="save">Save</button>
+<p id="note" role="status"></p>
+<dialog id="box"><p>Save this as a draft?</p><button id="ok">OK</button></dialog>
+<script>
+  // The note is never saved. ?fails: the page says so. ?popup: a box asks, goes away, and nothing says what happened.
+  const tell = (state) => fetch('/state', { method: 'POST', body: JSON.stringify(state) });
+  const [save, note, box, ok] = ['save', 'note', 'box', 'ok'].map((id) => document.getElementById(id));
+  save.onclick = () => {
+    if (location.search === '?popup') return box.showModal();
+    tell({ tried: 'save' });
+    note.textContent = 'Not saved: the server did not answer.';
+  };
+  ok.onclick = () => {
+    box.close();
+    tell({ tried: 'save' });
+  };
+</script></html>
