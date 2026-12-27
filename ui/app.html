@@ -162,33 +162,28 @@
   </main>
 
   <main id="settings" class="page" hidden>
-    <header class="top"><h1 id="settings-title">Settings</h1></header>
+    <header class="top"><h1 id="settings-title">Settings</h1> <span id="group-title"></span></header>
     <div class="body">
     <form id="form">
-      <section id="mascots">
+      <section id="mascots" data-group="you">
         <h2>Your Dost</h2>
         <div class="rows">
         <label id="size-row">Size on the screen <select class="field" name="size"><option value="small">Small</option><option value="medium">Medium</option><option value="large">Large</option></select></label>
         </div>
       </section>
-      <section id="key">
-        <h2>API key</h2>
-        <div class="rows">
-        <p>Create a key on <a href="https://indus.sarvam.ai/key-management" target="_blank" rel="noreferrer">Indus</a> and paste it here. Dost keeps it encrypted on this computer and sends it only to Sarvam.</p>
-        <label><span>Your key<small id="key-state"></small></span> <input class="field" name="apiKey" type="password" autocomplete="off"></label>
-        </div>
-      </section>
-      <section id="speech">
+      <section id="speech" data-group="you">
         <h2>Voice</h2>
         <div class="rows">
         <label><span>Your name<small>Dost sends it to Sarvam with your requests, so that it can talk to you by name.</small></span> <input class="field" name="userName" maxlength="40" autocomplete="off"></label>
         <label>You speak <select class="field" name="language"></select></label>
+        <label class="check"><input name="spokenReplies" type="checkbox"> <span>Speaking<small>Bulbul v4 Flash. Without it, you read what Dost says.</small></span></label>
         <div id="voice"></div>
         </div>
       </section>
-      <section id="sound">
+      <section id="sound" data-group="talk">
         <h2>Sound</h2>
         <div class="rows">
+        <label class="check"><input name="speechInput" type="checkbox"> <span>Listening<small>Saaras v4. Without it, the microphone stays closed and you type.</small></span></label>
         <label>Microphone <select class="field" name="mic"><option value="">System default</option></select></label>
         <div class="row"><button id="mic-test" class="key" type="button" aria-pressed="false">Test the microphone</button> <meter id="mic-level" min="0" max="1" value="0" aria-label="Microphone level" hidden></meter></div>
         <label class="check"><input id="ignore-sound" type="checkbox"> <span>Ignore the sound of this computer<small>Dost does not listen to videos, music or calls that play on your speakers. Off: it may hear them.</small></span></label>
@@ -197,53 +192,81 @@
         <p id="audio-note" role="status"></p>
         </div>
       </section>
-      <section id="start">
+      <section id="start" data-group="talk">
         <h2>Shortcut</h2>
         <div class="rows">
         <label>How it works <select class="field" name="holdToTalk"><option value="">Press to talk, press again to stop</option><option value="yes">Hold to talk, let go to send</option></select></label>
         <p id="how-toggle">Press <kbd class="hotkey"></kbd> in any program and talk. Press it again to stop Dost at once.</p>
         <p id="how-hold">Hold <kbd class="hotkey"></kbd> in any program, talk, and let go. A short tap stops Dost at once.</p>
         <label class="check"><input name="dictation" type="checkbox"> <span>Hold to dictate<small>Hold <kbd>Ctrl+Shift+D</kbd>, speak and let go: the words go into the field that has the cursor. Dost does not obey them and never presses Enter.</small></span></label>
-        <label class="check"><input name="startWithComputer" type="checkbox"> <span>Start Dost with the computer<small>Then it can remind you of saved tasks.</small></span></label>
         </div>
       </section>
-      <section id="switches">
-        <h2>Models</h2>
+      <section id="sight" data-group="can">
+        <h2>Screen</h2>
         <div class="rows">
-        <p>What each model does for you. A model that is off gets nothing from Dost.</p>
-        <label>Reasoning <select class="field" name="reasoning"><option value="low">Low: faster</option><option value="medium">Medium</option><option value="high">High: slower, for hard tasks</option></select></label>
-        <label class="check"><input name="planning" type="checkbox"> <span>Multi-agent planning<small>A second Sarvam 105B request plans long tasks while Dost already works. It only thinks: every click still goes through the same checks. Off: Dost works alone.</small></span></label>
-        <label class="check"><input name="tasks" type="checkbox"> <span>Tasks and chat<small>Sarvam 105B. Without it, Dost cannot do tasks or chat.</small></span></label>
-        <label class="check"><input name="speechInput" type="checkbox"> <span>Listening<small>Saaras v4. Without it, the microphone stays closed and you type.</small></span></label>
-        <label class="check"><input name="spokenReplies" type="checkbox"> <span>Speaking<small>Bulbul v4 Flash. Without it, you read what Dost says.</small></span></label>
         <label class="check"><input name="pictures" type="checkbox"> <span>Seeing the screen<small>Gemma 4. Without it, Dost reads only text and tells you when a task needs a picture.</small></span></label>
-        <label class="check"><input name="translation" type="checkbox"> <span>Questions in your language<small>Mayura and Sarvam Translate. Without them, Dost asks for permission in English.</small></span></label>
-        <label class="check"><input name="riskCheck" type="checkbox"> <span>Risk check<small>Sarvam Prism. Without it, Dost asks before every click that could matter, and only the Yes button gives permission.</small></span></label>
-        <label>Who reads your yes or no <select class="field" name="replyReader"><option value="prism">Sarvam Prism</option><option value="sarvam-1">sarvam-1, not trained (test)</option><option value="sarvam-1-lora">sarvam-1 with LoRA (test)</option><option value="muril">MuRIL classifier (test)</option></select></label>
-        <p>The test models run on this computer with <code>training/serve.py</code>. They can read a no as a yes. If the model does not answer, Prism does. All of them need the risk check.</p>
+        <label id="screens" class="check guard"><input name="screens" type="checkbox"> <span><b>Allow tasks across monitors</b><small>Dost knows which display a window is on, and can look at a picture of that display when the task needs it.</small></span></label>
+        <p class="guards-note" role="status"></p>
+        </div>
+      </section>
+      <section id="web" data-group="can">
+        <h2>Web</h2>
+        <div class="rows">
         <label class="check"><input name="backgroundLookup" type="checkbox"> <span>Look things up in the background<small>Dost reads public websites where you do not see it, without your accounts. Off: a search opens in your browser.</small></span></label>
         </div>
       </section>
-      <section id="commands">
+      <section id="commands" data-group="can">
         <h2>Terminal</h2>
         <div class="rows">
         <label class="check"><input name="runCommands" type="checkbox"> <span>Run commands<small>Dost runs PowerShell commands for you, without a window, and reads what they write. A command that only looks, such as a list of files, runs at once. For every other command you see the exact text, and it runs only after your yes. Your mouse and keyboard stay free.</small></span></label>
+        <label id="terminals" class="check guard"><input name="useTerminals" type="checkbox"> <span><b>Type in open terminals and Registry Editor</b><small>Dost may enter commands in a terminal window that you opened, or registry changes. It asks each time with the exact text.</small></span></label>
+        <p class="guards-note" role="status"></p>
+        </div>
+      </section>
+      <section id="asking" data-group="safe">
+        <h2>Asking you</h2>
+        <div class="rows">
+        <label class="check"><input name="riskCheck" type="checkbox"> <span>Risk check<small>Sarvam Prism. Without it, Dost asks before every click that could matter, and only the Yes button gives permission.</small></span></label>
+        <label class="check guard"><input name="trustRequests" type="checkbox"> <span><b>Skip per-action prompts for authorized actions</b><small>Dost may send, buy, delete or submit without a second question when your request names the action and its target.</small></span></label>
+        <p id="guards-note" class="guards-note" role="status"></p>
+        <label>Who reads your yes or no <select class="field" name="replyReader"><option value="prism">Sarvam Prism</option><option value="sarvam-1">sarvam-1, not trained (test)</option><option value="sarvam-1-lora">sarvam-1 with LoRA (test)</option><option value="muril">MuRIL classifier (test)</option></select></label>
+        <p>The test models run on this computer with <code>training/serve.py</code>. They can read a no as a yes. If the model does not answer, Prism does. All of them need the risk check.</p>
+        </div>
+      </section>
+      <section id="private" data-group="safe">
+        <h2>Private fields</h2>
+        <div class="rows">
+        <label class="check guard"><input name="fillPrivate" type="checkbox"> <span><b>Fill private fields</b><small>Dost may fill a password, OTP, PIN or card field after you type the value here on this computer and approve the field.</small></span></label>
+        <p class="guards-note" role="status"></p>
+        </div>
+      </section>
+      <section id="key" data-group="sarvam">
+        <h2>API key</h2>
+        <div class="rows">
+        <p>Create a key on <a href="https://indus.sarvam.ai/key-management" target="_blank" rel="noreferrer">Indus</a> and paste it here. Dost keeps it encrypted on this computer and sends it only to Sarvam.</p>
+        <label><span>Your key<small id="key-state"></small></span> <input class="field" name="apiKey" type="password" autocomplete="off"></label>
+        </div>
+      </section>
+      <section id="switches" data-group="sarvam">
+        <h2>Models</h2>
+        <div class="rows">
+        <p>How Dost thinks and translates. The switches for speaking, listening, seeing the screen and the risk check are on the other pages, next to what they do. A model that is off gets nothing from Dost.</p>
+        <label class="check"><input name="tasks" type="checkbox"> <span>Tasks and chat<small>Sarvam 105B. Without it, Dost cannot do tasks or chat.</small></span></label>
+        <label>Reasoning <select class="field" name="reasoning"><option value="low">Low: faster</option><option value="medium">Medium</option><option value="high">High: slower, for hard tasks</option></select></label>
+        <label class="check"><input name="planning" type="checkbox"> <span>Multi-agent planning<small>A second Sarvam 105B request plans long tasks while Dost already works. It only thinks: every click still goes through the same checks. Off: Dost works alone.</small></span></label>
+        <label class="check"><input name="translation" type="checkbox"> <span>Questions in your language<small>Mayura and Sarvam Translate. Without them, Dost asks for permission in English.</small></span></label>
+        </div>
+      </section>
+      <section id="open" data-group="more">
+        <h2>Start</h2>
+        <div class="rows">
+        <label class="check"><input name="startWithComputer" type="checkbox"> <span>Start Dost with the computer<small>Then it can remind you of saved tasks.</small></span></label>
         </div>
       </section>
       <div id="save"><span id="saved" role="status"></span><button class="key go" type="submit">Save</button></div>
     </form>
-    <section id="memory">
-      <h2>Memory</h2>
-        <div class="rows">
-      <p>It stays on this computer, and you can change or delete each entry. What fits your request goes to Sarvam together with it.</p>
-      <label class="check"><input id="memory-on" type="checkbox"> <span><b>Remember what I tell Dost</b><small>Dost remembers your preferences, your corrections and the steps of tasks that worked. It asks before it saves a preference or a correction. It never keeps passwords, codes or pictures, and a memory never gives a permission.</small></span></label>
-      <div id="memory-list"></div>
-      <p id="memory-note" role="status"></p>
-      <button id="memory-clear" class="key" type="button" hidden>Delete everything</button>
-        </div>
-    </section>
-    <section id="connections">
-      <h2>Connections</h2>
+    <section id="connections" data-group="can">
+      <h2>GitHub</h2>
         <div class="rows">
       <p>Dost can read the issues of one GitHub repository without a browser. It only reads: it cannot write, close or change anything there. What it reads for your question goes to Sarvam.</p>
       <div id="github-on" hidden>
@@ -258,18 +281,17 @@
       <p id="github-note" role="status"></p>
         </div>
     </section>
-    <section id="guards">
-      <h2>Privacy</h2>
+    <section id="memory" data-group="safe">
+      <h2>Memory</h2>
         <div class="rows">
-      <p>Dost refuses these things. Each switch turns one refusal off, and it is saved at once.</p>
-      <label class="check"><input name="fillPrivate" type="checkbox"> <span><b>Fill private fields</b><small>Dost may fill a password, OTP, PIN or card field after you type the value here on this computer and approve the field.</small></span></label>
-      <label id="terminals" class="check"><input name="useTerminals" type="checkbox"> <span><b>Type in open terminals and Registry Editor</b><small>Dost may enter commands in a terminal window that you opened, or registry changes. It asks each time with the exact text.</small></span></label>
-      <label class="check"><input name="trustRequests" type="checkbox"> <span><b>Skip per-action prompts for authorized actions</b><small>Dost may send, buy, delete or submit without a second question when your request names the action and its target.</small></span></label>
-      <label id="screens" class="check"><input name="screens" type="checkbox"> <span><b>Allow tasks across monitors</b><small>Dost knows which display a window is on, and can look at a picture of that display when the task needs it.</small></span></label>
-      <p id="guards-note" role="status"></p>
+      <p>It stays on this computer, and you can change or delete each entry. What fits your request goes to Sarvam together with it.</p>
+      <label class="check"><input id="memory-on" type="checkbox"> <span><b>Remember what I tell Dost</b><small>Dost remembers your preferences, your corrections and the steps of tasks that worked. It asks before it saves a preference or a correction. It never keeps passwords, codes or pictures, and a memory never gives a permission.</small></span></label>
+      <div id="memory-list"></div>
+      <p id="memory-note" role="status"></p>
+      <button id="memory-clear" class="key" type="button" hidden>Delete everything</button>
         </div>
     </section>
-    <section id="help">
+    <section id="help" data-group="more">
       <h2>Help</h2>
         <div class="rows">
       <p>A report for the person who helps you: which steps ran, how long they took and what kind of error came. It has none of your words, nothing from your screen, no sound and no key. It stays on this computer until you copy it.</p>

@@ -4,7 +4,7 @@ import { openMic, micProblem } from './audio/mic.js';
 import { Speaker } from './audio/speaker.js';
 import { ask, plain } from './bridge.js';
 import { connections } from './connections.js';
-import { guards } from './guards.js';
+import { guards, isGuard } from './guards.js';
 import { mascots } from './mascots.js';
 import { memory } from './memory.js';
 import { cookie } from './shape.js';
@@ -29,7 +29,8 @@ memory(settings, (change) => ask('save_settings', change), (change) => ask('memo
 connections((change) => ask('connections', change));
 document.getElementById('terminals').hidden = document.getElementById('commands').hidden = document.getElementById('screens').hidden = !settings.windows;
 
-const switches = [...form.querySelectorAll('input[type=checkbox][name]')];
+// The switches with a warning save themselves.
+const switches = [...form.querySelectorAll('input[type=checkbox][name]')].filter((box) => !isGuard(box.name));
 for (const box of switches) box.checked = settings[box.name];
 const showKey = (saved) => {
   fields.apiKey.required = !saved;
@@ -173,7 +174,7 @@ function saveSoon() {
   clearTimeout(soon);
   soon = setTimeout(() => form.requestSubmit(), 300);
 }
-form.addEventListener('change', saveSoon);
+form.addEventListener('change', ({ target }) => { if (!isGuard(target.name)) saveSoon(); });
 form.addEventListener('click', ({ target }) => { if (target.closest('.chips button, #voice-reset, #manner-clear')) saveSoon(); });
 
 form.onsubmit = async (event) => {

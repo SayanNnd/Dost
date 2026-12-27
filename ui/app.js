@@ -19,26 +19,25 @@ const pages = { home: home(), chat: chat(birds), welcome: welcome(settings) };
 if (settings.userName) document.querySelector('#home h1').textContent = `Namaste, ${settings.userName}`;
 $('tour-again').onclick = () => { location.hash = 'welcome'; };
 
-// While the settings are open, the list on the left has their parts, and marks the one that you read.
-const spy = [];
-$('sections').append(...[...document.querySelectorAll('#settings section')].map((part) => {
-  const link = document.createElement('button');
-  link.type = 'button';
-  link.textContent = part.querySelector('h2').textContent;
-  spy.push([part, link]);
-  link.onclick = () => part.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-  return link;
-}));
+// The settings have some pages. The list on the left shows them while the settings are open, and `#settings/safe` opens one.
+const GROUPS = { you: 'Bird and voice', talk: 'Talking', can: 'What Dost can do', safe: 'Privacy', sarvam: 'Sarvam', more: 'General' };
+$('sections').append(...Object.entries(GROUPS).map(([id, title]) => Object.assign(document.createElement('a'), { href: `#settings/${id}`, textContent: title })));
 
-$('settings').onscroll = () => {
-  const page = $('settings');
-  const end = page.scrollTop + page.clientHeight >= page.scrollHeight - 4;
-  const now = end ? spy.at(-1) : spy.filter(([part]) => part.offsetTop <= page.scrollTop + 160).sort(([a], [b]) => b.offsetTop - a.offsetTop)[0] ?? spy[0];
-  for (const one of spy) one[1].toggleAttribute('data-now', one === now);
-};
+function showGroup(wanted) {
+  // Without a key, the first page has only what Dost needs to start.
+  const setup = !settings.hasKey && !(wanted in GROUPS);
+  const group = wanted in GROUPS ? wanted : 'you';
+  for (const part of document.querySelectorAll('#settings section')) part.toggleAttribute('data-away', setup ? !['key', 'speech'].includes(part.id) : part.dataset.group !== group);
+  for (const link of document.querySelectorAll('#sections a')) {
+    if (!setup && link.hash === `#settings/${group}`) link.setAttribute('aria-current', 'true');
+    else link.removeAttribute('aria-current');
+  }
+  $('group-title').textContent = setup ? '' : GROUPS[group];
+}
 
+let last = '';
 function show() {
-  const wanted = location.hash.slice(1);
+  const [wanted, group] = location.hash.slice(1).split('/');
   const page = PAGES.includes(wanted) ? wanted : settings.hasKey ? 'home' : 'welcome';
   document.body.dataset.page = page;
   for (const id of PAGES) $(id).hidden = id !== page;
@@ -48,11 +47,16 @@ function show() {
   }
   $('past').hidden = page === 'settings';
   $('sections').hidden = page !== 'settings';
-  if (page === 'settings') $('settings').onscroll();
+  if (page === 'settings') {
+    showGroup(group);
+    if (last !== location.hash) $('settings').scrollTop = 0;
+  }
+  last = location.hash;
   pages[page]?.show();
 }
 
 onSaved(() => {
+  if (document.body.dataset.page === 'settings') showGroup(location.hash.split('/')[1]); // After the first key, all pages are there.
   const look = birds.map((b) => b.wear(choice()))[0];
   tint(document.documentElement, look);
 });

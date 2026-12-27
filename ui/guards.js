@@ -33,10 +33,16 @@ export function confirm(title, warning, yes = 'Turn it on') {
   });
 }
 
+/** True for the name of a switch that has a warning. */
+export const isGuard = (name) => name in WARNING;
+
 /** `save({ name: on })` must save at once. */
 export function guards(settings, save) {
-  for (const box of document.querySelectorAll('#guards input')) {
-    const say = (text) => { document.getElementById('guards-note').textContent = text; };
+  for (const box of document.querySelectorAll('input[type=checkbox]')) {
+    if (!isGuard(box.name)) continue;
+    // Each part of the settings can have its own line for the answer.
+    const note = box.closest('section')?.querySelector('.guards-note') ?? document.getElementById('guards-note');
+    const say = (text) => { note.textContent = text; };
     box.checked = settings[box.name] === true;
     box.onchange = async () => {
       const on = box.checked;

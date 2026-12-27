@@ -90,7 +90,7 @@ The tests need a page that is not on the internet, and Dost refuses 127.0.0.1. S
 
 An exit code that is not 0 is a failed step. With `window`, the command opens in a PowerShell window that stays, for a server or for a program that asks questions.
 
-`enter_command` is another tool: it types into a terminal that is open already, and needs the switch in the Privacy settings.
+`enter_command` is another tool: it types into a terminal that is open already, and needs its own switch next to this one.
 
 ## Connections: GitHub through MCP
 

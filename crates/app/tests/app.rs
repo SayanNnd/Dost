@@ -275,6 +275,7 @@ async fn opens_the_settings_without_a_key_and_never_shows_a_saved_key() {
                  out.push(t.getSettings().echoCancellation, t.getCapabilities().echoCancellation); t.stop(); } return out; })()";
     println!("echo cancellation: {}", settings.eval(modes).await.unwrap());
     // The test of the microphone stays on this computer, and the bar goes away at the end.
+    settings.eval("location.hash = 'settings/talk'").await.unwrap();
     settings.click("#mic-test").await;
     settings.see("#mic-test[aria-pressed=\"true\"]", "End").await;
     settings.click("#mic-test").await;
@@ -582,6 +583,7 @@ async fn a_guard_goes_off_only_after_the_warning() {
     settings.click("#tour-skip").await;
     settings.see("select[name=language]", "தமிழ்").await; // The page is ready.
     let saved = async || settings.eval("window.__TAURI__.core.invoke('settings').then((s) => s.trustRequests)").await.unwrap();
+    settings.eval("location.hash = 'settings/safe'").await.unwrap();
     settings.click("[name=trustRequests]").await;
     settings.see("dialog p", "may be impossible to undo").await;
     settings.eval("document.querySelector('dialog button').click()").await.unwrap();
@@ -947,6 +949,7 @@ async fn remembers_only_after_a_yes_and_the_user_can_change_the_list_and_turn_it
     dost.answer("Yaad rakhunga").await;
 
     settings.eval("window.dispatchEvent(new Event('focus'))").await.unwrap();
+    settings.eval("location.hash = 'settings/safe'").await.unwrap();
     settings.see("#memory-list", "yaad rakho").await;
     settings
         .eval("(() => { const t = document.querySelector('#memory-list textarea'); t.value = 'Use Firefox'; t.dispatchEvent(new Event('change')); })()")
@@ -1178,6 +1181,7 @@ async fn the_problem_report_has_steps_and_no_words_of_the_user() {
     dost.overlay().eval("window.__TAURI__.core.invoke('open_settings')").await.unwrap();
     let settings = dost.settings();
     settings.see("select[name=language]", "தமிழ்").await;
+    settings.eval("location.hash = 'settings/more'").await.unwrap();
     settings.eval("document.getElementById('report-show').click()").await.unwrap();
     settings.see("#report-note", "op").await;
     let report = settings.eval("document.getElementById('report').value").await.unwrap().to_string();
