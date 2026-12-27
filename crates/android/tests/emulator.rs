@@ -81,9 +81,21 @@ impl Phone {
         self.shell(&format!("input tap {} {}", state[button][0], state[button][1]));
     }
 
+    /// Taps something in the pages. The debug build tells where it is on the screen.
+    async fn tap_page(&self, selector: &str) {
+        let place = wait_for(selector, 40_000, async || {
+            let place = self.dost("find", selector)?;
+            if place.is_array() { Ok(Some(place)) } else { Err(place.to_string()) }
+        })
+        .await;
+        self.shell(&format!("input tap {} {}", place[0], place[1]));
+        sleep(700).await;
+    }
+
     /// DOST_PICTURES is a folder for pictures of the screen, for a person to look at.
     fn picture(&self, name: &str) {
         if let Some(folder) = std::env::var_os("DOST_PICTURES") {
+            std::thread::sleep(std::time::Duration::from_millis(900)); // The panel comes to its place.
             let out = Command::new("adb").args(["-s", &self.0, "exec-out", "screencap", "-p"]).output().unwrap();
             std::fs::write(std::path::Path::new(&folder).join(format!("{name}.png")), out.stdout).unwrap();
         }
@@ -111,12 +123,24 @@ async fn start(mock: &Mock) -> Phone {
     phone.shell("am force-stop in.dost.practice; pm clear in.dost.mobile; pm grant in.dost.mobile android.permission.RECORD_AUDIO; pm grant in.dost.mobile android.permission.POST_NOTIFICATIONS");
     // Android turns the service of a cleared app off a moment later, so do not turn it on too early.
     sleep(2500).await;
-    phone.shell("settings put secure enabled_accessibility_services in.dost.mobile/in.dost.mobile.HandsService; settings put secure accessibility_enabled 1");
     phone.adb(&["logcat", "-c"]);
     let port = mock.url.rsplit(':').next().unwrap();
     phone.adb(&["reverse", &format!("tcp:{port}"), &format!("tcp:{port}")]);
-    phone.dost("setup", &mock.url).unwrap();
-    phone.see("the hands of Dost", 20_000, |s| s["hands"] == true && s["key"] == true).await;
+    phone.dost("setup", &json!({ "apiBase": mock.url, "planning": false, "habits": { "verify": false } }).to_string()).unwrap();
+    wait_for("the hands of Dost", 40_000, async || {
+        let state = phone.dost("state", "")?;
+        if state["hands"] == true && state["key"] == true {
+            return Ok(Some(()));
+        }
+        // On a slow emulator that moment is later, so turn it on again. The same value twice would change nothing.
+        phone.shell("settings put secure enabled_accessibility_services null");
+        phone.shell(
+            "settings put secure enabled_accessibility_services in.dost.mobile/in.dost.mobile.HandsService; settings put secure accessibility_enabled 1",
+        );
+        sleep(2000).await;
+        Err(state.to_string())
+    })
+    .await;
     phone.shell("input keyevent KEYCODE_HOME");
     phone
 }
@@ -175,6 +199,26 @@ async fn hears_the_user_while_another_app_is_in_front() {
     assert_eq!(phone.done().len(), 1);
     phone.tap("talk").await;
     phone.see("silence", 10_000, |s| s["listening"] == false).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "it needs an emulator"]
+async fn takes_a_task_that_the_user_types_in_the_pages() {
+    let mock = Mock::start().await;
+    let phone = start(&mock).await;
+    mock.plan(mail_plan());
+    phone.shell("am start -n in.dost.mobile/.MainActivity");
+    phone.tap_page("#nav a[href='#chat']").await;
+    phone.tap_page("#composer .tabs label:last-child").await;
+    phone.tap_page("#message").await;
+    phone.shell("input text 'mail%sAsha'");
+    phone.picture("typed");
+    phone.tap_page("#send").await;
+    // Dost puts its own app behind, or it would only see itself.
+    phone.see("the question", 60_000, |s| s["question"].as_str().unwrap().contains("Send")).await;
+    phone.tap("yes").await;
+    phone.answer("आशा को मेल भेज दिया").await;
+    assert_eq!(phone.done().len(), 1);
 }
 
 #[tokio::test(flavor = "multi_thread")]

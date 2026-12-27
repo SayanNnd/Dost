@@ -14,16 +14,19 @@ class TestReceiver : BroadcastReceiver() {
         val text = intent.getStringExtra("text")?.let { String(Base64.decode(it, Base64.DEFAULT)) }.orEmpty()
         when (intent.getStringExtra("do")) {
             "setup" -> {
-                Dost.prefs.setTestServer(text)
-                Dost.prefs.save("test-key", "hi-IN", "neeli")
+                context.getSharedPreferences("test", Context.MODE_PRIVATE).edit().putString("fixed", text).apply()
                 Dost.restart()
+                // As a page does it, so the key goes through the keystore of the phone.
+                Dost.ask(-1, "save_settings", JSONObject().put("apiKey", "test-key").put("language", "hi-IN"))
             }
             "submit" -> Dost.submit(text)
+            "find" -> return find(text)
         }
         val panel = HandsService.now?.panelView()
         val state = JSONObject()
             .put("hands", HandsService.now != null)
-            .put("key", Dost.prefs.hasKey)
+            .put("key", Dost.hasKey)
+            .put("open", Dost.open)
             .put("state", Dost.state)
             .put("listening", Dost.listening)
             .put("question", Dost.question.orEmpty())
@@ -33,6 +36,23 @@ class TestReceiver : BroadcastReceiver() {
             .put("no", middle(panel?.findViewById(R.id.no)))
             .put("talk", middle(panel?.findViewById(R.id.talk)))
         setResult(0, Base64.encodeToString(state.toString().toByteArray(), Base64.NO_WRAP), null)
+    }
+
+    /** The middle of something in the pages, on the screen, or null. */
+    private fun find(selector: String) {
+        val later = goAsync()
+        fun answer(place: String) {
+            later.setResult(0, Base64.encodeToString(place.toByteArray(), Base64.NO_WRAP), null)
+            later.finish()
+        }
+        val pages = Pages.now ?: return answer("null")
+        val script = "(() => { const box = document.querySelector(${JSONObject.quote(selector)})?.getBoundingClientRect(); return box?.width ? [box.x + box.width / 2, box.y + box.height / 2] : null })()"
+        pages.evaluateJavascript(script) { found ->
+            if (found == "null") return@evaluateJavascript answer(found)
+            val place = IntArray(2).also(pages::getLocationOnScreen)
+            val density = pages.resources.displayMetrics.density
+            answer(JSONArray(found).let { JSONArray(listOf((place[0] + it.getDouble(0) * density).toInt(), (place[1] + it.getDouble(1) * density).toInt())) }.toString())
+        }
     }
 
     private fun middle(view: View?): JSONArray? {
