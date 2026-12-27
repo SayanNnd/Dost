@@ -316,7 +316,7 @@ async fn the_worker_of_dost_reads_the_pages_and_repairs_a_price_that_no_page_sho
         mock.plan((0..9).map(|_| tool("look_up", json!({ "query": "laptop" }))));
         let id = jobs.start(Order { most: 0.02, ..order("Cheap") }, "dost").unwrap();
         assert!(until_stage(&jobs, &id, "failed").await["problem"].as_str().unwrap().contains("reached its limit"));
-        assert_eq!(mock.state().plan.len(), 7);
+        assert_eq!(mock.state().plan.len(), 8, "the second request would pass the limit");
     };
     LocalSet::new().run_until(work).await;
 }

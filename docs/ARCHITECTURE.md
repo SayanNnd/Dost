@@ -295,7 +295,7 @@ Code also looks for five things in the task that speak against a "done" (`doubt.
 
 - a new line after an action that says that something was not saved, sent, added and so on,
 - a box that went away, with no new words on the screen,
-- a program that was started and is not there yet, or a view that still says "Loading...". Dost does not open such a program a second time, and it holds back a second click on such a button one time (three times for "Play", "Start" and the like, until the screen says that the first try failed),
+- a program that was started and is not there yet, or a view that still says "Loading...". Dost does not open such a program a second time, and it holds back a second click on such a button one time (two times for "Play", "Start" and the like, until a look shows that it is there or that the first try failed),
 - a command that ended with an error, and no later command that worked,
 - an answer after the model wrote only on its own scratchpad (`note`), which the user never sees.
 

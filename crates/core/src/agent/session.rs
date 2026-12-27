@@ -698,8 +698,9 @@ impl Session {
             Some(Follow::Unclear | Follow::New) => {
                 // A task from the list that did nothing yet goes back there. The user can speak without knowing that it began.
                 if s.queued && s.steps.is_empty() && follow == Some(Follow::New) && clear_follow(&goal) != Some(Follow::New) {
-                    let task = mem::take(&mut s.request);
-                    s.list.insert(0, Queued::new(self.id(), task));
+                    let (task, done) = (mem::take(&mut s.request), mem::take(&mut s.done));
+                    let task = Queued::back(self.id(), task, done, s.lesson);
+                    s.list.insert(0, task);
                     back = true;
                 }
                 // Permission, refusals and what the screen showed belong to the task before.
@@ -1243,7 +1244,9 @@ impl Session {
         // "Nahi, iske baad gaana chalao": an answer, and a task for later.
         let (says, rest) = opening(text);
         let later = asks_to_queue(rest).filter(|(_, other)| says.is_some() && !other.is_empty());
-        let answer = if is_no(text) || says == Some(false) && later.is_some() {
+        // "Rukiye" is a stop, and an open question has no yes after it.
+        let plain = is_no(text) || ends_all(text);
+        let answer = if plain || says == Some(false) && later.is_some() {
             Answer::No
         } else if step {
             // Nothing is allowed here, so words that Prism cannot read go to the model.
@@ -1259,12 +1262,16 @@ impl Session {
         }
         // Prism says no to the action before it says anything about the other words.
         let refused = answer == Answer::No && !step;
-        if let Some((when, other)) = later.as_ref().filter(|(when, _)| task && !step && (refused || answer == Answer::Yes && *when != When::Now)) {
-            self.settle(Some(id), answer.into());
+        if let Some((when, other)) = later.as_ref().filter(|_| matches!(answer, Answer::Yes | Answer::No)) {
+            // "Yes, open Calculator now, then go on": it is not sure what the yes is for. So Calculator comes first, and the task asks again after it.
+            let unsure = answer == Answer::Yes && *when == When::Now && task && !step;
+            if !unsure {
+                self.settle(Some(id), answer.into());
+            }
             return self.queue(*when, other).await;
         }
         // "Open Calculator" is no answer. A plain no needs no second look.
-        if answer != Answer::Yes && !is_no(text) && task {
+        if answer != Answer::Yes && !plain && task {
             let request = self.s.borrow().request.clone();
             let follow = match clear_follow(text) {
                 Some(follow) => Some(follow),
@@ -1299,7 +1306,7 @@ impl Session {
             }
         }
         if answer != Answer::Unclear {
-            if answer == Answer::No && task && !step && !is_no(text) {
+            if answer == Answer::No && task && !step && !plain {
                 // The model hears these words with the no. What it does for them counts as asked for, but nothing in them is a permission.
                 let mut s = self.s.borrow_mut();
                 add(&mut s.request, text);
@@ -1434,9 +1441,10 @@ impl Confirm for User<'_> {
     fn look(&self) -> LocalBoxFuture<'_, Option<String>> {
         Box::pin(async move {
             let read = self.session.tools.iter().find(|tool| ["read_screen", "read_page"].contains(&tool.name))?;
-            let view = crate::until(self.signal, read.run(Args::new())).await.ok()?.text;
-            self.saw(&view);
-            Some(view)
+            // A yes is not for a screen that Dost cannot read any more.
+            let Ok(output) = crate::until(self.signal, read.run(Args::new())).await else { return Some(String::new()) };
+            self.saw(&output.text);
+            Some(output.text)
         })
     }
 

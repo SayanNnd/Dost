@@ -272,7 +272,7 @@ async fn a_new_sentence_interrupts_the_work_and_the_history_stays_valid() {
     let (session, world) = setup([held(&release, call()), now(say("Theek hai."))], "yes", 0.0, Voice::Quick);
     join!(session.submit("mail bhejo"), async {
         tick().await;
-        join!(session.submit("nahi, ruko"), async { release.notify_one() });
+        join!(session.submit("nahi nahi"), async { release.notify_one() });
     });
     assert_eq!(world.sent.get(), 0);
     assert_eq!(*world.said.borrow(), ["Theek hai."]);

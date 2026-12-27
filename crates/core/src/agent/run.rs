@@ -214,9 +214,9 @@ fn may_work_unseen(name: &str) -> bool {
     ["press_key", "mouse", "drag", "moves", "media", "click_picture", "paint"].contains(&name)
 }
 
-/// The call itself was wrong, so nothing ran.
+/// The call itself was wrong, or the screen changed before the yes. So nothing ran.
 fn never_ran(text: &str) -> bool {
-    ["Missing: ", "There is no tool named", "The tool arguments were not", STARTED, NOT_TYPED].iter().any(|start| text.starts_with(start))
+    ["Missing: ", "There is no tool named", "The tool arguments were not", "Not done yet.", STARTED, NOT_TYPED].iter().any(|start| text.starts_with(start))
 }
 
 /// Watches the scrolling. Each call differs from the one before when a model scrolls up and down in turn,

@@ -120,10 +120,10 @@ fn failure<'a>(now: &'a str, before: &str) -> Option<&'a str> {
 }
 
 /// How often Dost holds back a second click on this button, while the thing that it starts is not there yet. A page such as a list can say
-/// "Loading..." after each click on "More", so for most buttons one time is enough.
+/// "Loading..." after each click on "More", so for most buttons one time is enough. "Play" gets one time more, for a detour to another page.
 fn holds(button: &str) -> u8 {
     const STARTS: [&str; 5] = ["play", "launch", "start", "run", "install"];
-    if button.split_whitespace().next().is_some_and(|word| STARTS.contains(&word)) { 3 } else { 1 }
+    if button.split_whitespace().next().is_some_and(|word| STARTS.contains(&word)) { 2 } else { 1 }
 }
 
 /// A new text that says that the first try to start something is over.
@@ -204,7 +204,9 @@ impl Watch {
         }
         let loading = view && !only_looks(name) && name != "scroll" && still_starts(text).is_some();
         if view {
-            if !self.pressed.is_empty() && did_not_start(text, &self.view) {
+            // A look shows that the thing is here now, or the screen says that it does not come. Then the next click is a new one.
+            let came = only_looks(name) && still_starts(&self.view).is_some() && still_starts(text).is_none();
+            if !self.pressed.is_empty() && (came || did_not_start(text, &self.view)) {
                 self.pressed.clear();
             }
             let arrived = match &self.doubt {

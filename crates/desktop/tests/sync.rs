@@ -270,7 +270,12 @@ async fn a_device_that_was_unlinked_while_it_was_away_keeps_only_its_own_things(
     pc.write("from-pc", "Salary", &[("my salary", 1)]);
     pc.later.remind("Pay the rent", now_ms() + 100_000).await.unwrap();
     phone.write("from-phone", "Notes", &[("a note", 2)]);
+    pc.write("deleted", "Old", &[("an old one", 1)]);
     for side in [&pc, &phone, &pc] {
+        side.round().await;
+    }
+    pc.devices.remove(Kind::Chat, "deleted").unwrap();
+    for side in [&pc, &phone] {
         side.round().await;
     }
     assert_eq!((phone.read("from-pc").len(), pc.read("from-phone").len()), (1, 1));
@@ -296,8 +301,8 @@ async fn a_device_that_was_unlinked_while_it_was_away_keeps_only_its_own_things(
     let phone = Side::start(folders.1.path());
     assert!(phone.round().await.is_empty() && phone.read("from-pc").is_empty());
     // The window was closed, and its page has a copy of the chat. It hears about the end when it opens, until it says that the copy is gone.
-    assert_eq!(phone.deleted(), ["from-pc"]);
-    phone.devices.page_forgot(&["from-pc"]).unwrap();
+    assert_eq!(phone.deleted(), ["deleted", "from-pc"]);
+    phone.devices.page_forgot(&["from-pc", "deleted"]).unwrap();
     assert!(phone.deleted().is_empty() && Side::start(folders.1.path()).deleted().is_empty());
     // The laptop still has the shared chat, as it was at the last exchange.
     assert_eq!((pc.read("from-phone"), pc.tasks().await.len()), (vec!["a note".to_owned()], 1));

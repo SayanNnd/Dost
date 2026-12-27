@@ -388,7 +388,7 @@ async fn a_yes_counts_only_for_the_words_that_the_question_showed() {
         session.press(Answer::Yes);
         tick().await;
         assert_eq!(world.did(), ["fill Asha"], "nobody said yes to these words");
-        assert!(world.read.borrow().contains("Now it is:\\nTo: asha@example.in\\nMessage body: I resign"));
+        assert!(world.read.borrow().contains("Now it is:\nTo: asha@example.in\nMessage body: I resign"));
         assert!(world.questions.borrow().last().unwrap().as_ref().unwrap().ends_with("Message body: I resign"), "the next question shows the new words");
         session.press(Answer::Yes);
     });
@@ -744,17 +744,20 @@ async fn an_urgent_task_takes_the_place_and_the_first_one_comes_back_without_its
 
 #[tokio::test]
 async fn an_urgent_task_during_the_approval_closes_it_and_it_comes_again() {
-    let steps = [tool("send", to("Ravi")), tool("open", to("Calculator")), say("Open."), tool("send", to("Ravi")), say("Sent.")];
-    let (session, world) = setup(steps, None);
-    join!(session.submit(MAIL), async {
-        tick().await;
-        join!(session.submit("Pehle calculator kholo, phir wapas isko karo"), async {
+    // The yes in the second one can be for the calculator too, so it sends nothing.
+    for words in ["Pehle calculator kholo, phir wapas isko karo", "Yes, open Calculator now, then resume"] {
+        let steps = [tool("send", to("Ravi")), tool("open", to("Calculator")), say("Open."), tool("send", to("Ravi")), say("Sent.")];
+        let (session, world) = setup(steps, None);
+        join!(session.submit(MAIL), async {
             tick().await;
-            assert_eq!((world.did(), world.open_questions()), (vec!["open Calculator".to_owned()], 2));
-            session.press(Answer::Yes);
+            join!(session.submit(words), async {
+                tick().await;
+                assert_eq!((world.did(), world.open_questions()), (vec!["open Calculator".to_owned()], 2), "{words}");
+                session.press(Answer::Yes);
+            });
         });
-    });
-    assert_eq!(world.did(), ["open Calculator", "send Ravi"], "one mail, after its own yes");
+        assert_eq!(world.did(), ["open Calculator", "send Ravi"], "{words}: one mail, after its own yes");
+    }
 }
 
 #[tokio::test]
@@ -822,7 +825,7 @@ async fn stop_holds_the_list_until_the_user_starts_it_again() {
 
 #[tokio::test]
 async fn a_spoken_stop_ends_the_task_and_holds_the_list() {
-    for (words, asks) in [("ruko", false), ("Stop, stop!", false), ("Band karo", true), ("stop", true)] {
+    for (words, asks) in [("ruko", false), ("Nahi, ruko", false), ("Stop, stop!", false), ("Band karo", true), ("stop", true), ("Rukiye", true), ("Ab ruko", true)] {
         let first = if asks { tool("send", to("Ravi")) } else { held(&Rc::default(), say("")) };
         let (session, world) = setup([first, say("Not sent.")], None);
         join!(session.submit(MAIL), async {

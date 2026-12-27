@@ -364,7 +364,7 @@ async fn the_agent_writes_a_draft_and_posts_only_after_a_yes_to_the_whole_text()
         let late = posts.clone();
         let quick = user(Said::Yes, Box::new(move || late.typed("Something else").unwrap()));
         let error = use_tool(&publish, &quick, json!({})).await.unwrap_err();
-        assert!(error.starts_with("Not done."), "{error}");
+        assert!(error.starts_with("Not done yet."), "{error}");
         assert_eq!(mock.attempts(), 0);
 
         let sure = user(Said::Yes, Box::new(|| {}));

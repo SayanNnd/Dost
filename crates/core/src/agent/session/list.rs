@@ -28,6 +28,12 @@ impl Queued {
     pub(super) fn new(id: u64, task: String) -> Self {
         Self { id, task, held: false, rest: None }
     }
+
+    /// A task that goes back to the list before its first step. One that waited in the middle before keeps what is done.
+    pub(super) fn back(id: u64, task: String, done: Done, lesson: bool) -> Self {
+        let begun = lesson || !done.borrow().is_empty();
+        Self { rest: begun.then(|| Rest { steps: Vec::new(), done, lesson }), ..Self::new(id, task) }
+    }
 }
 
 /// What stays of a task that waits in the middle. A permission is not a part of it.

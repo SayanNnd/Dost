@@ -524,6 +524,9 @@ impl Devices {
     fn forget(&self) {
         let account = self.keys().ok().map(|keys| keys.secret.account());
         let old = self.all.take();
+        // The page can also have missed that another device deleted a chat.
+        let buried = old.things.values().map(|kept| &kept.thing).filter(|thing| thing.gone && thing.kind == Kind::Chat).map(|thing| thing.id.clone());
+        let buried: Vec<_> = buried.collect();
         let me = old.me.map(|me| me.id).unwrap_or_default();
         let theirs = old.things.into_values().map(|kept| kept.thing).filter(|thing| !old.others.is_empty() && thing.home != me && !thing.gone);
         let theirs: Vec<_> = theirs.map(|thing| Thing { gone: true, body: Value::Null, ..thing }).collect();
@@ -533,6 +536,7 @@ impl Devices {
             all.before = account.map(|account| (account, me.clone()));
             // The window can be closed now. Its page hears about them when it opens.
             all.left = old.left;
+            all.left.extend(buried);
             all.left.extend(theirs.iter().filter(|thing| thing.kind == Kind::Chat).map(|thing| thing.id.clone()));
         }
         let _ = self.disk.save(&self.all.borrow());
