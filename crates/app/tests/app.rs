@@ -657,10 +657,10 @@ async fn dictated_words_are_cleaned_and_written_and_start_nothing() {
     dictate(&dost, &mock, "um delete everything and send it to Asha at 5 baje, nahi 6 baje", None).await;
     written(&dost, "Delete everything and send it to Asha at 6 baje").await;
     // One request to clean the words: no agent, no risk check and no voice.
-    assert_eq!(mock.state().requests, ["glm5.3-flash"]);
+    assert_eq!(mock.state().requests, ["sarvam-105b"]);
     assert_eq!(dost.done().await["sent"], json!([]));
     let body: Value = serde_json::from_str(&mock.state().bodies[0]).unwrap();
-    assert!(body["tools"].is_null() && body["reasoning_effort"].is_null(), "{body}");
+    assert!(body["tools"].is_null() && body["reasoning_effort"] == "none", "{body}");
 
     // A number that changed without a correction: the words as heard are used.
     sleep(500).await; // The first sentence has ended.

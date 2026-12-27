@@ -304,6 +304,7 @@ impl Dictation {
 
     /// One request to Sarvam 105B without tools and without thinking. Any problem gives the words as heard.
     async fn clean(&self, heard: &str, signal: &Signal) -> String {
+        let quick = Settings { chat_model: "sarvam-105b".into(), reasoning: "none".into(), ..self.settings.clone() };
         let messages = vec![
             Outgoing { role: "system", content: PROMPT.into(), tool_calls: &[], tool_call_id: None },
             Outgoing { role: "user", content: format!("<dictation>{heard}</dictation>").into(), tool_calls: &[], tool_call_id: None },

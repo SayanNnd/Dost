@@ -183,6 +183,13 @@ fn answer(request: &Request, state: &mut State) -> Response {
     state.requests.push(body["model"].as_str().unwrap_or(&request.path).to_owned());
     match request.path.as_str() {
         // What is in the picture? The game of the practice computer always has the same three things.
+        // The real one refuses the whole request.
+        "/v2/chat/completions"
+            if body["model"].as_str().is_some_and(|m| m.starts_with("glm"))
+                && !["low", "high", "max"].iter().any(|level| body["reasoning_effort"] == *level) =>
+        {
+            reply(400, &json!({ "error": { "message": "'reasoning_effort' must be one of low, high, max." } }))
+        }
         "/v2/chat/completions" if body["model"] == "gemma4" && body.to_string().contains("Never guess the name") => {
             let list = json!({ "shows": "A menu with a pig.", "things": [
                 { "name": "green play button", "box_2d": [500, 250, 600, 350] },

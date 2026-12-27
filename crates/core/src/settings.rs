@@ -180,14 +180,16 @@ impl Settings {
         }
     }
 
-    /// The `reasoning_effort` of a request. A step after a problem gets one level more. None turns the thinking off.
-    pub fn effort(&self, harder: bool) -> Option<&'static str> {
-        const LEVELS: [&str; 3] = ["low", "medium", "high"];
-        if self.reasoning == "none" {
-            return harder.then_some("low");
+    /// The `reasoning_effort` of a request. A step after a problem gets one level more. GLM refuses a request with "none" or "medium",
+    /// and without a level both models think for longer, so every request names one.
+    pub fn effort(&self, harder: bool) -> &'static str {
+        const LEVELS: [&str; 4] = ["none", "low", "medium", "high"];
+        let at = LEVELS.iter().position(|level| *level == self.reasoning).unwrap_or(1);
+        match LEVELS[(at + usize::from(harder)).min(3)] {
+            "none" if self.chat_model.starts_with("glm") => "low",
+            "medium" if self.chat_model.starts_with("glm") => "high",
+            level => level,
         }
-        let at = LEVELS.iter().position(|level| *level == self.reasoning).unwrap_or(0);
-        Some(LEVELS[(at + usize::from(harder)).min(2)])
     }
 
     /// A line of the prompt. The name comes from the user, so it is short, has no signs of a tag, and the line says what it is.

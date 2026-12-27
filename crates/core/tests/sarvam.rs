@@ -127,11 +127,20 @@ fn languages_the_script_picks_the_voice_language() {
 
 #[test]
 fn a_step_after_a_problem_thinks_one_level_longer() {
-    for (chosen, normal, harder) in
-        [("low", Some("low"), "medium"), ("medium", Some("medium"), "high"), ("high", Some("high"), "high"), ("", Some("low"), "medium"), ("none", None, "low")]
-    {
-        let settings = Settings { reasoning: chosen.into(), ..settings() };
-        assert_eq!((settings.effort(false), settings.effort(true)), (normal, Some(harder)), "{chosen}");
+    for (model, chosen, normal, harder) in [
+        ("sarvam-105b", "none", "none", "low"),
+        ("sarvam-105b", "low", "low", "medium"),
+        ("sarvam-105b", "medium", "medium", "high"),
+        ("sarvam-105b", "high", "high", "high"),
+        ("sarvam-105b", "", "low", "medium"),
+        // GLM knows only low, high and max.
+        ("glm5.3-flash", "none", "low", "low"),
+        ("glm5.3-flash", "low", "low", "high"),
+        ("glm5.3-flash", "medium", "high", "high"),
+        ("glm5.3-flash", "high", "high", "high"),
+    ] {
+        let settings = Settings { chat_model: model.into(), reasoning: chosen.into(), ..settings() };
+        assert_eq!((settings.effort(false), settings.effort(true)), (normal, harder), "{model} {chosen}");
     }
 }
 
