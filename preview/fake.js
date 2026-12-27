@@ -22,6 +22,8 @@
     one: [[0, 'listening', true], [300, 'live', 'Gaana chalao']],
     working: [[0, 'user', REQUEST], [0, 'state', 'thinking'], [0, 'step', step('type', { text: 'Kal 5 baje milte hain' })]],
     question: [[0, 'user', REQUEST], [0, 'state', 'thinking'], ...asking],
+    command: [[0, 'user', 'Dost, mera project build karo'], [0, 'state', 'thinking'], [0, 'step', step('run_command', { command: 'npm run build' })], [0, 'buttons', ['Yes, do it', 'No']],
+      [0, 'ask', 'मैं PowerShell में यह चलाने वाला हूँ। चलाऊँ?\nC:\\Users\\Asha\\shop> npm run build'], [0, 'state', 'asking']],
     private: [[0, 'state', 'thinking'], [0, 'secret', 'Password in Example Bank']],
     paused: [[0, 'paused', 'You are using the mouse'], [0, 'state', 'paused']],
     speaking: [[0, 'user', REQUEST], [0, 'dost', 'मेल भेज दिया।'], [0, 'state', 'speaking'], [0, 'voice', { id: 1, block: babble() }]],
@@ -44,7 +46,7 @@
     userName: '', language: 'auto', voice: 'simran_enhi_customer', mascot: 'bulbul', sounds: {},
     custom: { name: 'Mera Dost', bird: 'neeli', head: '#e0457b', wing: '#2a9d8f', chest: '#ffe08a', beak: '#ff7a1a', manner: '' },
     size: 'medium', tasks: true, speechInput: true, spokenReplies: true, pictures: true, translation: true,
-    riskCheck: true, startWithComputer: true, holdToTalk: false, dictation: true, reasoning: 'low', replyReader: 'prism', planning: true, memory: true, fillPrivate: false, useTerminals: false, trustRequests: false, screens: false, backgroundLookup: true,
+    riskCheck: true, startWithComputer: true, holdToTalk: false, dictation: true, reasoning: 'low', replyReader: 'prism', planning: true, memory: true, fillPrivate: false, useTerminals: false, trustRequests: false, runCommands: true, screens: false, backgroundLookup: true,
   };
 
   // ---------------------------------------------------------------- the engine

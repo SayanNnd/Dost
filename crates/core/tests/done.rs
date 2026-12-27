@@ -6,9 +6,9 @@ use std::{
 };
 
 use dost_core::{
-    LocalBoxFuture, Result, Signal,
+    Error, LocalBoxFuture, Result, Signal,
     agent::{
-        run::{Agent, Chat, Message},
+        run::{Agent, Chat, Message, RUN_COMMAND},
         safety::Decide,
         tool::{Output, Tool},
     },
@@ -202,4 +202,51 @@ async fn a_program_that_still_loads_is_not_called_running() {
     let answers = vec![call("click", "Play"), say("Hades is running."), say("Hades is running.")];
     let (text, _) = run(&[click], answers, Some(&Prism(0.5, Cell::new(0)))).await;
     assert!(text.starts_with("I cannot say that it is done: it was still starting"), "{text}");
+}
+
+/// Commands that work (true) or fail, one after the other.
+fn commands(results: &[bool]) -> Tool {
+    let results = RefCell::new(results.iter().copied().collect::<VecDeque<_>>());
+    Tool::new(RUN_COMMAND, "", json!({}), &[], move |_| {
+        let works = results.borrow_mut().pop_front().expect("no more commands");
+        std::future::ready(if works { Ok(Output::text("The command ended without an error.")) } else { Err(Error::new("the command ended with code 1.\nno space")) })
+    })
+}
+
+#[tokio::test]
+async fn a_command_that_failed_is_never_called_done() {
+    let failed = [call(RUN_COMMAND, "a"), say("Installed."), say("It is installed.")];
+    let (text, messages) = run(&[commands(&[false])], failed.into(), None).await;
+    assert_eq!(text, "I cannot say that it is done. The last command did not work: the command ended with code 1.");
+    assert!(asides(&messages)[0].contains("The last command did not work"));
+    // Another command found a way.
+    let fixed = [call(RUN_COMMAND, "a"), call(RUN_COMMAND, "b"), say("Installed.")];
+    assert_eq!(run(&[commands(&[false, true])], fixed.into(), None).await.0, "Installed.");
+}
+
+#[tokio::test]
+async fn the_output_of_a_command_is_the_proof_that_it_worked() {
+    /// Says yes only when it sees the output.
+    struct Reads;
+    impl Decide for Reads {
+        fn decide(&self, state: Value, _: Value) -> LocalBoxFuture<'_, Result<Value>> {
+            let sees = state["last_screen"].as_str().unwrap().contains("ended without an error");
+            Box::pin(async move { Ok(json!({ "worked": { "noul": if sees { 0.95 } else { 0.05 } } })) })
+        }
+    }
+    let chat = Script(RefCell::new([call(RUN_COMMAND, "a"), say("Installed.")].into()));
+    let (trail, signal) = (RefCell::default(), Signal::new());
+    let agent = Agent {
+        tools: &[commands(&[true])],
+        chat: &chat,
+        gate: None,
+        on_step: &|_| {},
+        signal: &signal,
+        planner: None,
+        habits: Habits::default(),
+        trail: &trail,
+        check: Some((&Reads, "install it")),
+    };
+    assert_eq!(agent.run(&mut vec![]).await.unwrap(), "Installed.");
+    assert_eq!(trail.borrow().worked, Some(Some(true)));
 }

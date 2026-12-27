@@ -257,6 +257,15 @@ Each decision has a number that never changes. To add one, copy the template at 
 - **Limit:** a failure in other words or in a picture is not found. A box is only guessed from the lines that went away. Not yet tried with the real models.
 - **Proof:** `crates/core/src/agent/doubt.rs`, `crates/core/tests/done.rs`, the `claim-` tasks in `crates/eval/src/tasks.rs`.
 
+## D-28: Commands run in a hidden PowerShell, and code decides which ones ask
+
+- **Decision:** `run_command` is on from the start on Windows. A command from a short list that only looks runs at once. Every other command shows its exact text and waits for a yes. This changes one part of D-07: Dost may use the command line, but it still does not type into a terminal window without the switch.
+- **Other choice:** open a terminal and type there, with a switch that is off (as before), or let Prism decide which command is safe.
+- **Price:** a task with many commands asks many times. What a command writes goes to Sarvam. A user who says yes without reading can lose files.
+- **Gain:** "which program uses port 3000" and "build my project" need no window and no clicks, and the exit code shows if it worked.
+- **Limit:** the list of secrets that are taken out of an output is short. `git status` in a folder from a stranger can start a filter of that folder. A program that needs answers works only with `window`.
+- **Proof:** `crates/desktop/src/terminal.rs`, `crates/desktop/tests/terminal.rs`, `a_command_that_failed_is_never_called_done` in `crates/core/tests/done.rs`. The list was compared with the parser of PowerShell on 6,000 random commands that it lets pass. Not yet tried on Windows.
+
 ## Template
 
 ```

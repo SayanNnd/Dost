@@ -25,7 +25,7 @@ fields.language.value = settings.language;
 fields.userName.value = settings.userName ?? '';
 guards(settings, (change) => ask('save_settings', change));
 memory(settings, (change) => ask('save_settings', change), (change) => ask('memory', change));
-document.getElementById('terminals').hidden = document.getElementById('screens').hidden = !settings.windows;
+document.getElementById('terminals').hidden = document.getElementById('commands').hidden = document.getElementById('screens').hidden = !settings.windows;
 
 const switches = [...form.querySelectorAll('input[type=checkbox][name]')];
 for (const box of switches) box.checked = settings[box.name];

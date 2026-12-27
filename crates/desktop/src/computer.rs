@@ -26,6 +26,7 @@ use crate::{
     glide::{Point, approach},
     guarded::{enter_command, fill_private_field},
     pictures::{Known, Seen, Sight, picture_tools},
+    terminal::run_command,
     web::web_tools,
 };
 
@@ -149,6 +150,9 @@ impl<W: World + 'static> Desktop<W> {
         }
         if settings.fill_private {
             tools.push(fill_private_field(self));
+        }
+        if settings.run_commands && cfg!(windows) {
+            tools.push(run_command(self));
         }
         if settings.use_terminals && cfg!(windows) {
             tools.push(enter_command(self));

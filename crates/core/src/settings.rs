@@ -97,6 +97,8 @@ pub struct Settings {
     pub hold_to_talk: bool,
     /// Hold Ctrl+Shift+D in the desktop app to dictate into the field that has the cursor. See `dictation`.
     pub dictation: bool,
+    /// Dost may run PowerShell commands out of sight. It asks before each one that does more than look.
+    pub run_commands: bool,
     /// The three below make Dost less careful. They are off until the user reads a warning and confirms.
     pub fill_private: bool,
     pub use_terminals: bool,
@@ -134,6 +136,7 @@ impl Default for Settings {
             tasks: true,
             hold_to_talk: false,
             dictation: true,
+            run_commands: true,
             fill_private: false,
             use_terminals: false,
             trust_requests: false,

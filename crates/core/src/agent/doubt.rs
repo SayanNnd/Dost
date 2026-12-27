@@ -5,7 +5,7 @@ use std::{collections::HashSet, mem, sync::LazyLock};
 use regex_lite::Regex;
 use serde_json::Value;
 
-use super::run::{only_looks, still_starts};
+use super::run::{RUN_COMMAND, only_looks, still_starts};
 use crate::sarvam::chat::ToolCall;
 
 /// The result of an `open_app` that did not run, because the program was started already.
@@ -17,6 +17,8 @@ pub(super) enum Doubt {
     Failed(String),
     /// A box went away, and nothing says what became of it.
     BoxGone,
+    /// The last command ended with an error.
+    Command(String),
     /// A program or a page is still on its way. With `window`, another window in front means that it came. Without, a view without a loading message does.
     Starting { window: Option<String> },
 }
@@ -26,6 +28,7 @@ impl Doubt {
     pub(super) fn reason(&self) -> String {
         match self {
             Self::Failed(line) => format!("After your action the screen said \"{line}\"."),
+            Self::Command(error) => format!("The last command did not work: {error}"),
             Self::BoxGone => "A box went away, and nothing on the screen says that it worked.".into(),
             Self::Starting { .. } => "What you started was not there yet. Do not open or start it a second time.".into(),
         }
@@ -35,6 +38,7 @@ impl Doubt {
     pub(super) fn answer(&self) -> String {
         match self {
             Self::Failed(line) => format!("I cannot say that it is done. The screen says: \"{line}\""),
+            Self::Command(error) => format!("I cannot say that it is done. The last command did not work: {error}"),
             Self::BoxGone => "I cannot say that it is done: a box closed, and nothing on the screen says that it worked. Please check.".into(),
             Self::Starting { .. } => "I cannot say that it is done: it was still starting when I looked. Please check in a moment.".into(),
         }
@@ -158,6 +162,13 @@ impl Watch {
         // The driver says this. Only the first line counts, so the words of a page cannot say it.
         let first = text.lines().next().unwrap_or_default();
         let late = name == "open_app" && (first.contains("window is not there yet") || first.contains("Windows is slow to open"));
+        if name == RUN_COMMAND {
+            if let Some(error) = text.strip_prefix("Failed: ") {
+                self.doubt = Some(Doubt::Command(error.lines().next().unwrap_or_default().to_owned()));
+            } else if matches!(self.doubt, Some(Doubt::Command(_))) {
+                self.doubt = None; // Another command found a way.
+            }
+        }
         let loading = view && !only_looks(name) && name != "scroll" && still_starts(text).is_some();
         if view {
             let arrived = match &self.doubt {
@@ -198,7 +209,7 @@ impl Watch {
         } else if new {
             // An action that brings something new takes a doubt away. A look does that only for a box: a message can come late.
             let over = match self.doubt {
-                Some(Doubt::Failed(_)) => !looks && self.acted,
+                Some(Doubt::Failed(_) | Doubt::Command(_)) => !looks && self.acted,
                 Some(Doubt::BoxGone) => looks || self.acted,
                 _ => false,
             };

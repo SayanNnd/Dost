@@ -250,7 +250,7 @@ pre code { padding: 0; background: none; }
 #mascots h2, #start h2 { --tile: var(--second); --on: var(--on-second); }
 #key h2, #sound h2 { --tile: var(--chest); --on: var(--on-chest); }
 #speech h2, #switches h2 { --tile: var(--accent); --on: var(--on-accent); }
-#memory h2 { --tile: var(--second); --on: var(--on-second); }
+#memory h2, #commands h2 { --tile: var(--second); --on: var(--on-second); }
 #guards h2 { --tile: var(--bold); --on: var(--on-bold); }
 #settings #mascots h2 { border-radius: 90px 28px 28px 28px; padding-top: 74px; }
 #settings #key h2 { border-radius: 28px 90px 28px 28px; }
@@ -259,6 +259,7 @@ pre code { padding: 0; background: none; }
 #settings #start h2 { border-radius: 28px 28px 28px 90px; }
 #settings #switches h2 { border-radius: 28px 90px 28px 90px; }
 #settings #guards h2 { border-radius: 90px 28px 90px 28px; padding-top: 74px; }
+#settings #commands h2 { border-radius: 28px 28px 90px 28px; }
 #settings #memory h2 { border-radius: 28px 90px 28px 28px; }
 #guards, #memory { margin-top: 12px; }
 

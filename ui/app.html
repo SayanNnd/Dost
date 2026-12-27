@@ -224,6 +224,12 @@
         <label class="check"><input name="backgroundLookup" type="checkbox"> <span>Look things up in the background<small>Dost reads public websites where you do not see it, without your accounts. Off: a search opens in your browser.</small></span></label>
         </div>
       </section>
+      <section id="commands">
+        <h2>Terminal</h2>
+        <div class="rows">
+        <label class="check"><input name="runCommands" type="checkbox"> <span>Run commands<small>Dost runs PowerShell commands for you, without a window, and reads what they write. A command that only looks, such as a list of files, runs at once. For every other command you see the exact text, and it runs only after your yes. Your mouse and keyboard stay free.</small></span></label>
+        </div>
+      </section>
       <div id="save"><span id="saved" role="status"></span><button class="key go" type="submit">Save</button></div>
     </form>
     <section id="memory">
@@ -241,7 +247,7 @@
         <div class="rows">
       <p>Dost refuses these things. Each switch turns one refusal off, and it is saved at once.</p>
       <label class="check"><input name="fillPrivate" type="checkbox"> <span><b>Fill private fields</b><small>Dost may fill a password, OTP, PIN or card field after you type the value here on this computer and approve the field.</small></span></label>
-      <label id="terminals" class="check"><input name="useTerminals" type="checkbox"> <span><b>Type in terminals and Registry Editor</b><small>Dost may enter commands or registry changes. It asks each time with the exact text.</small></span></label>
+      <label id="terminals" class="check"><input name="useTerminals" type="checkbox"> <span><b>Type in open terminals and Registry Editor</b><small>Dost may enter commands in a terminal window that you opened, or registry changes. It asks each time with the exact text.</small></span></label>
       <label class="check"><input name="trustRequests" type="checkbox"> <span><b>Skip per-action prompts for authorized actions</b><small>Dost may send, buy, delete or submit without a second question when your request names the action and its target.</small></span></label>
       <label id="screens" class="check"><input name="screens" type="checkbox"> <span><b>Allow tasks across monitors</b><small>Dost knows which display a window is on, and can look at a picture of that display when the task needs it.</small></span></label>
       <p id="guards-note" role="status"></p>

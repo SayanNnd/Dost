@@ -39,6 +39,8 @@ const BLOCKED: usize = 8;
 const START_TIME: u64 = 3000;
 /// How often an action can get that time in one task.
 const MAX_WAITS: usize = 2;
+/// The tool of the desktop app for PowerShell.
+pub const RUN_COMMAND: &str = "run_command";
 const STUCK: &str = "I got stuck: I tried many steps and could not finish. The task is not done.";
 
 #[derive(Debug, Clone, PartialEq)]
@@ -249,6 +251,7 @@ fn way(call: &ToolCall) -> Option<String> {
         "draw" => "draw on the screen (a view never shows this)".into(),
         "paint" => "paint the shapes".into(),
         "drag" => format!("drag {} to {}", word("from"), word("to")),
+        RUN_COMMAND => format!("run the command {}", word("command")),
         name => name.to_owned(),
     })
 }
@@ -488,6 +491,9 @@ impl Agent<'_> {
                 }
                 if output.view {
                     trace.saw(&output.text);
+                    self.trail.borrow_mut().view.clone_from(&output.text);
+                } else if call.function.name == RUN_COMMAND {
+                    // No window shows what a command did. Only its own output does.
                     self.trail.borrow_mut().view.clone_from(&output.text);
                 }
                 // Before any hint of Dost goes into the text.

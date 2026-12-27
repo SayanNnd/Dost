@@ -57,6 +57,7 @@ const STEP = {
   plan: (a) => (a.again ? 'Planning another way' : 'Planning the steps'),
   fill_private_field: () => 'Filling a private field',
   enter_command: () => 'Entering the command',
+  run_command: (a) => `Running ${a.command}`,
   do_later: (a) => `Saving for later: ${a.task}`,
   list_later: () => 'Looking at saved tasks',
   cancel_later: () => 'Removing a saved task',

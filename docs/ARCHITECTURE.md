@@ -78,6 +78,20 @@ The tests need a page that is not on the internet, and Dost refuses 127.0.0.1. S
 - Dost's own window cannot take the cursor, and the driver never reads it.
 - A frame in the colour of the bird shows the item before Dost uses it.
 
+## Running commands
+
+`run_command` (`crates/desktop/src/terminal.rs`) gives one command to a hidden PowerShell process and returns its exit code and what it wrote. Dost does not type into a terminal window for this, so nothing can go to the wrong window.
+
+1. Code decides if the command only looks. `only_looks` knows a short list of commands, switches and signs, such as `Get-ChildItem`, `-Recurse` and `|`. All that it does not know is a no.
+2. A command that only looks runs at once. For every other one the gate shows the folder and the exact command, and only a yes runs it. "Skip per-action prompts" does not change that. A text with hidden signs or long gaps is refused, because the user could not see all of it.
+3. The mouse and the keyboard stay free: the watch of the driver is off while the command runs.
+4. A stop, or the end of the time (60 seconds, at most 900), ends the command and all programs that it started. On Windows a job object keeps them together.
+5. A long output keeps its start and its end. Texts that look like a key or a password are taken out. The rest goes to the model, marked as information.
+
+An exit code that is not 0 is a failed step. With `window`, the command opens in a PowerShell window that stays, for a server or for a program that asks questions.
+
+`enter_command` is another tool: it types into a terminal that is open already, and needs the switch in the Privacy settings.
+
 ## Drawing over the screen
 
 `draw` (`draw.rs`) puts rings, boxes, arrows, lines and words over all windows, for "show me where" and for drawings. The cursor, the frame and the drawings have the colour of the bird (`ui/plumage.js`). A mark is on an item or a text of the view, on a thing in the picture, or at points in percent of the display. The app shows them in a window as large as the display, `ui/drawing.html`, that lets every click through. The drawing goes away after its time, with a word from the user, when the user closes Dost, or, when it marks an item, before the next action. Pictures of the screen do not show it.
@@ -141,7 +155,7 @@ With "Skip per-action prompts" on, step 1 is followed by one more question to Pr
 
 Web links, tabs, text fields, scrolling, harmless keys and typing without Enter do not go through the gate.
 
-Some rules do not depend on a model, because they are in the driver: no typing in password, OTP and card fields, and no typing in terminals. Websites open only with http or https, and programs open only by the name of an installed program.
+Some rules do not depend on a model, because they are in the driver: no typing in password, OTP and card fields, and no typing in terminal windows. Websites open only with http or https, and programs open only by the name of an installed program.
 
 ## When the user takes over
 
@@ -178,11 +192,12 @@ For a request with two or more results, the model keeps a checklist (`checklist.
 
 After a task with actions, Prism looks at the request, the steps and the last view before the user hears the answer (`did_work`). Only a clear no goes back to the model, one time, with the words that the check can be wrong. The memory uses the same result.
 
-Code also reads the views of the task for three things that speak against a "done" (`doubt.rs`):
+Code also reads the views of the task for four things that speak against a "done" (`doubt.rs`):
 
 - a new line after an action that says that something was not saved, sent, added and so on,
 - a box that went away, with no new words on the screen,
-- a program that was started and is not there yet, or a view that still says "Loading...". Dost does not open such a program a second time.
+- a program that was started and is not there yet, or a view that still says "Loading...". Dost does not open such a program a second time,
+- a command that ended with an error, and no later command that worked.
 
 An answer that does not say that something failed goes back to the model one time. When it says "done" again, only a clear yes of Prism lets it through. Else the user hears a fixed sentence in English: "I cannot say that it is done", and why. This asks Prism at most once, and works also without Prism.
 

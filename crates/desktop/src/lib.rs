@@ -11,6 +11,7 @@ pub mod pictures;
 #[cfg(feature = "eyes")]
 pub mod shots;
 pub mod store;
+pub mod terminal;
 pub mod web;
 
 pub use computer::{Desktop, World};
