@@ -693,6 +693,19 @@ Var DostMode    ; 1 while an update goes past Tauri's question about the old ver
 
 !macro NSIS_HOOK_PREINSTALL
   !insertmacro DostQuit
+  ; Something else, such as a virus scanner, can hold the old Dost.exe for a moment. Wait for at most 10 seconds.
+  ${If} ${FileExists} "$INSTDIR\${MAINBINARYNAME}.exe"
+    ${For} $1 1 50
+      ClearErrors
+      FileOpen $0 "$INSTDIR\${MAINBINARYNAME}.exe" a
+      ${IfNot} ${Errors}
+        FileClose $0
+        ${ExitFor}
+      ${EndIf}
+      Sleep 200
+    ${Next}
+    ClearErrors
+  ${EndIf}
 !macroend
 
 ; Without the rights to close Dost, for example when it runs as administrator, the user gets a way out and a button that works.
