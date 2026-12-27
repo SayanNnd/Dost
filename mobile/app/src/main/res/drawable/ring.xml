@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Around the item that Dost is about to use. For a circle, HandsService gives it the colour of the bird. -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
     <solid android:color="@android:color/transparent" />
-    <corners android:radius="8dp" />
+    <corners android:radius="12dp" />
     <stroke android:width="4dp" android:color="@color/saffron" />
 </shape>

@@ -7,4 +7,4 @@
     android:canRetrieveWindowContent="true"
     android:canTakeScreenshot="true"
     android:description="@string/hands"
-    android:settingsActivity="in.dost.mobile.SettingsActivity" />
+    android:settingsActivity="in.dost.mobile.MainActivity" />

@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- Something for the user: a saffron edge without its corners. -->
-<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:left="3dp" android:right="3dp"><shape><solid android:color="@color/saffron" /></shape></item>
-    <item android:top="3dp" android:bottom="3dp"><shape><solid android:color="@color/saffron" /></shape></item>
-    <item android:left="3dp" android:top="3dp" android:right="3dp" android:bottom="3dp"><shape><solid android:color="@color/raised" /></shape></item>
-</layer-list>
