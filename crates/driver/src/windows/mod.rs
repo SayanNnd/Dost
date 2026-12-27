@@ -1051,7 +1051,14 @@ fn state_of(e: &IUIAutomationElement, role: &str) -> State {
             let secret = e.CachedIsPassword().is_ok_and(|b| b.as_bool())
                 || is_secret_name(&e.CachedName().unwrap_or_default().to_string(), &e.CachedAutomationId().unwrap_or_default().to_string());
             if secret {
-                return State { more: " (private field, only the user can fill it)".into(), private: true, ..State::default() };
+                // Whether something is in it, and never what. A real password field often does not even tell that, so an empty answer means nothing there.
+                let length = cached::<IUIAutomationValuePattern>(e, UIA_ValuePatternId).and_then(|p| p.CachedValue().ok()).map(|value| value.len());
+                let state = match length {
+                    Some(0) if !e.CachedIsPassword().is_ok_and(|b| b.as_bool()) => "still empty, ",
+                    None | Some(0) => "",
+                    Some(_) => "filled, ",
+                };
+                return State { more: format!(" (private field, {state}only the user can fill it)"), private: true, ..State::default() };
             }
             let editor = || e.GetCurrentPatternAs::<IUIAutomationTextPattern>(UIA_TextPatternId).ok();
             let (value, limit) = if let Some(p) = cached::<IUIAutomationValuePattern>(e, UIA_ValuePatternId) {

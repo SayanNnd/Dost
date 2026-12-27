@@ -121,7 +121,8 @@ impl Practice {
                     }) + 1;
                     text.push_str(&format!("[{number}] {} \"{}\"", item.role(), item.name()));
                     if item == Item::Password {
-                        text.push_str(" (private field, only the user can fill it)");
+                        let state = if self.password.is_empty() { "still empty" } else { "filled" };
+                        text.push_str(&format!(" (private field, {state}, only the user can fill it)"));
                     } else if let Some(value) = self.value(item) {
                         text.push_str(&if value.is_empty() { " (empty)".to_owned() } else { format!(" value=\"{value}\"") });
                     }

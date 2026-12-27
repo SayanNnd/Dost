@@ -433,7 +433,10 @@ impl Gate for SafetyGate<'_> {
             if tool.name == WAIT_FOR_USER {
                 let reply = self.user.wait_for_step(text(args, "need")).await?;
                 return Ok(match reply.answer {
-                    Answer::Yes => Verdict::Answered("The user did their part. This is the screen now.".into()),
+                    Answer::Yes => Verdict::Answered(
+                        "The user says that you can go on. You did not do their part, and only the screen shows if it is done: a private field that is still empty has nothing in it. This is the screen now."
+                            .into(),
+                    ),
                     Answer::Change => Verdict::Answered(own_words(&reply.text)),
                     _ => Verdict::Refused("The user stopped this step. Do not try it again. Tell the user that the task is not done.".into()),
                 });

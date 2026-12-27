@@ -84,7 +84,8 @@
   function stateOf(el, role) {
     const bits = [];
     if (role === 'textbox' || role === 'searchbox' || role === 'combobox') {
-      if (isSecret(el)) bits.push('(private field, only the user can fill it)');
+      // Whether something is in it, and never what. Without this, the model said that a password is there when nobody typed it.
+      if (isSecret(el)) bits.push(`(private field, ${el.value ? 'filled' : 'still empty'}, only the user can fill it)`);
       else {
         const value = squash(el.value ?? el.innerText);
         const own = !signIn && !el.matches(':autofill') || value === typed.get(el);
@@ -375,7 +376,10 @@
           .sort((a, b) => b.clientHeight * b.clientWidth - a.clientHeight * a.clientWidth)[0];
         const start = inner?.scrollTop;
         inner?.scrollBy({ top: by, behavior: 'instant' });
-        if (!inner || inner.scrollTop === start) return `The page does not scroll ${direction} any more.`;
+        if (!inner || inner.scrollTop === start) {
+          const whole = document.documentElement.scrollHeight <= innerHeight + 1 && !inner;
+          return whole ? 'The page does not scroll: all of it is in this view. What is not in it is not on this page.' : `The page does not scroll ${direction} any more.`;
+        }
       }
       return `Scrolled ${direction}.`;
     },
