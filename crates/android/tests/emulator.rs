@@ -170,7 +170,7 @@ async fn writes_a_mail_in_another_app_and_sends_it_only_after_yes() {
     for (button, answer, sent) in [("no", "नहीं भेजा", 0), ("yes", "आशा को मेल भेज दिया", 1)] {
         phone.shell("am force-stop in.dost.practice");
         mock.plan(mail_plan());
-        phone.dost("submit", "Asha ko mail karo ki kal 5 baje milte hain").unwrap();
+        phone.dost("submit", "asha@example.in ko mail karo ki kal 5 baje milte hain").unwrap();
         let asked = phone.see("the question", 60_000, |s| s["question"].as_str().unwrap().contains("Send")).await;
         assert!(asked["question"].as_str().unwrap().contains("[hi-IN]"), "{asked}");
         assert_eq!(phone.done().len(), 0);
@@ -188,7 +188,7 @@ async fn hears_the_user_while_another_app_is_in_front() {
     let mock = Mock::start().await;
     let phone = start(&mock).await;
     mock.plan(mail_plan());
-    mock.hear("Asha ko mail karo");
+    mock.hear("asha@example.in ko mail karo");
     phone.shell("am start -n in.dost.mobile/.MainActivity -a in.dost.mobile.TALK");
     phone.see("the question", 60_000, |s| s["question"].as_str().unwrap().contains("Send")).await;
     // Dost is behind the mail app now. Only a microphone that still works can hear this.
@@ -227,6 +227,12 @@ async fn does_not_read_or_fill_a_password_and_looks_at_pictures() {
     let mock = Mock::start().await;
     let phone = start(&mock).await;
     phone.shell("am start -n in.dost.practice/.BankActivity");
+    // On a slow emulator the first start of an app takes some seconds.
+    wait_for("the bank in front", 20_000, async || {
+        let front = phone.shell("dumpsys activity activities | grep -m1 -i resumed");
+        if front.contains("BankActivity") { Ok(Some(())) } else { Err(front) }
+    })
+    .await;
     sleep(1500).await;
     let (tell, views) = std::sync::mpsc::channel();
     let tell_too = tell.clone();

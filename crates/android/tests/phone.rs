@@ -240,7 +240,7 @@ fn mail_plan() -> Vec<Step> {
 async fn writes_a_mail_asks_before_it_sends_and_sends_after_yes() {
     let t = Test::start(json!([])).await;
     t.mock.plan(mail_plan());
-    t.tell("submit", "Asha ko mail karo ki kal 5 baje milte hain");
+    t.tell("submit", "asha@example.in ko mail karo ki kal 5 baje milte hain");
     let question = t.see("ask", "Send").await;
     assert!(question.contains("[hi-IN]") && question.contains("button \\\"Send\\\""), "{question}");
     assert!(t.sent().is_empty());
@@ -256,7 +256,7 @@ async fn a_task_right_after_a_new_setting_is_not_lost() {
     t.mock.plan([step(|_| words("Theek hai."))]);
     // New settings need a new engine. The page does not wait for it, and neither does the user.
     t.bridge.send(json!({ "do": "ask", "id": 0, "text": "save_settings", "value": { "userName": "Asha" } }).to_string().as_bytes());
-    t.tell("submit", "mail bhejo");
+    t.tell("submit", "asha@example.in ko mail bhejo");
     t.see("dost", "Theek hai").await;
 }
 
@@ -264,7 +264,7 @@ async fn a_task_right_after_a_new_setting_is_not_lost() {
 async fn no_means_the_mail_stays_a_draft() {
     let t = Test::start(json!([])).await;
     t.mock.plan(mail_plan());
-    t.tell("submit", "mail bhejo");
+    t.tell("submit", "asha@example.in ko mail bhejo");
     t.see("ask", "Send").await;
     t.tell("press", "no");
     t.see("dost", "मैंने मेल नहीं भेजा").await;
@@ -275,7 +275,7 @@ async fn no_means_the_mail_stays_a_draft() {
 async fn hears_a_request_and_a_spoken_yes() {
     let t = Test::start(json!([])).await;
     t.mock.plan(mail_plan());
-    t.mock.hear("Asha ko mail karo");
+    t.mock.hear("asha@example.in ko mail karo");
     t.tell("talk", "");
     t.see("listening", "true").await;
     // The microphone sends a tenth of a second at a time.
@@ -287,7 +287,7 @@ async fn hears_a_request_and_a_spoken_yes() {
             dost_testkit::sleep(20).await;
         }
     });
-    t.see("user", "Asha ko mail karo").await;
+    t.see("user", "asha@example.in ko mail karo").await;
     t.see("ask", "Send").await;
     t.mock.hear("haan");
     t.see("dost", "आशा को मेल भेज दिया").await;
@@ -474,4 +474,51 @@ async fn looks_a_fact_up_in_the_background_and_circles_an_item() {
     assert_eq!(phone.websites, ["https://news.example.in/gold"]);
     assert_eq!(phone.circled, [json!({ "ref": 1, "seconds": 20 })]);
     assert!(!phone.writing, "it only shows");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn two_devices_share_a_chat_a_reminder_and_a_task_and_only_one_acts() {
+    let server = sync::Server::start().await;
+    let laptop = Test::start(json!([{ "id": "bill", "task": "Bijli ka bill bharna", "at": 1000, "remind": true }])).await;
+    let phone = Test::start(json!([])).await;
+    for side in [&laptop, &phone] {
+        side.bridge.send(json!({ "do": "ask", "id": 9000, "text": "sync_watch" }).to_string().as_bytes());
+        side.see("words", "Pixel 9").await; // The name that the settings suggest.
+    }
+    laptop.ask("sync", json!({ "do": "begin", "server": server.url, "name": "Asha laptop" })).await.unwrap();
+    let code = laptop.ask("sync", json!({ "do": "code" })).await.unwrap();
+    phone.ask("sync", json!({ "do": "join", "server": server.url, "code": code, "name": "Asha phone" })).await.unwrap();
+    laptop.see("words", "Asha phone").await;
+    phone.see("words", "Asha laptop").await;
+
+    // The reminder is open on both, and one answer closes it on both.
+    laptop.see("ask", "Bijli ka bill bharna").await;
+    phone.see("ask", "Bijli ka bill bharna").await;
+    phone.tell("press", "yes");
+    for side in [&laptop, &phone] {
+        wait_for("no task", 20_000, async || Ok((side.ask("home", Value::Null).await?["tasks"] == json!([])).then_some(()))).await;
+    }
+
+    // A chat of the laptop arrives with its words.
+    let line = json!({ "id": "1", "at": 1, "role": "user", "content": "Jaipur kab jaun" });
+    laptop.ask("sync", json!({ "do": "chats", "chats": [{ "id": "c1", "body": { "title": "Jaipur", "dropped": [], "lines": [line] } }] })).await.unwrap();
+    phone.see("words", "Jaipur kab jaun").await;
+
+    // The phone sees that the laptop asks. A yes on the phone is not an answer to it.
+    laptop.mock.plan(mail_plan());
+    laptop.tell("submit", "asha@example.in ko mail karo");
+    laptop.see("ask", "Send").await;
+    let state = phone.see("words", "\"state\":\"asks\"").await;
+    assert!(state.contains("asha@example.in ko mail karo") && !state.contains("कल 5 बजे"), "{state}");
+    phone.tell("press", "yes");
+    dost_testkit::sleep(6000).await;
+    assert!(laptop.sent().is_empty());
+    laptop.tell("press", "yes");
+    laptop.see("dost", "आशा को मेल भेज दिया").await;
+    assert_eq!((laptop.sent().len(), phone.sent().len()), (1, 0));
+    assert!(!server.state().seen.contains("Asha") && !server.state().seen.contains("Jaipur"));
+
+    // Without the link, what came from the laptop goes away here, and stays there.
+    phone.ask("sync", json!({ "do": "leave" })).await.unwrap();
+    laptop.see("words", "\"others\":[]").await;
 }

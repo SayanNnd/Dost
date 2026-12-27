@@ -46,7 +46,8 @@ class TestReceiver : BroadcastReceiver() {
             later.finish()
         }
         val pages = Pages.now ?: return answer("null")
-        val script = "(() => { const box = document.querySelector(${JSONObject.quote(selector)})?.getBoundingClientRect(); return box?.width ? [box.x + box.width / 2, box.y + box.height / 2] : null })()"
+        // The body has a zoom. A web view before version 128 gives the place of a thing without it, so compare the width of the body with the page.
+        val script = "(() => { const box = document.querySelector(${JSONObject.quote(selector)})?.getBoundingClientRect(); const zoom = innerWidth / document.body.getBoundingClientRect().width; return box?.width ? [(box.x + box.width / 2) * zoom, (box.y + box.height / 2) * zoom] : null })()"
         pages.evaluateJavascript(script) { found ->
             if (found == "null") return@evaluateJavascript answer(found)
             val place = IntArray(2).also(pages::getLocationOnScreen)

@@ -157,7 +157,14 @@ impl Screen {
                 }
                 let mut line = format!("[{}] {} \"{name}\"", node.number, node.role());
                 if node.is_private() {
-                    line.push_str(" (private field, only the user can fill it)");
+                    // Whether something is in it, and never what. An app can hide even that for a password, so an empty one says nothing there.
+                    line.push_str(match (node.text.is_empty(), node.password) {
+                        (false, _) => " (private field, filled, only the user can fill it)",
+                        (true, false) => " (private field, still empty, only the user can fill it)",
+                        (true, true) => " (private field, only the user can fill it)",
+                    });
+                } else if node.editable && node.text.is_empty() {
+                    line.push_str(" (empty)");
                 } else if node.editable {
                     // The gate reads "(empty)", as in the views of the computer and of the browser.
                     let value = cut(squash(&node.text), 300);
@@ -244,7 +251,7 @@ mod tests {
             // Some apps put the text in a child of the field.
             let s = screen(json!([field, { "ref": 2, "parent": 0, "text": "s3cret" }]));
             let text = s.to_text();
-            assert!(!text.contains("s3cret") && text.contains("private field"), "{text}");
+            assert!(!text.contains("s3cret") && text.contains("private field, filled"), "{text}");
             assert!(s.items[0].is_private());
         }
         assert!(!screen(json!([{ "ref": 1, "editable": true, "hint": "Message" }])).items[0].is_private());
