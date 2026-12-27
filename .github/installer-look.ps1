@@ -5,7 +5,8 @@ Add-Type -AssemblyName System.Drawing, System.Windows.Forms, UIAutomationClient,
 Add-Type -Name Screen -Namespace Win -MemberDefinition '
   [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
   [DllImport("user32.dll")] public static extern bool SystemParametersInfoW(uint what, uint a, System.IntPtr b, uint c);
-  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(System.IntPtr window);'
+  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(System.IntPtr window);
+  [DllImport("user32.dll")] public static extern System.IntPtr GetForegroundWindow();'
 [Win.Screen]::SetProcessDPIAware() | Out-Null
 [Win.Screen]::SystemParametersInfoW(0x1043, 0, [IntPtr]1, 0) | Out-Null # The computer of GitHub has no animations, and the birds hop only with them.
 New-Item -ItemType Directory -Force look | Out-Null
@@ -30,7 +31,11 @@ function Find-Button($words, $seconds = 30) {
   while ((Get-Date) -lt $end) {
     foreach ($window in [Windows.Automation.AutomationElement]::RootElement.FindAll('Children', $windows)) {
       $found = $window.FindFirst('Descendants', $both)
-      if ($found) { [Win.Screen]::SetForegroundWindow($window.Current.NativeWindowHandle) | Out-Null; return $found }
+      if ($found) {
+        $script:setupWindow = [IntPtr]$window.Current.NativeWindowHandle
+        [Win.Screen]::SetForegroundWindow($setupWindow) | Out-Null
+        return $found
+      }
     }
     Start-Sleep -Milliseconds 200
   }
@@ -43,13 +48,27 @@ function Wait-Until($what, $seconds, $test) {
   while (!(& $test)) { if ((Get-Date) -gt $end) { Save-Look "no $what"; throw "$what did not happen" }; Start-Sleep -Milliseconds 200 }
 }
 
+# The keys go to the window in front. That must be the window of the last button, and not a window of Dost that came later.
+function Send-Keys($keys) {
+  Wait-Until 'the installer in front' 15 {
+    [Win.Screen]::SetForegroundWindow($setupWindow) | Out-Null
+    Start-Sleep -Milliseconds 100
+    [Win.Screen]::GetForegroundWindow() -eq $setupWindow
+  }
+  [Windows.Forms.SendKeys]::SendWait($keys)
+}
+# On a slow computer the window of Dost needs more than ten seconds.
+function Wait-Dost {
+  Wait-Until 'the window of Dost' 90 { Get-Process Dost -ErrorAction SilentlyContinue | Where-Object MainWindowHandle -NE 0 }
+  Start-Sleep 5
+}
 function Wait-Setup { Wait-Until 'the end of the installer' 10 { !(Get-Process Dost-Setup* -ErrorAction SilentlyContinue) } }
 
 # The Escape key on the first page: nothing happens to the computer.
 Start-Process $setup
 Find-Button 'Install Dost' | Out-Null
 Start-Sleep 1
-[Windows.Forms.SendKeys]::SendWait('{ESC}')
+Send-Keys '{ESC}'
 Wait-Setup
 if (Test-Path "$folder\Dost.exe") { throw 'The Escape key installed Dost' }
 
@@ -64,11 +83,11 @@ Push-Button $install
 Start-Sleep -Milliseconds 700; Save-Look '3 progress'
 $start = Find-Button 'Start Dost' 90
 Start-Sleep 1; Save-Look '4 end'
-[Windows.Forms.SendKeys]::SendWait('{TAB}'); Start-Sleep -Milliseconds 500; Save-Look '5 end, the keyboard on Later'
+Send-Keys '{TAB}'; Start-Sleep -Milliseconds 500; Save-Look '5 end, the keyboard on Later'
 Push-Button $start
 Wait-Until 'Dost starts' 30 { Get-Process Dost -ErrorAction SilentlyContinue }
 Wait-Until 'the shortcut on the desktop' 5 { Test-Path "$([Environment]::GetFolderPath('Desktop'))\Dost.lnk" }
-Start-Sleep 8; Save-Look '6 the welcome tour'
+Wait-Dost; Save-Look '6 the welcome tour'
 
 # An update with only the keyboard, on a screen with larger letters. Dost still runs, as it does for every user: the installer closes it.
 # No question about that or about the old version comes, and "Later" starts nothing.
@@ -76,10 +95,10 @@ $env:DOST_SETUP_DPI = '120'
 Start-Process $setup
 Find-Button 'Update Dost' | Out-Null
 Start-Sleep 1; Save-Look '7 update'
-[Windows.Forms.SendKeys]::SendWait('{ENTER}')
+Send-Keys '{ENTER}'
 Find-Button 'Later' 90 | Out-Null
 Start-Sleep 1; Save-Look '8 update, end'
-[Windows.Forms.SendKeys]::SendWait('{TAB}{ENTER}')
+Send-Keys '{TAB}{ENTER}'
 Wait-Setup
 if (Get-Process Dost -ErrorAction SilentlyContinue) { throw 'Later started Dost' }
 $env:DOST_SETUP_DPI = ''
@@ -97,7 +116,7 @@ Wait-Setup
 Start-Process "$folder\uninstall.exe"
 Find-Button 'Remove Dost' | Out-Null
 Start-Sleep 1; Save-Look '9 uninstall'
-[Windows.Forms.SendKeys]::SendWait('{ENTER}')
+Send-Keys '{ENTER}'
 Start-Sleep 3
 if (!(Test-Path "$folder\Dost.exe")) { throw 'The Enter key removed Dost' }
 # Windows does not let the uninstaller close Dost: it says so, removes nothing, and still has a button that closes it.
@@ -118,7 +137,7 @@ $env:DOST_SETUP_STUCK = ''
 
 # Now as a user removes it: with the command that Windows Settings uses, and while Dost runs. The uninstaller closes it without a question.
 Start-Process "$folder\Dost.exe"
-Start-Sleep 8
+Wait-Dost
 $command = (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Dost').UninstallString
 Start-Process $command.Trim('"')
 Push-Button (Find-Button 'Remove Dost')
