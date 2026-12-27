@@ -3,6 +3,7 @@ pub mod computer_tools;
 mod detour;
 mod doubt;
 pub mod follow;
+pub mod fractions;
 pub mod guide;
 pub mod handoff;
 pub mod later_tools;

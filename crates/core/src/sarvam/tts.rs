@@ -11,10 +11,13 @@ use crate::{
     languages::speech_language,
     settings::{Model, Settings},
     usage::{self, Count},
+    within,
 };
 
 pub const SAMPLE_RATE: u32 = 24000;
 const MAX_CHARS: usize = 3500;
+/// The first sound comes in well under a second.
+const LIMIT_MS: u64 = 15_000;
 
 /// Links, markdown and list marks sound bad when read out.
 pub fn speakable(text: &str) -> String {
@@ -79,7 +82,7 @@ pub async fn open_speech(settings: &Settings, text: &str, hint: &str) -> Result<
         "speech_sample_rate": SAMPLE_RATE,
         "output_audio_codec": "linear16",
     });
-    let reply = post(settings, "/text-to-speech/stream", &body, None, None).await?;
+    let reply = within(LIMIT_MS, post(settings, "/text-to-speech/stream", &body, None, None)).await?;
     usage::count(usage::BULBUL, Count::letters(text));
     Ok(PcmBlocks::new(reply.into_stream()))
 }

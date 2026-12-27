@@ -23,6 +23,15 @@ pub use futures_util::future::LocalBoxFuture;
 /// Stops work that is in progress.
 pub type Signal = tokio_util::sync::CancellationToken;
 
+/// Runs `work`, but not longer than this. A server that never answers must not hold the user.
+pub async fn within<T>(ms: u64, work: impl Future<Output = Result<T>>) -> Result<T> {
+    tokio::select! {
+        biased;
+        out = work => out,
+        () = rt::sleep(rt::ms(ms)) => Err(Error::new("Sarvam did not answer in time. Try again.")),
+    }
+}
+
 /// Runs `work` until it ends or the signal stops it.
 pub async fn until<T>(signal: &Signal, work: impl Future<Output = Result<T>>) -> Result<T> {
     tokio::select! {

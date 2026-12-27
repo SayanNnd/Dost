@@ -44,6 +44,25 @@ async fn http_does_not_retry_when_credits_are_finished_and_says_so_plainly() {
 }
 
 #[tokio::test]
+async fn http_tries_a_dead_connection_one_more_time() {
+    let mut answers = vec![Ok(Reply::new(200, "{}")), Err(Error::new("dead"))];
+    assert!(post_with(&settings(), async || answers.pop().unwrap(), async |_| {}).await.is_ok());
+    let mut calls = 0;
+    let send = async || {
+        calls += 1;
+        Err(Error::new("no network"))
+    };
+    assert!(post_with(&settings(), send, async |_| {}).await.is_err());
+    assert_eq!(calls, 2);
+}
+
+#[tokio::test]
+async fn a_server_that_never_answers_does_not_hold_the_user() {
+    let error = dost_core::within(10, std::future::pending::<dost_core::Result<()>>()).await.unwrap_err();
+    assert!(error.to_string().contains("in time"));
+}
+
+#[tokio::test]
 async fn http_asks_for_a_key_before_it_sends_anything() {
     let error = post_with(&Settings::default(), async || panic!("it must not send"), async |_| {}).await.err().unwrap();
     assert!(error.to_string().contains("API key"));

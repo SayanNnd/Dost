@@ -86,6 +86,12 @@ pub(crate) fn client() -> reqwest::Client {
     CLIENT.with(Clone::clone) // It shares its connections, so the next request does not connect again.
 }
 
+/// Connects while the user still talks, so that the first request does not wait for it. It sends no key.
+#[cfg(not(target_arch = "wasm32"))]
+pub async fn warm(settings: &Settings) {
+    let _ = client().get(&settings.api_base).send().await;
+}
+
 pub async fn post(settings: &Settings, path: &str, body: &impl Serialize, signal: Option<&Signal>, session: Option<&str>) -> Result<Reply> {
     let body = serde_json::to_vec(body)?;
     let build = || {
@@ -164,7 +170,15 @@ pub async fn post_with(settings: &Settings, mut send: impl AsyncFnMut() -> Resul
     }
     let mut attempt = 0;
     loop {
-        let reply = send().await?;
+        let reply = match send().await {
+            // A connection that was open for a long time can be dead. The next attempt makes a new one.
+            Err(_) if attempt == 0 => {
+                wait(Duration::from_millis(100)).await;
+                attempt += 1;
+                continue;
+            }
+            reply => reply?,
+        };
         let status = reply.status;
         if (200..300).contains(&status) {
             return Ok(reply);

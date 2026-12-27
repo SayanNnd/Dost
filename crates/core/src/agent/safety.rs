@@ -299,7 +299,8 @@ pub async fn read_reply(decide: &dyn Decide, question: &str, reply: &str) -> Res
 
 async fn read_permission(decide: &dyn Decide, question: &str, reply: &str) -> Result<Answer> {
     let ask = "The assistant asked the user for permission. What does the reply mean? The reply can be in any Indian language or in English.";
-    let prism = read(decide, question, reply, ask, "Clear permission to go ahead, exactly as asked.");
+    let prism =
+        read(decide, question, reply, ask, "Clear permission to go ahead now, exactly as asked, with no condition, no correction and no extra instruction.");
     let (prism, here) = tokio::join!(prism, decide.read_here(question, reply));
     match here {
         Some(here) => Ok(agree(prism.unwrap_or(Answer::Unclear), here)),
@@ -326,9 +327,10 @@ async fn read(decide: &dyn Decide, question: &str, reply: &str, ask: &str, yes: 
             "instructions": ask,
             "criteria": {
                 "yes": yes,
-                "no": "Refusal, stop, later or not now, such as \"mat bhejo\", \"rehne do\" or \"don't\". Also when they ask for something else after that.",
-                "change": "The user wants something different or adds a correction.",
-                "unclear": "Not an answer: only a question back, such as \"wait, what was the amount?\", noise, or not possible to understand.",
+                // Prism read "yes, but first ..." as a yes until these lines named it: training/results/bench.md on the training branch.
+                "no": "Refusal, stop, wait, later, or not now, and no new instruction. Also a yes that the user takes back.",
+                "change": "Any condition, correction, extra or different instruction, or another time, also when the reply starts with yes or no. Examples: yes but first change the subject; ok and send me a copy too; send it tomorrow.",
+                "unclear": "No decision: noise, maybe, as you like, a question back, another topic, talk to another person, only please or thank you, or a no and then a yes.",
             },
         } }),
     );

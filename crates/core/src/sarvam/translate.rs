@@ -7,7 +7,11 @@ use crate::{
     languages::{can_speak, speech_language, to_text_code},
     settings::{Model, Settings},
     usage::{self, Count},
+    within,
 };
+
+/// After this time the user gets the question in English.
+const LIMIT_MS: u64 = 5000;
 
 pub async fn translate(settings: &Settings, text: &str, target: &str) -> Result<String> {
     settings.need(Model::Mayura)?;
@@ -34,7 +38,7 @@ async fn send(settings: &Settings, text: &str, from: &str, code: &str) -> Result
         "target_language_code": code,
         "model": if can_speak(code) { "mayura:v1" } else { "sarvam-translate:v1" },
     });
-    let answer: Value = post(settings, "/translate", &body, None, None).await?.json().await?;
+    let answer: Value = within(LIMIT_MS, async { post(settings, "/translate", &body, None, None).await?.json().await }).await?;
     usage::count(usage::MAYURA, Count::letters(text));
     answer["translated_text"].as_str().map(str::to_owned).ok_or_else(|| Error::new("Sarvam sent no translation."))
 }

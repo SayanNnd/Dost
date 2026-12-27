@@ -14,6 +14,7 @@ use crate::{
     Error, Result, Signal,
     settings::{Model, Settings},
     usage::{self, Count},
+    within,
 };
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -112,11 +113,8 @@ struct Response {
     usage: Value,
 }
 
-/// Turns the thinking of Sarvam 105B off. Its levels do not do that: on 28 December 2026 it also thought with the level null, sometimes until no room
-/// was left for the answer. For an agent the thinking is good. For writing down what is there it only costs time.
-pub(super) fn no_thinking() -> Value {
-    json!({ "enable_thinking": false })
-}
+/// A step takes about a second. One that takes this long is lost.
+const LIMIT_MS: u64 = 60_000;
 
 pub async fn chat(settings: &Settings, request: ChatRequest<'_>, session: &str) -> Result<ChatReply> {
     Ok(chat_counted(settings, &request, session).await?.0)
@@ -130,33 +128,10 @@ pub async fn chat_counted(settings: &Settings, request: &ChatRequest<'_>, sessio
         Think::No => None,
         think => settings.effort(think == Think::Longer),
     };
-    let mut all = Count::default();
-    loop {
-        let body = Request {
-            model: &settings.chat_model,
-            messages: &request.messages,
-            tools: request.tools,
-            tool_choice: has_tools.then_some("auto"),
-            parallel_tool_calls: has_tools.then_some(false),
-            reasoning_effort: effort,
-            chat_template_kwargs: effort.is_none().then(no_thinking),
-            temperature: 0.2,
-            // The thinking counts too, so a longer one needs room.
-            max_tokens: 4096,
-        };
-        let reply = post(settings, "/v2/chat/completions", &body, Some(request.signal), Some(session)).await?;
-        let response: Response = crate::until(request.signal, reply.json()).await?;
-        let count = Count::tokens(&response.usage);
-        usage::count(usage::CHAT, count);
-        all.add(&count);
-        let reply = response.choices.into_iter().next().ok_or_else(|| Error::new("Sarvam 105B sent an empty answer."))?;
-        // The thoughts took all the room, and nothing came after them. Without them there is an answer.
-        if effort.is_some() && reply.is_empty() && reply.finish.as_deref() == Some("length") {
-            effort = None;
-            continue;
-        }
-        return Ok((reply, all));
-    }
+    let work = async { post(settings, "/v2/chat/completions", &body, Some(request.signal), Some(session)).await?.json().await };
+    let response: Response = crate::until(request.signal, within(LIMIT_MS, work)).await?;
+    usage::count(usage::CHAT, Count::tokens(&response.usage));
+    response.choices.into_iter().next().ok_or_else(|| Error::new("Sarvam 105B sent an empty answer."))
 }
 
 /// One message of the chat window. The role is "user" or "assistant".
