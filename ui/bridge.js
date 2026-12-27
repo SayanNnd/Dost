@@ -27,6 +27,13 @@ export function converse(lines, show) {
   return invoke('chat', { value: lines, channel });
 }
 
+/** How the meeting goes: the present state at once, and then each change. */
+export function watch(handler) {
+  const channel = new Channel();
+  channel.onmessage = handler;
+  invoke('meeting_watch', { channel }).catch((error) => console.warn('meeting', plain(error)));
+}
+
 /** Calls the handler for everything that the engine shows. The app starts the engine after this. */
 export function connect(handler) {
   const channel = new Channel();

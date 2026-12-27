@@ -68,23 +68,21 @@ fn network(error: reqwest::Error) -> Error {
     Error::new("Dost cannot reach Sarvam. Check the internet connection.")
 }
 
-/// Android gives its TLS only to Java. There every client brings its own, with the authorities that Mozilla trusts.
-pub fn trusted(builder: reqwest::ClientBuilder) -> reqwest::ClientBuilder {
+/// `_quiet`: how long the other side can say nothing.
+fn make_client(_quiet: Duration) -> reqwest::Client {
+    let builder = reqwest::Client::builder();
+    #[cfg(not(target_arch = "wasm32"))]
+    let builder = builder.connect_timeout(Duration::from_secs(10)).read_timeout(_quiet).tcp_nodelay(true);
     #[cfg(target_os = "android")]
     let builder = {
         let _ = rustls::crypto::aws_lc_rs::default_provider().install_default(); // An error means that it is already there.
         builder.tls_certs_only(webpki_root_certs::TLS_SERVER_ROOT_CERTS.iter().filter_map(|c| reqwest::Certificate::from_der(c).ok()))
     };
-    builder
+    builder.build().expect("the TLS library starts")
 }
 
 pub(super) fn client() -> reqwest::Client {
-    thread_local!(static CLIENT: reqwest::Client = {
-        let builder = reqwest::Client::builder();
-        #[cfg(not(target_arch = "wasm32"))]
-        let builder = builder.connect_timeout(Duration::from_secs(10)).read_timeout(Duration::from_secs(300)).tcp_nodelay(true);
-        trusted(builder).build().expect("the TLS library starts")
-    });
+    thread_local!(static CLIENT: reqwest::Client = make_client(Duration::from_secs(300)));
     CLIENT.with(Clone::clone) // It shares its connections, so the next request does not connect again.
 }
 
@@ -109,6 +107,38 @@ pub async fn post_as(settings: &Settings, path: &str, content_type: &str, body: 
 pub async fn get(settings: &Settings, path: &str) -> Result<Reply> {
     let build = || client().get(format!("{}{path}", settings.api_base));
     request(settings, build, None).await
+}
+
+/// Dost sends a file only to a safe address, or to the same place as everything else, as in a test.
+fn is_safe(settings: &Settings, url: &str) -> bool {
+    let of = |text: &str| url::Url::parse(text).ok();
+    let (Some(url), base) = (of(url), of(&settings.api_base)) else { return false };
+    url.scheme() == "https" || base.is_some_and(|base| (base.scheme(), base.host_str(), base.port()) == (url.scheme(), url.host_str(), url.port()))
+}
+
+const PLACE: &str = "Sarvam's place for files does not answer. Please try again.";
+
+/// Puts a file at an address that Sarvam made for it. The address has its own permission, so the key stays here.
+pub async fn put(settings: &Settings, url: &str, file: Vec<u8>) -> Result<()> {
+    if !is_safe(settings, url) {
+        return Err(Error::new(PLACE));
+    }
+    // A long recording needs minutes on a slow line, and the other side says nothing in that time.
+    let request = make_client(Duration::from_secs(30 * 60)).put(url).body(file);
+    // The storage of Azure wants to know the kind of file. The one of Amazon refuses a word that it did not sign.
+    let azure = url::Url::parse(url).is_ok_and(|url| url.host_str().is_some_and(|host| host.ends_with(".blob.core.windows.net")));
+    let request = if azure { request.header("x-ms-blob-type", "BlockBlob") } else { request };
+    let response = request.send().await.map_err(network)?;
+    if response.status().is_success() { Ok(()) } else { Err(Error::new(PLACE)) }
+}
+
+/// Gets a file from an address that Sarvam made for it.
+pub async fn fetch(settings: &Settings, url: &str) -> Result<Reply> {
+    if !is_safe(settings, url) {
+        return Err(Error::new(PLACE));
+    }
+    let response = client().get(url).send().await.map_err(network)?;
+    if response.status().is_success() { Ok(Reply { status: 200, retry_after: None, body: Body::Http(response) }) } else { Err(Error::new(PLACE)) }
 }
 
 async fn request(settings: &Settings, build: impl Fn() -> reqwest::RequestBuilder, signal: Option<&Signal>) -> Result<Reply> {

@@ -2,9 +2,11 @@
 import { ask, converse, place, plain, send } from './bridge.js';
 import { greeting } from './greetings.js';
 import { markdown } from './markdown.js';
-import { TYPES, dataUrl, find, keep, prepare, sweep } from './pictures.js';
+import { card, nameOf, recording, transcript } from './meeting.js';
+import { TYPES, dataUrl, prepare } from './pictures.js';
 import { settings } from './settings.js';
 import { cookie } from './shape.js';
+import { find, keep, sweep } from './store.js';
 
 const KEY = 'chats';
 const KEEP = 50;
@@ -25,7 +27,7 @@ function load() {
 }
 
 /** A chat is { id, title, lines }. A line is { role, content }, and `task` when it was for the computer and not for the chat.
- *  `image` is { id, name }: the picture itself is in the store of pictures. */
+ *  `image` is { id, name } and `meeting` is { id, at, seconds }: the picture and the transcript themselves are in store.js. */
 export function chat(birds) {
   const mascot = { state: (name) => birds.forEach((b) => b.state(name)) };
   let chats = load();
@@ -33,6 +35,7 @@ export function chat(birds) {
   let greeted = 0;
   let busy = null; // The answer that arrives now.
   let attached = null; // The picture that goes with the next message.
+  let coming = ''; // The meeting that goes into a chat now.
   const shown = new Map(); // The address of each picture on this page.
   const box = $('message');
   const area = $('talk-area');
@@ -46,7 +49,7 @@ export function chat(birds) {
 
   /** A picture goes away with the last chat that has it. */
   function clean() {
-    const used = (id) => id === attached?.id || [now, ...chats].some((c) => c.lines.some((l) => l.image?.id === id));
+    const used = (id) => id === attached?.id || id === coming || [now, ...chats].some((c) => c.lines.some((l) => l.image?.id === id || l.meeting?.id === id));
     for (const [id, url] of shown) if (!used(id)) { URL.revokeObjectURL(url); shown.delete(id); }
     sweep(used).catch(() => {});
   }
@@ -92,8 +95,12 @@ export function chat(birds) {
     }
   }
 
-  /** What goes to the model: the words, and the picture of each message that has one. */
-  async function outgoing({ role, content, image }) {
+  /** What goes to the model: the words, and the picture or the meeting of each message that has one. */
+  async function outgoing({ role, content, image, meeting }) {
+    if (meeting) {
+      const words = await transcript(meeting.id).catch(() => null);
+      return words ? { role, content, meeting: words } : { role, content: '(A meeting was here. It is not on this computer any more, so nobody can read it.)' };
+    }
     if (!image) return { role, content };
     const blob = await find(image.id).catch(() => null);
     if (!blob) return { role, content: `(The picture of this message is not on this computer any more, so nobody can see it.)\n${content}` };
@@ -132,6 +139,7 @@ export function chat(birds) {
   }
 
   function draw(line) {
+    if (line.meeting) return card(line.meeting);
     const el = make('div', { className: line.error ? 'problem' : line.role });
     if (line.role === 'user' || line.error || line.task) el.textContent = line.content;
     else el.append(...markdown(line.content));
@@ -214,6 +222,30 @@ export function chat(birds) {
     save();
     render();
   }
+
+  // ---------------------------------------------------------------- meetings
+
+  /** A finished meeting goes to the chat in which the user is, when that has a place for it, and otherwise to a new one. */
+  async function arrived({ id, at, seconds, problem, transcript: words }) {
+    coming = id;
+    await keep(id, { transcript: words, notes: null });
+    const line = { role: 'user', content: '', meeting: { id, at, seconds, ...(problem && { note: problem }) } };
+    if (busy || now.lines.length) {
+      chats = [{ id: crypto.randomUUID(), title: nameOf(at), lines: [line] }, ...chats];
+      save();
+      render();
+      note(`“${nameOf(at)}” is in the list of chats.`);
+      return;
+    }
+    now.title = nameOf(at);
+    now.lines.push(line);
+    save();
+    render();
+    toEnd();
+    note('Ask about the meeting, or read its notes.');
+  }
+  const meeting = recording($('meeting'), arrived);
+  $('record').onclick = meeting.toggle;
 
   async function answer() {
     const mine = now;

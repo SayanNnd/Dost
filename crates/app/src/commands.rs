@@ -44,6 +44,11 @@ pub fn handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
         chat,
         chat_stop,
         do_task,
+        meeting,
+        meeting_sound,
+        meeting_file,
+        meeting_watch,
+        meeting_notes,
         test_result
     ]
 }
@@ -210,6 +215,37 @@ async fn reply_reader(mail: State<'_, Mail>, value: String) -> Result<Value, Str
 #[tauri::command]
 async fn chat(mail: State<'_, Mail>, value: Vec<Line>, channel: Channel<String>) -> Result<(), String> {
     answer(mail, |reply| Ask::Chat(value, channel, reply)).await?
+}
+
+/// The buttons for a meeting, and the news from the recorder in the floating window.
+#[tauri::command]
+async fn meeting(mail: State<'_, Mail>, value: Value) -> Result<Value, String> {
+    answer(mail, |reply| Ask::Meeting(value, reply)).await?
+}
+
+#[tauri::command]
+fn meeting_sound(mail: State<Mail>, request: Request) {
+    if let InvokeBody::Raw(piece) = request.body() {
+        mail.send(Ask::MeetingSound(piece.clone()));
+    }
+}
+
+/// A recording that the user chose.
+#[tauri::command]
+async fn meeting_file(mail: State<'_, Mail>, request: Request<'_>) -> Result<Value, String> {
+    let InvokeBody::Raw(file) = request.body() else { return Err("Choose a file.".into()) };
+    let file = file.clone();
+    answer(mail, |reply| Ask::MeetingFile(file, reply)).await?
+}
+
+#[tauri::command]
+fn meeting_watch(mail: State<Mail>, channel: Channel<Value>) {
+    mail.send(Ask::MeetingWatch(channel));
+}
+
+#[tauri::command]
+async fn meeting_notes(mail: State<'_, Mail>, value: Value) -> Result<Value, String> {
+    answer(mail, |reply| Ask::MeetingNotes(value, reply)).await?
 }
 
 #[tauri::command]

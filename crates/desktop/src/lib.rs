@@ -9,6 +9,7 @@ pub mod glide;
 mod guarded;
 mod guide;
 pub mod mcp;
+pub mod meeting;
 pub mod pictures;
 pub mod reply;
 pub mod report;

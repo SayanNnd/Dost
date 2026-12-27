@@ -1,8 +1,8 @@
 //! The engine on its own thread. The windows, the hotkey and the tray send it mail and never wait for it.
 use std::{
     cell::{Cell, RefCell},
-    path::PathBuf,
-    rc::Rc,
+    path::{Path, PathBuf},
+    rc::{Rc, Weak},
     sync::Arc,
     time::Duration,
 };
@@ -20,6 +20,7 @@ use dost_core::{
         chat::{Line, converse},
         local as readers,
         look::look,
+        meetings::write_notes,
         tts::open_speech,
     },
     settings::{Model, Settings},
@@ -32,6 +33,7 @@ use dost_desktop::{
     eyes::{self, Shot},
     github::{GITHUB, Github, Repo, check_token, github_tools},
     mcp::McpGate,
+    meeting::{Meetings, Tell},
     pictures::{Seen, Sight},
     reply::{self, ReplyReader},
     report::Report,
@@ -115,6 +117,14 @@ pub enum Ask {
     Home(oneshot::Sender<Result<Value, String>>),
     Chat(Vec<Line>, Channel<String>, oneshot::Sender<Result<(), String>>),
     ChatStop,
+    /// A button for a meeting, or news from the recorder.
+    Meeting(Value, oneshot::Sender<Result<Value, String>>),
+    /// A piece of the sound of a meeting, with its number.
+    MeetingSound(Vec<u8>),
+    MeetingFile(Vec<u8>, oneshot::Sender<Result<Value, String>>),
+    /// The app window wants to know how the meeting goes.
+    MeetingWatch(Channel<Value>),
+    MeetingNotes(Value, oneshot::Sender<Result<Value, String>>),
     /// Only in tests: a command for the driver.
     Drive(u64, String),
     /// Only in tests: Dost's own cursor goes along these places. No places: it goes away.
@@ -162,6 +172,10 @@ struct Dost {
     chatting: RefCell<Signal>,
     /// The key for the cache of Sarvam: the same for all requests of one chat window.
     chat_id: String,
+    /// It does not know the engine: a recording goes on while Dost works, and Dost never hears it.
+    meetings: Rc<Meetings>,
+    /// Where the app window hears about a meeting.
+    meeting_watch: Rc<RefCell<Option<Channel<Value>>>>,
     engine: RefCell<Option<Rc<Engine>>>,
     /// Hold to dictate. It does not know the engine, so its words start nothing.
     dictation: RefCell<Option<Rc<Dictation>>>,
@@ -211,8 +225,11 @@ async fn run(app: AppHandle, mut inbox: mpsc::UnboundedReceiver<Ask>, test: Opti
             saver.save().await;
         }
     });
-    let dost = Rc::new(Dost {
+    let meeting_watch: Rc<RefCell<Option<Channel<Value>>>> = Rc::default();
+    let dost = Rc::new_cyclic(|dost: &Weak<Dost>| Dost {
         app,
+        meetings: open_meetings(dost.clone(), &folder, meeting_watch.clone()),
+        meeting_watch,
         memory: Rc::new(Memory::new(MemoStore::new(&folder))),
         folder,
         fixed,
@@ -268,6 +285,24 @@ async fn run(app: AppHandle, mut inbox: mpsc::UnboundedReceiver<Ask>, test: Opti
             }
         }
     }
+}
+
+fn open_meetings(dost: Weak<Dost>, folder: &Path, watch: Rc<RefCell<Option<Channel<Value>>>>) -> Rc<Meetings> {
+    let settings = dost.clone();
+    let settings = move || settings.upgrade().map(|dost| dost.settings.borrow().clone()).unwrap_or_default();
+    Meetings::open(folder, settings, move |what| match what {
+        Tell::Recorder(on) => {
+            let Some(dost) = dost.upgrade() else { return };
+            dost.tell_overlay(&json!({ "type": "recorder", "payload": on }));
+            // The user sees all the time that the microphone is open.
+            if on { dost.open_overlay() } else { dost.hide_soon() }
+        }
+        Tell::State(state) => {
+            if let Some(watch) = &*watch.borrow() {
+                let _ = watch.send(state);
+            }
+        }
+    })
 }
 
 fn fix(settings: Settings, fixed: &Value) -> Settings {
@@ -339,6 +374,7 @@ impl Dost {
         match (ask, engine) {
             (Ask::Connect(channel), _) => {
                 self.screen.replace(Some(channel));
+                self.meetings.lost(); // The recorder was in the old page.
                 self.show_mascot();
                 windows::resize_overlay(&self.app, &self.settings.borrow().size);
             }
@@ -425,7 +461,10 @@ impl Dost {
                 self.copying.set(false);
                 self.tell_overlay(&json!({ "type": "dictated", "payload": null }));
                 self.hiding.borrow().cancel();
-                windows::hide_overlay(&self.app);
+                // While the microphone is open for a meeting, the user must see that.
+                if !self.meetings.recording() {
+                    windows::hide_overlay(&self.app);
+                }
                 self.drawing.borrow().cancel();
                 windows::hide_drawing(&self.app);
                 windows::let_type(&self.app, false);
@@ -495,6 +534,24 @@ impl Dost {
                 });
             }
             (Ask::ChatStop, _) => self.chatting.borrow().cancel(),
+            (Ask::Meeting(change, reply), _) => {
+                let _ = reply.send(self.meeting(&change).map_err(|e| e.to_string()));
+            }
+            (Ask::MeetingSound(piece), _) => self.meetings.sound(&piece),
+            (Ask::MeetingFile(file, reply), _) => {
+                let _ = reply.send(self.meetings.import(&file).map(Value::from).map_err(|e| e.to_string()));
+            }
+            (Ask::MeetingWatch(channel), _) => {
+                let _ = channel.send(self.meetings.state());
+                self.meeting_watch.replace(Some(channel));
+            }
+            (Ask::MeetingNotes(transcript, reply), _) => {
+                spawn_local(async move {
+                    let settings = self.settings.borrow().clone();
+                    let work = async { write_notes(&settings, &serde_json::from_value(transcript)?, &Signal::new()).await };
+                    reply.send(work.await.map(|notes| json!(notes)).map_err(|e| e.to_string()))
+                });
+            }
             (Ask::Glide(id, places), _) => {
                 spawn_local(async move {
                     for (x, y) in &places {
@@ -703,6 +760,22 @@ impl Dost {
         }
     }
 
+    fn meeting(&self, change: &Value) -> Result<Value> {
+        let why = text(change, "why");
+        match text(change, "do").as_str() {
+            "start" => return self.meetings.start().map(Value::from),
+            "began" => self.meetings.began(),
+            "failed" => self.meetings.failed(&why),
+            "stop" => self.meetings.stop(),
+            "ended" => self.meetings.ended(change["pieces"].as_u64().unwrap_or_default() as u32, &why),
+            "delete" => self.meetings.discard(),
+            "again" => self.meetings.again(),
+            "taken" => self.meetings.taken(&text(change, "id")),
+            _ => {}
+        }
+        Ok(Value::Null)
+    }
+
     /// The settings with choices that the user has not saved yet.
     fn with(&self, wanted: &Value) -> Settings {
         let mut choices = json!({});
@@ -834,7 +907,7 @@ impl Dost {
                 () = tokio::time::sleep(reading) => {}
             }
             let listening = dost.engine.borrow().as_ref().is_some_and(|e| e.listening());
-            if !listening && !dost.guiding.get() && !dost.copying.get() && !windows::is_typing(&dost.app) {
+            if !listening && !dost.meetings.recording() && !dost.guiding.get() && !dost.copying.get() && !windows::is_typing(&dost.app) {
                 windows::hide_overlay(&dost.app);
             }
         });

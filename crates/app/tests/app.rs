@@ -344,6 +344,44 @@ async fn the_app_window_chats_and_counts_what_it_used() {
 }
 
 #[tokio::test]
+async fn a_question_in_between_keeps_the_approval_and_a_stop_holds_the_next_task() {
+    let mock = Mock::start().await;
+    let dost = start(&mock, json!([])).await;
+    mock.plan(mail_plan());
+    let overlay = dost.overlay();
+    overlay.ask("Asha ko mail karo ki kal 5 baje milte hain").await;
+    overlay.see("#ask p", "Send").await;
+    // An answer beside the task. The same question is still open, and nothing went out.
+    mock.state().planner.push_back("Yeh Asha ke liye hai.".into());
+    overlay.ask("Who is it for?").await;
+    dost.answer("Yeh Asha ke liye hai.").await;
+    overlay.see("#ask p", "Send").await;
+    // Another task for later does not answer the question either.
+    overlay.ask("After this, open Calculator").await;
+    overlay.see("#next li", "open Calculator").await;
+    overlay.see("#ask p", "Send").await;
+    assert_eq!(dost.done().await["sent"], json!([]));
+    // The app window shows the same list.
+    let waiting = "window.__TAURI__.core.invoke('home').then((h) => h.waiting.map((t) => [t.task, t.held]))";
+    overlay.eval(APP).await.unwrap();
+    let app = dost.settings();
+    app.see("#tiles", "Privacy").await;
+    assert_eq!(app.eval(waiting).await.unwrap(), json!([["open Calculator", false]]));
+    // Stop ends the mail, and the next task does not begin by itself.
+    overlay.click("#talk").await;
+    overlay.see("#next h2", "Waiting for you").await;
+    overlay.gone("#ask").await;
+    sleep(1000).await;
+    assert_eq!((dost.done().await["sent"].clone(), app.eval(waiting).await.unwrap()), (json!([]), json!([["open Calculator", true]])));
+    mock.plan([step(|_| words("Calculator khula hai."))]);
+    overlay.click("#next-start").await;
+    dost.answer("Calculator khula hai.").await;
+    overlay.gone("#next").await;
+    assert_eq!(dost.done().await["sent"], json!([]));
+    dost.close().await;
+}
+
+#[tokio::test]
 async fn a_picture_in_the_chat_is_the_one_that_the_user_chose() {
     let mock = Mock::start().await;
     let dost = start(&mock, json!([])).await;
@@ -400,6 +438,60 @@ async fn a_picture_in_the_chat_is_the_one_that_the_user_chose() {
     app.eval(&say("aur?")).await.unwrap();
     app.see("#lines .problem", "Pictures are off").await;
     assert_eq!(mock.state().bodies.len(), asked);
+    dost.close().await;
+}
+
+#[tokio::test]
+async fn a_meeting_is_recorded_until_the_user_stops_it_and_then_it_answers_questions() {
+    let mock = Mock::start().await;
+    let dost = start(&mock, json!([])).await;
+    dost.overlay().eval(APP).await.unwrap();
+    let app = dost.settings();
+    app.see("#tiles", "Privacy").await;
+    app.eval("location.hash = 'chat'").await.unwrap();
+    app.click("#record").await;
+    app.see("#meeting", "Tell everyone first").await;
+    assert!(mock.state().requests.is_empty(), "nothing begins before the user presses the button");
+    app.click("#meeting .go").await;
+    // Both windows say that the microphone is open.
+    dost.overlay().see("#recording", "Recording the meeting").await;
+    app.see("#meeting .on", "Recording").await;
+    // Closing the floating window does not hide an open microphone.
+    dost.overlay().click("#hide").await;
+    sleep(1500).await;
+    assert_eq!(dost.place().await["visible"], true);
+    dost.overlay().see("#recording time", "0:0").await;
+    dost.overlay().click("#recording-stop").await;
+    dost.overlay().gone("#recording").await;
+    // The words, the voices and the notes are apart, and a name that nobody said is not there.
+    app.see("#lines .meeting h3", "Demo video").await;
+    app.see("#lines .meeting section.notes", "Budget ₹5,000").await;
+    app.see("#lines .meeting li b", "Speaker 2").await;
+    let notes = app.eval("document.querySelector('#lines .meeting section').textContent").await.unwrap().to_string();
+    assert!(notes.contains("Nobody named") && !notes.contains("Priya"), "{notes}");
+    {
+        let state = mock.state();
+        assert!(state.recordings.len() == 1 && state.recordings[0].starts_with(b"RIFF") && state.recordings[0].len() > 32_000);
+    }
+    // The user knows who the second voice is. The next question has the transcript with that name.
+    app.click("#lines .meeting nav button:nth-child(2)").await;
+    app.see("#lines .meeting li:nth-child(2)", "I will record it by Monday.").await;
+    app.click("#lines .meeting li:nth-child(2) .voice").await;
+    app.eval("(() => { const f = document.querySelector('#lines .meeting .field'); f.value = 'Ravi'; f.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' })); })()")
+        .await
+        .unwrap();
+    app.see("#lines .meeting li:nth-child(2) .voice", "Ravi").await;
+    mock.plan([step(|_| words("Ravi, by Monday."))]);
+    app.eval("(() => { document.getElementById('message').value = 'Who records the video?'; document.getElementById('composer').requestSubmit(); })()")
+        .await
+        .unwrap();
+    app.see("#lines .assistant:last-child", "Ravi, by Monday.").await;
+    let body: Value = serde_json::from_str(mock.state().bodies.last().unwrap()).unwrap();
+    assert!(body["messages"][0]["content"].as_str().unwrap().contains("[2] 00:04 Ravi: I will record it by Monday."), "{body}");
+    assert_eq!((&body["model"], body["messages"].as_array().unwrap().len()), (&json!("gemma4"), 2));
+    // The sound is gone from this computer, and the app has nothing more of the meeting.
+    let state = app.eval("new Promise((done) => { const c = new window.__TAURI__.core.Channel(); c.onmessage = (s) => done(s.state); window.__TAURI__.core.invoke('meeting_watch', { channel: c }); })");
+    assert_eq!(state.await.unwrap(), "idle");
     dost.close().await;
 }
 

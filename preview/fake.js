@@ -148,6 +148,29 @@
   const save = ({ apiKey, ...change }) => localStorage.setItem(KEY, JSON.stringify({ ...saved(), ...change, ...(apiKey && { hasKey: true }) }));
 
   let stopped = false;
+  const MEETING = {
+    transcript: {
+      names: {},
+      entries: [
+        [0, 5, 1, 'नमस्ते, चलो शुरू करते हैं। Demo का video किसके पास है?'], [6, 11, 2, 'Yes, I will record the demo video by tomorrow evening.'], [12, 15, 1, 'Budget पाँच हज़ार रखते हैं।'],
+        [16, 19, 3, 'Actually hosting के लिए ज़्यादा लगेगा। ₹8,000 कर दें?'], [20, 24, 1, 'हाँ, ₹8,000 ठीक है। Final.'], [25, 30, 2, 'Somebody should check the bill reminder on the phone.'],
+        [31, 36, 1, 'Asha से बोलो Friday तक poster बना दे।'], [37, 40, 3, 'क्या हम logo भी बदलें?'], [41, 44, 1, 'बाद में देखते हैं।'],
+      ].map(([from, to, speaker, text]) => ({ from, to, speaker, text })),
+    },
+    notes: {
+      title: 'Demo and release', summary: 'They planned the demo video and the budget for hosting. Speaker 2 records the video.',
+      decisions: [{ text: 'Budget ₹8,000 final', who: '', due: '', lines: [5], check: false }],
+      actions: [{ text: 'Record the demo video', who: 'Speaker 2', due: 'tomorrow evening', lines: [2], check: false }, { text: 'Make the poster', who: 'Asha', due: 'Friday', lines: [7], check: false }, { text: 'Check the bill reminder on the phone', who: '', due: '', lines: [6], check: false }],
+      open: [{ text: 'Logo भी बदलें?', who: '', due: '', lines: [8, 9], check: false }],
+    },
+  };
+  const meeting = {
+    now: {},
+    write() {
+      meeting.tell({ state: 'writing' });
+      meeting.wait = setTimeout(() => meeting.tell({ state: 'ready', seconds: 44, transcript: structuredClone(MEETING.transcript) }), 1200);
+    },
+  };
   /** Numbers that look real, for the dashboard. `?usage=none` shows the first day. */
   function usage() {
     if (new URLSearchParams(location.search).get('usage') === 'none') return {};
@@ -192,6 +215,16 @@
         }
         stopped = false;
       },
+      meeting_watch: ({ channel }) => { meeting.tell = (state) => channel.onmessage(meeting.now = { ...meeting.now, problem: '', ...state }); meeting.tell({ state: 'idle' }); },
+      meeting: async ({ value }) => {
+        const at = Date.now();
+        if (value.do === 'start') { meeting.tell({ state: 'opening', id: `m-${at}`, at }); setTimeout(() => meeting.tell({ state: 'recording', at: Date.now() }), 600); }
+        if (value.do === 'stop') meeting.write();
+        if (value.do === 'delete' || value.do === 'taken') { clearTimeout(meeting.wait); meeting.tell({ state: 'idle', id: '', transcript: null }); }
+        if (value.do === 'again') meeting.write();
+      },
+      meeting_file: async () => { meeting.tell({ state: 'writing', id: `m-${Date.now()}`, at: Date.now() }); meeting.write(); },
+      meeting_notes: async () => { await new Promise((done) => { setTimeout(done, 900); }); return MEETING.notes; },
       chat_stop: () => { stopped = true; },
       do_task: () => {},
       // A blurred date, so that the page shows a doubt.

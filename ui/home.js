@@ -7,12 +7,13 @@ import { waiting } from './waiting.js';
 const $ = (id) => document.getElementById(id);
 const MODELS = {
   chat: ['Sarvam 105B', 'thinks and chats'],
-  gemma: ['Gemma 4', 'looks at pictures'],
+  gemma: ['Gemma 4', 'looks at pictures and writes notes'],
   prism: ['Sarvam Prism', 'checks the risk'],
   saaras: ['Saaras v4', 'hears you'],
   bulbul: ['Bulbul v4 Flash', 'speaks'],
   mayura: ['Mayura', 'translates questions'],
   documents: ['Document AI', 'reads bills'],
+  meetings: ['Saaras v4', 'writes down meetings'],
 };
 const EMPTY = { requests: 0, input: 0, cached: 0, output: 0, letters: 0, ms: 0, unknown: 0, pages: 0, rupees: 0 };
 
@@ -30,6 +31,7 @@ const name = (date, style = { day: 'numeric', month: 'short' }) => new Date(`${d
 
 const used = (key, c) => ({
   saaras: () => `${minutes(c.ms)} of sound`,
+  meetings: () => `${minutes(c.ms)} of talk`,
   bulbul: () => `${whole(c.letters)} letters`,
   mayura: () => `${whole(c.letters)} letters`,
   prism: () => `${short(c.input)} tokens`,

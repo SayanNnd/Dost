@@ -46,32 +46,3 @@ export const dataUrl = (blob) => new Promise((done, fail) => {
   reader.onerror = () => fail(reader.error);
   reader.readAsDataURL(blob);
 });
-
-// ---------------------------------------------------------------- the store on this computer
-
-let opened;
-const store = () => opened ??= new Promise((done, fail) => {
-  const ask = indexedDB.open('dost', 1);
-  ask.onupgradeneeded = () => ask.result.createObjectStore('pictures');
-  ask.onsuccess = () => done(ask.result);
-  ask.onerror = () => { opened = null; fail(ask.error); };
-});
-
-async function use(mode, work) {
-  const run = (await store()).transaction('pictures', mode);
-  const ask = work(run.objectStore('pictures'));
-  return new Promise((done, fail) => {
-    run.oncomplete = () => done(ask.result);
-    run.onerror = run.onabort = () => fail(run.error);
-  });
-}
-
-export const keep = (id, blob) => use('readwrite', (s) => s.put(blob, id));
-export const find = (id) => use('readonly', (s) => s.get(id));
-
-/** Deletes every picture that is not used any more. It asks again for each one, because a new message can come in the meantime. */
-export async function sweep(used) {
-  for (const id of await use('readonly', (s) => s.getAllKeys())) {
-    if (!used(id)) await use('readwrite', (s) => s.delete(id));
-  }
-}

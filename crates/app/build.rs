@@ -29,6 +29,11 @@ const COMMANDS: &[&str] = &[
     "chat",
     "chat_stop",
     "do_task",
+    "meeting",
+    "meeting_sound",
+    "meeting_file",
+    "meeting_watch",
+    "meeting_notes",
     "test_result",
 ];
 

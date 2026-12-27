@@ -19,7 +19,7 @@ pub struct Count {
     pub output: u64,
     /// Letters of text, for the voice and the translation.
     pub letters: u64,
-    /// Milliseconds of sound from the microphone.
+    /// Milliseconds of sound from the microphone or from a recording.
     pub ms: u64,
     /// Requests whose answer had no numbers. The tokens and the price are too low by these.
     pub unknown: u64,
@@ -67,6 +67,8 @@ impl Count {
             PRISM => million(self.input, 4.0),
             BULBUL | MAYURA => self.letters as f64 * 2.0 / 1000.0,
             SAARAS => self.ms as f64 * 0.49 / 60_000.0,
+            // With a label for each voice.
+            MEETINGS => self.ms as f64 * 0.59 / 60_000.0,
             _ => 0.0,
         }
     }
@@ -79,6 +81,8 @@ pub const BULBUL: &str = "bulbul";
 pub const MAYURA: &str = "mayura";
 pub const SAARAS: &str = "saaras";
 pub const DOCUMENTS: &str = "documents";
+/// Saaras again, but for a whole recording.
+pub const MEETINGS: &str = "meetings";
 
 /// One day of work with Dost.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]

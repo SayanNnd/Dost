@@ -6,7 +6,10 @@ use futures_util::StreamExt;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
-use super::http::post;
+use super::{
+    http::post,
+    meetings::{Transcript, about},
+};
 use crate::{
     Error, Result, Signal,
     settings::{Model, Settings},
@@ -117,7 +120,13 @@ pub struct Line {
     /// The picture that the user attached to this message, as a data URL.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub image: Option<String>,
+    /// The transcript of a meeting that is in the chat at this place. Such a line has no words of the user.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub meeting: Option<Transcript>,
 }
+
+/// How many meetings of one chat go with a question.
+const MEETINGS: usize = 2;
 
 /// The largest picture, in bytes. The page makes a photo much smaller than this.
 const PICTURE_BYTES: usize = 4 * 1024 * 1024;
@@ -218,17 +227,23 @@ impl Pieces {
 
 /// A conversation without tools. `show` gets the words while the model writes them.
 /// Sarvam 105B reads only text. A chat with a picture goes to Gemma, also for the next questions about it.
+/// A chat with a meeting goes there too, because Gemma has more room for a long text.
 pub async fn converse(settings: &Settings, system: &str, lines: &[Line], signal: &Signal, session: &str, mut show: impl FnMut(String)) -> Result<()> {
-    let (messages, sees) = with_pictures(system, newest(lines))?;
+    let meetings: Vec<_> = lines.iter().rev().filter_map(|line| line.meeting.as_ref()).take(MEETINGS).collect();
+    let words: Vec<_> = lines.iter().filter(|line| line.meeting.is_none()).cloned().collect();
+    let roomy = settings.allows(Model::Gemma);
+    let system = if meetings.is_empty() { Cow::Borrowed(system) } else { Cow::Owned(format!("{system}{}", about(&meetings, roomy))) };
+    let (messages, sees) = with_pictures(&system, newest(&words))?;
+    let gemma = sees || (roomy && !meetings.is_empty());
     let mut body = json!({
         "messages": messages,
-        "temperature": if sees { 0.2 } else { 0.5 },
+        "temperature": if gemma || !meetings.is_empty() { 0.2 } else { 0.5 },
         "max_tokens": 4096,
         "stream": true,
         "stream_options": { "include_usage": true },
     });
-    if sees {
-        if !settings.allows(Model::Gemma) {
+    if gemma {
+        if !roomy {
             return Err(Error::new(
                 "Pictures are off in Dost settings, so Dost cannot look at this one. Turn on \"Seeing the screen\" to use pictures in Chat.",
             ));
@@ -254,11 +269,11 @@ pub async fn converse(settings: &Settings, system: &str, lines: &[Line], signal:
     };
     let result = crate::until(signal, work).await;
     // Sarvam sends the numbers at the end. After a stop there are none, so then only the request counts.
-    usage::count(if sees { usage::GEMMA } else { usage::CHAT }, Count::tokens(&pieces.usage));
+    usage::count(if gemma { usage::GEMMA } else { usage::CHAT }, Count::tokens(&pieces.usage));
     result?;
-    match (empty, sees) {
+    match (empty, gemma) {
         (false, _) => Ok(()),
-        (true, true) => Err(Error::new("The model sent an empty answer about the picture.")),
+        (true, true) => Err(Error::new("Gemma 4 sent an empty answer.")),
         (true, false) => Err(Error::new("Sarvam 105B sent an empty answer.")),
     }
 }
@@ -272,7 +287,7 @@ mod tests {
     }
 
     fn line(role: &str, content: &str, image: Option<String>) -> Line {
-        Line { role: role.into(), content: content.into(), image }
+        Line { role: role.into(), content: content.into(), image, meeting: None }
     }
 
     const JPEG: &[u8] = &[0xff, 0xd8, 0xff, 0xe0, 0, 16];

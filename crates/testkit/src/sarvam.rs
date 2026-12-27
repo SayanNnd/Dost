@@ -89,6 +89,10 @@ pub struct State {
     pub job_waits: usize,
     /// The content type and the body of each file that came.
     pub uploads: Vec<(String, Vec<u8>)>,
+    /// What Sarvam hears in a recording: the whole file with the words. Null is a short meeting of two people.
+    pub meeting: Value,
+    /// Each recording that came.
+    pub recordings: Vec<Vec<u8>>,
     calls: usize,
 }
 
@@ -156,6 +160,19 @@ fn reply(status: u16, body: &Value) -> Response {
 fn answer(request: &Request, state: &mut State) -> Response {
     static RISKY: LazyLock<Regex> = LazyLock::new(|| Regex::new("(?i)send|place order|submit application").unwrap());
     static YES: LazyLock<Regex> = LazyLock::new(|| Regex::new("(?i)haan|yes|ஆமா").unwrap());
+    // The place for files is not Sarvam's API, so the key must not come here.
+    if request.path.starts_with("/files/") {
+        return match request.path.as_str() {
+            _ if request.headers.contains_key("api-subscription-key") => reply(400, &json!({})),
+            "/files/up" if request.method == "PUT" => {
+                state.recordings.push(request.body.clone());
+                reply(200, &json!({}))
+            }
+            "/files/0.json" if state.meeting.is_null() => reply(200, &short_meeting()),
+            "/files/0.json" => reply(200, &state.meeting),
+            _ => reply(404, &json!({})),
+        };
+    }
     if request.headers.get("api-subscription-key").map(String::as_str) != Some("test-key") {
         return reply(403, &json!({ "error": { "message": "bad key" } }));
     }
@@ -181,6 +198,13 @@ fn answer(request: &Request, state: &mut State) -> Response {
             reply(200, &json!({ "choices": [{ "message": { "content": format!("```json\n{spot}\n```") } }] }))
         }
         // In a chat with a picture it streams, and the plan has its words.
+        "/v2/chat/completions" if body["model"] == "gemma4" && body.to_string().contains("You write the notes of a meeting") => {
+            let notes = json!({
+                "title": "Demo video", "summary": "They talked about the demo video and the budget.", "decisions": [{ "text": "Budget ₹5,000", "lines": [3] }],
+                "actions": [{ "text": "Record the video", "who": "Speaker 2", "due": "Monday", "lines": [2] }, { "text": "Call the bank", "who": "Priya", "lines": [1] }], "open": [],
+            });
+            reply(200, &json!({ "choices": [{ "message": { "content": notes.to_string() } }], "usage": { "prompt_tokens": 700, "completion_tokens": 200 } }))
+        }
         "/v2/chat/completions" if body["model"] == "gemma4" && body["stream"] != true => {
             reply(200, &json!({ "choices": [{ "message": { "content": "A red flower." } }] }))
         }
@@ -239,6 +263,24 @@ fn answer(request: &Request, state: &mut State) -> Response {
             state.uploads.push((request.headers.get("content-type").cloned().unwrap_or_default(), request.body.clone()));
             reply(200, &json!({ "job_id": "job-1" }))
         }
+        "/speech-to-text/job/v1" => reply(202, &json!({ "job_id": "talk-1", "job_state": "Accepted" })),
+        "/speech-to-text/job/v1/upload-files" => {
+            let name = body["files"][0].as_str().unwrap_or_default();
+            reply(200, &json!({ "job_id": "talk-1", "upload_urls": { name: { "file_url": format!("http://{}/files/up?sig=1", request.headers["host"]) } } }))
+        }
+        "/speech-to-text/job/v1/talk-1/start" => reply(200, &json!({ "job_state": "Pending" })),
+        "/speech-to-text/job/v1/talk-1/status" => {
+            let ended = json!({ "job_state": "Completed", "job_details": [{ "state": "Success", "outputs": [{ "file_name": "0.json" }] }] });
+            if state.job_waits > 0 {
+                state.job_waits -= 1;
+                reply(200, &json!({ "job_state": "Running" }))
+            } else {
+                reply(200, &if state.job_status.is_empty() { ended } else { json!({ "job_state": state.job_status }) })
+            }
+        }
+        "/speech-to-text/job/v1/download-files" => {
+            reply(200, &json!({ "download_urls": { "0.json": { "file_url": format!("http://{}/files/0.json?sig=2", request.headers["host"]) } } }))
+        }
         "/doc-ai/v1/job/job-1/status" => {
             let status = if state.job_waits > 0 {
                 state.job_waits -= 1;
@@ -253,6 +295,13 @@ fn answer(request: &Request, state: &mut State) -> Response {
         "/doc-ai/v1/job/job-1/results" => reply(200, &state.bill),
         _ => reply(404, &json!({ "error": { "message": "no route" } })),
     }
+}
+
+fn short_meeting() -> Value {
+    let entry = |id: &str, from: f64, text: &str| json!({ "transcript": text, "start_time_seconds": from, "end_time_seconds": from + 3.0, "speaker_id": id });
+    json!({ "transcript": "", "language_code": "hi-IN", "diarized_transcript": { "entries": [
+        entry("0", 0.0, "Demo का video किसके पास है?"), entry("1", 4.0, "I will record it by Monday."), entry("0", 8.0, "Budget ₹5,000 final."),
+    ] } })
 }
 
 async fn listen(stream: TcpStream, state: Arc<Mutex<State>>) {

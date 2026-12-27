@@ -41,5 +41,6 @@ libc = "0.2"
 dost-driver.workspace = true
 
 [dev-dependencies]
+dost-testkit.workspace = true
 tempfile.workspace = true
 tokio = { workspace = true, features = ["macros", "net", "rt", "time", "test-util"] }

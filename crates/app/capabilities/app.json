@@ -4,6 +4,7 @@
   "windows": ["app"],
   "permissions": [
     "allow-settings", "allow-save-settings", "allow-memory", "allow-connections", "allow-voice", "allow-sample", "allow-home", "allow-report", "allow-reply-reader", "allow-chat", "allow-chat-stop", "allow-do-task",
+    "allow-meeting", "allow-meeting-file", "allow-meeting-watch", "allow-meeting-notes",
     "allow-remove-later", "allow-change-list", "allow-read-bill", "allow-save-reminder", "allow-test-result",
     "core:window:allow-start-dragging", "core:window:allow-internal-toggle-maximize", "core:window:allow-toggle-maximize",
     "core:window:allow-minimize", "core:window:allow-close"

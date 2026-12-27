@@ -1253,7 +1253,7 @@ dependencies = [
  "candle-core",
  "candle-nn",
  "dost-core",
- "dost-driver",
+ "dost-testkit",
  "half",
  "image",
  "libc",
