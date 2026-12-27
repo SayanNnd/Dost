@@ -161,6 +161,12 @@
       },
       chat_stop: () => { stopped = true; },
       do_task: () => {},
+      // A blurred date, so that the page shows a doubt.
+      read_bill: () => ({
+        words: 'You have to pay ₹1,550.00. I am not sure of the last date. Please check it.',
+        bill: { issuer: { value: 'Bijli Board', sure: true }, amount: { value: '₹1,550.00', sure: true }, amountAfter: { value: '₹1,595.00', sure: true }, dueDate: { value: '', sure: false }, date: null, partial: false },
+      }),
+      save_reminder: () => ({ at: Date.now() + 86400000 }),
     };
     const button = (name) => async () => console.info('Window:', name);
     window.__TAURI__ = {

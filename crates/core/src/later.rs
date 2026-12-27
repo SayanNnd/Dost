@@ -44,6 +44,9 @@ pub struct Task {
     pub at: i64,
     #[serde(default)]
     pub repeat: Repeat,
+    /// Dost only says it at its time. It does not offer to do it.
+    #[serde(default)]
+    pub remind: bool,
 }
 
 pub trait Store {
@@ -76,9 +79,18 @@ impl Later {
             Some("weekly") => Repeat::Weekly,
             Some(_) => return Err(Error::new("repeat must be none, daily or weekly.")),
         };
+        self.keep(task, at, repeat, false).await
+    }
+
+    /// A reminder at `at`, in milliseconds. Nothing starts when its time comes.
+    pub async fn remind(&self, what: &str, at: i64) -> Result<Task> {
+        self.keep(what, at, Repeat::None, true).await
+    }
+
+    async fn keep(&self, task: &str, at: i64, repeat: Repeat, remind: bool) -> Result<Task> {
         let mut id = uuid::Uuid::new_v4().simple().to_string();
         id.truncate(8);
-        let item = Task { id, task: task.to_owned(), at, repeat };
+        let item = Task { id, task: task.to_owned(), at, repeat, remind };
         let store = self.store.lock().await;
         let mut all = sorted(&**store).await?;
         all.push(item.clone());
@@ -130,6 +142,12 @@ async fn sorted(store: &dyn Store) -> Result<Vec<Task>> {
 
 pub fn local(ms: i64) -> DateTime<Local> {
     Local.timestamp_millis_opt(ms).single().unwrap_or_default()
+}
+
+/// The day before `due` at 9:00. When that is over, one minute from `now`.
+pub fn day_before(due: NaiveDate, now: i64) -> i64 {
+    let planned = due.pred_opt().and_then(|day| day.and_hms_opt(9, 0, 0)).and_then(to_ms);
+    planned.filter(|at| *at > now).unwrap_or(now + 60_000)
 }
 
 /// A time that daylight saving skips moves one hour on.

@@ -100,6 +100,17 @@ A goal that is true before the user did anything is refused. The lesson ends wit
 
 "Kahan hai?" is no lesson: one circle with `draw`.
 
+## Reading a bill
+
+In the desktop app, the first page has "Read a bill" for a PDF, JPEG or PNG of at most 10 MB.
+
+1. The user chooses the file. The page gives its bytes to the app (`read_bill`).
+2. `sarvam/documents.rs` sends them to Sarvam Document AI with a JSON Schema for four values: the sender, the amount by the last date, the amount after it, and the last date, each as printed. It asks for the status every 1.5 seconds and gives up after 60.
+3. A value that is nowhere on the page is left empty. A value with a confidence below 0.9 is shown with "Not sure, please check" and is not said as a fact. The confidence of a value that is null or has no source means nothing.
+4. Code reads the date, day first. When the printed words do not name one day for sure, Dost asks.
+5. Dost says the result in the language of the user. The user can correct each field.
+6. Only the button "Save reminder" saves a task: the day before the last date at 9:00, or in one minute when that is over. It has the mark `remind`: at its time Dost says it, and no answer starts any work.
+
 ## Using websites in the extension
 
 `page.js` runs in the page and produces the same kind of text, with the same numbers and the same rule for private fields. The desktop app sees more programs. The extension works on more computers.

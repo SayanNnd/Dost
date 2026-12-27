@@ -1,4 +1,5 @@
 // The first page: what Dost did, what it used, and what it will do later. The numbers come from this computer.
+import { bill } from './bill.js';
 import { ask, plain, send } from './bridge.js';
 import { cookie } from './shape.js';
 
@@ -10,8 +11,9 @@ const MODELS = {
   saaras: ['Saaras v4', 'hears you'],
   bulbul: ['Bulbul v4 Flash', 'speaks'],
   mayura: ['Mayura', 'translates questions'],
+  documents: ['Document AI', 'reads bills'],
 };
-const EMPTY = { requests: 0, input: 0, cached: 0, output: 0, letters: 0, ms: 0, unknown: 0, rupees: 0 };
+const EMPTY = { requests: 0, input: 0, cached: 0, output: 0, letters: 0, ms: 0, unknown: 0, pages: 0, rupees: 0 };
 
 const make = (tag, props = {}, ...inside) => {
   const el = Object.assign(document.createElement(tag), props);
@@ -30,6 +32,7 @@ const used = (key, c) => ({
   bulbul: () => `${whole(c.letters)} letters`,
   mayura: () => `${whole(c.letters)} letters`,
   prism: () => `${short(c.input)} tokens`,
+  documents: () => `${whole(c.pages)} ${c.pages === 1 ? 'page' : 'pages'}`,
 }[key] ?? (() => `${short(c.input)} in, ${short(c.output)} out`))();
 
 /** The last days up to today, also the empty ones. */
@@ -103,7 +106,7 @@ export function home() {
     $('models').querySelector('tbody').replaceChildren(...Object.entries(MODELS).map(([key, [title, job]]) => {
       const c = here.reduce((all, day) => Object.fromEntries(Object.keys(EMPTY).map((k) => [k, all[k] + (day.models[key]?.[k] ?? 0)])), EMPTY);
       const head = make('th', { scope: 'row' }, title, make('small', { textContent: job }));
-      return make('tr', { className: c.requests ? '' : 'none' }, head, make('td', { textContent: whole(c.requests) }), make('td', { textContent: c.requests ? used(key, c) : 'nothing' }, ...(c.unknown ? [make('small', { textContent: `Sarvam gave no numbers for ${whole(c.unknown)}` })] : [])), make('td', { textContent: rupees(c.rupees) }));
+      return make('tr', { className: c.requests ? '' : 'none' }, head, make('td', { textContent: whole(c.requests) }), make('td', { textContent: c.requests ? used(key, c) : 'nothing' }, ...(c.unknown ? [make('small', { textContent: `Sarvam gave no numbers for ${whole(c.unknown)}` })] : [])), make('td', { textContent: key === 'documents' && c.requests ? 'not counted' : rupees(c.rupees) }));
     }));
     const unknown = sum((day) => models(day).reduce((n, c) => n + (c.unknown ?? 0), 0));
     const missing = unknown ? `For ${whole(unknown)} ${unknown === 1 ? 'request' : 'requests'} Sarvam gave no numbers, so the tokens and the rupees are too low. ` : '';
@@ -120,6 +123,7 @@ export function home() {
   }
 
   for (const input of document.querySelectorAll('#filters input')) input.onchange = render;
+  bill(() => page.show());
   setInterval(() => { if (data && !$('home').hidden && !document.hidden) page.show(); }, 5000);
   const page = {
     async show() {

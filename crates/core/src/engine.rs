@@ -24,12 +24,13 @@ use crate::{
         tool::{Tool, note},
     },
     languages::speech_language,
-    later::{Later, Task},
+    later::{Later, Task, day_before},
     memory::Memory,
     rt,
     sarvam::{
         chat::{ChatReply, ChatRequest, chat},
         decide::decide,
+        documents::{Bill, Pace, read_bill, reminder},
         local,
         stt::{Heard, Stt, open_stt},
         translate::translate,
@@ -205,7 +206,11 @@ impl Engine {
                             engine.link.show_later().await;
                         }
                     };
-                    engine.session.offer(&task.task, settled).await;
+                    if task.remind {
+                        engine.session.remind(&task.task, settled).await;
+                    } else {
+                        engine.session.offer(&task.task, settled).await;
+                    }
                 }
                 tokio::select! {
                     () = engine.closed.cancelled() => {}
@@ -470,6 +475,25 @@ impl Engine {
         self.link.later.remove(id).await?;
         self.link.show_later().await;
         Ok(())
+    }
+
+    /// Reads a bill that the user chose. Returns its values, and what Dost says about them in the language of the user.
+    pub async fn read_bill(&self, file: &[u8]) -> Result<(Bill, String)> {
+        let bill = read_bill(&self.link.settings, file, &self.session.language(), Pace::default()).await?;
+        let words = self.session.translated(&bill.sentence(chrono::Local::now().date_naive())).await;
+        Ok((bill, words))
+    }
+
+    pub async fn announce(&self, words: &str) {
+        self.session.announce(words).await;
+    }
+
+    /// Only the button of the user saves this. `date` is the last date of the bill, as 2027-01-05.
+    pub async fn remind_bill(&self, issuer: &str, amount: &str, date: &str) -> Result<Task> {
+        let due = chrono::NaiveDate::parse_from_str(date, "%Y-%m-%d").map_err(|_| crate::Error::new("Choose the last date first."))?;
+        let task = self.link.later.remind(&reminder(issuer, amount, due), day_before(due, rt::now_ms())).await?;
+        self.link.show_later().await;
+        Ok(task)
     }
 }
 

@@ -6,6 +6,9 @@ export const plain = (error) => error?.message ?? String(error);
 
 export const ask = (name, value) => invoke(name, { value });
 
+/** A file goes as bytes, and the app answers. */
+export const upload = (name, bytes) => invoke(name, bytes);
+
 /** Sound goes as bytes and everything else as JSON. */
 export function send(name, value = null) {
   invoke(name.replaceAll('-', '_'), value instanceof Uint8Array ? value : { value }).catch((error) => console.warn(name, plain(error)));

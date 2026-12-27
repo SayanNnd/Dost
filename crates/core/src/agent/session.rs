@@ -355,15 +355,7 @@ impl Session {
     /// Starts a conversation about a saved task. Dost asks first and begins only after a yes.
     /// `settled` runs when the user has answered or stopped the question, and before the work. Until then the task stays saved.
     pub async fn offer(&self, task: &str, settled: impl Future<Output = ()>) {
-        let stops = self.stops.get();
-        loop {
-            let run = self.s.borrow().run.clone();
-            match run {
-                Some(run) => run.done.cancelled().await,
-                None => break,
-            }
-        }
-        if self.stops.get() != stops {
+        if !self.turn().await {
             return;
         }
         let (run, finish) = self.begin();
@@ -386,6 +378,56 @@ impl Session {
                 }
                 self.state(if self.paused() { State::Paused } else { State::Idle });
             }
+        }
+    }
+
+    /// Waits until nothing runs. False when the user stopped Dost in that time.
+    async fn turn(&self) -> bool {
+        let stops = self.stops.get();
+        loop {
+            let run = self.s.borrow().run.clone();
+            match run {
+                Some(run) => run.done.cancelled().await,
+                None => break,
+            }
+        }
+        self.stops.get() == stops
+    }
+
+    /// The time of a reminder has come. Dost says it and waits until the user has seen it. No answer starts anything.
+    pub async fn remind(&self, what: &str, settled: impl Future<Output = ()>) {
+        if !self.turn().await {
+            return;
+        }
+        let (run, finish) = self.begin();
+        // As a step: every reply closes it, and a reply is not read as a permission.
+        let _ = self.confirm_with(("OK", "Close"), &format!("Reminder: {what}."), "", true, &run.abort).await;
+        settled.await;
+        drop(finish);
+        if !run.abort.is_cancelled() {
+            self.state(if self.paused() { State::Paused } else { State::Idle });
+        }
+    }
+
+    /// The language of the user: the setting, or the last language that Dost heard.
+    pub fn language(&self) -> String {
+        self.s.borrow().language.clone()
+    }
+
+    /// An English sentence in the language of the user, or as it is when there is no translation.
+    pub async fn translated(&self, sentence: &str) -> String {
+        self.translate(sentence).await
+    }
+
+    /// Says something that no task asked for. While a task runs, Dost stays quiet.
+    pub async fn announce(&self, words: &str) {
+        if self.busy() {
+            return;
+        }
+        self.deps.show(Show::Dost(words.to_owned()));
+        self.say(words, &|| {}).await;
+        if !self.busy() {
+            self.state(if self.paused() { State::Paused } else { State::Idle });
         }
     }
 
@@ -560,6 +602,11 @@ impl Session {
 
     /// Asks for permission and waits for a button or a spoken reply.
     async fn confirm(&self, sentence: &str, exact: &str, step: bool, signal: &Signal) -> Result<Reply> {
+        let buttons = if step { ("Continue", "Stop") } else { ("Yes, do it", "No") };
+        self.confirm_with(buttons, sentence, exact, step, signal).await
+    }
+
+    async fn confirm_with(&self, (yes, no): (&'static str, &'static str), sentence: &str, exact: &str, step: bool, signal: &Signal) -> Result<Reply> {
         if signal.is_cancelled() {
             return Err(Error::Aborted);
         }
@@ -568,7 +615,6 @@ impl Session {
         let id = self.id();
         let (settle, mut reply) = oneshot::channel();
         self.s.borrow_mut().waiting = Some(Waiting { id, question: question.as_str().into(), step, settle: Some(settle) });
-        let (yes, no) = if step { ("Continue", "Stop") } else { ("Yes, do it", "No") };
         self.deps.show(Show::Buttons(yes, no));
         self.deps.show(Show::Ask(Some(question.clone())));
 

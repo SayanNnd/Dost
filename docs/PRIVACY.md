@@ -10,6 +10,7 @@
 - For a long task, your request a second time, to a planner: also Sarvam 105B, without tools. When the work stalls, it also gets the last steps and the text of the window. The setting "Multi-agent planning" turns this off.
 - Your reply when Dost asks for permission, with the question: Sarvam Prism reads it. If you choose a test model under "Who reads your yes or no", they go to that model on your computer, and to Prism only when the model does not answer.
 - What you write in the chat of the app window, with the earlier messages of the same chat. The chat does not see your screen.
+- A bill that you choose with "Read a bill" (desktop app): the whole file, to Sarvam Document AI, and your language. Nothing goes before you choose the file, and the name of your file stays on your computer. Sarvam's answer also has links to the file. Dost does not keep them, log them or give them to a model. The sentence about the bill, with the sender and the amounts, goes to Sarvam for the translation and the voice.
 
 Use Dost only on windows that you are comfortable to share in this way. Sarvam's own terms apply to the data that it receives.
 
@@ -34,11 +35,12 @@ Dost cannot click or type in this tab, and it does not read an address on your c
 - What you say to the bird is only in memory. It is gone when you quit Dost.
 - The last 50 chats of the app window, as plain text in the storage of that window. Dost does not encrypt them. You can delete one chat or all of them on the chat page.
 - What Dost remembers, unless you turn off "Memory" in the settings: your preferences, your corrections with the request in which you said them, and the names of the steps of tasks that worked, with the request. It is a plain file, `%APPDATA%\Dost\memory.json`, or a list in Chrome's storage. It never has the text that Dost typed, and Dost refuses to remember passwords, codes, keys and long numbers. You can read, change and delete each entry, also when the setting is off. While the setting is on, your preferences and corrections and at most one way go to Sarvam with each request.
-- Numbers for the dashboard, for each day, in `%APPDATA%\Dost\usage.json`: requests, tokens, letters and seconds of sound for each model, and how often you asked. No words, sound or pictures. These numbers go nowhere.
+- Not the bill: Dost keeps no copy of the file and none of its values. A reminder that you save is a saved task with the amount, the sender and the last date. It only reminds you, and pays nothing.
+- Numbers for the dashboard, for each day, in `%APPDATA%\Dost\usage.json`: requests, tokens, letters, pages of files and seconds of sound for each model, and how often you asked. No words, sound or pictures. These numbers go nowhere.
 
 **Models that you turn off**
 
-The settings have a switch for each model. A model that is off gets nothing: no sound, no text, no picture, and no sample of a voice. Without the risk check, Dost asks before every action that could matter, and only the Yes button gives permission.
+The settings have a switch for each model that works by itself. Document AI has none, because it gets only a file that you choose. A model that is off gets nothing: no sound, no text, no picture, and no sample of a voice. Without the risk check, Dost asks before every action that could matter, and only the Yes button gives permission.
 
 **Sees that you take over** (Windows desktop)
 

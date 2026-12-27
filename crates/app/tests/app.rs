@@ -1010,6 +1010,98 @@ async fn a_weekly_task_from_when_dost_was_closed_comes_one_time_and_the_next_wee
     dost.close().await;
 }
 
+/// What Document AI finds in the bill of the tests.
+fn found_bill() -> Value {
+    let found = |confidence: f64| json!({ "confidence": confidence, "sources": [{ "page": 1 }] });
+    json!({
+        "result": { "issuer": "Bijli Board", "amount_payable": "₹1,550.00", "amount_after_due_date": "₹1,595.00", "due_date": "05/01/2099" },
+        "annotations": { "issuer": found(0.97), "amount_payable": found(0.98), "amount_after_due_date": found(0.95), "due_date": found(0.96) },
+    })
+}
+
+#[tokio::test]
+async fn a_bill_goes_to_sarvam_as_a_form_and_a_failed_or_slow_job_says_so() {
+    use std::time::Duration;
+
+    use dost_core::{
+        sarvam::documents::{Pace, read_bill},
+        settings::Settings,
+    };
+
+    let mock = Mock::start().await;
+    let settings = Settings { api_key: "test-key".into(), api_base: mock.url.clone(), ..Settings::default() };
+    let pace = |most: u64| Pace { every: Duration::from_millis(10), most: Duration::from_millis(most) };
+    let pdf = b"%PDF-1.4 /Type /Pages /Type /Page ";
+
+    let other = read_bill(&settings, b"hello", "hi-IN", pace(10_000)).await.unwrap_err();
+    assert!(other.to_string().contains("PDF, JPEG or PNG"), "{other}");
+    assert!(mock.state().uploads.is_empty(), "another file does not leave the computer");
+
+    mock.state().bill = found_bill();
+    mock.state().job_waits = 2;
+    let bill = read_bill(&settings, pdf, "auto", pace(10_000)).await.unwrap();
+    assert_eq!((bill.amount.value.as_str(), bill.amount_after.value.as_str()), ("₹1,550.00", "₹1,595.00"));
+    assert_eq!(bill.date.as_deref(), Some("2099-01-05"));
+    let (kind, body) = mock.state().uploads[0].clone();
+    let body = String::from_utf8_lossy(&body).into_owned();
+    assert!(kind.starts_with("multipart/form-data; boundary=dost-"), "{kind}");
+    assert!(body.contains("name=\"file\"; filename=\"bill.pdf\"") && body.contains("name=\"schema\""), "{body}");
+    assert!(body.contains("name=\"language\"\r\n\r\nhi-IN\r\n"), "{body}");
+
+    mock.state().job_status = "failed".into();
+    let failed = read_bill(&settings, pdf, "hi-IN", pace(10_000)).await.unwrap_err();
+    assert!(failed.to_string().contains("could not read"), "{failed}");
+
+    mock.state().job_status = "running".into();
+    let slow = read_bill(&settings, pdf, "hi-IN", pace(300)).await.unwrap_err();
+    assert!(slow.to_string().contains("too long"), "{slow}");
+}
+
+#[tokio::test]
+async fn reads_a_bill_and_saves_a_reminder_only_after_the_click_of_the_user() {
+    let mock = Mock::start().await;
+    mock.state().bill = found_bill();
+    let dost = start(&mock, json!([])).await;
+    dost.overlay().eval(APP).await.unwrap();
+    let app = dost.settings();
+    app.see("select[name=language]", "தமிழ்").await;
+    app.eval("location.hash = 'home'").await.unwrap();
+    app.see("#bill", "The file goes to Sarvam").await;
+    assert!(mock.state().uploads.is_empty());
+
+    let choose = "(() => { const data = new DataTransfer(); data.items.add(new File(['%PDF-1.4 /Type /Page '], 'my bill.pdf')); \
+                  const input = document.getElementById('bill-file'); input.files = data.files; input.dispatchEvent(new Event('change')); return true; })()";
+    app.eval(choose).await.unwrap();
+    app.see("#bill-note", "You have to pay ₹1,550.00").await;
+    let values = "(() => { const e = document.getElementById('bill-form').elements; return [e.amount.value, e.amountAfter.value, e.date.value]; })()";
+    assert_eq!(app.eval(values).await.unwrap(), json!(["₹1,550.00", "₹1,595.00", "2099-01-05"]));
+    let list = "window.__TAURI__.core.invoke('home').then((h) => h.tasks)";
+    assert_eq!(app.eval(list).await.unwrap(), json!([]), "nothing is saved without a click");
+
+    app.click("#bill-form button").await;
+    app.see("#bill-note", "Saved.").await;
+    let tasks = app.eval(list).await.unwrap();
+    assert_eq!(tasks.as_array().unwrap().len(), 1, "{tasks}");
+    assert_eq!((&tasks[0]["task"], &tasks[0]["remind"]), (&json!("Pay ₹1,550.00 to Bijli Board by 5 January 2099"), &json!(true)));
+    let pages = "window.__TAURI__.core.invoke('home').then((h) => h.days[h.today].models.documents.pages)";
+    assert_eq!(app.eval(pages).await.unwrap(), 1);
+    dost.close().await;
+}
+
+#[tokio::test]
+async fn a_reminder_only_reminds_and_starts_no_task() {
+    let mock = Mock::start().await;
+    let dost = start(&mock, json!([{ "id": "r1", "task": "Pay the electricity bill", "at": 1000, "remind": true }])).await;
+    dost.overlay().see("#ask p", "Reminder: Pay the electricity bill").await;
+    dost.overlay().see("#yes", "OK").await;
+    dost.overlay().click("#yes").await;
+    dost.overlay().gone("#ask").await;
+    sleep(1500).await;
+    assert!(!mock.state().requests.iter().any(|model| model == "sarvam-105b"), "no work starts");
+    assert_eq!(dost.done().await["sent"], json!([]));
+    dost.close().await;
+}
+
 #[tokio::test]
 async fn the_problem_report_has_steps_and_no_words_of_the_user() {
     let mock = Mock::start().await;

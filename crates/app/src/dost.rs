@@ -74,6 +74,10 @@ pub enum Ask {
     /// The user filled the local field for a private value, or closed it.
     Secret(Option<String>),
     RemoveLater(String),
+    /// A bill that the user chose in the app window.
+    ReadBill(Vec<u8>, oneshot::Sender<Result<Value, String>>),
+    /// The user pressed "Save reminder" under a bill.
+    SaveReminder(Value, oneshot::Sender<Result<Value, String>>),
     /// The user wants to see the website behind an answer.
     OpenSource(String),
     /// The user closed the floating window: stop everything and go away.
@@ -317,6 +321,27 @@ impl Dost {
                     if let Err(error) = engine.remove_later(&id).await {
                         self.emit(Event::Error(error.to_string()));
                     }
+                });
+            }
+            (Ask::ReadBill(file, reply), Some(engine)) => {
+                spawn_local(async move {
+                    match engine.read_bill(&file).await {
+                        Ok((bill, words)) => {
+                            // The window shows the values at once, and does not wait for the voice.
+                            let _ = reply.send(Ok(json!({ "bill": bill, "words": words })));
+                            self.open_overlay();
+                            engine.announce(&words).await;
+                        }
+                        Err(error) => {
+                            let _ = reply.send(Err(error.to_string()));
+                        }
+                    }
+                });
+            }
+            (Ask::SaveReminder(bill, reply), Some(engine)) => {
+                spawn_local(async move {
+                    let saved = engine.remind_bill(&text(&bill, "issuer"), &text(&bill, "amount"), &text(&bill, "date")).await;
+                    reply.send(saved.map(|task| json!(task)).map_err(|e| e.to_string()))
                 });
             }
             (Ask::Hide, engine) => {

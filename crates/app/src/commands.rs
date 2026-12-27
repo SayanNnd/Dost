@@ -22,6 +22,8 @@ pub fn handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
         press,
         secret,
         remove_later,
+        read_bill,
+        save_reminder,
         open_source,
         open_settings,
         hide,
@@ -83,6 +85,19 @@ fn secret(mail: State<Mail>, value: Option<String>) {
 #[tauri::command]
 fn remove_later(mail: State<Mail>, value: String) {
     mail.send(Ask::RemoveLater(value));
+}
+
+/// A bill that the user chose. It comes as bytes, goes to Sarvam and is not kept.
+#[tauri::command]
+async fn read_bill(mail: State<'_, Mail>, request: Request<'_>) -> Result<Value, String> {
+    let InvokeBody::Raw(file) = request.body() else { return Err("Dost did not get the file.".into()) };
+    let file = file.clone();
+    answer(mail, |reply| Ask::ReadBill(file, reply)).await?
+}
+
+#[tauri::command]
+async fn save_reminder(mail: State<'_, Mail>, value: Value) -> Result<Value, String> {
+    answer(mail, |reply| Ask::SaveReminder(value, reply)).await?
 }
 
 /// The user wants to see where an answer came from.

@@ -124,6 +124,20 @@
       <p id="cost"><span></span><strong></strong></p>
       <dl id="facts"></dl>
       <section id="models"><h2>Models</h2><table><thead><tr><th scope="col">Model</th><th scope="col">Requests</th><th scope="col">Used</th><th scope="col">Estimate</th></tr></thead><tbody></tbody></table><p id="basis"></p></section>
+      <section id="bill">
+        <h2>Bills</h2>
+        <p>Choose a PDF, JPEG or PNG of at most 10 MB. The file goes to Sarvam, which reads it. Dost sends nothing before you choose.</p>
+        <button id="bill-choose" class="key" type="button">Read a bill</button>
+        <input id="bill-file" type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" hidden>
+        <p id="bill-note" role="status"></p>
+        <form id="bill-form" hidden>
+          <label><span>From<small></small></span> <input class="field" name="issuer" maxlength="80" autocomplete="off"></label>
+          <label><span>To pay by the last date<small></small></span> <input class="field" name="amount" maxlength="80" autocomplete="off"></label>
+          <label><span>After the last date<small></small></span> <input class="field" name="amountAfter" maxlength="80" autocomplete="off"></label>
+          <label><span>Last date<small></small></span> <input class="field" name="date" type="date" required></label>
+          <button class="key go" type="submit">Save reminder</button>
+        </form>
+      </section>
       <section id="next"><h2>Later</h2><ul id="tasks"></ul></section>
     </div>
   </main>

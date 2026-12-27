@@ -231,6 +231,15 @@ Each decision has a number that never changes. To add one, copy the template at 
 - **Limit:** only the desktop app. The goal is about items with a name, so a step inside a picture or a game cannot be checked. Not yet tried with the real models.
 - **Proof:** `crates/core/src/agent/guide.rs`, `crates/core/tests/guide.rs`, `teaches_a_step_waits_for_the_user_and_does_not_click` in `crates/app/tests/app.rs`.
 
+## D-25: A bill is read on the user's choice, and its reminder only reminds
+
+- **Decision:** the user chooses a file, checks the values and presses "Save reminder". The reminder is a saved task that Dost only says. It does not offer to do it, so D-10 is not used for it.
+- **Other choice:** the agent reads the bill from the screen, or the reminder offers to pay.
+- **Price:** only the desktop app. A date that is not clear needs the user. The price of Document AI is not in the estimate of the dashboard, which shows the pages.
+- **Gain:** no guess is filled in as a fact, and no words from a file become a task for the agent.
+- **Limit:** a high confidence does not prove that a value is right. The user checks it against the bill. Not yet tried with real bills in the app.
+- **Proof:** `crates/core/src/sarvam/documents.rs`, `crates/core/tests/bill.rs`, `reads_a_bill_and_saves_a_reminder_only_after_the_click_of_the_user` in `crates/app/tests/app.rs`.
+
 ## Template
 
 ```
