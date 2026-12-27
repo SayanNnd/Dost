@@ -47,6 +47,19 @@ fields.replyReader.value = settings.replyReader;
 if (!fields.replyReader.value) fields.replyReader.value = 'prism';
 fields.mcpGate.value = settings.mcpGate;
 if (!fields.mcpGate.value) fields.mcpGate.value = 'ask';
+const tryReader = async () => {
+  const note = document.getElementById('reader-note');
+  const model = fields.replyReader.value;
+  note.textContent = model === 'prism' ? '' : 'Trying this model…';
+  if (model === 'prism') return;
+  const { runs, riskCheck, file } = await ask('reply_reader', model);
+  if (model !== fields.replyReader.value) return; // The user chose another one in the meantime.
+  if (runs) note.textContent = 'This model runs. A yes needs Prism and this model.';
+  else if (!riskCheck) note.textContent = 'This model does not run, because the risk check is off.';
+  else note.textContent = `This model does not run, so Prism reads your answer alone.${model === 'muril-v2' ? ` Put its file here: ${file}` : ''}`;
+};
+fields.replyReader.onchange = tryReader;
+tryReader();
 fields.holdToTalk.value = settings.holdToTalk ? 'yes' : '';
 const showHow = () => {
   document.getElementById('how-toggle').hidden = Boolean(fields.holdToTalk.value);

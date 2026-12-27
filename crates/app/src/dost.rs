@@ -3,6 +3,7 @@ use std::{
     cell::{Cell, RefCell},
     path::PathBuf,
     rc::Rc,
+    sync::Arc,
     time::Duration,
 };
 
@@ -17,6 +18,7 @@ use dost_core::{
     rt,
     sarvam::{
         chat::{Line, converse},
+        local as readers,
         look::look,
         tts::open_speech,
     },
@@ -31,6 +33,7 @@ use dost_desktop::{
     github::{GITHUB, Github, Repo, check_token, github_tools},
     mcp::McpGate,
     pictures::{Seen, Sight},
+    reply::{self, ReplyReader},
     shots,
     store::{ConnectionStore, GithubAccount, ListStore, MemoStore, SettingsStore, UsageStore, system_vault},
     web::is_public,
@@ -46,7 +49,7 @@ use tauri_plugin_notification::NotificationExt;
 use tauri_plugin_opener::OpenerExt;
 use tokio::{
     sync::{mpsc, oneshot},
-    task::{LocalSet, spawn_local},
+    task::{LocalSet, spawn_blocking, spawn_local},
 };
 
 use crate::{
@@ -102,6 +105,8 @@ pub enum Ask {
     Sample(Value, oneshot::Sender<Result<Vec<u8>, String>>),
     /// The report about problems, for the user to copy.
     Report(oneshot::Sender<String>),
+    /// Tries a model for a yes or a no.
+    ReplyReader(String, oneshot::Sender<Value>),
     /// The app window wants its first page.
     Home(oneshot::Sender<Result<Value, String>>),
     Chat(Vec<Line>, Channel<String>, oneshot::Sender<Result<(), String>>),
@@ -159,6 +164,8 @@ struct Dost {
     screen: RefCell<Option<Channel<InvokeResponseBody>>>,
     hiding: RefCell<Signal>,
     report: RefCell<Report>,
+    /// The reader of a yes or a no, when the user chose it and its file is in the folder.
+    reply_reader: RefCell<Option<Arc<ReplyReader>>>,
     /// Ends the wait after which a drawing goes away.
     drawing: RefCell<Signal>,
     /// The user closed the window. What still arrives from the old work does not open it again.
@@ -218,6 +225,7 @@ async fn run(app: AppHandle, mut inbox: mpsc::UnboundedReceiver<Ask>, test: Opti
         screen: RefCell::default(),
         hiding: RefCell::default(),
         report: RefCell::default(),
+        reply_reader: RefCell::default(),
         drawing: RefCell::default(),
         closed: Cell::default(),
         guiding: Cell::default(),
@@ -441,6 +449,15 @@ impl Dost {
             (Ask::Report(reply), _) => {
                 let _ = reply.send(self.report.borrow().text(&self.app, &self.settings.borrow()));
             }
+            (Ask::ReplyReader(model, reply), _) => {
+                spawn_local(async move {
+                    // One real answer is the only proof that it runs.
+                    let chosen = Settings { reply_reader: model, ..self.settings.borrow().clone() };
+                    self.open_reply_reader(&chosen).await;
+                    let runs = readers::read_reply(&chosen, Some(&self.reader()), "Should I go ahead?", "haan").await.is_some();
+                    reply.send(json!({ "runs": runs, "riskCheck": chosen.allows(Model::Prism), "file": self.folder.join(reply::FILE) }))
+                });
+            }
             (Ask::Home(reply), _) => {
                 spawn_local(async move { reply.send(self.home().await.map_err(|e| e.to_string())) });
             }
@@ -512,6 +529,25 @@ impl Dost {
         }
     }
 
+    /// Opens the file for the model inside Dost. It takes about 400 MB of memory, so only when the user wants this model.
+    async fn open_reply_reader(&self, settings: &Settings) {
+        let file = self.folder.join(reply::FILE);
+        if settings.reply_reader != readers::INSIDE || self.reply_reader.borrow().is_some() || !file.is_file() {
+            return;
+        }
+        if let Ok(Ok(reader)) = spawn_blocking(move || ReplyReader::open(&file)).await {
+            self.reply_reader.replace(Some(Arc::new(reader)));
+        }
+    }
+
+    fn reader(self: &Rc<Self>) -> readers::Reader {
+        let dost = self.clone();
+        Rc::new(move |question, reply| {
+            let reader = dost.reply_reader.borrow().clone();
+            Box::pin(async move { spawn_blocking(move || reader?.read(&question, &reply).ok()).await.ok()? })
+        })
+    }
+
     async fn start_engine(self: &Rc<Self>) {
         let old = self.engine.borrow_mut().take();
         if let Some(old) = old {
@@ -532,6 +568,15 @@ impl Dost {
         }
         let later = Rc::new(Later::new(ListStore::new(&self.folder, "later")));
         let engine = Engine::new(self.settings.borrow().clone(), hands, later, self.memory.clone(), emit);
+        engine.set_reader(self.reader());
+        if self.settings.borrow().reply_reader != readers::INSIDE {
+            self.reply_reader.take();
+        }
+        let dost = self.clone();
+        spawn_local(async move {
+            let settings = dost.settings.borrow().clone();
+            dost.open_reply_reader(&settings).await;
+        });
         self.engine.replace(Some(engine.clone()));
         engine.start().await;
     }

@@ -283,7 +283,8 @@
           <option value="muril">MuRIL, version 1</option>
           <option value="sarvam-1">sarvam-1, not trained</option>
         </select></label>
-        <p>All except Prism are for tests: they can read a no as a yes. They run on this computer with <code>training/serve.py</code> and need the risk check. If the model does not answer, Prism does.</p>
+        <p id="reader-note" role="status"></p>
+        <p>All except Prism are for tests. They run on this computer, next to Prism, and need the risk check: a yes counts only when both say yes. MuRIL version 2 needs only its file. The others need <code>training/serve.py</code>.</p>
         </div>
       </section>
       <section id="open" data-group="more">

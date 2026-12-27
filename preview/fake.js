@@ -163,6 +163,7 @@
       save_settings: ({ value }) => save(value),
       memory: ({ value }) => memory(value),
       connections: ({ value }) => connections(value),
+      reply_reader: async () => ({ runs: false, riskCheck: true, file: 'C:\\Users\\you\\AppData\\Roaming\\Dost\\reply-reader.gguf' }),
       report: async () => 'Dost, in the preview\n12:00:00 a request',
       voice: ({ value }) => voice(value),
       sample: () => tone().buffer,

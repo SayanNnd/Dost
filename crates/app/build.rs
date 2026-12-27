@@ -24,6 +24,7 @@ const COMMANDS: &[&str] = &[
     "sample",
     "home",
     "report",
+    "reply_reader",
     "chat",
     "chat_stop",
     "do_task",

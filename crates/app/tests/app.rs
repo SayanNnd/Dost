@@ -2,7 +2,7 @@
 //! Linux without a screen needs: xvfb-run cargo test -p dost-app
 use dost_testkit::{
     Page,
-    app::App,
+    app::{App, Window},
     sarvam::{Mock, Say, Step, step, words},
     sleep, wait_for,
 };
@@ -1197,5 +1197,61 @@ async fn the_problem_report_has_steps_and_no_words_of_the_user() {
         report.contains("read_screen done") && report.contains("scale") && !report.to_lowercase().contains("gopniya") && !report.contains("test-key"),
         "{report}"
     );
+    dost.close().await;
+}
+
+/// The line under the list of readers, also while its page is closed.
+async fn reader_note(settings: &Window<'_>, words: &str) -> String {
+    wait_for(words, 10_000, async || {
+        let note: Value = settings.eval("document.getElementById('reader-note')?.textContent").await?;
+        Ok(note.as_str().filter(|note| note.contains(words)).map(str::to_owned))
+    })
+    .await
+}
+
+fn with_reader(mock: &Mock) -> Value {
+    json!({ "apiKey": "test-key", "apiBase": mock.url, "language": "hi-IN", "replyReader": "muril-v2" })
+}
+
+#[tokio::test]
+async fn the_settings_say_that_a_chosen_reader_does_not_run_and_prism_goes_on() {
+    let mock = Mock::start().await;
+    let dost = App::launch(env!("CARGO_BIN_EXE_dost"), with_reader(&mock), "practice", json!([])).await;
+    dost.overlay().eval("window.__TAURI__.core.invoke('open_settings')").await.unwrap();
+    assert!(reader_note(&dost.settings(), "Prism reads your answer alone").await.contains("reply-reader.gguf"));
+    mock.plan(mail_plan());
+    dost.overlay().ask("Asha ko mail karo ki kal 5 baje milte hain").await;
+    dost.overlay().see("#ask p", "Send").await;
+    dost.overlay().ask("haan").await;
+    dost.answer("आशा को मेल भेज दिया").await;
+    dost.close().await;
+}
+
+/// REPLY_READER=reply-reader.gguf cargo test -p dost-app --test app -- --ignored the_real_reader
+#[tokio::test]
+#[ignore = "needs the model"]
+async fn the_real_reader_stops_a_no_that_prism_takes_for_a_yes() {
+    let mock = Mock::start().await;
+    let dost = App::launch(env!("CARGO_BIN_EXE_dost"), with_reader(&mock), "practice", json!([])).await;
+    dost.overlay().eval("window.__TAURI__.core.invoke('open_settings')").await.unwrap();
+    let settings = dost.settings();
+    let note = reader_note(&settings, "Put its file here: ").await;
+    std::fs::copy(std::env::var("REPLY_READER").expect("set REPLY_READER"), note.split("here: ").last().unwrap()).unwrap();
+    settings.eval("document.querySelector('[name=replyReader]').onchange()").await.unwrap();
+    reader_note(&settings, "This model runs").await;
+
+    mock.plan(mail_plan());
+    dost.overlay().ask("Asha ko mail karo ki kal 5 baje milte hain").await;
+    dost.overlay().see("#ask p", "Send").await;
+    // The stand-in for Prism finds the "haan" and is sure of a yes.
+    dost.overlay().ask("haan nahi nahi, mat bhejo").await;
+    dost.overlay().gone("#ask").await;
+    assert_eq!(dost.done().await["sent"], json!([]));
+    mock.plan(mail_plan());
+    dost.overlay().ask("Asha ko mail karo ki kal 5 baje milte hain").await;
+    dost.overlay().see("#ask p", "Send").await;
+    dost.overlay().ask("haan").await;
+    dost.answer("आशा को मेल भेज दिया").await;
+    assert_eq!(dost.done().await["sent"].as_array().unwrap().len(), 1);
     dost.close().await;
 }

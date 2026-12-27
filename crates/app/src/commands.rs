@@ -39,6 +39,7 @@ pub fn handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
         sample,
         home,
         report,
+        reply_reader,
         chat,
         chat_stop,
         do_task,
@@ -190,6 +191,12 @@ async fn home(mail: State<'_, Mail>) -> Result<Value, String> {
 #[tauri::command]
 async fn report(mail: State<'_, Mail>) -> Result<String, String> {
     answer(mail, Ask::Report).await
+}
+
+/// Does this model for a yes or a no run on this computer?
+#[tauri::command]
+async fn reply_reader(mail: State<'_, Mail>, value: String) -> Result<Value, String> {
+    answer(mail, |reply| Ask::ReplyReader(value, reply)).await
 }
 
 /// A conversation in the app window. The words of the answer go through the channel while they arrive.
