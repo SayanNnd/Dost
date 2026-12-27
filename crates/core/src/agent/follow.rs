@@ -221,6 +221,14 @@ const PAUSE_FIRST: [&str; 14] = [
     "pehle",
     "पहले",
 ];
+/// What people want done. Alone, such a word names no task: "mat bhejo" is about any mail.
+const VERB: &str = "open play send write start make show find search read go set put turn add close book order buy pay post reply type check tell remind take give create \
+     draft download save copy move look watch bhejo bhej bhejna bhejiye kholo khol kholna kholiye chalao chala chalana likho likh likhna banao bana banana dikhao dikha \
+     dikhana batao bata batana dhundo dhoondo kharido khareedo dalo daalo भेजो भेज भेजना भेजिए खोलो खोल खोलना चलाओ चला चलाना लिखो लिख लिखना बनाओ बना बनाना दिखाओ दिखा बताओ बता \
+     ढूंढो खरीदो डालो";
+/// Such a word at the start answers a question of Dost, or it only opens the sentence.
+const YES: &str = "yes yeah yep ya ok okay sure haan ha han haa ji theek thik accha achha हाँ हां हा जी ठीक अच्छा हो হ্যাঁ ஆமா ஆம் అవును ಹೌದು അതെ હા ਹਾਂ ହଁ";
+const NO: &str = "no nope nahi nahin nai na mat नहीं नही ना मत नको না இல்லை வேண்டாம் వద్దు కాదు ಬೇಡ ಇಲ್ಲ വേണ്ട ഇല്ല ના ਨਹੀਂ ਨਾ ନା nako";
 /// Requests can be questions too: "can you open it?", "will you send it?". These words ask only for a fact.
 const ASK_FIRST: &str = "what when who whom whose which where why how was were did does";
 /// These are Hindi words too: "is ko bhej do", "are bhej do".
@@ -384,6 +392,16 @@ fn places(text: &str) -> Vec<(String, usize, usize)> {
     found
 }
 
+/// "After this meeting, send Ravi the notes": here the phrase goes on, so the wish waits for the meeting and not for the open task.
+fn names_an_event(text: &str, goal: &str) -> bool {
+    const EVENT: &str = "meeting class lecture song movie film video episode game match exam lunch dinner break week weekend month year semester chapter";
+    let before = text.rfind(goal).map_or("", |at| text[..at].trim_end());
+    let points = words(before).last().is_some_and(|w| w == "this" || w == "that");
+    let Some(first) = words(goal).into_iter().next().filter(|_| points && !before.ends_with([',', '.', ':'])) else { return false };
+    let named = goal.split_once(',').is_some_and(|(name, wish)| words(name).len() <= 3 && words(wish).len() >= 2);
+    has(EVENT, &first) || named && !has(VERB, &first)
+}
+
 fn is_phrase(all: &[(String, usize, usize)], phrase: &str) -> bool {
     all.iter().map(|(word, ..)| word.as_str()).eq(phrase.split(' '))
 }
@@ -427,7 +445,13 @@ pub fn asks_to_queue(text: &str) -> Option<(When, String)> {
             let said = words(wish);
             if said.iter().any(|w| has(URGENT, w)) && !["stop", "cancel", "ruko", "रुको"].contains(&said[0].as_str()) {
                 let goal = without(wish, PAUSE_FIRST).filter(|(_, start)| *start).map_or_else(|| tidy(wish), |(goal, _)| goal);
-                return Some((When::Now, if points(&words(&goal)) { String::new() } else { goal }));
+                let named = words(&goal);
+                if points(&named) {
+                    return Some((When::Now, String::new()));
+                }
+                // "Yes, send it now, then continue" names no other task.
+                let other = named.iter().any(|w| ![VERB, POINT_DO, URGENT, YES, NO].iter().any(|list| has(list, w)));
+                return other.then_some((When::Now, goal));
             }
         }
     }
@@ -436,7 +460,8 @@ pub fn asks_to_queue(text: &str) -> Option<(When, String)> {
         return Some((When::Next, String::new()));
     }
     if all.last().is_some_and(|w| w == "next") && all.first().is_some_and(|w| w == "do") {
-        return Some((When::Next, tidy(&text[places(text)[0].2..places(text)[all.len() - 1].1])));
+        let at = places(text);
+        return text.get(at[0].2..at[all.len() - 1].1).map(|task| (When::Next, tidy(task)));
     }
     if let Some((goal, true)) = without(text, RIGHT_AFTER) {
         // "Next one" and "next page" are about the open task.
@@ -446,7 +471,7 @@ pub fn asks_to_queue(text: &str) -> Option<(When, String)> {
     }
     let (goal, start) = without(text, AFTER)?;
     // "What happens after this?" is a question about the open task, and "click Save after that" can be a step of it.
-    let vague = !start && (asks_about(&goal) || ["that", "it", "afterwards", "uske baad", "उसके बाद"].iter().any(|end| all.join(" ").ends_with(end)));
+    let vague = start && names_an_event(text, &goal) || !start && (asks_about(&goal) || ["that", "it", "afterwards", "uske baad", "उसके बाद"].iter().any(|end| all.join(" ").ends_with(end)));
     (!goal.is_empty() && !vague).then_some((When::After, goal))
 }
 
@@ -464,15 +489,19 @@ pub fn asks_about(text: &str) -> bool {
 }
 
 /// Which task in the list do these words cancel? "Cancel the calendar", "calendar wala mat karo". None when they can mean something else.
-pub fn cancels<'a>(text: &str, waiting: impl IntoIterator<Item = &'a str>) -> Option<usize> {
-    const CANCEL: &str = "cancel remove forget drop skip delete hatao hata mat chhodo nahi हटाओ हटा मत छोड़ो नहीं";
-    const SMALL: &str =
-        "the that task one please don do not t from list queue wala wali ko karo kar do dena rehne के को से वाला वाली करो कर दो देना रहने about any more";
+/// `asked`: a question of Dost is open. Then "mail mat bhejo" answers it, and only clear words are about the list.
+pub fn cancels<'a>(text: &str, waiting: impl IntoIterator<Item = &'a str>, asked: bool) -> Option<usize> {
+    const CANCEL: &str = "cancel remove forget drop skip delete hatao hata chhodo हटाओ हटा छोड़ो";
+    const REFUSE: &str = "mat nahi nahin मत नहीं";
+    const LIST: &str = "list queue wala wali वाला वाली";
+    const SMALL: &str = "the that task one please don do not t from to ko karo kar do dena rehne के को से करो कर दो देना रहने about any more";
     let all = words(text);
-    if !all.iter().any(|w| has(CANCEL, w)) {
+    let some = |list: &str| all.iter().any(|w| has(list, w));
+    if !(some(CANCEL) || some(REFUSE) && (!asked || some(LIST))) {
         return None;
     }
-    let named: Vec<_> = all.iter().filter(|w| !has(CANCEL, w) && !has(SMALL, w)).collect();
+    // A word such as "bhejo" is in many tasks, so it names none.
+    let named: Vec<_> = all.iter().filter(|w| ![CANCEL, REFUSE, LIST, SMALL, VERB].iter().any(|list| has(list, w))).collect();
     if named.is_empty() {
         return None;
     }
@@ -482,6 +511,33 @@ pub fn cancels<'a>(text: &str, waiting: impl IntoIterator<Item = &'a str>) -> Op
     });
     let first = found.next()?.0;
     found.next().is_none().then_some(first)
+}
+
+/// A yes or a no at the start of a reply, and the words after it: "Nahi, iske baad gaana chalao". True is a yes.
+pub fn opening(text: &str) -> (Option<bool>, &str) {
+    let mut found = None;
+    let mut at = 0;
+    for piece in text.split_inclusive(char::is_whitespace) {
+        let said = words(piece);
+        if said.iter().any(|w| !has(YES, w) && !has(NO, w)) {
+            break;
+        }
+        // "Haan nahi" is no yes.
+        if !said.is_empty() {
+            found = Some(found != Some(false) && !said.iter().any(|w| has(NO, w)));
+        }
+        at += piece.len();
+    }
+    (found, &text[at..])
+}
+
+/// "Stop", "ruko", "band karo": all of it ends. "Stop the music" is a wish.
+pub fn ends_all(text: &str) -> bool {
+    const END: &str = "stop ruko rukiye ruk roko rokiye band रुको रुकिए रुकिये रुक रोको रोकिए बंद";
+    const SMALL: &str = "it this that now please dost hey ok okay no nahi bas everything all sab kuch ye yeh isko ise karo kar do dijiye ja jao jaao ab abhi \
+         जाओ जा करो कर दो सब कुछ ये यह इसे इसको बस नहीं अब अभी";
+    let all = words(text);
+    all.iter().any(|w| has(END, w)) && all.iter().all(|w| has(END, w) || has(SMALL, w))
 }
 
 /// Which task in the list do these words name? "Do the calendar next".
@@ -496,12 +552,12 @@ pub fn names<'a>(text: &str, waiting: impl IntoIterator<Item = &'a str>) -> Opti
     })
 }
 
-/// The cases that need no model.
 /// The same, or it only sounds like a question.
 pub fn is_question(text: &str) -> bool {
     asks_about(text) || text.trim_end().ends_with(['?', '？'])
 }
 
+/// The cases that need no model.
 pub fn clear_follow(text: &str) -> Option<Follow> {
     if let Some((when, _)) = asks_to_queue(text) {
         return Some(Follow::Queue(when));

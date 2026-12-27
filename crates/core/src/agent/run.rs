@@ -17,7 +17,7 @@ use serde_json::Value;
 use super::{
     checklist::{CHECKLIST, Checklist},
     computer_tools::{SAME_PICTURE, click_word},
-    detour::{Detours, ROUND, ROUNDS},
+    detour::{Detours, ROUND, ROUNDS, allowed_rounds},
     doubt::{Doubt, STARTED, Watch, admits, view_of, window_of},
     planner::{PLAN, Planner, Planning, Trace},
     safety::{Decide, did_work},
@@ -453,6 +453,7 @@ impl Agent<'_> {
         let can_calculate = self.tools.iter().any(|tool| tool.name == CALCULATE);
         let mut counted = false;
         let mut detours = Detours::default();
+        let enough = self.check.map_or(ROUNDS, |(_, request)| allowed_rounds(request));
         // "Save this note", and the model wrote only on its own scratchpad and said "Done".
         let (mut noted, mut used) = (false, false);
         // A lesson has its own way to look.
@@ -692,13 +693,13 @@ impl Agent<'_> {
                 let rounds = if only_looks(name) || may_work_unseen(name) || name == "scroll" { 0 } else { detours.rounds(&call, &before, &output) };
                 let failed = repeated
                     || unchanged
-                    || rounds >= ROUNDS
+                    || rounds >= enough
                     || lost >= LOST_HINT
                     || output.text.lines().next().is_some_and(|line| line.ends_with(SAME_PICTURE))
                     || output.text.starts_with("Failed:");
                 stuck |= failed;
                 if failed {
-                    idle += if rounds >= ROUNDS { 2 } else { 1 };
+                    idle += if rounds >= enough { 2 } else { 1 };
                     trace.failed(line(&call, &output.text));
                 } else if output.text.starts_with("Not done.") {
                     refused = true;
@@ -723,7 +724,7 @@ impl Agent<'_> {
                     }
                 }
                 let hint = detours.after(&call, &before, &output);
-                if rounds >= ROUNDS || rounds > 0 && call.function.name != "click" {
+                if rounds >= enough || rounds > 0 && call.function.name != "click" {
                     output.text.insert_str(0, ROUND);
                 } else if let Some(hint) = hint {
                     output.text.insert_str(0, &hint);
@@ -744,7 +745,7 @@ impl Agent<'_> {
                         .insert_str(0, "Scrolling shows nothing new. What you look for is not here. Take another way: a link, a search or another page. When there is none, tell the user that it is not here. ");
                 }
                 let blocked = self.habits.step_budget && idle >= BLOCKED;
-                if self.habits.step_budget && failed && !blocked && idle >= STALLED && rounds < ROUNDS && call.function.name != "scroll" {
+                if self.habits.step_budget && failed && !blocked && idle >= STALLED && rounds < enough && call.function.name != "scroll" {
                     output.text.insert_str(0, "This is the wrong way: the last steps changed nothing. Take another safe one: another item, a direct address, a search or another page. ");
                 }
                 if unchanged && idle < STALLED {

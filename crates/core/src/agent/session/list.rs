@@ -4,9 +4,9 @@ use std::{iter, mem};
 
 use serde::Serialize;
 
-use super::{Fresh, NEW_TASK, Session, Show, State};
+use super::{Finally, Fresh, NEW_TASK, Session, Show, State};
 use crate::agent::{
-    follow::{When, asks_to_queue, cancels, names},
+    follow::{When, asks_to_queue, cancels, names, opening},
     safety::Done,
 };
 
@@ -22,6 +22,12 @@ pub(super) struct Queued {
     held: bool,
     /// The task began already, and an urgent one took its place.
     rest: Option<Rest>,
+}
+
+impl Queued {
+    pub(super) fn new(id: u64, task: String) -> Self {
+        Self { id, task, held: false, rest: None }
+    }
 }
 
 /// What stays of a task that waits in the middle. A permission is not a part of it.
@@ -60,13 +66,13 @@ impl Session {
         s.list.iter().map(|q| Waits { id: q.id, task: q.task.clone(), held: q.held, begun: q.rest.is_some() }).collect()
     }
 
-    fn show_list(&self) {
+    pub(super) fn show_list(&self) {
         self.deps.show(Show::List(self.list()));
     }
 
     /// Tasks from a session before this one, such as before a change in the settings. The user has to start them.
     pub fn keep(&self, tasks: impl IntoIterator<Item = String>) {
-        let tasks: Vec<_> = tasks.into_iter().map(|task| Queued { id: self.id(), task, held: true, rest: None }).collect();
+        let tasks: Vec<_> = tasks.into_iter().map(|task| Queued { held: true, ..Queued::new(self.id(), task) }).collect();
         if !tasks.is_empty() {
             self.s.borrow_mut().list.extend(tasks);
             self.show_list();
@@ -93,9 +99,15 @@ impl Session {
 
     /// Words about the list. They do not disturb the task that runs. False when they mean something else.
     pub(super) async fn about_list(&self, text: &str) -> bool {
+        let question = self.s.borrow().waiting.as_ref().map(|w| w.question.clone());
+        let asked = question.is_some();
+        // "Yes, send it now, then continue" and "nahi, iske baad gaana chalao" answer the open question first.
+        if asked && opening(text).0.is_some() {
+            return false;
+        }
         if let Some((when, task)) = asks_to_queue(text) {
             // When nothing is in the way, "after this" is now. The last answer may end first.
-            if task.is_empty() || self.open() || self.s.borrow().waiting.is_some() {
+            if task.is_empty() || self.open() || asked || self.list().iter().any(|task| !task.held) {
                 self.queue(when, &task).await;
             } else if self.turn().await {
                 self.start(&task, &task, None, false).await;
@@ -104,13 +116,14 @@ impl Session {
         }
         let gone = {
             let s = self.s.borrow();
-            // "Cancel the mail" while a mail is open is about that one.
-            let all = iter::once(s.request.as_str()).chain(s.list.iter().map(|q| q.task.as_str()));
-            cancels(text, all).filter(|i| *i > 0).map(|i| s.list[i - 1].id)
+            // "Cancel the mail" while a mail is open is about that one, also when only the question names it.
+            let open = format!("{} {}", s.request, question.unwrap_or_default());
+            let all = iter::once(open.as_str()).chain(s.list.iter().map(|q| q.task.as_str()));
+            cancels(text, all, asked).filter(|i| *i > 0).map(|i| (s.list[i - 1].id, s.list[i - 1].task.clone()))
         };
-        let Some(id) = gone else { return false };
+        let Some((id, task)) = gone else { return false };
         self.change_list(Change::Remove(id)).await;
-        self.mention("Okay, I took that off the list.").await;
+        self.mention(&format!("Okay, I took this off the list: {task}.")).await;
         self.ask_again().await;
         true
     }
@@ -135,7 +148,7 @@ impl Session {
             None if self.s.borrow().list.len() >= MOST => return self.mention("The list is full. Finish something first, or take something off it.").await,
             None => {
                 let id = self.id();
-                self.s.borrow_mut().list.push(Queued { id, task: task.to_owned(), held: false, rest: None });
+                self.s.borrow_mut().list.push(Queued::new(id, task.to_owned()));
                 id
             }
         };
@@ -178,8 +191,18 @@ impl Session {
                 self.next_task().await;
             }
             Change::Now(id) => {
+                // The task can have started in this moment, or the user pressed two times. A second change of places would undo the first one.
+                if !self.s.borrow().list.iter().any(|q| q.id == id) {
+                    return self.show_list();
+                }
                 self.to_front(id);
+                self.show_list();
+                if self.trading.get() {
+                    return;
+                }
                 if self.open() {
+                    self.trading.set(true);
+                    let _over = Finally(|| self.trading.set(false));
                     self.set_aside().await;
                 }
                 self.next_task().await;
@@ -219,12 +242,15 @@ impl Session {
         self.show_list();
     }
 
+    /// `take_next`, when nothing else is open.
+    pub(super) fn take_next_if_free(&self) -> Option<String> {
+        let free = !(self.busy() || self.open()) && self.s.borrow().waiting.is_none();
+        if free { self.take_next() } else { None }
+    }
+
     /// Starts the first task that may start by itself, when nothing else is open.
     pub(super) async fn next_task(&self) {
-        if self.busy() || self.open() || self.s.borrow().waiting.is_some() {
-            return;
-        }
-        if let Some(text) = self.take_next() {
+        if let Some(text) = self.take_next_if_free() {
             self.work_on(text, self.deps.clock()).await;
         }
     }
@@ -238,6 +264,7 @@ impl Session {
             // Without a task before it, there is nothing to say about one.
             let urgent = s.list.first().is_some_and(|q| q.rest.is_some() && !q.held);
             s.end_task();
+            s.queued = true;
             s.paused = false;
             s.no_step = false;
             let text = match next.rest {

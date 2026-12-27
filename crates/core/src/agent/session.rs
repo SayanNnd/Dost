@@ -20,14 +20,17 @@ pub use list::{Change, Waits};
 use list::Queued;
 
 use super::{
-    follow::{Follow, Wish, asks_about, asks_for_language, clear_follow, guess_follow, is_question, language_name, read_follow, writes},
+    follow::{
+        Follow, When, Wish, asks_about, asks_for_language, asks_to_queue, clear_follow, ends_all, guess_follow, is_question, language_name, opening, read_follow,
+        writes,
+    },
     guide::{Card, GUIDE, Lesson, Screen, Taught, Voice, asks_to_do, asks_to_learn, teach},
     planner::{PLAN, Planner},
     prompt::user_message,
     run::{Agent, Chat, Message, Step, StepState, Trail, close_open_calls, for_model, trim},
     safety::{Answer, Confirm, Decide, Done, Reply, SafetyGate, did_work, read_reply, read_step_reply},
     seen::Seen,
-    tool::{Output, Tool},
+    tool::{Args, Output, Tool},
 };
 use crate::{
     Error, LocalBoxFuture, Result, Signal,
@@ -40,6 +43,8 @@ use crate::{
 const ECHO_TAIL_MS: f64 = 1500.0;
 /// How long the answer to a question inside a lesson still belongs to that lesson.
 const LESSON_WAIT_MS: f64 = 120_000.0;
+/// How long the list waits for the end of a sentence that the user began while Dost talked.
+const SENTENCE_MS: u64 = 6000;
 const LESSON: &str = "(Not from the user: a note by Dost.) The user wants to learn to do this themselves. Read the screen, then teach with guide, one step at a time. \
                       Do not click, type, open or send anything: Dost refuses it in a lesson. Write the sentence of each step in the language of the user.";
 const PAUSED: &str = "(The task was paused, and the user may have changed the screen. Read the screen again before you act.)";
@@ -244,6 +249,10 @@ struct Inner {
     done: Done,
     /// The words of the task changed while it ran, so its way teaches nothing.
     corrected: bool,
+    /// Dost took this task from the list, so the user did not start it in this moment.
+    queued: bool,
+    /// The user talked into the voice of Dost, and their sentence is not complete yet.
+    cut: bool,
     list: Vec<Queued>,
     /// What the tools showed in this conversation.
     seen: Seen,
@@ -275,6 +284,7 @@ impl Inner {
         self.steps.clear();
         self.done = Done::default();
         self.corrected = false;
+        self.queued = false;
         self.spent.clear();
         self.no_trust = false;
         self.lesson = false;
@@ -305,6 +315,10 @@ pub struct Session {
     next: Cell<u64>,
     /// How often the user stopped everything. Words from before a stop start nothing after it.
     stops: Cell<u64>,
+    /// How many tasks Dost began.
+    begun: Cell<u64>,
+    /// An urgent task takes the place of the open one now.
+    trading: Cell<bool>,
     /// Something that others wait for changed: an action ended, or the task may go on.
     moved: Notify,
     s: RefCell<Inner>,
@@ -327,6 +341,8 @@ impl Session {
             tools,
             next: Cell::new(1),
             stops: Cell::new(0),
+            begun: Cell::new(0),
+            trading: Cell::new(false),
             moved: Notify::new(),
             s: RefCell::new(Inner {
                 messages: vec![Message::System(system.to_owned())],
@@ -345,6 +361,8 @@ impl Session {
                 steps: Vec::new(),
                 done: Done::default(),
                 corrected: false,
+                queued: false,
+                cut: false,
                 list: Vec::new(),
                 seen: Seen::default(),
                 talk: Vec::new(),
@@ -388,6 +406,7 @@ impl Session {
     pub fn heard_partial(&self, text: &str) {
         let saying = self.s.borrow().saying.clone();
         if saying.is_some_and(|(_, saying)| words(text).len() >= 2 && !is_echo(text, &saying)) {
+            self.s.borrow_mut().cut = true;
             self.deps.hush();
         }
     }
@@ -413,6 +432,16 @@ impl Session {
 
     /// A complete request, spoken or typed.
     pub async fn submit(&self, text: &str) {
+        // The list waited for these words. When they start nothing, it goes on.
+        let waited = mem::take(&mut self.s.borrow_mut().cut);
+        let begun = self.begun.get();
+        self.take(text).await;
+        if waited && self.begun.get() == begun {
+            self.next_task().await;
+        }
+    }
+
+    async fn take(&self, text: &str) {
         self.deps.show(Show::User(text.to_owned()));
         let wish = asks_for_language(text).filter(|wish| wish.sure || !self.can_mean_a_text());
         let goal = match &wish {
@@ -425,6 +454,14 @@ impl Session {
             }
             None => text,
         };
+        let asked = self.s.borrow().waiting.is_some();
+        if ends_all(goal) {
+            if asked {
+                self.hold_list(); // The question gets its no below, and nothing else starts after that.
+            } else if self.busy() || self.open() || self.list().iter().any(|task| !task.held) {
+                return self.stop().await;
+            }
+        }
         if self.about_list(goal).await {
             return;
         }
@@ -634,10 +671,20 @@ impl Session {
     async fn work_on(&self, text: String, started: f64) {
         let mut next = Some((text, started));
         while let Some((text, started)) = next {
+            self.begun.set(self.begun.get() + 1);
             let (run, finish) = self.begin();
             let over = self.work(&text, &run.abort, started).await;
-            next = if over { self.take_next().map(|text| (text, self.deps.clock())) } else { None };
+            // The user spoke into the answer. Their words come first, or Dost would read them as words about the next task.
+            let cut = over && self.s.borrow().cut;
+            next = if over && !cut { self.take_next().map(|text| (text, self.deps.clock())) } else { None };
             drop(finish);
+            if cut {
+                sleep(ms(SENTENCE_MS)).await;
+                // It was a noise, and no sentence came.
+                if mem::take(&mut self.s.borrow_mut().cut) {
+                    next = self.take_next_if_free().map(|text| (text, self.deps.clock()));
+                }
+            }
         }
     }
 
@@ -646,8 +693,15 @@ impl Session {
         let mut s = self.s.borrow_mut();
         let Fresh { text, goal } = mem::take(&mut s.fresh);
         let paused = mem::take(&mut s.paused);
+        let mut back = false;
         match follow {
             Some(Follow::Unclear | Follow::New) => {
+                // A task from the list that did nothing yet goes back there. The user can speak without knowing that it began.
+                if s.queued && s.steps.is_empty() && follow == Some(Follow::New) && clear_follow(&goal) != Some(Follow::New) {
+                    let task = mem::take(&mut s.request);
+                    s.list.insert(0, Queued::new(self.id(), task));
+                    back = true;
+                }
                 // Permission, refusals and what the screen showed belong to the task before.
                 let lesson = s.lesson && follow == Some(Follow::Unclear);
                 s.end_task();
@@ -661,6 +715,7 @@ impl Session {
             Some(_) => {
                 s.no_trust |= careful || !(asks_to_do(&goal) || clear_follow(&goal) == Some(Follow::Change));
                 s.corrected = true;
+                s.queued = false; // They know what it does.
                 add(&mut s.request, &goal);
             }
             None => {
@@ -672,6 +727,10 @@ impl Session {
             s.lesson = true;
         } else if asks_to_do(&text) {
             s.lesson = false;
+        }
+        drop(s);
+        if back {
+            self.show_list();
         }
         match follow {
             Some(Follow::New) => format!("{text}\n\n{NEW_TASK}"),
@@ -704,7 +763,10 @@ impl Session {
             Question { buttons: ("Only this", "Both"), sentence: "Should I leave the task before and do only this?", exact: words, step: false, task: false };
         let reply = self.confirm_with(ask, signal).await?;
         Ok(match reply.answer {
-            Answer::Yes => Some(Follow::New),
+            Answer::Yes => {
+                self.s.borrow_mut().queued = false; // They know this task, and leave it.
+                Some(Follow::New)
+            }
             Answer::No if is_stop(&reply.text) => None,
             Answer::No => Some(Follow::Change),
             Answer::Change | Answer::Unclear => {
@@ -917,6 +979,7 @@ impl Session {
         let (request, steps, done) = {
             let mut s = self.s.borrow_mut();
             s.working = true;
+            s.cut = false;
             s.answer.clear();
             (s.request.clone(), s.steps.clone(), s.done.clone())
         };
@@ -1101,7 +1164,15 @@ impl Session {
         if signal.is_cancelled() {
             return Err(Error::Aborted);
         }
-        let question = crate::until(signal, async { Ok(self.question(sentence, exact).await) }).await?;
+        let question = crate::until(signal, async {
+            let question = self.question(sentence, exact).await;
+            // The user can begin to speak while Sarvam translates, and then Dost can have another question for them. One question at a time.
+            while task && (self.s.borrow().holds > 0 || self.s.borrow().waiting.is_some()) {
+                sleep(ms(50)).await;
+            }
+            Ok(question)
+        })
+        .await?;
         let id = self.id();
         let (settle, mut reply) = oneshot::channel();
         self.s.borrow_mut().waiting = Some(Waiting {
@@ -1137,7 +1208,7 @@ impl Session {
                 } => reply,
             }
         };
-        self.s.borrow_mut().waiting = None;
+        self.s.borrow_mut().waiting.take_if(|w| w.id == id);
         self.deps.show(Show::Ask(None));
         self.deps.hush();
         if !signal.is_cancelled() {
@@ -1169,7 +1240,10 @@ impl Session {
         // Only the own sentence of Dost says what a reply means. The exact words under it can come from a page, and "yes" can stand there too.
         let asked = self.s.borrow().waiting.as_ref().and_then(|w| Some(w.question.strip_suffix(&*w.exact)?.trim_end().to_owned())).unwrap_or_default();
         let decide: &dyn Decide = &*self.deps;
-        let answer = if is_no(text) {
+        // "Nahi, iske baad gaana chalao": an answer, and a task for later.
+        let (says, rest) = opening(text);
+        let later = asks_to_queue(rest).filter(|(_, other)| says.is_some() && !other.is_empty());
+        let answer = if is_no(text) || says == Some(false) && later.is_some() {
             Answer::No
         } else if step {
             // Nothing is allowed here, so words that Prism cannot read go to the model.
@@ -1180,6 +1254,15 @@ impl Session {
         // "Haan, kitna tha?" is a question and allows nothing.
         let asks = is_question(text);
         let answer = if asks && answer == Answer::Yes { Answer::Unclear } else { answer };
+        if !self.is_waiting(id) {
+            return;
+        }
+        // Prism says no to the action before it says anything about the other words.
+        let refused = answer == Answer::No && !step;
+        if let Some((when, other)) = later.as_ref().filter(|(when, _)| task && !step && (refused || answer == Answer::Yes && *when != When::Now)) {
+            self.settle(Some(id), answer.into());
+            return self.queue(*when, other).await;
+        }
         // "Open Calculator" is no answer. A plain no needs no second look.
         if answer != Answer::Yes && !is_no(text) && task {
             let request = self.s.borrow().request.clone();
@@ -1192,15 +1275,20 @@ impl Session {
             }
             match follow {
                 Some(Follow::New) => return self.start(text, text, follow, false).await,
-                // The question of Dost stays open, and the user hears it again after the answer.
-                Some(Follow::Ask) => {
+                // The question of Dost stays open, and the user hears it again after the answer. After a clear no it is over, and the task itself answers.
+                Some(Follow::Ask) if !refused => {
                     self.answer_beside(text).await;
                     if self.is_waiting(id) {
                         self.ask_again().await;
                     }
                     return;
                 }
-                Some(Follow::Queue(when)) => return self.queue(when, text).await,
+                Some(Follow::Queue(when)) => {
+                    if refused {
+                        self.settle(Some(id), Answer::No.into());
+                    }
+                    return self.queue(when, later.as_ref().map_or(text, |(_, other)| other.as_str())).await;
+                }
                 // "Rehne do": this action is off, and the task says how things stand.
                 Some(Follow::Drop) => return self.settle(Some(id), Answer::No.into()),
                 _ => {}
@@ -1340,6 +1428,15 @@ impl Confirm for User<'_> {
             let reply = self.session.confirm(&format!("{need} Tell me when I can continue."), "", true, self.signal).await?;
             self.session.s.borrow_mut().no_step = matches!(reply.answer, Answer::No | Answer::Unclear);
             Ok(reply)
+        })
+    }
+
+    fn look(&self) -> LocalBoxFuture<'_, Option<String>> {
+        Box::pin(async move {
+            let read = self.session.tools.iter().find(|tool| ["read_screen", "read_page"].contains(&tool.name))?;
+            let view = crate::until(self.signal, read.run(Args::new())).await.ok()?.text;
+            self.saw(&view);
+            Some(view)
         })
     }
 

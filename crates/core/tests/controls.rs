@@ -10,7 +10,7 @@ use std::{
 use dost_core::{
     Error, LocalBoxFuture, Result,
     agent::{
-        follow::{Follow, When, asks_about, asks_to_queue, cancels, clear_follow, read_follow},
+        follow::{Follow, When, asks_about, asks_to_queue, cancels, clear_follow, ends_all, opening, read_follow},
         run::Chat,
         safety::{Answer, Decide},
         session::{Change, Deps, Session, Show},
@@ -23,6 +23,8 @@ use tokio::{join, sync::Notify, time::sleep};
 
 const MAIL: &str = "Send the bill amount to Ravi";
 const BILL: &str = "Program: chrome\nWindow: BSES bill - Chrome\n\nAmount to pay: Rs 1,240\nDue date: 5 January 2027";
+
+const DRAFT: &str = "Program: mail\nWindow: Mail\n\n[2] textbox \"To\" value=\"asha@example.in\"\n[3] textbox \"Message body\" value=\"FIELD yes\"";
 
 type Next = LocalBoxFuture<'static, Value>;
 
@@ -75,6 +77,14 @@ struct World {
     front: Rc<RefCell<String>>,
     /// The user lets the request count as a permission.
     trusts: Cell<bool>,
+    /// How sure Prism is that the request itself allows an action.
+    allowed: Cell<f64>,
+    /// The mail window, as a new look shows it.
+    page: Rc<RefCell<String>>,
+    /// Dost talks until this comes, or until it must be quiet.
+    talks: RefCell<Option<Rc<Notify>>>,
+    /// The translation of the question before a send takes until this comes.
+    translates: RefCell<Option<Rc<Notify>>>,
 }
 
 impl World {
@@ -116,7 +126,7 @@ impl Decide for World {
         } else if questions.get("commits").is_some() {
             json!({ "commits": { "noul": 0.95 } })
         } else if questions.get("authorized").is_some() {
-            json!({ "authorized": { "noul": 0.99 } })
+            json!({ "authorized": { "noul": self.allowed.get() } })
         } else if questions.get("worked").is_some() {
             json!({ "worked": { "noul": 0.95 } })
         } else {
@@ -128,14 +138,30 @@ impl Decide for World {
 
 impl Deps for World {
     fn translate<'a>(&'a self, text: &'a str, _: &'a str) -> LocalBoxFuture<'a, Result<String>> {
-        Box::pin(async move { Ok(text.to_owned()) })
+        let slow = self.translates.borrow().clone().filter(|_| text.starts_with("I am about to"));
+        Box::pin(async move {
+            if let Some(slow) = slow {
+                slow.notified().await;
+            }
+            Ok(text.to_owned())
+        })
     }
 
     fn speak<'a>(&'a self, _: &'a str, _: &'a str, _: &'a dyn Fn()) -> LocalBoxFuture<'a, Result<()>> {
-        Box::pin(async { Ok(()) })
+        let talks = self.talks.borrow().clone();
+        Box::pin(async move {
+            if let Some(talks) = talks {
+                talks.notified().await;
+            }
+            Ok(())
+        })
     }
 
-    fn hush(&self) {}
+    fn hush(&self) {
+        if let Some(talks) = &*self.talks.borrow() {
+            talks.notify_waiters();
+        }
+    }
 
     fn trusts_requests(&self) -> bool {
         self.trusts.get()
@@ -176,6 +202,10 @@ fn setup(answers: impl IntoIterator<Item = Next>, slow: Option<Rc<Notify>>) -> (
         read: RefCell::default(),
         front: Rc::new(RefCell::new("Mail".into())),
         trusts: Cell::default(),
+        allowed: Cell::new(0.99),
+        page: Rc::new(RefCell::new(DRAFT.into())),
+        talks: RefCell::default(),
+        translates: RefCell::default(),
     });
     let act = |name: &'static str| {
         let (acts, slow) = (world.acts.clone(), slow.clone());
@@ -192,9 +222,7 @@ fn setup(answers: impl IntoIterator<Item = Next>, slow: Option<Rc<Notify>>) -> (
                 Ok::<_, Error>(if name == "read_bill" {
                     Output::view(BILL)
                 } else if name == "fill" {
-                    Output::view(
-                        "Program: mail\nWindow: Mail\n\n[2] textbox \"To\" value=\"asha@example.in\"\n[3] textbox \"Message body\" value=\"FIELD yes\"",
-                    )
+                    Output::view(DRAFT)
                 } else {
                     Output::view(format!("Done.\n\nProgram: mail\nWindow: Mail\n\nAfter {words}"))
                 })
@@ -206,12 +234,15 @@ fn setup(answers: impl IntoIterator<Item = Next>, slow: Option<Rc<Notify>>) -> (
         let place = front.borrow().clone();
         async move { Ok(Some(Facts { action: format!("click \"Send\" to {}", text(&args, "to")), place, app: "mail".into() })) }
     });
+    let page = world.page.clone();
+    let read = Tool::new("read_screen", "", json!({}), &[], move |_| std::future::ready(Ok(Output::view(page.borrow().clone()))));
     let tools = vec![
         send,
         Tool::new("type", "", json!({}), &[], act("type")),
         Tool::new("open", "", json!({}), &[], act("open")),
         Tool::new("fill", "", json!({}), &[], act("fill")),
         Tool::new("read_bill", "", json!({}), &[], act("read_bill")),
+        read,
     ];
     (Session::new(world.clone(), "en-IN", "You are Dost.", tools), world)
 }
@@ -274,17 +305,132 @@ async fn the_user_sees_what_goes_to_whom_and_prism_reads_the_reply_without_it() 
 
 #[tokio::test]
 async fn a_clear_no_closes_the_question_also_with_another_question_after_it() {
-    let (session, world) = setup([tool("send", to("Ravi")), say("Not sent. The last date is 14 January.")], None);
-    world.reply.set("no");
+    for follow in ["not sure", "question"] {
+        let (session, world) = setup([tool("send", to("Ravi")), say("Not sent. The last date is 14 January.")], None);
+        world.reply.set("no");
+        world.follow.set(follow);
+        join!(session.submit(MAIL), async {
+            tick().await;
+            session.submit("Nahi mat bhejo, bas batao last date kya hai").await;
+        });
+        assert_eq!((world.did(), world.open_questions()), (vec![], 1), "{follow}");
+        assert!(world.asked_beside.borrow().is_empty(), "the task itself answers, and nothing waits for a yes any more");
+        assert!(world.read.borrow().contains("bas batao last date kya hai"));
+        assert_eq!(*world.said.borrow().last().unwrap(), "Not sent. The last date is 14 January.");
+    }
+}
+
+#[tokio::test]
+async fn an_answer_counts_also_with_a_task_for_later_behind_it() {
+    // The second one has no word that the rules know, so Prism reads both parts.
+    for (reply, words, sent) in
+        [("yes", "Haan, iske baad gaana chalao", true), ("unclear", "Nahi, iske baad gaana chalao", false), ("no", "Don't send it. Play a song later", false)]
+    {
+        let (session, world) = setup([tool("send", to("Ravi")), say("Okay."), tool("open", to("Music")), say("Music plays.")], None);
+        world.reply.set(reply);
+        world.follow.set("after");
+        join!(session.submit(MAIL), async {
+            tick().await;
+            session.submit(words).await;
+        });
+        let expected = if sent { vec!["send Ravi", "open Music"] } else { vec!["open Music"] };
+        assert_eq!(world.did(), expected, "{words}");
+        assert_eq!(world.open_questions(), 1, "{words}");
+    }
+}
+
+#[tokio::test]
+async fn a_yes_with_then_go_on_is_a_yes_and_no_other_task() {
+    for words in ["Yes, send it now, then continue", "Haan abhi bhej do, phir wapas kaam karo", "Send it now, then continue"] {
+        let (session, world) = setup([tool("send", to("Ravi")), say("Sent.")], None);
+        world.reply.set("yes");
+        join!(session.submit(MAIL), async {
+            tick().await;
+            session.submit(words).await;
+        });
+        assert_eq!((world.did(), world.open_questions()), (vec!["send Ravi".to_owned()], 1), "{words}");
+    }
+}
+
+#[tokio::test]
+async fn a_no_to_the_question_takes_nothing_off_the_list() {
+    for words in ["mat bhejo", "photo mat bhejo", "Nahi, Meera ko mat bhejo"] {
+        let (session, world) = setup([tool("send", to("Ravi")), say("Not sent."), tool("open", to("Photo")), say("Open.")], None);
+        world.reply.set("no");
+        join!(session.submit("Ravi ko mail karo"), async {
+            tick().await;
+            session.submit("Iske baad Meera ko photo bhejo").await;
+            session.submit(words).await;
+        });
+        assert_eq!(world.did(), ["open Photo"], "{words}: the mail stays, and the task of Meera comes");
+    }
+    // Clear words about the list still work while the question is open.
+    let (session, world) = setup([tool("send", to("Ravi")), say("Sent.")], None);
+    join!(session.submit("Ravi ko mail karo"), async {
+        tick().await;
+        session.submit("Iske baad Meera ko photo bhejo").await;
+        session.submit("photo wala mat karo").await;
+        assert!(world.waits().is_empty() && world.questions.borrow().last().unwrap().is_some());
+        assert!(world.said.borrow().iter().any(|said| said == "Okay, I took this off the list: Meera ko photo bhejo."));
+        session.press(Answer::Yes);
+    });
+    assert_eq!(world.did(), ["send Ravi"]);
+}
+
+#[tokio::test]
+async fn a_yes_counts_only_for_the_words_that_the_question_showed() {
+    let (session, world) = setup([tool("fill", to("Asha")), tool("send", to("Asha")), tool("send", to("Asha")), say("Sent it.")], None);
+    join!(session.submit(MAIL), async {
+        tick().await;
+        // The user writes in the mail before the yes.
+        let changed = DRAFT.replace("FIELD yes", "I resign");
+        world.page.replace(changed);
+        session.press(Answer::Yes);
+        tick().await;
+        assert_eq!(world.did(), ["fill Asha"], "nobody said yes to these words");
+        assert!(world.read.borrow().contains("Now it is:\\nTo: asha@example.in\\nMessage body: I resign"));
+        assert!(world.questions.borrow().last().unwrap().as_ref().unwrap().ends_with("Message body: I resign"), "the next question shows the new words");
+        session.press(Answer::Yes);
+    });
+    assert_eq!(world.did(), ["fill Asha", "send Asha"]);
+}
+
+#[tokio::test]
+async fn one_yes_is_for_one_time_also_when_the_request_is_a_permission() {
+    let steps = [tool("send", to("Ravi")), tool("send", to("Ravi")), tool("send", to("Ravi")), say("Sent one time.")];
+    let (session, world) = setup(steps, None);
+    world.trusts.set(true);
+    world.allowed.set(0.5);
+    join!(session.submit(MAIL), async {
+        tick().await;
+        world.allowed.set(0.99);
+        session.press(Answer::Yes);
+        tick().await;
+        assert_eq!((world.did(), world.open_questions()), (vec!["send Ravi".to_owned()], 2), "the same mail again needs its own yes");
+        session.press(Answer::No);
+    });
+    assert_eq!(world.did(), ["send Ravi"]);
+}
+
+#[tokio::test]
+async fn two_questions_come_one_after_the_other() {
+    let slow = Rc::new(Notify::new());
+    let (session, world) = setup([tool("send", to("Ravi")), tool("open", to("Bank")), say("The bank page is open.")], None);
+    world.translates.replace(Some(slow.clone()));
     world.follow.set("not sure");
     join!(session.submit(MAIL), async {
         tick().await;
-        session.submit("Nahi mat bhejo, bas batao last date kya hai").await;
+        assert_eq!(world.open_questions(), 0, "Sarvam still translates the question of the task");
+        join!(session.submit("Open the bank page"), async {
+            tick().await;
+            slow.notify_one();
+            sleep(Duration::from_millis(120)).await;
+            let asked = world.questions.borrow().iter().flatten().cloned().collect::<Vec<_>>();
+            assert_eq!(asked, ["Should I leave the task before and do only this?\nOpen the bank page"]);
+            session.press(Answer::Yes);
+        });
     });
-    assert_eq!((world.did(), world.open_questions()), (vec![], 1));
-    assert!(world.asked_beside.borrow().is_empty(), "the task itself answers, and nothing waits for a yes any more");
-    assert!(world.read.borrow().contains("bas batao last date kya hai"));
-    assert_eq!(*world.said.borrow().last().unwrap(), "Not sent. The last date is 14 January.");
+    assert_eq!(world.did(), ["open Bank"]);
 }
 
 #[tokio::test]
@@ -364,7 +510,7 @@ async fn a_yes_counts_only_for_the_window_that_the_question_named() {
         session.press(Answer::Yes);
         tick().await;
         assert!(world.did().is_empty(), "a yes for the mail sends nothing in the chat");
-        assert!(world.read.borrow().contains("the screen changed while they answered"));
+        assert!(world.read.borrow().contains("Not done yet. ") && world.read.borrow().contains("the screen changed while they answered"));
         assert_eq!(world.open_questions(), 2, "the user is asked again");
         session.press(Answer::Yes);
     });
@@ -492,6 +638,65 @@ async fn do_this_next_moves_a_task_to_the_front() {
     assert_eq!(world.did(), ["open Music", "open Calendar"]);
 }
 
+#[tokio::test(start_paused = true)]
+async fn the_list_waits_while_the_user_talks_into_the_answer() {
+    for sentence in [Some("Open Calculator"), Some("After this, play music"), None] {
+        let release = Rc::new(Notify::new());
+        let mut steps = vec![held(&release, say("The mail is ready.")), tool("open", to("Calendar")), say("Calendar is open.")];
+        match sentence {
+            Some("Open Calculator") => drop(steps.splice(1..1, [tool("open", to("Calculator")), say("Calculator is open.")])),
+            Some(_) => steps.extend([tool("open", to("Music")), say("Music plays.")]),
+            None => {}
+        }
+        let (session, world) = setup(steps, None);
+        world.follow.set("new");
+        join!(session.submit(MAIL), async {
+            tick().await;
+            session.submit("After this, open Calendar").await;
+            let talks = Rc::new(Notify::new());
+            world.talks.replace(Some(talks));
+            release.notify_one();
+            tick().await;
+            session.heard_partial("wait open the");
+            world.talks.take();
+            sleep(Duration::from_secs(3)).await;
+            assert!(world.did().is_empty() && !session.busy(), "the user has the word");
+            if let Some(sentence) = sentence {
+                session.submit(sentence).await;
+            }
+        });
+        let expected = match sentence {
+            Some("Open Calculator") => vec!["open Calculator", "open Calendar"],
+            Some(_) => vec!["open Calendar", "open Music"],
+            None => vec!["open Calendar"], // It was only a noise.
+        };
+        assert_eq!(world.did(), expected);
+    }
+}
+
+#[tokio::test]
+async fn a_task_from_the_list_that_did_nothing_yet_goes_back_there() {
+    let release = Rc::new(Notify::new());
+    let steps = [
+        say("The mail is ready."),
+        held(&release, tool("open", to("Calendar"))),
+        tool("open", to("Calculator")),
+        say("Calculator is open."),
+        tool("open", to("Calendar")),
+        say("Calendar is open."),
+    ];
+    let (session, world) = setup(steps, None);
+    session.keep(["open Calendar".to_owned()]);
+    session.submit(MAIL).await;
+    world.follow.set("new");
+    join!(session.submit("continue"), async {
+        tick().await;
+        assert!(session.busy() && world.waits().is_empty(), "the calendar began by itself");
+        session.submit("Open Calculator").await;
+    });
+    assert_eq!(world.did(), ["open Calculator", "open Calendar"]);
+}
+
 #[tokio::test]
 async fn an_unrelated_request_still_replaces_the_task_and_forget_it_ends_it() {
     let (first, second) = (Rc::new(Notify::new()), Rc::new(Notify::new()));
@@ -553,6 +758,23 @@ async fn an_urgent_task_during_the_approval_closes_it_and_it_comes_again() {
 }
 
 #[tokio::test]
+async fn now_pressed_two_times_changes_places_one_time() {
+    let steps = [held(&Rc::default(), say("")), tool("open", to("Calculator")), say("Open."), tool("send", to("Ravi")), say("Sent.")];
+    let (session, world) = setup(steps, None);
+    join!(session.submit(MAIL), async {
+        tick().await;
+        session.submit("After this, open Calculator").await;
+        let id = session.list()[0].id;
+        join!(session.change_list(Change::Now(id)), session.change_list(Change::Now(id)), async {
+            tick().await;
+            session.change_list(Change::Now(id)).await; // It runs or is over: the number is old now.
+            session.press(Answer::Yes);
+        });
+    });
+    assert_eq!(world.did(), ["open Calculator", "send Ravi"]);
+}
+
+#[tokio::test]
 async fn a_mail_from_before_the_break_is_not_sent_again() {
     let release = Rc::new(Notify::new());
     let steps = [
@@ -596,6 +818,21 @@ async fn stop_holds_the_list_until_the_user_starts_it_again() {
     session.submit("continue").await;
     assert_eq!(world.did(), ["open Calendar"]);
     assert!(world.waits().is_empty());
+}
+
+#[tokio::test]
+async fn a_spoken_stop_ends_the_task_and_holds_the_list() {
+    for (words, asks) in [("ruko", false), ("Stop, stop!", false), ("Band karo", true), ("stop", true)] {
+        let first = if asks { tool("send", to("Ravi")) } else { held(&Rc::default(), say("")) };
+        let (session, world) = setup([first, say("Not sent.")], None);
+        join!(session.submit(MAIL), async {
+            tick().await;
+            session.submit("After this, open Calendar").await;
+            session.submit(words).await;
+        });
+        assert!(world.did().is_empty() && !session.busy(), "{words}");
+        assert_eq!(*world.list.borrow(), [("open Calendar".to_owned(), true, false)], "{words}");
+    }
 }
 
 #[tokio::test]
@@ -697,6 +934,8 @@ fn words_for_the_list_are_found_without_a_model() {
         ("Do this now, then resume", When::Now, ""),
         ("Pause this and open Calculator, then resume", When::Now, "open Calculator"),
         ("Pehle calculator kholo, phir wapas isko karo", When::Now, "calculator kholo"),
+        ("After this play music, please", When::After, "play music, please"),
+        ("After this, call Ravi, then write to Asha", When::After, "call Ravi, then write to Asha"),
     ] {
         assert_eq!(asks_to_queue(text), Some((when, task.to_owned())), "{text}");
     }
@@ -710,6 +949,10 @@ fn words_for_the_list_are_found_without_a_model() {
         "Open the link, then go on",
         "Send it to Asha instead of Ravi",
         "Stop this now and go back",
+        "After this meeting, send Ravi the notes",
+        "After this call, write to Ravi",
+        "Yes, send it now, then continue",
+        "do_laundry_next",
     ] {
         assert_eq!(asks_to_queue(text), None, "{text}");
     }
@@ -723,11 +966,21 @@ fn words_for_the_list_are_found_without_a_model() {
         assert!(!asks_about(text), "{text}");
     }
     let list = ["open Calendar", "play music", "open Notepad"];
-    assert_eq!(cancels("Cancel the calendar", list), Some(0));
-    assert_eq!(cancels("music mat karo", list), Some(1));
+    assert_eq!(cancels("Cancel the calendar", list, false), Some(0));
+    assert_eq!(cancels("music mat karo", list, false), Some(1));
+    assert_eq!((cancels("music mat karo", list, true), cancels("music wala mat karo", list, true)), (None, Some(1)));
     for text in ["Cancel it", "Cancel my order", "open music", "cancel open"] {
-        assert_eq!(cancels(text, list), None, "{text}");
+        assert_eq!(cancels(text, list, false), None, "{text}");
     }
+    for text in ["stop", "Ruko, ruko!", "band karo", "stop it now please", "रुको"] {
+        assert!(ends_all(text), "{text}");
+    }
+    for text in ["stop the music", "no", "Stop this now and go back", "browser band karo", ""] {
+        assert!(!ends_all(text), "{text}");
+    }
+    assert_eq!(opening("Nahi, iske baad gaana chalao"), (Some(false), "iske baad gaana chalao"));
+    assert_eq!(opening("Haan ji. Bhej do"), (Some(true), "Bhej do"));
+    assert_eq!((opening("haan nahi bhejo").0, opening("bhej do").0), (Some(false), None));
 }
 
 #[tokio::test]

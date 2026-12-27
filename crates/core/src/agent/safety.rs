@@ -384,6 +384,10 @@ pub trait Confirm {
     fn view(&self) -> String {
         String::new()
     }
+    /// Reads the screen again. None when no tool can do that.
+    fn look(&self) -> LocalBoxFuture<'_, Option<String>> {
+        Box::pin(async { None })
+    }
     /// What the user asked for, in their words.
     fn request(&self) -> String;
     /// True when the user asked to learn, so Dost only teaches.
@@ -426,18 +430,28 @@ impl<'a> SafetyGate<'a> {
         Self { decide, user, told: Cell::new(false), allowed: RefCell::default(), done }
     }
 
-    /// The user can take a minute to answer, and go to another window in that time. A yes is only for what the question said.
-    async fn still_there(&self, tool: &Tool, args: &Args, before: &Facts) -> Option<Verdict> {
-        match tool.facts(args).await {
-            Ok(Some(now)) if same_target(before, &now) => None,
-            now => Some(Verdict::Look(format!(
-                "Not done. The user said yes to: {} in {}. But the screen changed while they answered{}, so nothing was clicked, typed or sent, and that yes counts no more. \
-                 Go back to the right window, read the screen, and do this action again. Dost asks the user again then.",
-                before.action,
-                before.place,
+    /// The user can take a minute to answer, and go to another window or change the mail in that time. A yes is only for what the question said and showed.
+    async fn still_there(&self, tool: &Tool, args: &Args, before: &Facts, shown: &str) -> Option<Verdict> {
+        // The new view also tells which window is in front now, so it comes first.
+        let view = if shown.is_empty() { None } else { self.user.look().await };
+        let why = match tool.facts(args).await {
+            Ok(Some(now)) if same_target(before, &now) => {
+                let now = view.map(|view| written(&before.action, &view)).filter(|now| now != shown)?;
+                format!(
+                    "But the words in the fields changed after the question, so nothing was clicked, typed or sent, and that yes counts no more. The question showed:\n{shown}\nNow it is:\n{}\n\
+                     Do not undo what the user wrote.",
+                    if now.is_empty() { "(nothing)" } else { now.as_str() }
+                )
+            }
+            now => format!(
+                "But the screen changed while they answered{}, so nothing was clicked, typed or sent, and that yes counts no more. Go back to the right window.",
                 now.ok().flatten().map(|now| format!(": now it would be {} in {}", now.action, now.place)).unwrap_or_default(),
-            ))),
-        }
+            ),
+        };
+        Some(Verdict::Look(format!(
+            "Not done yet. The user said yes to: {} in {}. {why} Read the screen, and do this action again. Dost asks the user again then.",
+            before.action, before.place
+        )))
     }
 
     /// The user does the step, and Dost waits for it.
@@ -496,6 +510,7 @@ impl Gate for SafetyGate<'_> {
             }
             let Some(facts) = tool.facts(args).await? else { return Ok(Verdict::Go) };
             self.allowed.take();
+            let mut shown = String::new();
             let reply = if tool.always_ask {
                 self.user.confirm_exact(format!("I am about to {} {}. Should I go ahead?", tool.asks, facts.place), facts.action.clone()).await?
             } else {
@@ -527,15 +542,16 @@ impl Gate for SafetyGate<'_> {
                     return Ok(Verdict::Go);
                 }
                 let sentence = format!("I am about to {} in {}. Should I go ahead?", facts.action, facts.place);
-                let fields = written(&facts.action, &self.user.view());
-                let reply = if fields.is_empty() { self.user.confirm(sentence).await? } else { self.user.confirm_exact(sentence, fields).await? };
+                shown = written(&facts.action, &self.user.view());
+                let reply = if shown.is_empty() { self.user.confirm(sentence).await? } else { self.user.confirm_exact(sentence, shown.clone()).await? };
                 if reply.answer == Answer::Yes {
+                    self.user.spend(&facts.action); // One yes is for one time, also when the request counts as a permission.
                     self.allowed.replace(Some(action));
                 }
                 reply
             };
             Ok(match reply.answer {
-                Answer::Yes => match self.still_there(tool, args, &facts).await {
+                Answer::Yes => match self.still_there(tool, args, &facts, &shown).await {
                     Some(changed) => {
                         self.allowed.take();
                         changed

@@ -11,6 +11,7 @@ use serde_json::Value;
 
 use super::{
     doubt::lines,
+    session::words,
     tool::{Output, cut},
 };
 use crate::sarvam::{chat::ToolCall, meetings::numbers};
@@ -20,6 +21,27 @@ const CIRCLE: &str = "You did this before from the same view, and then you went 
 /// With so many equal rounds before it, an action counts as one that changed nothing.
 pub(super) const ROUNDS: usize = 2;
 pub(super) const ROUND: &str = "You did exactly this before from the same view, and it ended in the same place. One more time gives the same again. When what you look for is not here, or when it does not work, that is the answer: say now what you tried and what is not done. ";
+
+/// "Add five packets": so many equal rounds are right. On a page that shows no number of things in the cart, only the words of the user say it.
+/// A date, a time or a price is no such number.
+pub(super) fn allowed_rounds(request: &str) -> usize {
+    const NUMBERS: [&str; 8] =
+        ["three teen तीन", "four char chaar चार", "five paanch panch पांच पाँच", "six chhe chhah छह", "seven saat सात", "eight aath आठ", "nine nau नौ", "ten दस"];
+    const NOT_BEFORE: &str = "rs inr under below before after at room flat floor";
+    const NOT_AFTER: &str = "rs rupees rupaye rupee am pm baje o kg g gb tb km ml l litre inch january february march april may june july august september october \
+                             november december jan feb mar apr jun jul aug sep oct nov dec tarikh रुपये रुपए बजे तारीख";
+    let has = |list: &str, word: Option<&String>| word.is_some_and(|word| list.split(' ').any(|w| w == word));
+    let all = words(request);
+    let number = |word: &str| {
+        let spoken = NUMBERS.iter().position(|names| names.split(' ').any(|name| name == word)).map(|i| i + 3);
+        spoken.or_else(|| word.parse().ok()).filter(|n| (ROUNDS..=10).contains(n))
+    };
+    let wanted = all.iter().enumerate().filter_map(|(i, word)| {
+        let before = i.checked_sub(1).and_then(|i| all.get(i));
+        number(word).filter(|_| !has(NOT_BEFORE, before) && !has(NOT_AFTER, all.get(i + 1)))
+    });
+    wanted.max().unwrap_or(ROUNDS)
+}
 
 #[derive(Default)]
 pub(super) struct Detours {
@@ -120,6 +142,21 @@ impl Detours {
 mod tests {
     use super::*;
     use crate::sarvam::chat::Function;
+
+    #[test]
+    fn a_number_in_the_request_allows_as_many_equal_rounds() {
+        for (request, rounds) in [
+            ("add tea to the cart", 2),
+            ("add 5 packets of tea", 5),
+            ("paanch packet chai daal do", 5),
+            ("book a table for 8 pm", 2),
+            ("find a phone under 9 thousand", 2),
+            ("a ticket for 5 January", 2),
+            ("add 400 g tea two times", 2),
+        ] {
+            assert_eq!(allowed_rounds(request), rounds, "{request}");
+        }
+    }
 
     #[test]
     fn a_circle_and_an_offer_that_dost_left_out_get_a_hint() {
