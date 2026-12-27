@@ -74,7 +74,7 @@ export function jobs() {
       stopped: () => [button('Start again', 'again'), button('Remove from the list', 'remove')],
     }[job.stage]();
     const line = make('li', {}, make('b', { textContent: job.title }));
-    line.dataset.stage = job.stage;
+    Object.assign(line.dataset, { id: job.id, stage: job.stage });
     if (job.title !== job.request) line.append(make('small', { textContent: job.request }));
     line.append(make('p', { textContent: how(job) }), make('div', { className: 'knobs' }, ...buttons));
     return line;

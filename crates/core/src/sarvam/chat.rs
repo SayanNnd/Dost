@@ -68,6 +68,12 @@ pub struct ChatReply {
     pub finish: Option<String>,
 }
 
+impl ChatReply {
+    fn is_empty(&self) -> bool {
+        self.message.content.as_deref().is_none_or(|text| text.trim().is_empty()) && self.message.tool_calls.as_deref().is_none_or(<[_]>::is_empty)
+    }
+}
+
 #[derive(Serialize)]
 struct Request<'a> {
     model: &'a str,
@@ -108,25 +114,34 @@ pub async fn chat(settings: &Settings, request: ChatRequest<'_>, session: &str) 
 pub async fn chat_counted(settings: &Settings, request: &ChatRequest<'_>, session: &str) -> Result<(ChatReply, Count)> {
     settings.need(Model::Chat)?;
     let has_tools = !request.tools.is_null();
-    let effort = settings.effort(request.stuck);
-    let body = Request {
-        model: &settings.chat_model,
-        messages: &request.messages,
-        tools: request.tools,
-        tool_choice: has_tools.then_some("auto"),
-        parallel_tool_calls: has_tools.then_some(false),
-        reasoning_effort: effort,
-        chat_template_kwargs: effort.is_none().then(no_thinking),
-        temperature: 0.2,
-        // The thinking counts too, so a longer one needs room.
-        max_tokens: 4096,
-    };
-    let reply = post(settings, "/v2/chat/completions", &body, Some(request.signal), Some(session)).await?;
-    let response: Response = crate::until(request.signal, reply.json()).await?;
-    let count = Count::tokens(&response.usage);
-    usage::count(usage::CHAT, count);
-    let reply = response.choices.into_iter().next().ok_or_else(|| Error::new("Sarvam 105B sent an empty answer."))?;
-    Ok((reply, count))
+    let mut effort = settings.effort(request.stuck);
+    let mut all = Count::default();
+    loop {
+        let body = Request {
+            model: &settings.chat_model,
+            messages: &request.messages,
+            tools: request.tools,
+            tool_choice: has_tools.then_some("auto"),
+            parallel_tool_calls: has_tools.then_some(false),
+            reasoning_effort: effort,
+            chat_template_kwargs: effort.is_none().then(no_thinking),
+            temperature: 0.2,
+            // The thinking counts too, so a longer one needs room.
+            max_tokens: 4096,
+        };
+        let reply = post(settings, "/v2/chat/completions", &body, Some(request.signal), Some(session)).await?;
+        let response: Response = crate::until(request.signal, reply.json()).await?;
+        let count = Count::tokens(&response.usage);
+        usage::count(usage::CHAT, count);
+        all.add(&count);
+        let reply = response.choices.into_iter().next().ok_or_else(|| Error::new("Sarvam 105B sent an empty answer."))?;
+        // The thoughts took all the room, and nothing came after them. Without them there is an answer.
+        if effort.is_some() && reply.is_empty() && reply.finish.as_deref() == Some("length") {
+            effort = None;
+            continue;
+        }
+        return Ok((reply, all));
+    }
 }
 
 /// One message of the chat window. The role is "user" or "assistant".

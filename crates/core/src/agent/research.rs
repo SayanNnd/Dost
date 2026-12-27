@@ -11,7 +11,7 @@ use url::Url;
 use super::{
     run::{Agent, Chat, Message, Step, StepState, Trail},
     tool::{Output, Tool, cut, text},
-    web::{Web, web_tools},
+    web::{Web, is_search, web_tools},
 };
 use crate::{
     Error, LocalBoxFuture, Result,
@@ -89,7 +89,7 @@ impl Web for Shelf {
         Box::pin(async move {
             let page = (self.read)(url.clone()).await?;
             // A search shows prices too, and they are old or of another thing. Only a page itself proves something.
-            if !["duckduckgo.com", "www.bing.com"].contains(&url.host_str().unwrap_or_default()) {
+            if !is_search(&url) {
                 let text = page["text"].as_str().unwrap_or_default().to_owned();
                 let mut pages = self.pages.borrow_mut();
                 if let Some(end) = page["url"].as_str() {

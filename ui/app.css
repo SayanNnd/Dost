@@ -415,17 +415,17 @@ pre code { padding: 0; background: none; }
 .rows { min-width: 0; padding: 14px 26px; border-radius: 28px; background: var(--raised); }
 .rows > p { padding: 8px 0 4px; }
 .rows > label:last-child, .rows > :last-child > label:last-child { border-bottom: 0; }
-#mascots h2, #start h2, #web h2, #memory h2, #switches h2, #gate h2 { --tile: var(--second); --on: var(--on-second); }
+#mascots h2, #start h2, #web h2, #memory h2, #switches h2, #gate h2, #devices h2 { --tile: var(--second); --on: var(--on-second); }
 #sound h2, #commands h2, #key h2, #open h2 { --tile: var(--chest); --on: var(--on-chest); }
-#speech h2, #sight h2, #private h2, #help h2, #tuned h2 { --tile: var(--accent); --on: var(--on-accent); }
-#connections h2, #asking h2, #freefall h2 { --tile: var(--bold); --on: var(--on-bold); }
+#speech h2, #sight h2, #private h2, #help h2, #tuned h2, #linkedin h2 { --tile: var(--accent); --on: var(--on-accent); }
+#connections h2, #asking h2, #freefall h2, #background h2 { --tile: var(--bold); --on: var(--on-bold); }
 #settings #mascots h2, #settings #asking h2 { border-radius: 90px 28px 28px 28px; padding-top: 74px; }
-#settings #key h2, #settings #web h2, #settings #memory h2 { border-radius: 28px 90px 28px 28px; }
-#settings #speech h2, #settings #commands h2, #settings #help h2, #settings #tuned h2 { border-radius: 28px 28px 90px 28px; }
+#settings #key h2, #settings #web h2, #settings #memory h2, #settings #devices h2 { border-radius: 28px 90px 28px 28px; }
+#settings #speech h2, #settings #commands h2, #settings #help h2, #settings #tuned h2, #settings #background h2 { border-radius: 28px 28px 90px 28px; }
 #settings #sound h2, #settings #sight h2, #settings #freefall h2 { border-radius: 100px 100px 28px 28px; padding-top: 70px; }
 #settings #start h2, #settings #connections h2, #settings #open h2, #settings #linkedin h2 { border-radius: 28px 28px 28px 90px; }
 #settings #switches h2, #settings #private h2, #settings #gate h2 { border-radius: 28px 90px 28px 90px; }
-#memory, #connections, #linkedin, #help { margin-top: 12px; }
+#memory, #connections, #linkedin, #devices, #help { margin-top: 12px; }
 body:not(.new) :is(#memory, #connections, #linkedin, #help) { margin-top: 0; } /* The form ends with a gap already. */
 #github .key, #github-off, #linkedin-form .key, #linkedin-off { margin: 12px 0 4px; }
 #github label:last-of-type, #linkedin-form label { border-bottom: 0; }
@@ -522,7 +522,7 @@ dialog::backdrop { background: rgb(0 0 0 / .45); }
   #hero:empty ~ #tiles #tile-talk { --w: 38cqb; --t: 16cqb; --r: 25cqb; }
   #hero:empty ~ #tiles #tile-more { --w: 50cqb; --t: 18cqb; --r: 34cqb; }
   #settings section { grid-template-columns: minmax(0, 1fr); gap: 6px; }
-  #settings #form h2, #settings #memory h2, #settings #connections h2, #settings #help h2 { padding: 18px 26px; border-radius: 28px 60px 28px 28px; }
+  #settings #form h2, #settings #memory h2, #settings #connections h2, #settings #linkedin h2, #settings #devices h2, #settings #help h2 { padding: 18px 26px; border-radius: 28px 60px 28px 28px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } .dots i { animation-duration: 3s; transform: none !important; } }
 /* The devices of the user, in the settings. */

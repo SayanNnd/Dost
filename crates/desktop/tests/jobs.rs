@@ -247,7 +247,7 @@ fn web() -> (Read, Rc<RefCell<Vec<String>>>) {
         seen.borrow_mut().push(url.to_string());
         let page = match url.host_str() {
             Some("duckduckgo.com") => Ok(
-                json!({ "url": url.as_str(), "title": "Search", "text": "Acme Book 14 at shop.example for ₹61,000. ".repeat(20), "links": [{ "name": "Acme Book 14 laptop", "url": "https://shop.example/acme" }] }),
+                json!({ "url": url.as_str(), "title": "Search", "text": "Acme Book 14 laptop at shop.example for ₹61,000. ".repeat(20), "links": [{ "name": "Acme Book 14 laptop", "url": "https://shop.example/acme" }] }),
             ),
             Some("shop.example") => Ok(json!({ "url": "https://shop.example/acme?ref=1", "title": "Acme", "text": SHOP, "links": [] })),
             _ => Err(Error::new("The website did not open or has no text.")),
@@ -279,6 +279,8 @@ async fn the_worker_of_dost_reads_the_pages_and_repairs_a_price_that_no_page_sho
             tool("look_up", json!({ "query": "laptop" })),
             tool("write_report", report("₹61,000")),
             tool("read_website", json!({ "url": "https://shop.example/acme" })),
+            // Its thoughts take all the room. Dost asks again without them.
+            sarvam::step(|_| sarvam::Say::Lost),
             tool("write_report", report("₹62,990")),
             sarvam::step(|_| sarvam::words("done")),
         ]);
@@ -290,8 +292,10 @@ async fn the_worker_of_dost_reads_the_pages_and_repairs_a_price_that_no_page_sho
         assert_eq!((done["unproven"].as_u64(), opened.borrow().len()), (Some(0), 2), "{done}");
         let page = desk.pages.borrow()[0].clone();
         assert!(page.contains("₹62,990") && page.contains("Kimat") && !page.contains("Pakka nahi") && !page.contains("61,000"), "{page}");
-        // 5 requests of 1000 tokens in and 50 out.
-        assert!((done["spent"].as_f64().unwrap() - 5.0 * 0.01125).abs() < 1e-9, "{done}");
+        // 6 requests of 1000 tokens in and 50 out.
+        assert!((done["spent"].as_f64().unwrap() - 6.0 * 0.01125).abs() < 1e-9, "{done}");
+        let calm: Vec<_> = mock.state().bodies.iter().map(|body| body.contains("\"enable_thinking\":false")).collect();
+        assert_eq!(calm, [false, false, false, false, true, false]);
 
         let bodies = mock.state().bodies.join("\n");
         assert!(bodies.contains("I travel a lot.") && bodies.contains("you did not read a page that shows ₹61,000"));

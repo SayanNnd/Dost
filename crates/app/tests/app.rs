@@ -1570,7 +1570,7 @@ async fn a_linkedin_draft_goes_out_only_after_a_yes_to_the_whole_post() {
     dost.close().await;
 }
 
-/// The state of the only job, as the app window knows it.
+/// The state of the only job, as the app window gets it. After this the window itself gets no news any more.
 async fn job(app: &Window<'_>) -> Value {
     let look = "new Promise((done) => { const c = new window.__TAURI__.core.Channel(); c.onmessage = (all) => done(all[0] ?? null); window.__TAURI__.core.invoke('job_watch', { channel: c }); })";
     app.eval(look).await.unwrap_or_default()
@@ -1615,7 +1615,7 @@ async fn a_job_in_the_background_ends_with_a_real_pdf_and_one_card() {
     overlay.see_within("#job h2", "Your PDF is ready", 40_000).await;
     overlay.see("#job p", "Dost could not verify 1 price").await;
     app.see("#job-list [data-stage=done]", "Practice three laptops अभ्यास.pdf").await;
-    let id = job(&app).await["id"].clone();
+    let id = app.eval("document.querySelector('#job-list li').dataset.id").await.unwrap();
     let file = ask_job(&app, json!({ "do": "open", "id": id })).await;
     let pdf = std::fs::read(file.as_str().unwrap()).unwrap();
     // A real one from WebView2 has its letters inside, so it is much larger than an empty page.
@@ -1625,9 +1625,7 @@ async fn a_job_in_the_background_ends_with_a_real_pdf_and_one_card() {
 
     // A cancel, and nothing comes after it.
     ask_job(&app, json!({ "do": "start", "request": "Phones", "facts": "" })).await;
-    app.see("#job-list li", "Phones").await;
-    let now = job(&app).await;
-    assert_eq!(now["stage"], "working", "{now:#}");
+    app.see("#job-list [data-stage=working]", "Phones").await;
     app.click("#job-list [data-stage=working] button").await;
     app.see("#job-list [data-stage=stopped]", "You stopped it").await;
     sleep(2500).await;
@@ -1682,8 +1680,8 @@ async fn two_devices_share_a_chat_a_reminder_and_the_state_of_a_task() {
     phone.settings().see("#lines .assistant", "November theek hai").await;
     mock.plan([step(|v| words(if v.has("November theek hai") { "Hotel Hawa Mahal ke paas lo." } else { "Kaunsa sheher?" }))]);
     phone.settings().eval(&say("Aur hotel")).await.unwrap();
-    phone.settings().see("#lines .assistant", "Hawa Mahal ke paas").await;
-    pc.settings().see("#lines .assistant", "Hawa Mahal ke paas").await;
+    phone.settings().see("#lines > :last-child", "Hawa Mahal ke paas").await;
+    pc.settings().see("#lines > :last-child", "Hawa Mahal ke paas").await;
     assert_eq!(pc.settings().eval("document.querySelectorAll('#lines > *').length").await.unwrap(), 4);
 
     // The phone sees that the laptop asks, and nothing more. The yes belongs to the laptop.

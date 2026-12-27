@@ -24,7 +24,7 @@ Use Dost only on windows that you are comfortable to share in this way. Sarvam's
 
 **Looks up on the web** (desktop)
 
-When you ask for a fact, Dost searches the web and reads websites in a window that you do not see. The search words go to DuckDuckGo, or to Bing when DuckDuckGo does not answer, and each website sees a visit from your computer, as with any browser. The text of these pages goes to Sarvam, so it can answer. This window does not use your browser, its cookies or your accounts, and it keeps no cookies. It cannot click, type, download or open an address in your home network. When a site asks for a human, Dost stops there and can show the page in your browser. You can turn this off with "Look things up in the background" in the settings: then a search opens in your browser.
+When you ask for a fact, Dost searches the web and reads websites in a window that you do not see. The search words go to DuckDuckGo, or to Yahoo and then Bing when DuckDuckGo does not answer, and each website sees a visit from your computer, as with any browser. The text of these pages goes to Sarvam, so it can answer. This window does not use your browser, its cookies or your accounts, and it keeps no cookies. It cannot click, type, download or open an address in your home network. When a site asks for a human, Dost stops there and can show the page in your browser. You can turn this off with "Look things up in the background" in the settings: then a search opens in your browser.
 
 **Looks up on the web** (Chrome extension)
 

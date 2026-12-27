@@ -25,6 +25,8 @@ use crate::http::{self, Request, Response};
 pub enum Say {
     /// The model answers in words.
     Words(String),
+    /// The model thinks until its room is gone, and says nothing.
+    Lost,
     /// The model picks a tool.
     Tool(&'static str, Value),
 }
@@ -225,6 +227,7 @@ fn answer(request: &Request, state: &mut State) -> Response {
             let say = state.plan.pop_front().map_or_else(|| words("ok"), |step| step(&View(view.to_owned())));
             let (finish, message) = match say {
                 Say::Words(text) => ("stop", json!({ "role": "assistant", "content": text })),
+                Say::Lost => ("length", json!({ "role": "assistant", "content": "" })),
                 Say::Tool(name, args) => (
                     "tool_calls",
                     json!({ "role": "assistant", "content": null, "tool_calls": [{ "id": format!("call-{}", state.calls), "type": "function", "function": { "name": name, "arguments": args.to_string() } }] }),

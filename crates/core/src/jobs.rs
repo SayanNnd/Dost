@@ -160,6 +160,10 @@ impl Report {
             }
         }
         let mut report: Self = serde_json::from_value(given).map_err(|error| Error::new(format!("The report has the wrong form: {error}. Send it again.")))?;
+        // "Not found" is no price. The page then shows an empty place, and the word for it in the language of the user.
+        for row in report.rows.iter_mut().filter(|row| !row.price.contains(|c: char| c.is_numeric())) {
+            row.price.clear();
+        }
         let (labels, usual) = (&mut report.labels, Labels::default());
         // A label is one or two words. A sentence there is an explanation that nobody wants in a table.
         for (label, usual) in [
@@ -224,7 +228,8 @@ impl Report {
         // A number in the summary that no row has is a guess, or a sum that nobody can check.
         let known = numbers(&self.rows.iter().map(|row| format!("{} {} {}", row.name, row.price, row.facts.join(" "))).collect::<Vec<_>>().join(" "));
         let asked = numbers(request);
-        let loose: Vec<_> = numbers(&self.summary).into_iter().filter(|n| n.len() > 3 && !known.contains(n) && !asked.contains(n)).collect();
+        let year = |n: &str| n.len() == 4 && n.starts_with("20");
+        let loose: Vec<_> = numbers(&self.summary).into_iter().filter(|n| n.len() > 3 && !year(n) && !known.contains(n) && !asked.contains(n)).collect();
         if !self.rows.is_empty() && !loose.is_empty() {
             all.push(format!("The summary has numbers that are in no row: {}.", loose.join(", ")));
         }

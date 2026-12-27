@@ -122,13 +122,21 @@ impl World for Web {
 
     fn read_web(&self, url: url::Url) -> LocalBoxFuture<'_, Result<Value>> {
         let host = url.host_str().unwrap().to_owned();
-        if host.ends_with("duckduckgo.com") || host.ends_with("bing.com") {
-            assert!(url.query_pairs().any(|(k, v)| (k == "kl" && v == "in-en") || (k == "cc" && v == "IN")), "results for India: {url}");
-            assert!(url.query_pairs().any(|(k, v)| k == "q" && v == "last metro"), "{url}");
+        let searches = ["duckduckgo.com", "in.search.yahoo.com", "www.bing.com"].contains(&host.as_str());
+        if searches {
+            let india = host.starts_with("in.") || url.query_pairs().any(|(k, v)| (k == "kl" && v == "in-en") || (k == "mkt" && v == "en-IN"));
+            assert!(india, "results for India: {url}");
+            assert!(url.query_pairs().any(|(k, v)| ["q", "p"].contains(&&*k) && v == "last metro Jaipur"), "{url}");
         }
         self.seen.borrow_mut().push(host.clone());
         let end = if host == "moved.example.in" { "http://192.168.1.1/admin".to_owned() } else { url.to_string() };
-        let text = if self.blocked.contains(&host.as_str()) { "Unfortunately, bots use DuckDuckGo too." } else { "The last metro leaves at 11 PM." };
+        let text = match (self.blocked.contains(&host.as_str()), searches) {
+            (true, _) if host.ends_with("yahoo.com") => "Unexpected error. Please try again.",
+            (true, _) => "Unfortunately, bots use DuckDuckGo too.",
+            // Bing sometimes takes only one word of the search.
+            (false, true) if host.ends_with("bing.com") => "Last: the meaning of the word last in a dictionary.",
+            _ => "The last metro leaves at 11 PM.",
+        };
         let links = json!([{ "name": "Settings of the search", "url": format!("https://{host}/settings") }, { "name": "Times of the metro", "url": "https://metro.example.in/times" }]);
         Box::pin(async move { Ok(json!({ "url": end, "title": "A page", "text": text, "links": links })) })
     }
@@ -146,15 +154,18 @@ async fn web(blocked: &'static [&'static str], tool: &str, args: Value) -> (Resu
 
 #[tokio::test]
 async fn looks_things_up_and_takes_another_search_when_one_asks_for_a_human() {
-    let query = json!({ "query": "last metro" });
+    let query = json!({ "query": "last metro Jaipur" });
     let (answer, seen) = web(&[], "look_up", query.clone()).await;
     let answer = answer.unwrap();
     assert!(answer.contains("11 PM") && answer.contains("https://metro.example.in/times") && !answer.contains("/settings"), "{answer}");
     assert_eq!(seen, ["duckduckgo.com"]);
     let (answer, seen) = web(&["duckduckgo.com"], "look_up", query.clone()).await;
     assert!(answer.unwrap().contains("11 PM"));
-    assert_eq!(seen, ["duckduckgo.com", "www.bing.com"]);
-    let (answer, _) = web(&["duckduckgo.com", "www.bing.com"], "look_up", query).await;
+    assert_eq!(seen, ["duckduckgo.com", "in.search.yahoo.com"]);
+    // Weak results are better than none, but only after the other searches.
+    let (answer, seen) = web(&["duckduckgo.com", "in.search.yahoo.com"], "look_up", query.clone()).await;
+    assert!(answer.unwrap().contains("dictionary") && seen.len() == 3);
+    let (answer, _) = web(&["duckduckgo.com", "in.search.yahoo.com", "www.bing.com"], "look_up", query).await;
     assert!(answer.unwrap_err().to_string().contains("open_website"));
 }
 
