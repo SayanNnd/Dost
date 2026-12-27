@@ -306,11 +306,11 @@ Each decision has a number that never changes. To add one, copy the template at 
 
 ## D-33: Linux gets the same app, with its own hands
 
-- **Decision:** the driver for Linux knows every command of the one for Windows, so the agent and the pages are the same. It uses AT-SPI 2 and X11. Trideep wrote the first version.
-- **Other choice:** Wayland with the portals of the desktop. There, every kind of desktop needs other code, and most do not say which window is in front.
-- **Price:** users of Ubuntu and Fedora have to choose an X11 session at the login. New versions of these systems remove it step by step.
+- **Decision:** the driver for Linux knows every command of the one for Windows, so the agent and the pages are the same. It reads with AT-SPI 2. On Wayland it uses the mouse and the keyboard through the portals, and on X11 directly. Trideep wrote the first version, for X11.
+- **Other choice:** only X11. But Ubuntu and Fedora start Wayland, and new versions remove X11. Or an extension for each desktop, which every user has to install.
+- **Price:** on Wayland the desktop asks for permission, and Dost makes the window of the task fill the screen.
 - **Gain:** one more system without a second product.
-- **Limit:** the API key is not encrypted there. The commands that only look are another list, for bash, and it is shorter.
+- **Limit:** on Wayland a click of the user does not pause Dost, only a change of the window does. The API key is not encrypted on Linux. The commands that only look are another list, for bash, and it is shorter. On 27 Dec 2026 it builds and its driver tests pass with X11. **Wayland and a real desktop are not tried yet.**
 - **Proof:** `crates/driver/src/linux`, `crates/driver/tests/linux.rs`, `docs/LINUX.md`
 
 ## D-34: Several moves from one look, and the view says what the picture means

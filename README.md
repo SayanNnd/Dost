@@ -20,7 +20,7 @@ A two-line reply can sit for days when you have to switch apps, find the right w
 
 Get a [Sarvam API key](https://indus.sarvam.ai/key-management) and choose one version. Leave confirmation prompts enabled for the demo.
 
-| | Windows 10 or 11, or Linux with X11 ([details](docs/LINUX.md)) | Chrome 116+ on desktop |
+| | Windows 10 or 11 (Linux: [a preview](docs/LINUX.md)) | Chrome 116+ on desktop |
 |---|---|---|
 | Where it works | Desktop programs and websites | Websites in Chrome |
 | Install | Download **Dost-Setup** from [Releases](https://github.com/SayanNnd/Dost/releases) and open it. The installer is unsigned, so verify the source before running it. | Unzip **Dost-extension.zip** from [Releases](https://github.com/SayanNnd/Dost/releases). Open `chrome://extensions`, enable **Developer mode**, choose **Load unpacked** and select the folder containing `manifest.json`. |
@@ -91,7 +91,7 @@ The desktop suite covers 28 scenarios. Chrome skips the drawing, game and lookup
 <details>
 <summary>Build and test from source</summary>
 
-Install [Rust via rustup](https://rustup.rs/). Use Windows, or Linux in an X11 session, for real desktop control. [docs/LINUX.md](docs/LINUX.md) lists what a Linux build needs.
+Install [Rust via rustup](https://rustup.rs/). Use Windows for real desktop control. The Linux version is a preview: its driver tests pass with X11, and nobody has tried it on a real desktop or on Wayland. [docs/LINUX.md](docs/LINUX.md) lists what a Linux build needs.
 
 | Command | Purpose |
 |---|---|

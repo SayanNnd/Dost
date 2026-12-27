@@ -23,7 +23,7 @@ There is no server. Dost talks to Sarvam directly with the user's own key.
 | `crates/core` | The Sarvam clients, the agent loop, the safety gate, the conversation, saved tasks | Nothing outside itself. It compiles to a normal program and to WebAssembly, so the app and the extension share it, and a mobile app can use it as it is |
 | `crates/app` | The Tauri app: floating window, hotkey, tray icon, settings | The engine, the driver's commands and `ui/` |
 | `crates/desktop` | The tools for a computer, the client of the driver, the files with the settings, and with the feature `eyes` the pictures of the screen | The engine and the driver's commands |
-| `crates/driver` | Reads and uses other programs through UI Automation | Windows, and Linux on X11 through AT-SPI 2 (`docs/LINUX.md`). `practice.rs` is an imitation for tests and for work on Mac |
+| `crates/driver` | Reads and uses other programs through UI Automation | Windows, and Linux through AT-SPI 2 (`docs/LINUX.md`). `practice.rs` is an imitation for tests and for work on Mac |
 | `crates/extension` | The engine and the browser tools for Chrome, as WebAssembly | The engine and Chrome |
 | `ui/` | The pages of the app, the microphone and the speaker | The commands of the app. The extension uses `ui/audio` too |
 | `extension/` | The pages of the extension, its service worker, and `page.js`, which reads and uses a page | Chrome |

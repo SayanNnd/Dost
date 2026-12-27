@@ -263,17 +263,8 @@ const EXACT: &[&str] = &[
     "code --version",
 ];
 
-const EXACT_WINDOWS: &[&str] = &[
-    "ipconfig",
-    "ipconfig /all",
-    "systeminfo",
-    "tasklist",
-    "netstat -ano",
-    "get-computerinfo",
-    "$psversiontable",
-    "ping google.com",
-    "ping 8.8.8.8",
-];
+const EXACT_WINDOWS: &[&str] =
+    &["ipconfig", "ipconfig /all", "systeminfo", "tasklist", "netstat -ano", "get-computerinfo", "$psversiontable", "ping google.com", "ping 8.8.8.8"];
 
 const EXACT_LINUX: &[&str] = &[
     "ip addr",
@@ -334,7 +325,10 @@ fn looks_simply_in_bash(part: &str) -> bool {
     });
     let digits = |word: &str| !word.is_empty() && word.bytes().all(|b| b.is_ascii_digit());
     // Only short switches, such as -lah or -d1.
-    let short = |word: &str, letters: &str| word.strip_prefix('-').is_some_and(|w| !w.is_empty() && w.chars().all(|c| c.is_ascii_digit() || letters.contains(c)));
+    let short = |word: &str, letters: &str| {
+        let fits = |c: char| c.is_ascii_digit() || letters.contains(c);
+        word.strip_prefix('-').is_some_and(|switches| !switches.is_empty() && switches.chars().all(fits))
+    };
     let switches = |letters: &str| rest.iter().all(|word| short(word, letters));
     let paths = |letters: &str| rest.iter().all(|word| !word.starts_with('-') || short(word, letters));
     match name.as_str() {

@@ -56,7 +56,7 @@ The settings have a switch for each model that works by itself. Document AI has 
 
 **Sees that you take over** (desktop)
 
-During a task Dost notices that you click, or that you press a key and change the window. You can move the mouse. It does not record which key. The task pauses until you say or press "Continue".
+During a task Dost notices that you click, or that you press a key and change the window. You can move the mouse. It does not record which key. The task pauses until you say or press "Continue". On Linux with Wayland, Dost cannot notice clicks and keys. There it pauses only when another window comes to the front.
 
 **Teaches you** (desktop)
 

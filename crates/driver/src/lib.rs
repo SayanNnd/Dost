@@ -28,6 +28,10 @@ mod windows;
 #[cfg(windows)]
 pub use self::windows::use_real_pixels;
 
+/// What the app needs on Linux besides the driver.
+#[cfg(target_os = "linux")]
+pub use self::linux::{displays, hear_shortcuts, is_wayland, picture};
+
 pub type Result<T, E = String> = std::result::Result<T, E>;
 
 pub trait Commands {

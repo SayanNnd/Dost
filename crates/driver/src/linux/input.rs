@@ -1,4 +1,5 @@
-//! Keys and the pointer. XTEST gives them to the X server as if they came from the keyboard and the mouse.
+//! Keys and the pointer. XTEST gives them to the X server as if they came from the keyboard and the mouse. On Wayland the portal of the
+//! desktop does it, after the user agreed.
 use std::time::{Duration, Instant};
 
 use x11rb::{
@@ -14,7 +15,12 @@ use x11rb::{
     wrapper::ConnectionExt as _,
 };
 
-use super::{hook, native::X, pause};
+use super::{
+    hook,
+    native::X,
+    pause,
+    wayland::{Wayland, is_kde},
+};
 use crate::{
     Result,
     rules::{drag_time, on_the_way},
@@ -53,40 +59,45 @@ fn keysym(code: u16) -> Option<u32> {
         0x2D => 0xff63,                                 // Insert
         0x2E => 0xffff,                                 // Delete
         0x30..=0x39 => code.into(),
-        0x41..=0x5A => u32::from(code) + 0x20,          // The small letter: Ctrl+A is not Ctrl+Shift+A.
-        0x5B | 0x5C => 0xffeb + u32::from(code - 0x5B), // Super_L, Super_R
-        0x5D => 0xff67,                                 // Menu
-        0x60..=0x69 => 0xffb0 + u32::from(code - 0x60), // The digits of the number pad
-        0x6A => 0xffaa,                                 // KP_Multiply
-        0x6B => 0xffab,                                 // KP_Add
-        0x6D => 0xffad,                                 // KP_Subtract
-        0x6E => 0xffae,                                 // KP_Decimal
-        0x6F => 0xffaf,                                 // KP_Divide
-        0x70..=0x87 => 0xffbe + u32::from(code - 0x70), // F1 to F24
-        0x90 => 0xff7f,                                 // Num_Lock
-        0x91 => 0xff14,                                 // Scroll_Lock
-        0xA0..=0xA3 => 0xffe1 + u32::from(code - 0xA0), // Shift_L, Shift_R, Control_L, Control_R
-        0xA4 | 0xA5 => 0xffe9 + u32::from(code - 0xA4), // Alt_L, Alt_R
+        0x41..=0x5A => u32::from(code) + 0x20,               // The small letter: Ctrl+A is not Ctrl+Shift+A.
+        0x5B | 0x5C => 0xffeb + u32::from(code - 0x5B),      // Super_L, Super_R
+        0x5D => 0xff67,                                      // Menu
+        0x60..=0x69 => 0xffb0 + u32::from(code - 0x60),      // The digits of the number pad
+        0x6A => 0xffaa,                                      // KP_Multiply
+        0x6B => 0xffab,                                      // KP_Add
+        0x6D => 0xffad,                                      // KP_Subtract
+        0x6E => 0xffae,                                      // KP_Decimal
+        0x6F => 0xffaf,                                      // KP_Divide
+        0x70..=0x87 => 0xffbe + u32::from(code - 0x70),      // F1 to F24
+        0x90 => 0xff7f,                                      // Num_Lock
+        0x91 => 0xff14,                                      // Scroll_Lock
+        0xA0..=0xA3 => 0xffe1 + u32::from(code - 0xA0),      // Shift_L, Shift_R, Control_L, Control_R
+        0xA4 | 0xA5 => 0xffe9 + u32::from(code - 0xA4),      // Alt_L, Alt_R
         0xA6 | 0xA7 => 0x1008_ff26 + u32::from(code - 0xA6), // XF86Back, XF86Forward
-        0xAD => 0x1008_ff12,                            // XF86AudioMute
-        0xAE => 0x1008_ff11,                            // XF86AudioLowerVolume
-        0xAF => 0x1008_ff13,                            // XF86AudioRaiseVolume
-        0xB0 => 0x1008_ff17,                            // XF86AudioNext
-        0xB1 => 0x1008_ff16,                            // XF86AudioPrev
-        0xB3 => 0x1008_ff14,                            // XF86AudioPlay
-        0xBA => 0x3b,                                   // ;
-        0xBB => 0x3d,                                   // =
-        0xBC => 0x2c,                                   // ,
-        0xBD => 0x2d,                                   // -
-        0xBE => 0x2e,                                   // .
-        0xBF => 0x2f,                                   // /
-        0xC0 => 0x60,                                   // `
-        0xDB => 0x5b,                                   // [
-        0xDC => 0x5c,                                   // The other slash
-        0xDD => 0x5d,                                   // ]
-        0xDE => 0x27,                                   // '
+        0xAD => 0x1008_ff12,                                 // XF86AudioMute
+        0xAE => 0x1008_ff11,                                 // XF86AudioLowerVolume
+        0xAF => 0x1008_ff13,                                 // XF86AudioRaiseVolume
+        0xB0 => 0x1008_ff17,                                 // XF86AudioNext
+        0xB1 => 0x1008_ff16,                                 // XF86AudioPrev
+        0xB3 => 0x1008_ff14,                                 // XF86AudioPlay
+        0xBA => 0x3b,                                        // ;
+        0xBB => 0x3d,                                        // =
+        0xBC => 0x2c,                                        // ,
+        0xBD => 0x2d,                                        // -
+        0xBE => 0x2e,                                        // .
+        0xBF => 0x2f,                                        // /
+        0xC0 => 0x60,                                        // `
+        0xDB => 0x5b,                                        // [
+        0xDC => 0x5c,                                        // The other slash
+        0xDD => 0x5d,                                        // ]
+        0xDE => 0x27,                                        // '
         _ => return None,
     })
+}
+
+/// A letter that every keyboard with English letters has.
+fn is_on_keyboard(letter: char) -> bool {
+    matches!(letter, ' '..='~' | '\t')
 }
 
 /// The X names of keys that go down together, in this order.
@@ -159,8 +170,13 @@ impl Keys {
     }
 }
 
-/// A key or a button that goes down or up: the kind of the event, and the number of the key or the button.
-type Event = (u8, u8);
+/// What goes down (true) or up.
+#[derive(Clone, Copy)]
+enum Event {
+    /// The number of a key for the X server. On Wayland it is the X name of the key.
+    Key(u32, bool),
+    Button(u8, bool),
+}
 
 /// A press of a mouse button.
 pub struct Press<'a> {
@@ -192,7 +208,10 @@ struct Borrowed<'a> {
 
 impl Drop for Borrowed<'_> {
     fn drop(&mut self) {
-        let _ = self.x.put_pointer(self.at);
+        // On Wayland nobody knows where it was.
+        if self.x.wayland.is_none() {
+            let _ = self.x.put_pointer(self.at);
+        }
     }
 }
 
@@ -200,7 +219,37 @@ impl X {
     /// Without a look at who works now. Only for keys and buttons that go up again, and for the way back of the mouse.
     fn raw(&self, events: &[Event]) -> Result<()> {
         hook::mine();
-        for &(kind, detail) in events {
+        if let Some(wayland) = &self.wayland {
+            return wayland.use_remote(|remote| {
+                events.iter().try_for_each(|event| match *event {
+                    Event::Key(sym, down) => remote.key(sym, down),
+                    // The wheel: up, down, left and right.
+                    Event::Button(button @ 4..=7, down) => {
+                        if down {
+                            remote.wheel(if button % 2 == 0 { -1 } else { 1 }, button > 5)
+                        } else {
+                            Ok(())
+                        }
+                    }
+                    // The numbers of the kernel: BTN_LEFT, BTN_MIDDLE, BTN_RIGHT, BTN_SIDE and BTN_EXTRA.
+                    Event::Button(button, down) => remote.button(
+                        match button {
+                            2 => 0x112,
+                            3 => 0x111,
+                            8 => 0x113,
+                            9 => 0x114,
+                            _ => 0x110,
+                        },
+                        down,
+                    ),
+                })
+            });
+        }
+        for event in events {
+            let (kind, detail) = match *event {
+                Event::Key(code, down) => (if down { KEY_PRESS_EVENT } else { KEY_RELEASE_EVENT }, code as u8),
+                Event::Button(button, down) => (if down { BUTTON_PRESS_EVENT } else { BUTTON_RELEASE_EVENT }, button),
+            };
             self.conn.xtest_fake_input(kind, detail, CURRENT_TIME, NONE, 0, 0, 0).map_err(broken)?;
         }
         self.conn.sync().map_err(broken)
@@ -231,15 +280,22 @@ impl X {
 
     /// The two halves of a press of keys together. The last key gets Shift when it needs it.
     fn chord(&self, keys: &mut Keys, all: &[u32]) -> Result<(Vec<Event>, Vec<Event>)> {
+        let halves = |codes: Vec<u32>| {
+            let (down, up) = (codes.iter().map(|c| Event::Key(*c, true)), codes.iter().rev().map(|c| Event::Key(*c, false)));
+            (down.collect(), up.collect())
+        };
+        if self.wayland.is_some() {
+            return Ok(halves(all.to_vec())); // The desktop finds the keys, also the Shift for a large letter.
+        }
         let mut codes = Vec::new();
         for (i, sym) in all.iter().enumerate() {
             let (code, shift) = keys.code(self, *sym)?;
             if shift && i + 1 == all.len() && !all.contains(&SHIFT) {
-                codes.push(keys.code(self, SHIFT)?.0);
+                codes.push(keys.code(self, SHIFT)?.0.into());
             }
-            codes.push(code);
+            codes.push(code.into());
         }
-        Ok((codes.iter().map(|c| (KEY_PRESS_EVENT, *c)).collect(), codes.iter().rev().map(|c| (KEY_RELEASE_EVENT, *c)).collect()))
+        Ok(halves(codes))
     }
 
     /// Down and up in one call, so nothing stays down.
@@ -273,24 +329,63 @@ impl X {
 
     /// One letter, for a caller that looks at the field between the letters and gives the keys back at the end. Never a new line.
     pub fn letter(&self, keys: &mut Keys, letter: char) -> Result<()> {
+        if self.wayland.is_some() && !is_on_keyboard(letter) {
+            return Err(format!("Dost cannot type \"{letter}\" with keys on Wayland. The user has to type it."));
+        }
         self.strike(keys, &[keysym_of(letter)])?;
         pause(3);
         Ok(())
     }
 
     pub fn text(&self, text: &str) -> Result<()> {
+        self.write(text, false)
+    }
+
+    /// Pastes or types. A terminal has other keys to paste.
+    pub fn write(&self, text: &str, terminal: bool) -> Result<()> {
         let mut keys = self.keyboard()?;
-        let done = text.replace("\r\n", "\n").chars().try_for_each(|letter| {
+        let text = text.replace("\r\n", "\n");
+        let done = text.split('\n').enumerate().try_for_each(|(i, line)| {
             // Shift+Enter makes a new line. Enter alone sends the message in most chat programs.
-            if letter == '\n' { self.strike(&mut keys, &[SHIFT, RETURN]) } else { self.letter(&mut keys, letter) }
+            if i > 0 {
+                self.strike(&mut keys, &[SHIFT, RETURN])?;
+            }
+            if self.wayland.is_some() && !line.chars().all(is_on_keyboard) {
+                return self.paste(&mut keys, line, terminal);
+            }
+            line.chars().try_for_each(|letter| self.letter(&mut keys, letter))
         });
         pause(60);
         keys.give_back(self);
         done
     }
 
+    /// Wayland has no free keys for letters such as Hindi, so they go through the clipboard. The text of the user comes back after it.
+    fn paste(&self, keys: &mut Keys, text: &str, terminal: bool) -> Result<()> {
+        let Some(wayland) = &self.wayland else { return Ok(()) };
+        wayland.use_remote(|remote| {
+            takeover::allow()?;
+            let before = remote.copied();
+            if !remote.copy(text) {
+                return Err("This desktop does not let Dost use the clipboard, so Dost can type only English letters in this program.".into());
+            }
+            pause(60);
+            let control = 0xffe3;
+            let (plain, shifted) = ([control, 0x76], [control, SHIFT, 0x76]);
+            self.strike(keys, if terminal { &shifted } else { &plain })?;
+            pause(300); // The program asks for the text now.
+            if let Some(before) = before {
+                remote.copy(&before);
+            }
+            Ok(())
+        })
+    }
+
     /// Shift, Ctrl, Alt and Super. While one is down, a letter can be a command of the program.
     pub fn modifiers_are_up(&self) -> bool {
+        if self.wayland.is_some() {
+            return true; // Nobody can ask there. The text comes only after the user let go of the shortcut.
+        }
         /// Shift, Control, Mod1 (Alt) and Mod4 (Super). Mod2 is Num Lock.
         const HELD: u16 = 1 | 4 | 8 | 64;
         let state = self.conn.query_pointer(self.root).ok().and_then(|c| c.reply().ok());
@@ -299,6 +394,11 @@ impl X {
 
     /// Moves the pointer as input, like a mouse.
     fn put_pointer(&self, (x, y): (i32, i32)) -> Result<()> {
+        if let Some(wayland) = &self.wayland {
+            hook::mine();
+            wayland.mouse.set((x, y));
+            return wayland.use_remote(|remote| remote.move_to((x, y)));
+        }
         self.conn.xtest_fake_input(MOTION_NOTIFY_EVENT, 0, CURRENT_TIME, self.root, x as i16, y as i16, 0).map_err(broken)?;
         self.conn.sync().map_err(broken)
     }
@@ -324,8 +424,8 @@ impl X {
         let held = keysyms(press.keys)?;
         let mut keys = self.keyboard()?;
         let done = self.chord(&mut keys, &held).and_then(|(mut down, key_up)| {
-            down.push((BUTTON_PRESS_EVENT, button));
-            let up: Vec<_> = [(BUTTON_RELEASE_EVENT, button)].into_iter().chain(key_up).collect();
+            down.push(Event::Button(button, true));
+            let up: Vec<_> = [Event::Button(button, false)].into_iter().chain(key_up).collect();
             let _back = self.borrow();
             self.go(at)?;
             // A program can look where the pointer is when the button goes up, so the pointer stays until then.
@@ -337,15 +437,21 @@ impl X {
     }
 
     /// Moves the mouse from where it is, as a hand does. A game turns its camera with this.
-    pub fn shift(&self, x: i32, y: i32) -> Result<()> {
+    pub fn nudge(&self, x: i32, y: i32) -> Result<()> {
         const STEPS: i32 = 12;
         // A game that turns its camera hides the mouse. A mouse that shows is the one of the user, so it goes back.
         let _back = self.pointer_shows().then(|| self.borrow());
-        let part = |all: i32, i: i32| (all * i / STEPS - all * (i - 1) / STEPS) as i16;
+        let part = |all: i32, i: i32| all * i / STEPS - all * (i - 1) / STEPS;
         for i in 1..=STEPS {
             takeover::allow()?;
+            if let Some(wayland) = &self.wayland {
+                hook::mine();
+                wayland.use_remote(|remote| remote.move_by(part(x, i), part(y, i)))?;
+                pause(12);
+                continue;
+            }
             // The 1 says that the numbers are a way and not a place.
-            self.conn.xtest_fake_input(MOTION_NOTIFY_EVENT, 1, CURRENT_TIME, NONE, part(x, i), part(y, i), 0).map_err(broken)?;
+            self.conn.xtest_fake_input(MOTION_NOTIFY_EVENT, 1, CURRENT_TIME, NONE, part(x, i) as i16, part(y, i) as i16, 0).map_err(broken)?;
             self.conn.sync().map_err(broken)?;
             pause(12);
         }
@@ -356,7 +462,7 @@ impl X {
     pub fn drag(&self, from: (i32, i32), end: (i32, i32)) -> Result<()> {
         let _back = self.borrow();
         self.go(from)?;
-        self.send(&[(BUTTON_PRESS_EVENT, LEFT)])?;
+        self.send(&[Event::Button(LEFT, true)])?;
         pause(60);
         let (start, time) = (Instant::now(), drag_time(from, end));
         let moved = loop {
@@ -370,7 +476,7 @@ impl X {
         };
         pause(80);
         // The button goes up also when the user took over on the way, so nothing stays down.
-        let _ = self.raw(&[(BUTTON_RELEASE_EVENT, LEFT)]);
+        let _ = self.raw(&[Event::Button(LEFT, false)]);
         pause(60);
         moved
     }
@@ -382,7 +488,7 @@ impl X {
         for line in lines {
             let Some(first) = line.first() else { continue };
             self.go(*first)?;
-            self.send(&[(BUTTON_PRESS_EVENT, LEFT)])?;
+            self.send(&[Event::Button(LEFT, true)])?;
             pause(30);
             let drawn: Result<()> = line.windows(2).try_for_each(|pair| {
                 let [(ax, ay), (bx, by)] = [pair[0], pair[1]].map(|(x, y)| (f64::from(x), f64::from(y)));
@@ -396,7 +502,7 @@ impl X {
             });
             pause(30);
             // The button goes up also after a stop, so nothing stays down.
-            let _ = self.raw(&[(BUTTON_RELEASE_EVENT, LEFT)]);
+            let _ = self.raw(&[Event::Button(LEFT, false)]);
             pause(40);
             drawn?;
         }
@@ -414,14 +520,47 @@ impl X {
             (true, true) => 7,
         };
         for _ in 0..steps.abs() {
-            self.send(&[(BUTTON_PRESS_EVENT, button), (BUTTON_RELEASE_EVENT, button)])?;
+            self.send(&[Event::Button(button, true), Event::Button(button, false)])?;
             pause(20);
         }
         pause(150);
         Ok(())
     }
 
+    /// Wayland lets no program bring a window to the front, so Dost does it with the keys of the desktop, as the user does. The window at
+    /// place 2 of the list needs two presses, and until then its place does not change.
+    fn switch_to(&self, wayland: &Wayland, window: Window) -> Result<()> {
+        const MOST: usize = 12;
+        if let Some(node) = wayland.node(window) {
+            wayland.bus.grab_focus(&node);
+            pause(100);
+        }
+        // Alt+Escape of GNOME goes through windows, and its Alt+Tab through programs.
+        let next = if is_kde() { 0xff09 } else { 0xff1b };
+        for presses in 1..=(self.windows().len() + 1).min(MOST) {
+            if self.front() == window {
+                return Ok(());
+            }
+            let done = (|| -> Result<()> {
+                self.send(&[Event::Key(0xffe9, true)])?;
+                for _ in 0..presses {
+                    pause(50);
+                    self.send(&[Event::Key(next, true), Event::Key(next, false)])?;
+                }
+                pause(120);
+                Ok(())
+            })();
+            let _ = self.raw(&[Event::Key(0xffe9, false)]);
+            done?;
+            pause(300);
+        }
+        if self.front() == window { Ok(()) } else { Err("The desktop did not let Dost bring that program to the front. Ask the user to do it.".into()) }
+    }
+
     pub fn activate(&self, window: Window) -> Result<()> {
+        if let Some(wayland) = self.wayland.as_ref().filter(|wayland| self.front() != window && wayland.node(window).is_some()) {
+            return self.switch_to(wayland, window);
+        }
         for _ in 0..5 {
             if self.front() == window {
                 return Ok(());

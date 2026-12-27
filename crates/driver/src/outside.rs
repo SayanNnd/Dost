@@ -3,11 +3,17 @@
 use std::process::Command;
 
 /// Variables that the start script of an AppImage sets without a path inside it.
-const OWN: [&str; 6] = ["APPDIR", "APPIMAGE", "ARGV0", "OWD", "GDK_BACKEND", "GTK_THEME"];
+const OWN: [&str; 7] = ["APPDIR", "APPIMAGE", "ARGV0", "OWD", "GDK_BACKEND", "GTK_THEME", SET_BY_DOST];
 
-/// What to change: a new value, or None for a variable that goes away. Nothing when Dost does not run from an AppImage.
+/// Dost itself runs through XWayland, and sets this next to `GDK_BACKEND`.
+pub const SET_BY_DOST: &str = "DOST_SET_BACKEND";
+
+/// What to change: a new value, or None for a variable that goes away. Nothing when neither Dost nor an AppImage set one.
 fn changes(vars: &[(String, String)]) -> Vec<(String, Option<String>)> {
-    let Some((_, inside)) = vars.iter().find(|(name, value)| name == "APPDIR" && !value.is_empty()) else { return Vec::new() };
+    let Some((_, inside)) = vars.iter().find(|(name, value)| name == "APPDIR" && !value.is_empty()) else {
+        let ours = vars.iter().any(|(name, _)| name == SET_BY_DOST);
+        return if ours { vec![("GDK_BACKEND".into(), None), (SET_BY_DOST.into(), None)] } else { Vec::new() };
+    };
     let change = |(name, value): &(String, String)| {
         if OWN.contains(&name.as_str()) {
             return Some((name.clone(), None));
@@ -45,6 +51,7 @@ mod tests {
         ]));
         let expected = [("APPDIR", None), ("LD_LIBRARY_PATH", None), ("PATH", Some("/usr/bin:/bin")), ("GTK_THEME", None)];
         assert_eq!(found, expected.map(|(name, value)| (name.to_owned(), value.map(str::to_owned))));
-        assert!(changes(&vars(&[("PATH", "/usr/bin")])).is_empty());
+        assert!(changes(&vars(&[("PATH", "/usr/bin"), ("GDK_BACKEND", "wayland")])).is_empty());
+        assert_eq!(changes(&vars(&[("GDK_BACKEND", "x11"), (SET_BY_DOST, "1"), ("GTK_THEME", "Yaru")])).len(), 2);
     }
 }

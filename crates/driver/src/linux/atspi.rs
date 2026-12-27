@@ -11,6 +11,7 @@ use zbus::{
 use crate::Result;
 
 // Roles and states, as AT-SPI 2 numbers them.
+pub const ALERT: u32 = 2;
 pub const CANVAS: u32 = 6;
 pub const CAPTION: u32 = 81;
 pub const CHECK_BOX: u32 = 7;
@@ -18,8 +19,10 @@ pub const CHECK_MENU_ITEM: u32 = 8;
 pub const COMBO_BOX: u32 = 11;
 pub const DOCUMENT_TEXT: u32 = 94;
 pub const DOCUMENT_WEB: u32 = 95;
+pub const DIALOG: u32 = 16;
 pub const DRAWING_AREA: u32 = 18;
 pub const ENTRY: u32 = 79;
+pub const FRAME: u32 = 23;
 pub const HEADING: u32 = 83;
 pub const LABEL: u32 = 29;
 pub const LINK: u32 = 88;
@@ -78,6 +81,7 @@ impl States {
     }
 }
 
+#[derive(Clone)]
 pub struct Bus(Connection);
 
 impl Bus {

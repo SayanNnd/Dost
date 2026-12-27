@@ -18,6 +18,7 @@ use x11rb::{
     },
 };
 
+use super::wayland::is_wayland;
 use crate::takeover;
 
 /// XIAllDevices and XIAllMasterDevices.
@@ -35,12 +36,21 @@ fn now() -> u64 {
     START.elapsed().as_millis() as u64
 }
 
+/// How long ago Dost gave input. On Wayland a new window long after that is the work of the user.
+pub fn quiet_ms() -> u64 {
+    now() - LAST_INPUT.load(Ordering::Relaxed)
+}
+
 /// Dost gives input now: XTEST events in the next moment are its own.
 pub fn mine() {
     LAST_INPUT.store(now().max(1), Ordering::Relaxed);
 }
 
 pub fn set(on: bool) {
+    // Wayland lets no program hear the mouse and the keyboard. See `changed_by_user` for what Dost does there.
+    if is_wayland() {
+        return;
+    }
     let Ok(mut running) = RUNNING.lock() else { return };
     match (on, running.as_ref()) {
         (true, None) => *running = start(),

@@ -1,5 +1,5 @@
 //! Reads and uses the programs of a Linux desktop. AT-SPI 2, the interface that screen readers use, reads the
-//! controls. The X server tells which windows there are. Only X11: on Wayland the X server sees only some windows.
+//! controls. The X server tells which windows there are. On Wayland it sees only some of them: see `wayland.rs`.
 use std::{
     collections::{HashMap, HashSet},
     fmt::Write,
@@ -18,11 +18,16 @@ use input::Press;
 use native::{Area, X};
 
 pub use hook::set as watch;
+pub use native::displays;
+pub use portal::{hear_shortcuts, picture};
+pub use wayland::is_wayland;
 
 mod atspi;
 mod hook;
 mod input;
 mod native;
+mod portal;
+mod wayland;
 
 const MAX_CHARS: usize = 9000;
 const MAX_ITEMS: usize = 4000;
@@ -31,8 +36,6 @@ const LIMIT: Duration = Duration::from_secs(9);
 /// Objects without children whose name, or else whose text, is text on the screen.
 const TEXTS: [u32; 7] = [atspi::LABEL, atspi::STATIC, atspi::TEXT, atspi::PARAGRAPH, atspi::HEADING, atspi::CAPTION, atspi::SECTION];
 
-const WAYLAND: &str =
-    "Dost works on Linux only in an X11 session for now. Tell the user to choose an X11 session, such as \"Ubuntu on Xorg\", on the login screen.";
 const UNREADABLE: &str = "Dost cannot read this window: the program does not show its contents to screen readers. A browser that was open \
                           before Dost shows them after a restart. Use look_at_screen.";
 /// Games, drawings and old programs.
@@ -71,6 +74,10 @@ fn big(area: Area) -> bool {
 
 fn center(area: Area) -> (i32, i32) {
     (area.0 + area.2 / 2, area.1 + area.3 / 2)
+}
+
+fn holds(area: Area, (x, y): (i32, i32)) -> bool {
+    (area.0..area.0 + area.2).contains(&x) && (area.1..area.1 + area.3).contains(&y)
 }
 
 fn place_of(area: Area) -> Value {
@@ -128,6 +135,8 @@ pub struct Desk {
     own_pid: u32,
     x: X,
     bus: Bus,
+    /// From the places that the target tells to the ones on the screen. Zero on X11.
+    shift: (i32, i32),
     /// The process of each program on the accessibility bus.
     pids: HashMap<String, Option<u32>>,
     items: HashMap<i32, Node>,
@@ -154,8 +163,8 @@ pub struct Desk {
     canvas: Option<(Node, Area)>,
     /// Where Dost pressed last, and where the mouse of the user was then.
     hand: Option<((i32, i32), (i32, i32))>,
-    /// A menu can be open: for so many views Dost looks for one.
-    menu: u8,
+    /// A menu can be open: until then Dost looks for one. A slow computer opens it only after some views.
+    menu: Option<Instant>,
     /// The object that had the cursor, so that dictation does not search for it before every letter.
     cursor: Option<Node>,
     /// Fields that the user filled through Dost, and the values, so that no view shows them.
@@ -167,13 +176,12 @@ pub struct Desk {
 
 impl Desk {
     fn new(own_pid: u32) -> Result<Self> {
-        if std::env::var("XDG_SESSION_TYPE").is_ok_and(|kind| kind == "wayland") {
-            return Err(WAYLAND.into());
-        }
+        let bus = Bus::open()?;
         Ok(Self {
             own_pid,
-            x: X::connect()?,
-            bus: Bus::open()?,
+            x: X::connect(own_pid, &bus)?,
+            bus,
+            shift: (0, 0),
             pids: HashMap::new(),
             items: HashMap::new(),
             numbers: HashMap::new(),
@@ -190,7 +198,7 @@ impl Desk {
             pictured: Area::default(),
             canvas: None,
             hand: None,
-            menu: 0,
+            menu: None,
             cursor: None,
             filled: Vec::new(),
             hidden: Vec::new(),
@@ -218,6 +226,10 @@ impl Desk {
         let front = self.x.front();
         if self.title.is_empty() || !self.is_other(front) || front == self.target && self.x.title_of(front) == self.title {
             return Ok(());
+        }
+        // On Wayland Dost cannot hear a click. But when another window comes and Dost did nothing for some time, the user did it.
+        if self.x.wayland.is_some() && front != self.target && hook::quiet_ms() > 3000 {
+            takeover::key();
         }
         takeover::switched()
     }
@@ -250,6 +262,9 @@ impl Desk {
     /// The AT-SPI object of a window: a top object of the program with the same process, with the same title when
     /// the program has more than one window.
     fn frame_of(&mut self, window: u32) -> Option<Node> {
+        if let Some(node) = self.x.node_of(window) {
+            return Some(node);
+        }
         let (pid, title) = (self.x.pid_of(window), self.x.title_of(window));
         let mut frames = Vec::new();
         for app in self.bus.apps() {
@@ -274,6 +289,10 @@ impl Desk {
         self.changed_by_user()?;
         let window = self.find_target()?;
         let app = self.x.app_of(window);
+        // Without its place there is no picture of the window, and no cursor at the items. When it does not work, the text is enough.
+        if takeover::is_on() {
+            let _ = self.x.settle(window, Duration::ZERO);
+        }
         let mut lines = self.collect(window)?;
         // Browsers build their tree only after the first program asks for it.
         for _ in 0..4 {
@@ -314,8 +333,10 @@ impl Desk {
             text = text.replace(value, "•••");
         }
         let closed = lines.iter().any(|line| line.private) || self.is_terminal(window);
-        let picture = if closed { None } else { self.free_part(window, &lines) };
-        Ok(json!({ "text": text, "app": app, "title": title, "box": place_of(self.x.area_of(window)), "picture": picture.map(place_of) }))
+        let placed = self.x.is_placed(window);
+        let picture = if closed || !placed { None } else { self.free_part(window, &lines) };
+        let area = placed.then(|| place_of(self.x.area_of(window)));
+        Ok(json!({ "text": text, "app": app, "title": title, "box": area, "picture": picture.map(place_of) }))
     }
 
     /// The largest part of the window without any item: a picture, a game or an empty sheet.
@@ -333,7 +354,7 @@ impl Desk {
         for _ in 0..12 {
             let Some(parent) = self.bus.parent(&around) else { break };
             around = parent;
-            if let Some(area) = self.bus.extents(&around).ok().filter(|area| has_size(*area)) {
+            if let Some(area) = self.extents(&around).ok().filter(|area| has_size(*area)) {
                 let [l, t, r, b] = sides(area);
                 (left, top, right, bottom) = (left.max(l), top.max(t), right.min(r), bottom.min(b));
             }
@@ -350,6 +371,7 @@ impl Desk {
         (self.saw_page, self.saw_terminal) = (false, false);
         (self.page, self.canvas) = (Area::default(), None);
         self.pages.clear();
+        self.shift = self.x.shift(window);
         self.frame = self.frame_of(window);
         let Some(frame) = self.frame.clone() else {
             // Browsers and programs made with one can show their contents. The others, such as games, never do.
@@ -367,7 +389,7 @@ impl Desk {
         }
         // The items of an open menu go first. Many programs open it as a window of its own.
         let mut open = Vec::new();
-        if self.menu > 0 {
+        if self.menu.is_some_and(|until| Instant::now() < until) {
             for menu in self.bus.siblings(&frame) {
                 let is_menu = self.bus.role(&menu).is_ok_and(|kind| matches!(kind, atspi::WINDOW | atspi::MENU | atspi::POPUP_MENU));
                 if is_menu && self.bus.states(&menu).has(atspi::SHOWING) {
@@ -379,9 +401,8 @@ impl Desk {
         if !open.is_empty() {
             let title = Line { text: "Open menu:".into(), without_value: None, private: false, shown: true, area: open[0].area };
             lines.splice(0..0, std::iter::once(title).chain(open));
-            self.menu = 3;
+            self.menu = menu_time();
         }
-        self.menu = self.menu.saturating_sub(1);
         // On a sign-in or payment form the browser fills in the user's name, mail and address. The model does not need them.
         if lines.iter().any(|l| l.private) {
             for line in &mut lines {
@@ -417,7 +438,7 @@ impl Desk {
         self.saw_terminal |= kind == atspi::TERMINAL;
         let size = |a: Area| i64::from(a.2) * i64::from(a.3);
         if matches!(kind, atspi::DOCUMENT_WEB | atspi::CANVAS | atspi::DRAWING_AREA)
-            && let Ok(area) = self.bus.extents(node)
+            && let Ok(area) = self.extents(node)
         {
             // A frame in the page is a document too. The page is the largest one.
             if kind == atspi::DOCUMENT_WEB && size(area) > size(self.page) {
@@ -434,7 +455,7 @@ impl Desk {
         match role_of(kind, states) {
             Some(role) => {
                 name = squash(&self.name_of(node));
-                let area = self.bus.extents(node).ok().filter(|area| big(*area));
+                let area = self.extents(node).ok().filter(|area| big(*area));
                 if let Some(area) = area.filter(|_| !name.is_empty() || role == "textbox" || role == "dropdown") {
                     let number = self.number_of(node);
                     let head = format!("[{number}] {role} \"{}\"", cut(name.clone(), 120));
@@ -459,7 +480,7 @@ impl Desk {
                 if text.is_empty() {
                     text = squash(&self.bus.text(node, 2000).unwrap_or_default());
                 }
-                let area = self.bus.extents(node).ok().filter(|area| big(*area));
+                let area = self.extents(node).ok().filter(|area| big(*area));
                 if let Some(area) = area.filter(|_| text.chars().count() > 1 && !parent_name.contains(&text)) {
                     lines.push(Line { text: cut(text, 240), without_value: None, private: false, shown, area });
                 }
@@ -470,6 +491,19 @@ impl Desk {
         for child in &children {
             self.walk(child, lines, skip_text, depth + 1);
         }
+    }
+
+    /// The place on the screen.
+    fn extents(&self, node: &Node) -> zbus::Result<Area> {
+        self.bus.extents(node).map(|(x, y, width, height)| (x + self.shift.0, y + self.shift.1, width, height))
+    }
+
+    /// Before Dost uses the mouse in a window: it is in front, and Dost knows its place.
+    fn aim(&mut self, window: u32) -> Result<()> {
+        self.x.activate(window)?;
+        self.x.settle(window, Duration::from_secs(12))?;
+        self.shift = self.x.shift(window);
+        Ok(())
     }
 
     /// GTK names a field only through its label.
@@ -533,7 +567,7 @@ impl Desk {
     }
 
     fn describe(&self, node: &Node) -> Result<Value> {
-        let area = self.bus.extents(node).map_err(gone)?; // Fails when the item is gone.
+        let area = self.extents(node).map_err(gone)?; // Fails when the item is gone.
         let kind = self.bus.role(node).map_err(gone)?;
         let url = if kind == atspi::LINK { self.bus.link(node) } else { String::new() };
         Ok(json!({
@@ -542,7 +576,7 @@ impl Desk {
             "url": url,
             "app": self.x.app_of(self.target),
             "title": self.x.title_of(self.target),
-            "box": has_size(area).then(|| place_of(area)),
+            "box": (has_size(area) && self.x.is_placed(self.target)).then(|| place_of(area)),
         }))
     }
 
@@ -602,18 +636,35 @@ impl Desk {
         let name = cut(squash(&self.name_of(node)), 60);
         self.bus.scroll_to(node);
         if twice || !plain || !self.use_action(node, role_of(kind, states)) {
-            self.x.activate(self.target)?;
-            let area = self.bus.extents(node).map_err(gone)?;
-            if !has_size(area) || !self.bus.states(node).has(atspi::SHOWING) {
+            self.aim(self.target)?;
+            let area = self.at_rest(node).map_err(gone)?;
+            if !has_size(area) || !holds(self.x.area_of(self.target), center(area)) || !self.bus.states(node).has(atspi::SHOWING) {
                 return Err("The item is outside the visible part of the window. Scroll to it first.".into());
             }
             self.click_mouse(center(area), &button, &keys, twice)?;
         }
         if button == "right" {
-            self.menu = 3;
+            self.menu = menu_time();
             return Ok(format!("Right-clicked \"{name}\".").into());
         }
         Ok(format!("{} \"{name}\".", if twice { "Double-clicked" } else { "Clicked" }).into())
+    }
+
+    /// The place of an item after Dost scrolled to it. A page moves softly, and a click on its way would hit something else.
+    fn at_rest(&self, node: &Node) -> zbus::Result<Area> {
+        let window = self.x.area_of(self.target);
+        let mut area = self.extents(node)?;
+        let mut same = 0;
+        for _ in 0..50 {
+            if same >= 5 && holds(window, center(area)) {
+                break;
+            }
+            pause(40);
+            let now = self.extents(node)?;
+            same = if now == area { same + 1 } else { 0 };
+            area = now;
+        }
+        Ok(area)
     }
 
     fn click_mouse(&mut self, at: (i32, i32), button: &str, keys: &[u16], twice: bool) -> Result<()> {
@@ -757,7 +808,7 @@ impl Desk {
         // The line must be empty, so that Enter runs only what the user saw.
         self.x.combo(&[CTRL], u16::from(b'E'))?;
         self.x.combo(&[CTRL], u16::from(b'U'))?;
-        self.x.text(&command)?;
+        self.x.write(&command, true)?;
         if self.x.front() != self.target {
             return Err("Another window came to the front. The command was not entered.".into());
         }
@@ -769,8 +820,9 @@ impl Desk {
         self.x.activate(self.target)?;
         self.bus.grab_focus(node);
         if !self.has_focus(node) {
-            let area = self.bus.extents(node).map_err(gone)?;
-            if has_size(area) {
+            self.aim(self.target)?;
+            let area = self.at_rest(node).map_err(gone)?;
+            if has_size(area) && holds(self.x.area_of(self.target), center(area)) {
                 self.click_mouse(center(area), "left", &[], false)?;
             }
             // Never type without the cursor in the right place: the text would go somewhere else.
@@ -834,7 +886,7 @@ impl Desk {
             return Err(PRIVATE.into());
         }
         if key == APPS || key == F10 && all == [SHIFT] {
-            self.menu = 3;
+            self.menu = menu_time();
         }
         all.push(key);
         for _ in 0..times {
@@ -877,7 +929,11 @@ impl Desk {
         }
         let (window, field) = (args.text("window"), args.text("field"));
         let mut keys = self.x.keyboard()?;
-        let done = args.text("text").chars().filter(|c| !c.is_control()).try_for_each(|letter| {
+        let text: String = args.text("text").chars().filter(|c| !c.is_control()).collect();
+        // On Wayland a word at once, because a letter that no key has needs the clipboard.
+        let parts: Vec<String> =
+            if self.x.wayland.is_some() { text.split_inclusive(' ').map(str::to_owned).collect() } else { text.chars().map(String::from).collect() };
+        let done = parts.iter().try_for_each(|part| {
             let now = self.cursor();
             if now.terminal {
                 return Err("This is a terminal or a system tool. Dost never types there.".to_owned());
@@ -891,7 +947,7 @@ impl Desk {
             if !self.x.modifiers_are_up() {
                 return Err("Ctrl, Shift, Alt or the Windows key is down, so Dost stopped typing. A part of the text can be there.".into());
             }
-            self.x.letter(&mut keys, letter)
+            if self.x.wayland.is_some() { self.x.text(part) } else { part.chars().try_for_each(|letter| self.x.letter(&mut keys, letter)) }
         });
         keys.give_back(&self.x);
         done?;
@@ -918,13 +974,14 @@ impl Desk {
         let Some(mut node) = self.frame_of(self.target) else {
             return Ok(json!({ "role": "item", "name": "", "url": "", "app": self.x.app_of(self.target), "title": self.x.title_of(self.target), "box": null }));
         };
-        let holds = |area: Area| (area.0..area.0 + area.2).contains(&at.0) && (area.1..area.1 + area.3).contains(&at.1);
-        if let Some(page) = self.bus.embedded(&node).into_iter().find(|page| self.bus.extents(page).is_ok_and(holds)) {
+        let around = |area: Area| holds(area, at);
+        self.shift = self.x.shift(self.target);
+        if let Some(page) = self.bus.embedded(&node).into_iter().find(|page| self.extents(page).is_ok_and(around)) {
             node = page;
         }
         // Some programs give the deepest child at once, and others only the next one.
         for _ in 0..60 {
-            let Some(child) = self.bus.child_at(&node, at) else { break };
+            let Some(child) = self.bus.child_at(&node, (at.0 - self.shift.0, at.1 - self.shift.1)) else { break };
             node = child;
         }
         self.describe(&node)
@@ -938,16 +995,17 @@ impl Desk {
         if button.is_empty() == (x == 0 && y == 0) {
             return Err("Give a button, or a way to move. For both, move first and then press the button.".into());
         }
-        self.x.activate(window)?;
         if button.is_empty() {
-            self.x.shift(x.clamp(-4000, 4000), y.clamp(-4000, 4000))?;
+            self.x.activate(window)?;
+            self.x.nudge(x.clamp(-4000, 4000), y.clamp(-4000, 4000))?;
             return Ok("Moved the mouse.".into());
         }
         let (ms, times) = how_long(args.number("hold_ms"), args.number("times"))?;
+        self.aim(window)?;
         let at = self.pointer()?;
         self.press_mouse(at, &Press { button: &button, keys: &held_keys(args)?, ms, times })?;
         if button == "right" {
-            self.menu = 3;
+            self.menu = menu_time();
         }
         Ok(format!("Pressed the {button} mouse button.").into())
     }
@@ -959,6 +1017,7 @@ impl Desk {
         let lines = self.collect(window)?;
         let fits = |line: &&Line| !words.is_empty() && line.shown && has_size(line.area) && line.text.to_lowercase().contains(&words);
         let found = lines.iter().filter(fits).min_by_key(|line| line.text.len());
+        let found = found.filter(|_| self.x.is_placed(window));
         Ok(json!({ "box": found.map(|line| place_of(line.area)) }))
     }
 
@@ -976,11 +1035,11 @@ impl Desk {
         self.changed_by_user()?;
         let window = self.find_target()?;
         self.refuse_terminals()?;
+        self.aim(window)?;
         let lines = self.collect(window)?;
         if lines.iter().any(|line| line.private && line.shown) {
             return Err("This window has a password or payment field, so Dost does not click in a picture of it. Use the numbered items.".into());
         }
-        self.x.activate(window)?;
         self.title = self.x.title_of(window);
         self.pictured = self.x.area_of(window);
         takeover::seen();
@@ -1024,7 +1083,7 @@ impl Desk {
 
     fn scroll(&mut self, direction: &str, amount: i32) -> Result<Value> {
         let window = self.find_target()?;
-        self.x.activate(window)?;
+        self.aim(window)?;
         let steps = if amount == 0 { 5 } else { amount.clamp(1, 50) };
         let steps = if matches!(direction, "up" | "right") { steps } else { -steps };
         self.x.wheel(center(self.x.area_of(window)), steps, matches!(direction, "left" | "right"))?;
@@ -1048,10 +1107,20 @@ impl Desk {
                 programs.iter().map(|(n, _)| n.as_str()).filter(|n| !first.is_empty() && n.to_lowercase().starts_with(&first)).take(15).collect();
             return Err(format!("There is no program named {wanted} on this computer. Similar: {}.", near.join(", ")));
         };
-        let (before, known) = (self.x.front(), self.x.windows());
+        // The desktop can still name a window that is gone, and a new window can get the number of it.
+        let before = Some(self.x.front()).filter(|w| self.x.is_usable(*w)).unwrap_or_default();
+        let known: Vec<_> = self.x.windows().into_iter().filter(|w| self.x.is_usable(*w)).collect();
         // A group of its own: the program goes on when Dost ends.
         let mut child = Command::new(&command[0]);
         outside::clean(&mut child);
+        // Through XWayland, Dost can see where the window is. Each of these programs still uses Wayland when it has to.
+        if self.x.wayland.is_some() {
+            child
+                .env("GDK_BACKEND", "x11,wayland")
+                .env("QT_QPA_PLATFORM", "xcb;wayland")
+                .env("ELECTRON_OZONE_PLATFORM_HINT", "x11")
+                .env("MOZ_ENABLE_WAYLAND", "0");
+        }
         let mut child = child
             .args(&command[1..])
             .stdin(Stdio::null())
@@ -1072,7 +1141,7 @@ impl Desk {
             if i % 5 == 4
                 && let Some(new) = self.x.windows().into_iter().find(|w| !known.contains(w) && self.is_other(*w))
             {
-                self.x.activate(new)?;
+                let _ = self.x.activate(new);
             }
             pause(100);
         }
@@ -1100,6 +1169,9 @@ impl Commands for Desk {
     fn run(&mut self, name: &str, args: &Args) -> Result<Value> {
         if matches!(name, "click" | "type" | "press" | "scroll" | "fill_private" | "enter_command" | "click_at" | "drag" | "strokes" | "mouse") {
             self.same_place()?;
+        }
+        if matches!(name, "click" | "type" | "press" | "fill_private" | "enter_command" | "open" | "focus") {
+            hook::mine();
         }
         match name {
             "view" => self.view(),
@@ -1136,7 +1208,7 @@ impl Commands for Desk {
                 self.refuse_terminals()?;
                 let (at, button, keys) = (self.point(args, "x", "y")?, args.text("button"), held_keys(args)?);
                 self.click_mouse(at, &button, &keys, args.yes("double"))?;
-                self.menu = if button == "right" { 3 } else { self.menu };
+                self.menu = if button == "right" { menu_time() } else { self.menu };
                 Ok("Clicked.".into())
             }
             "drag" => {
@@ -1194,6 +1266,11 @@ struct State {
 }
 
 // ---------------------------------------------------------------- starting programs
+
+/// How long Dost looks for a menu that can be open.
+fn menu_time() -> Option<Instant> {
+    Instant::now().checked_add(Duration::from_secs(30))
+}
 
 /// The programs in the menu of the desktop: the name and the command of each desktop entry.
 fn programs() -> Vec<(String, Vec<String>)> {
