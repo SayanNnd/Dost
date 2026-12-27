@@ -75,6 +75,10 @@ pub struct Saved {
     clock: u64,
     since: u64,
     things: BTreeMap<String, Kept>,
+    /// Chats that an unlink took away here. The page has its own copy of them, and it did not say yet that they are gone.
+    left: Vec<String>,
+    /// The last account, and the number of this device in it. After a new link to the same account, what began here still belongs here.
+    before: Option<(String, String)>,
 }
 
 pub trait Disk {
@@ -162,7 +166,7 @@ impl Devices {
         let mut all = disk.load();
         if keys_of(&all).is_none() {
             // The file came from another computer or user, and the lock does not open here. The user links this device again.
-            all = Saved { server: all.server, ..Saved::default() };
+            all = Saved { server: all.server, left: all.left, before: all.before, ..Saved::default() };
         }
         Self {
             disk: Box::new(disk),
@@ -214,6 +218,24 @@ impl Devices {
     /// Everything of one kind that is not deleted.
     pub fn list(&self, kind: Kind) -> Vec<Thing> {
         self.all.borrow().things.values().map(|kept| &kept.thing).filter(|thing| thing.kind == kind && !thing.gone).cloned().collect()
+    }
+
+    /// All chats for a page that opens, also the deleted ones: the page has its own copy, and it can have missed the news.
+    pub fn chats_for_page(&self) -> Vec<Thing> {
+        let all = self.all.borrow();
+        let mut chats: Vec<_> = all.things.values().map(|kept| &kept.thing).filter(|thing| thing.kind == Kind::Chat).cloned().collect();
+        for id in all.left.iter().filter(|id| !all.things.contains_key(*id)) {
+            chats.push(Thing { id: id.clone(), kind: Kind::Chat, home: String::new(), clock: 0, by: String::new(), gone: true, body: Value::Null });
+        }
+        chats
+    }
+
+    /// The page does not have these chats any more.
+    pub fn page_forgot(&self, ids: &[&str]) -> Result<()> {
+        let all = &mut *self.all.borrow_mut();
+        let known = all.left.len();
+        all.left.retain(|id| !ids.contains(&id.as_str()));
+        if all.left.len() == known { Ok(()) } else { self.disk.save(all) }
     }
 
     fn change(&self, kind: Kind, id: &str, body: Option<Value>) -> Result<()> {
@@ -432,7 +454,7 @@ impl Devices {
         if self.on() {
             return Err(Error::new("This device is linked already."));
         }
-        self.enter(&check_server(server)?, name, &Secret::new(), "/v1/accounts").await
+        self.enter(&check_server(server)?, name, &Secret::new(), "/v1/accounts", "").await
     }
 
     /// Links this device with the code that another one shows.
@@ -444,16 +466,21 @@ impl Devices {
         self.all.borrow_mut().server.clone_from(&server);
         let answer = self.now(Method::POST, "/v1/links/take", json!({ "place": ticket.place() }), "").await?;
         let secret = answer["letter"].as_str().and_then(|letter| ticket.unwrap(letter));
-        self.enter(&server, name, &secret.ok_or_else(|| Error::new("This code does not work. Make a new one."))?, "/v1/devices").await
+        let secret = secret.ok_or_else(|| Error::new("This code does not work. Make a new one."))?;
+        self.enter(&server, name, &secret, "/v1/devices", answer["pass"].as_str().unwrap_or_default()).await
     }
 
-    async fn enter(&self, server: &str, name: &str, secret: &Secret, path: &str) -> Result<()> {
-        let me = Device { id: unique(), name: check_name(name) };
+    /// `pass` comes with the code of a linked device and works one time. So a copy of the secret alone opens no door, also not for a device
+    /// that was unlinked.
+    async fn enter(&self, server: &str, name: &str, secret: &Secret, path: &str, pass: &str) -> Result<()> {
+        let (before, left) = (self.all.borrow().before.clone(), self.all.borrow().left.clone());
+        let known = before.filter(|(account, _)| *account == secret.account()).map(|(_, id)| id);
+        let me = Device { id: known.unwrap_or_else(unique), name: check_name(name) };
         server.clone_into(&mut self.all.borrow_mut().server);
         let device = json!({ "id": me.id, "name": secret.seal(&name_place(&me.id), me.name.as_bytes()) });
-        let answer = self.now(Method::POST, path, json!({ "account": secret.account(), "door": secret.door(), "device": device }), "").await?;
+        let answer = self.now(Method::POST, path, json!({ "account": secret.account(), "door": secret.door(), "pass": pass, "device": device }), "").await?;
         let token = answer["token"].as_str().filter(|token| !token.is_empty()).ok_or_else(|| Error::new("The server gave an answer that Dost cannot read."))?;
-        let all = Saved { server: server.to_owned(), me: Some(me), keys: format!("{} {token}", secret.text()), ..Saved::default() };
+        let all = Saved { server: server.to_owned(), me: Some(me), keys: format!("{} {token}", secret.text()), left, ..Saved::default() };
         self.disk.save(&all)?;
         self.all.replace(all);
         self.at.set(0);
@@ -495,11 +522,19 @@ impl Devices {
 
     /// After the end of its link, a device has only what began on it. When there is no other device, it keeps everything.
     fn forget(&self) {
+        let account = self.keys().ok().map(|keys| keys.secret.account());
         let old = self.all.take();
         let me = old.me.map(|me| me.id).unwrap_or_default();
         let theirs = old.things.into_values().map(|kept| kept.thing).filter(|thing| !old.others.is_empty() && thing.home != me && !thing.gone);
-        let theirs = theirs.map(|thing| Thing { gone: true, body: Value::Null, ..thing }).collect();
-        self.all.borrow_mut().server = old.server;
+        let theirs: Vec<_> = theirs.map(|thing| Thing { gone: true, body: Value::Null, ..thing }).collect();
+        {
+            let all = &mut *self.all.borrow_mut();
+            all.server = old.server;
+            all.before = account.map(|account| (account, me.clone()));
+            // The window can be closed now. Its page hears about them when it opens.
+            all.left = old.left;
+            all.left.extend(theirs.iter().filter(|thing| thing.kind == Kind::Chat).map(|thing| thing.id.clone()));
+        }
         let _ = self.disk.save(&self.all.borrow());
         self.problem.take();
         (self.tell)(News::Unlinked(theirs));

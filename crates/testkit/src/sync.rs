@@ -48,10 +48,22 @@ struct Kept {
     closed: BTreeSet<String>,
 }
 
+/// A code that a linked device made for a new one.
+struct Link {
+    /// The secret, closed with the code.
+    letter: Value,
+    account: String,
+    made: Instant,
+}
+
 #[derive(Default)]
 pub struct State {
     kept: Kept,
-    links: HashMap<String, (Value, Instant)>,
+    links: HashMap<String, Link>,
+    /// Who took a letter may bring one device into this account.
+    passes: HashMap<String, (String, Instant)>,
+    /// What each device sent to come in with a code.
+    pub entries: Vec<Value>,
     file: Option<PathBuf>,
     /// Nothing arrives.
     pub offline: bool,
@@ -88,6 +100,7 @@ impl State {
     /// The time for all open codes is over.
     pub fn end_codes(&mut self) {
         self.links.clear();
+        self.passes.clear();
     }
 
     fn save(&self) {
@@ -115,6 +128,7 @@ fn no(status: u16, problem: &str) -> (u16, Value) {
 fn enter(kept: &mut Kept, account: &str, device: &Value) -> (u16, Value) {
     let Some(id) = device["id"].as_str().filter(|id| !id.is_empty() && id.len() < 80) else { return no(400, "The device has no name.") };
     let Some(home) = kept.accounts.get_mut(account) else { return no(404, "The server does not know this account.") };
+    home.devices.retain(|device| device.id != id); // It comes back, and its old key ends.
     if home.devices.len() >= DEVICES {
         return no(409, "There are 10 devices already. Unlink one first.");
     }
@@ -174,14 +188,18 @@ fn answer(state: &mut State, request: &http::Request) -> (u16, Value) {
         }
         ("POST", ["v1", "links", "take"]) => {
             // One time only, also when the answer gets lost.
-            let found = state.links.remove(&text("place")).filter(|(_, made)| made.elapsed() < CODE);
-            return found.map_or_else(
-                || no(404, "This code does not work any more. Make a new one on your other device."),
-                |(letter, _)| (200, json!({ "letter": letter })),
-            );
+            let Some(link) = state.links.remove(&text("place")).filter(|link| link.made.elapsed() < CODE) else {
+                return no(404, "This code does not work any more. Make a new one on your other device.");
+            };
+            let pass = random();
+            state.passes.insert(pass.clone(), (link.account, Instant::now()));
+            return (200, json!({ "letter": link.letter, "pass": pass }));
         }
         ("POST", ["v1", "devices"]) => {
-            if state.kept.accounts.get(&account).is_none_or(|known| known.door != text("door")) {
+            state.entries.push(body.clone());
+            // The secret never changes, so knowing it is not enough: a linked device must ask for this one.
+            let asked = state.passes.remove(&text("pass")).is_some_and(|(place, made)| place == account && made.elapsed() < CODE);
+            if !asked || state.kept.accounts.get(&account).is_none_or(|known| known.door != text("door")) {
                 return no(403, "This code does not work any more. Make a new one on your other device.");
             }
             return enter(&mut state.kept, &account, &body["device"]);
@@ -202,8 +220,9 @@ fn answer(state: &mut State, request: &http::Request) -> (u16, Value) {
     }
     match call {
         ("POST", ["v1", "links"]) => {
-            state.links.retain(|_, (_, made)| made.elapsed() < CODE);
-            state.links.insert(text("place"), (body["letter"].clone(), Instant::now()));
+            state.links.retain(|_, link| link.made.elapsed() < CODE);
+            state.passes.retain(|_, (_, made)| made.elapsed() < CODE);
+            state.links.insert(text("place"), Link { letter: body["letter"].clone(), account: name, made: Instant::now() });
             (200, json!({}))
         }
         ("POST", ["v1", "sync"]) => {
@@ -212,6 +231,9 @@ fn answer(state: &mut State, request: &http::Request) -> (u16, Value) {
         }
         ("DELETE", ["v1", "devices", id]) => {
             account.devices.retain(|device| device.id != *id);
+            // It can have made a code for itself just before.
+            state.links.retain(|_, link| link.account != name);
+            state.passes.retain(|_, (place, _)| *place != name);
             if account.devices.is_empty() {
                 // Nobody can read these letters any more.
                 state.kept.accounts.remove(&name);

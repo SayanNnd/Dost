@@ -9,6 +9,7 @@ const make = (tag, props = {}, ...inside) => {
 };
 const STATES = { waits: 'waits', working: 'works on it', asks: 'waits for your answer there', paused: 'paused', ended: 'ended', stopped: 'stopped', ready: 'the PDF is ready there', failed: 'did not work' };
 const ago = (at) => {
+  if (!at) return '';
   const minutes = Math.floor((Date.now() - at) / 60000);
   if (minutes < 1) return 'now';
   return minutes < 60 ? `${minutes} min ago` : `${Math.floor(minutes / 60)} h ago`;
@@ -100,7 +101,7 @@ export function devices(heard) {
   function draw() {
     $('elsewhere').hidden = !tasks.length;
     $('elsewhere').querySelector('ul').replaceChildren(...tasks.slice(0, 6).map((task) => {
-      const line = make('li', {}, make('time', { textContent: task.device }), make('span', { textContent: task.text }), make('small', { textContent: `${STATES[task.state] ?? task.state}, ${ago(task.at)}` }));
+      const line = make('li', {}, make('time', { textContent: task.device }), make('span', { textContent: task.text }), make('small', { textContent: `${[STATES[task.state] ?? task.state, ago(task.at)].filter(Boolean).join(', ')}` }));
       line.dataset.state = task.state;
       return line;
     }));

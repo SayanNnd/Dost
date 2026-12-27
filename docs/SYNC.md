@@ -44,13 +44,21 @@ A device closes everything with AES-256-GCM before it goes out. The key comes fr
 
 The code for a new device carries the secret. The server keeps a closed copy of it for ten minutes and gives it out one time. The code itself never goes to the server.
 
+With this copy the server gives a pass that also works one time. A new device needs both, the secret and the pass. So a device that the user unlinked cannot come in again with the secret that it still knows: a linked device must make a new code for it.
+
 On Windows the secret is encrypted for the account of the user, like the API key. The shared chats and reminders are plain text in `%APPDATA%\Dost\sync.json`, like the chats in the app window.
 
 ## The end of a link
 
 The user can unlink the device in front of them, or another one that is away. The server refuses its key at once. The next time that device is online it learns this, and deletes what came from the other devices. It keeps what began on it, also what it wrote in the meantime. A device that never goes online again keeps its copy: nobody can delete something on a computer that is off.
 
+The app window has its own copy of the chats. When it is closed at that moment, it hears about the end as soon as it opens.
+
+A device that the user links again to the same account keeps its number. So the tasks that it had saved can start on it again.
+
 When the last device leaves, the server deletes the account and all its letters.
+
+**Limit:** the secret stays the same after an unlink. Someone with a copy of the secret and with the data of the server could read the letters. The real service needs a new secret for the devices that stay, after each unlink.
 
 There is no way back into an account without one of its devices. That is the price of a server that cannot read.
 
@@ -62,7 +70,7 @@ cargo run -p dost-testkit --bin sync-server -- 127.0.0.1:5200
 
 Then link two copies of Dost with `http://127.0.0.1:5200`. For another device in the home network, start it with `0.0.0.0:5200 sync.json` and use the address of this computer. Dost accepts `http` only for this computer and for the home network. Everything else must be `https`.
 
-The tests: `crates/desktop/tests/sync.rs` (two devices, two users, letters that come twice, changes without the internet, a device that was unlinked while it was away, a server that spoils letters), and `two_devices_share_a_chat_a_reminder_and_the_state_of_a_task` with two real copies of the app.
+The tests: `crates/desktop/tests/sync.rs` (two devices, two users, letters that come twice, changes without the internet, a device that was unlinked while it was away, a server that spoils letters, a copy of the secret without a code), and `two_devices_share_a_chat_a_reminder_and_the_state_of_a_task` with two real copies of the app.
 
 ## What we propose for the real service
 

@@ -170,7 +170,7 @@ impl Board {
             };
             // Two devices can start a job in the same moment.
             let id = format!("job-{me}-{id}");
-            let at = ["ended", "began"].iter().filter_map(|key| job[key].as_i64()).find(|at| *at > 0).unwrap_or_default();
+            let at = ["ended", "began", "at"].iter().filter_map(|key| job[key].as_i64()).find(|at| *at > 0).unwrap_or_default();
             self.put(&id, text, state, over, at);
             now.insert(id);
         }

@@ -69,6 +69,11 @@ impl Side {
         chat.body["lines"].as_array().unwrap().iter().map(|line| line["content"].as_str().unwrap().to_owned()).collect()
     }
 
+    /// The chats that a page takes away when it opens.
+    fn deleted(&self) -> Vec<String> {
+        self.devices.chats_for_page().into_iter().filter(|chat| chat.gone).map(|chat| chat.id).collect()
+    }
+
     async fn tasks(&self) -> Vec<(String, String)> {
         self.later.list().await.unwrap().into_iter().map(|task| (task.task, task.on)).collect()
     }
@@ -171,6 +176,7 @@ async fn both_devices_change_things_without_the_internet() {
     assert_eq!((pc.read("chat-1"), phone.read("chat-1")), (all.map(String::from).to_vec(), all.map(String::from).to_vec()));
     // Deleted is deleted, also when the other device wrote in it.
     assert!(pc.read("chat-2").is_empty() && phone.read("chat-2").is_empty());
+    assert_eq!((pc.deleted(), pc.devices.chats_for_page().len()), (vec!["chat-2".to_owned()], 2));
     let size = server.state().size();
     for side in [&phone, &pc, &phone] {
         assert!(side.round().await.is_empty());
@@ -289,6 +295,10 @@ async fn a_device_that_was_unlinked_while_it_was_away_keeps_only_its_own_things(
     pc.round().await;
     let phone = Side::start(folders.1.path());
     assert!(phone.round().await.is_empty() && phone.read("from-pc").is_empty());
+    // The window was closed, and its page has a copy of the chat. It hears about the end when it opens, until it says that the copy is gone.
+    assert_eq!(phone.deleted(), ["from-pc"]);
+    phone.devices.page_forgot(&["from-pc"]).unwrap();
+    assert!(phone.deleted().is_empty() && Side::start(folders.1.path()).deleted().is_empty());
     // The laptop still has the shared chat, as it was at the last exchange.
     assert_eq!((pc.read("from-phone"), pc.tasks().await.len()), (vec!["a note".to_owned()], 1));
 
@@ -296,6 +306,44 @@ async fn a_device_that_was_unlinked_while_it_was_away_keeps_only_its_own_things(
     pc.devices.leave().await.unwrap();
     pc.hear().await;
     assert_eq!((pc.tasks().await.len(), pc.devices.on(), server.state().accounts()), (1, false, 0));
+}
+
+#[tokio::test]
+async fn a_device_that_comes_back_is_the_same_one_and_a_copy_of_its_secret_opens_no_door() {
+    let Home { server, pc, phone, folders } = home().await;
+    phone.later.add("check the bill and write a draft", &soon(), Some("weekly"), now_ms()).await.unwrap();
+    phone.round().await;
+    pc.round().await;
+    let id = phone.devices.me().unwrap().id;
+    let copy = tempfile::tempdir().unwrap();
+    std::fs::copy(folders.1.path().join("sync.json"), copy.path().join("sync.json")).unwrap();
+
+    // What a device sent one time opens nothing a second time. Without a code from a linked device, the secret alone does not either.
+    let entry = server.state().entries[0].clone();
+    let client = reqwest::Client::new();
+    let enter = async |pass: &str| {
+        let mut body = entry.clone();
+        body["pass"] = pass.into();
+        client.post(format!("{}/v1/devices", server.url)).body(body.to_string()).send().await.unwrap().status().as_u16()
+    };
+    assert_eq!((enter(entry["pass"].as_str().unwrap()).await, enter("").await), (403, 403));
+
+    pc.devices.unlink(&id).await.unwrap();
+    pc.hear().await;
+    phone.round().await;
+    assert!(!phone.devices.on());
+    link(&server, &pc, &phone, "Asha phone").await.unwrap();
+    for side in [&phone, &pc, &phone] {
+        side.round().await;
+    }
+    // The weekly task is still the one of the phone, and only the phone can start it.
+    assert_eq!((phone.devices.me().unwrap().id, phone.tasks().await[0].1.as_str()), (id, ""));
+    assert_eq!(pc.tasks().await, [("check the bill and write a draft".into(), "Asha phone".into())]);
+    // The copy has the old key of the phone.
+    let copy = Side::start(copy.path());
+    assert!(copy.devices.on());
+    copy.round().await;
+    assert!(!copy.devices.on() && phone.devices.on() && phone.devices.round().await.is_ok());
 }
 
 #[tokio::test]
@@ -396,6 +444,9 @@ async fn the_other_device_sees_how_a_task_goes_and_no_more() {
     let list = seen(vec![Event::List(vec![]), Event::User("Bill dekho".into()), step(), Event::Halt, Event::State("idle")]).await;
     assert_eq!(list, ["Asha laptop: Bill dekho (stopped)", "Asha laptop: Mail likho (ended)"]);
 
+    let made = now_ms() - 60_000;
+    board.jobs(&json!([{ "id": "job-1", "request": "Three laptops", "stage": "waiting", "at": made, "began": 0, "ended": 0 }]));
+    assert_eq!((seen(vec![]).await[0].as_str(), there.others()[0]["at"].as_i64()), ("Asha laptop: Three laptops (waits)", Some(made)));
     board.jobs(&json!([{ "id": "job-1", "request": "Three laptops", "stage": "working", "began": now_ms(), "ended": 0 }]));
     assert_eq!(seen(vec![]).await[0], "Asha laptop: Three laptops (working)");
     board.jobs(&json!([{ "id": "job-1", "request": "Three laptops", "stage": "done", "began": 1, "ended": now_ms() + 1 }]));

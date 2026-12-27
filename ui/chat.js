@@ -89,6 +89,14 @@ export function chat(birds, draft) {
     if (linked) ask('sync', what).catch((error) => note(plain(error)));
   }
 
+  /** The answer that still comes ends, and nothing saves its chat again. For a chat that goes away. */
+  function cut() {
+    if (!busy) return;
+    send('chat-stop');
+    busy = null;
+    mascot.state('idle');
+  }
+
   /** Chats that changed on another device. They are the whole truth, but for lines that did not go out yet. */
   function heard(on, news) {
     if (on !== linked) sent.clear();
@@ -100,7 +108,7 @@ export function chat(birds, draft) {
       if (gone) {
         chats = chats.filter((c) => c.id !== id);
         sent.delete(id);
-        if (mine === now) changed = 'gone';
+        if (mine && mine === now) { cut(); now = fresh(); changed = 'gone'; }
         continue;
       }
       if (!mine) chats.push(mine = { id, title: '', lines: [], dropped: [] });
@@ -123,9 +131,11 @@ export function chat(birds, draft) {
       chats = chats.sort((a, b) => last(b) - last(a)).slice(0, KEEP);
       localStorage.setItem(KEY, JSON.stringify(chats));
       clean();
+      const cleared = news.filter((c) => c.gone).map((c) => c.id);
+      if (cleared.length) ask('sync', { do: 'cleared', ids: cleared }).catch((error) => console.warn('sync', plain(error)));
       if (changed === 'gone') {
         go();
-        note('You deleted this chat on another device.');
+        note(on ? 'You deleted this chat on another device.' : 'This chat was from another device, and it is not linked any more.');
       } else {
         const follow = changed && open === now && atEnd();
         render();
@@ -169,7 +179,7 @@ export function chat(birds, draft) {
   }
 
   const does = () => document.querySelector('[name=way]:checked').value === 'do';
-  const note = (text = '') => { $('way-note').textContent = text || (does() ? 'Dost does this on your computer and asks before it sends or buys.' : ''); };
+  const note = (text = '') => { $('way-note').textContent = text || (does() ? `Dost does this on your ${place.device} and asks before it sends or buys.` : ''); };
 
   async function take(file) {
     if (does()) return note('A task cannot take a picture. Choose Chat to ask about one.');
@@ -213,7 +223,7 @@ export function chat(birds, draft) {
     };
     const row = make('div', { className: 'actions' }, copy);
     // The chat cannot post. Its words can become a draft on the Work page, and there the user decides.
-    if (now.lines.some((l) => l.role === 'user' && /linked\s?-?in|लिंक्ड/i.test(l.content))) row.append(make('button', { type: 'button', textContent: 'Use as LinkedIn draft', onclick: () => draft(line.content.replaceAll('**', '')) }));
+    if (!place.touch && now.lines.some((l) => l.role === 'user' && /linked\s?-?in|लिंक्ड/i.test(l.content))) row.append(make('button', { type: 'button', textContent: 'Use as LinkedIn draft', onclick: () => draft(line.content.replaceAll('**', '')) }));
     if (line === now.lines.at(-1)) {
       const again = make('button', { type: 'button', textContent: 'Try again' });
       again.onclick = () => { drop(line); answer(); };
@@ -265,7 +275,13 @@ export function chat(birds, draft) {
       open.onclick = () => { go(c); location.hash = 'chat'; };
       const remove = make('button', { type: 'button', className: 'remove', textContent: '×' });
       remove.setAttribute('aria-label', `Delete: ${c.title}`);
-      remove.onclick = () => { chats = chats.filter((x) => x !== c); forget({ do: 'forget', ids: [c.id] }); if (c.id === now.id) go(); else { save(); render(); } };
+      remove.onclick = () => {
+        const open = c.id === now.id;
+        if (open) { cut(); now = fresh(); }
+        chats = chats.filter((x) => x.id !== c.id);
+        forget({ do: 'forget', ids: [c.id] });
+        if (open) go(); else { save(); render(); }
+      };
       return make('li', {}, open, remove);
     }));
     $('forget').hidden = !chats.length;
@@ -286,6 +302,11 @@ export function chat(birds, draft) {
       button.onclick = () => { box.value = text; submit(); };
       return button;
     }));
+  }
+
+  /** On a phone the cursor would open the keyboard, so the user taps the field. */
+  function ready() {
+    if (!place.touch) box.focus();
   }
 
   function go(to = fresh()) {
@@ -327,6 +348,7 @@ export function chat(birds, draft) {
       const other = { ...fresh(), title: nameOf(at) };
       add(other, line);
       chats = [other, ...chats];
+      coming = ''; // The line has it now. When the user deletes this chat, the transcript goes too.
       save();
       render();
       note(`“${nameOf(at)}” is in the list of chats.`);
@@ -334,6 +356,7 @@ export function chat(birds, draft) {
     }
     now.title = nameOf(at);
     add(now, line);
+    coming = '';
     save();
     render();
     toEnd();
@@ -387,7 +410,7 @@ export function chat(birds, draft) {
     now.title ||= (text || image.name).slice(0, 60);
     if (does()) {
       add(now, { role: 'user', content: text, task: true });
-      add(now, { role: 'assistant', content: 'On it. Watch the bird at the top of the screen.', task: true });
+      add(now, { role: 'assistant', content: `On it. Watch the bird ${place.bird}.`, task: true });
       save();
       render();
       toEnd();
@@ -430,6 +453,7 @@ export function chat(birds, draft) {
   $('new-chat').onclick = () => { go(); location.hash = 'chat'; };
   $('forget').onclick = () => {
     if ($('forget').dataset.sure) {
+      cut();
       chats = [];
       now = fresh();
       forget({ do: 'forget-all' });
@@ -442,7 +466,7 @@ export function chat(birds, draft) {
     way.onchange = () => {
       note();
       $('composer').classList.toggle('does', does());
-      box.placeholder = does() ? 'Notepad kholo aur shopping list likho' : 'Ask anything, in any language';
+      box.placeholder = does() ? place.example : 'Ask anything, in any language';
     };
   }
   $('seat').prepend(cookie(10, 0.06));
