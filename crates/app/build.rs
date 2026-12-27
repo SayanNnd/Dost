@@ -34,6 +34,10 @@ const COMMANDS: &[&str] = &[
     "meeting_file",
     "meeting_watch",
     "meeting_notes",
+    "post",
+    "post_file",
+    "post_media",
+    "post_watch",
     "test_result",
 ];
 

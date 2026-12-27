@@ -1,12 +1,13 @@
-// The app window: its title bar, the list on the left, its three pages, and the bird. Each page has a file of its own.
+// The app window: its title bar, the list on the left, its pages, and the bird. Each page has a file of its own.
 import { bird, looks, tint } from './bird.js';
 import { chat } from './chat.js';
 import { home } from './home.js';
+import { post } from './post.js';
 import { settings, onSaved } from './settings.js';
 import { tiles } from './tiles.js';
 import { welcome } from './welcome.js';
 
-const PAGES = ['welcome', 'home', 'chat', 'settings'];
+const PAGES = ['welcome', 'home', 'chat', 'work', 'settings'];
 const win = window.__TAURI__.window.getCurrentWindow();
 const $ = (id) => document.getElementById(id);
 
@@ -21,7 +22,8 @@ const place = tiles(GROUPS);
 
 const choice = () => ({ id: settings.mascot, custom: settings.custom });
 const birds = [...document.querySelectorAll('#brand .bird, #perch .bird, #empty .bird, #tiles .bird')].map((canvas) => bird(canvas, { ...choice(), branch: false }));
-const pages = { home: home(), chat: chat(birds), welcome: welcome(settings) };
+const draft = post();
+const pages = { home: home(), chat: chat(birds, (text) => { draft.take(text); location.hash = 'work'; }), work: draft, welcome: welcome(settings) };
 if (settings.userName) document.querySelector('#home h1').textContent = `Namaste, ${settings.userName}`;
 $('tour-again').onclick = () => { location.hash = 'welcome'; };
 

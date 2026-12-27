@@ -3,7 +3,7 @@
 use dost_testkit::{
     Page,
     app::{App, Window},
-    github,
+    github, linkedin,
     sarvam::{Mock, Say, Step, step, words},
     sleep, wait_for,
 };
@@ -1475,5 +1475,97 @@ async fn the_real_reader_stops_a_no_that_prism_takes_for_a_yes() {
     dost.overlay().ask("haan").await;
     dost.answer("आशा को मेल भेज दिया").await;
     assert_eq!(dost.done().await["sent"].as_array().unwrap().len(), 1);
+    dost.close().await;
+}
+
+#[tokio::test]
+async fn a_linkedin_draft_goes_out_only_after_a_yes_to_the_whole_post() {
+    let (mock, hub) = (Mock::start().await, linkedin::Mock::start().await);
+    let settings = json!({ "apiKey": "test-key", "apiBase": mock.url, "linkedinUrl": hub.url, "language": "hi-IN" });
+    let dost = App::launch(env!("CARGO_BIN_EXE_dost"), settings, "practice", json!([])).await;
+    dost.overlay().eval(APP).await.unwrap();
+    let app = dost.settings();
+    app.see("#tiles", "Privacy").await;
+    let press = async |id: &str| app.eval(&format!("(() => {{ document.getElementById('{id}').click(); return true; }})()")).await.unwrap();
+
+    // Without an account: a draft from the page, with a warning for the number that nobody gave.
+    app.eval("location.hash = 'work'").await.unwrap();
+    let write = |wish: &str| {
+        format!("(() => {{ document.getElementById('post-wish').value = '{wish}'; document.getElementById('post-write').requestSubmit(); return true; }})()")
+    };
+    app.eval(&write("aaj ka demo")).await.unwrap();
+    text_of(&app, "post-check", "Check this: https://dost.example/demo, 500").await;
+    app.see("#post-account", "connect your account").await;
+    assert_eq!(app.eval("document.getElementById('post-look').disabled").await.unwrap(), true);
+
+    // The account, and a picture from the user.
+    let connect = format!(
+        "(() => {{ const f = document.getElementById('linkedin-form'); f.elements.token.value = '{}'; f.requestSubmit(); return true; }})()",
+        linkedin::TOKEN
+    );
+    app.eval(&connect).await.unwrap();
+    text_of(&app, "linkedin-state", "Connected as Asha Rao").await;
+    let picture = "(async () => {
+        const canvas = new OffscreenCanvas(60, 40);
+        canvas.getContext('2d').fillRect(0, 0, 60, 40);
+        const files = new DataTransfer();
+        files.items.add(new File([await canvas.convertToBlob({ type: 'image/png' })], 'mera demo.png', { type: 'image/png' }));
+        const input = document.getElementById('post-file');
+        input.files = files.files;
+        input.dispatchEvent(new Event('change'));
+        return true;
+    })()";
+    app.eval(picture).await.unwrap();
+    app.see("#post-chip", "mera demo.jpg").await;
+    app.see("#post-media img", "").await;
+
+    // The user looks at the whole post, and goes back.
+    press("post-look").await;
+    app.see("#post-last", "Asha Rao").await;
+    app.see("#post-last", "500 log aaye").await;
+    app.see("#post-last", "mera demo.jpg").await;
+    app.eval("(() => { document.querySelector('#post-last .key:not(.go)').click(); return true; })()").await.unwrap();
+    assert_eq!(hub.attempts(), 0);
+
+    // By voice: Dost shortens it, and "nahi" at the question posts nothing.
+    mock.plan([
+        step(|_| Say::Tool("linkedin_draft", json!({}))),
+        step(|v| Say::Tool("linkedin_draft", json!({ "text": if v.has("500 log aaye") { "Dost ka demo ho gaya. #Dost" } else { "?" } }))),
+        step(|v| if v.has("NOTHING is on LinkedIn") { Say::Tool("linkedin_post", json!({})) } else { words("Kuch galat hai.") }),
+        step(|v| words(if v.has("said no") { "Theek hai, post nahi kiya." } else { "Post ho gaya." })),
+    ]);
+    dost.overlay().ask("LinkedIn post chhota karo aur post kar do").await;
+    let question = dost.overlay().see("#ask p", "Dost ka demo ho gaya. #Dost").await;
+    assert!(question.contains("As Asha Rao, for everyone, with the picture \"mera demo.jpg\""), "{question}");
+    dost.overlay().click("#no").await;
+    dost.answer("Theek hai, post nahi kiya").await;
+    assert_eq!((hub.attempts(), hub.state().posts.len()), (0, 0));
+
+    // The last button. LinkedIn takes the post, and its answer gets lost.
+    wait_for(
+        "the new text",
+        5_000,
+        async || Ok((app.eval("document.getElementById('post-text').value").await? == "Dost ka demo ho gaya. #Dost").then_some(())),
+    )
+    .await;
+    hub.state().answer = linkedin::Answer::LostAfterPost;
+    press("post-look").await;
+    app.see("#post-last .words", "Dost ka demo ho gaya. #Dost").await;
+    app.eval("(() => { document.querySelector('#post-last .go').click(); return true; })()").await.unwrap();
+    app.see("#post-problem", "Nobody knows if the post is on LinkedIn").await;
+    app.gone("#post-look").await;
+
+    // Asked again by voice, Dost does not post it a second time.
+    mock.plan([
+        step(|_| Say::Tool("linkedin_post", json!({}))),
+        step(|v| words(if v.has("Look at your profile") { "Pehle apna profile dekho." } else { "Post ho gaya." })),
+    ]);
+    dost.overlay().ask("LinkedIn par phir se post karo").await;
+    dost.answer("Pehle apna profile dekho").await;
+    press("post-there").await;
+    app.see("#post-done", "You found it on LinkedIn").await;
+    app.see("#post-past", "Dost ka demo ho gaya").await;
+    assert_eq!((hub.attempts(), hub.state().posts.len()), (1, 1));
+    assert!(hub.state().posts[0]["content"]["media"]["id"] == "urn:li:image:C1");
     dost.close().await;
 }

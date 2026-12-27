@@ -22,8 +22,11 @@ export async function connections(change) {
     if (!requests.length) $('gate-list').textContent = 'No requests since Dost started.';
   }
 
-  function show({ github, requests = [] }) {
+  function show({ github, linkedin, requests = [] }) {
     list(requests);
+    $('linkedin-on').hidden = !linkedin;
+    $('linkedin-state').textContent = linkedin ? `Connected as ${linkedin}.` : '';
+    second.querySelector('button').textContent = linkedin ? 'Change' : 'Connect LinkedIn';
     $('github-on').hidden = !github;
     $('github-state').textContent = github ? `Connected to ${github.repo} as ${github.account}. Ask: “GitHub issue 30 ke latest comments batao.”` : '';
     token.required = !github;
@@ -32,17 +35,28 @@ export async function connections(change) {
     if (github) repo.value = github.repo;
   }
 
-  const attempt = async (button, wait, work, done) => {
+  const attempt = async (button, wait, work, done, tell = say) => {
     button.disabled = true;
-    say(wait);
+    tell(wait);
     try {
       show(await change(work));
-      say(done);
+      tell(done);
     } catch (error) {
-      say(plain(error));
+      tell(plain(error));
     }
     button.disabled = false;
   };
+
+  const second = $('linkedin-form');
+  const sayLinkedin = (text) => { $('linkedin-note').textContent = text; };
+  second.onsubmit = async (event) => {
+    event.preventDefault();
+    const field = second.elements.token;
+    const work = { linkedin: field.value.trim() };
+    field.value = '';
+    await attempt(second.querySelector('button'), 'Asking LinkedIn…', work, 'Connected. Dost still asks before each post.', sayLinkedin);
+  };
+  $('linkedin-off').onclick = (event) => attempt(event.target, '', { linkedinOff: true }, 'Disconnected. The token is gone from this computer.', sayLinkedin);
 
   form.onsubmit = async (event) => {
     event.preventDefault();

@@ -354,7 +354,8 @@ impl Agent<'_> {
 
     /// Appends the new messages to the conversation, and returns the text to say to the user.
     pub async fn run(&self, messages: &mut Vec<Message>) -> Result<String> {
-        let schema = to_schema(self.tools);
+        let said = messages.iter().filter_map(|m| if let Message::User(text) = m { Some(text.to_lowercase()) } else { None }).collect::<Vec<_>>().join("\n");
+        let schema = to_schema(self.tools.iter().filter(|tool| tool.fits(&said)));
         let mut last = (String::new(), String::new());
         let mut repeats = 0;
         let mut scrolls = Scrolls::default();

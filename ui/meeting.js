@@ -1,6 +1,6 @@
 // A meeting in the chat: the buttons to record it or to choose a file, and the card with its notes and its transcript.
 import { lengthOf, time, toWav } from './audio/recorder.js';
-import { ask, plain, upload, watch } from './bridge.js';
+import { ask, follow, plain, upload } from './bridge.js';
 import { find, keep } from './store.js';
 
 const LARGEST = 500 * 1024 * 1024; // A video of a call is mostly picture.
@@ -104,7 +104,7 @@ export function recording(panel, arrived) {
   }
 
   let taking = '';
-  watch(async (state) => {
+  follow('meeting_watch', async (state) => {
     now = state;
     if (state.problem && state.state === 'idle') open = true;
     draw();

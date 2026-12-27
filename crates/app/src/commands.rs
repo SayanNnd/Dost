@@ -49,6 +49,10 @@ pub fn handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
         meeting_file,
         meeting_watch,
         meeting_notes,
+        post,
+        post_file,
+        post_media,
+        post_watch,
         test_result
     ]
 }
@@ -246,6 +250,32 @@ fn meeting_watch(mail: State<Mail>, channel: Channel<Value>) {
 #[tauri::command]
 async fn meeting_notes(mail: State<'_, Mail>, value: Value) -> Result<Value, String> {
     answer(mail, |reply| Ask::MeetingNotes(value, reply)).await?
+}
+
+/// The LinkedIn draft: a change, a look at the final post, or the yes to it.
+#[tauri::command]
+async fn post(mail: State<'_, Mail>, value: Value) -> Result<Value, String> {
+    answer(mail, |reply| Ask::Post(value, reply)).await?
+}
+
+/// A picture or a video that the user chose for the draft. Its name is in the header, because the body has the bytes.
+#[tauri::command]
+async fn post_file(mail: State<'_, Mail>, request: Request<'_>) -> Result<Value, String> {
+    let InvokeBody::Raw(file) = request.body() else { return Err("Choose a file.".into()) };
+    let coded = request.headers().get("x-name").and_then(|name| name.to_str().ok()).unwrap_or_default();
+    let name = url::form_urlencoded::parse(format!("n={coded}").as_bytes()).next().map(|(_, name)| name.into_owned()).unwrap_or_default();
+    let file = file.clone();
+    answer(mail, |reply| Ask::PostFile(name, file, reply)).await?
+}
+
+#[tauri::command]
+async fn post_media(mail: State<'_, Mail>) -> Result<Response, String> {
+    answer(mail, Ask::PostMedia).await?.map(Response::new)
+}
+
+#[tauri::command]
+fn post_watch(mail: State<Mail>, channel: Channel<Value>) {
+    mail.send(Ask::PostWatch(channel));
 }
 
 #[tauri::command]

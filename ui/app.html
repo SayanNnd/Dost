@@ -20,6 +20,7 @@
     <nav id="nav" aria-label="Pages">
       <a href="#home"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 7L8 2.5 13.5 7v6h-4V9.5h-3V13h-4z"/></svg>Home</a>
       <a href="#chat"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 3.5h11v7.5H7.5l-3 2.5V11h-2z"/></svg>Chat</a>
+      <a href="#work"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 5.5h12v7.5H2zM5.8 5.5V3h4.4v2.5M2 9h12"/></svg>Work</a>
       <a href="#settings"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 5h6.5M12 5h2M2 11h2M7.5 11H14M10.2 3.3a1.7 1.7 0 1 0 0 3.4 1.7 1.7 0 0 0 0-3.4zM5.8 9.3a1.7 1.7 0 1 0 0 3.4 1.7 1.7 0 0 0 0-3.4z"/></svg>Settings</a>
     </nav>
     <section id="past" aria-labelledby="past-title">
@@ -164,6 +165,35 @@
       </div>
     </form>
     <div id="ideas"></div>
+  </main>
+
+  <main id="work" class="page" hidden>
+    <header class="top"><h1>Work</h1></header>
+    <div class="body">
+      <section id="post" aria-labelledby="post-title">
+        <h2 id="post-title">LinkedIn post</h2>
+        <p>Dost writes a draft, and you change it here or by voice. Nothing goes to LinkedIn before you see the whole post and press the last button.</p>
+        <form id="post-write"><input id="post-wish" class="field" maxlength="2000" autocomplete="off" aria-label="What should Dost write?"><button class="key" type="submit"></button></form>
+        <textarea id="post-text" class="field" rows="6" aria-label="The text of the post" placeholder="The draft comes here. You can also write it yourself."></textarea>
+        <div class="knobs"><span id="post-check" class="problem" role="status" hidden></span><span id="post-count"></span></div>
+        <div id="post-media"></div>
+        <div class="knobs">
+          <select id="post-audience" class="field" aria-label="Who sees it"><option value="everyone">Everyone sees it</option><option value="connections">Only connections see it</option></select>
+          <button id="post-attach" class="key" type="button">Add a picture or video</button>
+          <span id="post-chip" hidden><span></span><button id="post-detach" type="button" aria-label="Remove the file" title="Remove the file">×</button></span>
+          <input id="post-file" type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4" hidden>
+        </div>
+        <p id="post-problem" class="problem" role="alert" hidden></p>
+        <div id="post-unsure" class="knobs" hidden><a class="key" href="https://www.linkedin.com/in/me/recent-activity/all/" target="_blank" rel="noreferrer">Open my profile</a><button id="post-there" class="key" type="button">It is there</button><button id="post-missing" class="key" type="button">It is not there</button></div>
+        <p id="post-how" role="status" hidden><span></span> <button id="post-stop" class="key" type="button">Stop</button></p>
+        <p id="post-done" role="status" hidden></p>
+        <p id="post-account" hidden>To post from here, connect your account in <a href="#settings/can">Settings</a>. Without it you can copy the text.</p>
+        <div class="knobs"><button id="post-look" class="key go" type="button">Look at it and post</button><button id="post-copy" class="key" type="button">Copy the text</button><button id="post-undo" class="key" type="button">Go back one version</button><button id="post-clear" class="key" type="button">Delete the draft</button></div>
+        <p id="post-note" role="status"></p>
+        <div id="post-past" hidden><h3>Posted</h3><ul></ul></div>
+        <dialog id="post-last" aria-label="The whole post"></dialog>
+      </section>
+    </div>
   </main>
 
   <main id="settings" class="page" hidden>
@@ -314,6 +344,21 @@
         <button class="key go" type="submit">Connect GitHub</button>
       </form>
       <p id="github-note" role="status"></p>
+        </div>
+    </section>
+    <section id="linkedin" data-group="can">
+      <h2>LinkedIn</h2>
+        <div class="rows">
+      <p>Dost can post a draft from the Work page for you. It shows you the whole post each time and asks. Without a connection you can still write drafts and copy them.</p>
+      <div id="linkedin-on" hidden>
+        <p id="linkedin-state"></p>
+        <button id="linkedin-off" class="key" type="button">Disconnect LinkedIn</button>
+      </div>
+      <form id="linkedin-form">
+        <label><span>LinkedIn token<small>You need an app of your own at <a href="https://www.linkedin.com/developers/apps" target="_blank" rel="noreferrer">LinkedIn for developers</a>, with the products "Share on LinkedIn" and "Sign In with LinkedIn using OpenID Connect". Then <a href="https://www.linkedin.com/developers/tools/oauth/token-generator" target="_blank" rel="noreferrer">make a token</a> with openid, profile and w_member_social. Dost keeps it encrypted on this computer and sends it only to LinkedIn.</small></span> <input class="field" name="token" type="password" autocomplete="off" required></label>
+        <button class="key go" type="submit">Connect LinkedIn</button>
+      </form>
+      <p id="linkedin-note" role="status"></p>
         </div>
     </section>
     <section id="memory" data-group="safe">

@@ -16,6 +16,8 @@ use dost_core::{
 };
 use serde_json::{Map, Value, json};
 
+use crate::linkedin::Account;
+
 /// Encrypts the API key.
 pub trait Vault {
     fn lock(&self, text: &str) -> Option<Vec<u8>>;
@@ -140,36 +142,82 @@ pub struct ConnectionStore {
     vault: Option<Box<dyn Vault>>,
 }
 
+const GITHUB: &str = "github";
+const LINKEDIN: &str = "linkedin";
+
 impl ConnectionStore {
     pub fn new(folder: &Path, vault: Option<Box<dyn Vault>>) -> Self {
         Self { file: folder.join("connections.json"), vault }
     }
 
-    pub async fn github(&self) -> Option<GithubAccount> {
-        let saved = read(&self.file).await?;
-        let word = |key: &str| saved["github"][key].as_str().map(str::to_owned);
-        let locked = word("token")?;
+    async fn all(&self) -> Map<String, Value> {
+        match read(&self.file).await {
+            Some(Value::Object(all)) => all,
+            _ => Map::new(),
+        }
+    }
+
+    /// What is there about one service, and its token.
+    async fn get(&self, service: &str) -> Option<(Value, String)> {
+        let saved = self.all().await.remove(service)?;
+        let locked = saved["token"].as_str()?;
         let token = match &self.vault {
             Some(vault) => vault.open(&BASE64_STANDARD.decode(locked).ok()?)?,
-            None => locked,
+            None => locked.to_owned(),
         };
-        Some(GithubAccount { repo: word("repo")?, account: word("account")?, token })
+        Some((saved, token))
     }
 
-    pub async fn connect_github(&self, account: &GithubAccount) -> Result<()> {
-        let token = match &self.vault {
-            Some(vault) => BASE64_STANDARD.encode(vault.lock(&account.token).ok_or_else(|| Error::new("Dost could not encrypt the token."))?),
-            None => account.token.clone(),
-        };
-        write(&self.file, &json!({ "github": { "repo": account.repo, "account": account.account, "token": token } })).await
+    async fn put(&self, service: &str, mut about: Value, token: &str) -> Result<()> {
+        about["token"] = match &self.vault {
+            Some(vault) => BASE64_STANDARD.encode(vault.lock(token).ok_or_else(|| Error::new("Windows could not encrypt the token."))?),
+            None => token.to_owned(),
+        }
+        .into();
+        let mut all = self.all().await;
+        all.insert(service.to_owned(), about);
+        write(&self.file, &Value::Object(all)).await
     }
 
-    /// The token is gone from this computer after this.
-    pub async fn disconnect_github(&self) -> Result<()> {
+    /// The token is gone from this computer after this. Without any connection the file goes too.
+    async fn remove(&self, service: &str) -> Result<()> {
+        let mut all = self.all().await;
+        all.remove(service);
+        if !all.is_empty() {
+            return write(&self.file, &Value::Object(all)).await;
+        }
         match tokio::fs::remove_file(&self.file).await {
             Err(e) if e.kind() != io::ErrorKind::NotFound => Err(Error::new(format!("Dost could not delete the connection: {e}"))),
             _ => Ok(()),
         }
+    }
+
+    pub async fn github(&self) -> Option<GithubAccount> {
+        let (saved, token) = self.get(GITHUB).await?;
+        let word = |key: &str| saved[key].as_str().map(str::to_owned);
+        Some(GithubAccount { repo: word("repo")?, account: word("account")?, token })
+    }
+
+    pub async fn connect_github(&self, account: &GithubAccount) -> Result<()> {
+        self.put(GITHUB, json!({ "repo": account.repo, "account": account.account }), &account.token).await
+    }
+
+    pub async fn disconnect_github(&self) -> Result<()> {
+        self.remove(GITHUB).await
+    }
+
+    /// The LinkedIn account and its token.
+    pub async fn linkedin(&self) -> Option<(Account, String)> {
+        let (saved, token) = self.get(LINKEDIN).await?;
+        Some((serde_json::from_value(saved["account"].clone()).ok()?, token))
+    }
+
+    pub async fn connect_linkedin(&self, account: &Account, token: &str) -> Result<()> {
+        self.put(LINKEDIN, json!({ "account": account }), token).await
+    }
+
+    pub async fn disconnect_linkedin(&self) -> Result<()> {
+        self.remove(LINKEDIN).await
     }
 }
 

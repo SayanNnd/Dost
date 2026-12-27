@@ -205,6 +205,12 @@ fn answer(request: &Request, state: &mut State) -> Response {
             });
             reply(200, &json!({ "choices": [{ "message": { "content": notes.to_string() } }], "usage": { "prompt_tokens": 700, "completion_tokens": 200 } }))
         }
+        // A LinkedIn post, with a number that nobody gave.
+        "/v2/chat/completions" if body["model"] == "gemma4" && body.to_string().contains("You write LinkedIn posts") => {
+            let change = body.to_string().contains("The change that I want");
+            let post = if change { "Dost ka demo ho gaya." } else { "Aaj humne Dost ka demo diya.\n\n500 log aaye. https://dost.example/demo" };
+            reply(200, &json!({ "choices": [{ "message": { "content": post } }], "usage": { "prompt_tokens": 100, "completion_tokens": 30 } }))
+        }
         "/v2/chat/completions" if body["model"] == "gemma4" && body["stream"] != true => {
             reply(200, &json!({ "choices": [{ "message": { "content": "A red flower." } }] }))
         }

@@ -37,6 +37,7 @@ pub struct Facts {
 
 type Run = Box<dyn Fn(Args) -> LocalBoxFuture<'static, Result<Output>>>;
 type Risky = Box<dyn Fn(Args) -> LocalBoxFuture<'static, Result<Option<Facts>>>>;
+type About = Box<dyn Fn(&str) -> bool>;
 
 pub struct Tool {
     pub name: &'static str,
@@ -53,6 +54,8 @@ pub struct Tool {
     pub(super) asks: &'static str,
     /// The computer of a lesson. Only `guide` has one.
     screen: Option<Rc<dyn Screen>>,
+    /// Only some conversations need this tool. With fewer tools the model chooses better.
+    about: Option<About>,
 }
 
 impl Tool {
@@ -67,7 +70,7 @@ impl Tool {
         F: Future<Output = Result<Output>> + 'static,
     {
         let run: Run = Box::new(move |args| Box::pin(run(args)));
-        Self { name, description, parameters, required, wanted: None, run, risky: None, always_ask: false, asks: "enter this in", screen: None }
+        Self { name, description, parameters, required, wanted: None, run, risky: None, always_ask: false, asks: "enter this in", screen: None, about: None }
     }
 
     /// The gate teaches with this screen when the tool is called.
@@ -105,6 +108,15 @@ impl Tool {
         Self { asks: words, ..self }
     }
 
+    /// The model gets this tool only when `fits` finds its subject in the words of the user. They come in small letters.
+    pub fn about(self, fits: impl Fn(&str) -> bool + 'static) -> Self {
+        Self { about: Some(Box::new(fits)), ..self }
+    }
+
+    pub fn fits(&self, said: &str) -> bool {
+        self.about.as_ref().is_none_or(|fits| fits(said))
+    }
+
     pub async fn run(&self, args: Args) -> Result<Output> {
         (self.run)(args).await
     }
@@ -129,9 +141,9 @@ pub fn note() -> Tool {
 }
 
 /// The shape Sarvam's chat API expects.
-pub fn to_schema(tools: &[Tool]) -> Value {
+pub fn to_schema<'a>(tools: impl IntoIterator<Item = &'a Tool>) -> Value {
     tools
-        .iter()
+        .into_iter()
         .map(|t| {
             let required: Vec<_> = t.required.iter().copied().chain(t.wanted).collect();
             json!({ "type": "function", "function": {

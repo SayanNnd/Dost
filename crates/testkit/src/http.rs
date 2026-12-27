@@ -46,9 +46,14 @@ pub async fn read(stream: &mut BufReader<TcpStream>) -> Option<Request> {
 }
 
 pub async fn write(stream: &mut BufReader<TcpStream>, response: Response) {
+    write_with(stream, response, "").await;
+}
+
+/// `more` has other lines for the head, each with its end.
+pub async fn write_with(stream: &mut BufReader<TcpStream>, response: Response, more: &str) {
     // A page in the extension is another site for the browser, so allow it.
     let head = format!(
-        "HTTP/1.1 {} X\r\ncontent-type: {}\r\ncontent-length: {}\r\nconnection: close\r\naccess-control-allow-origin: *\r\naccess-control-allow-headers: *\r\naccess-control-allow-methods: *\r\n\r\n",
+        "HTTP/1.1 {} X\r\ncontent-type: {}\r\ncontent-length: {}\r\nconnection: close\r\naccess-control-allow-origin: *\r\naccess-control-allow-headers: *\r\naccess-control-allow-methods: *\r\n{more}\r\n",
         response.status,
         response.kind,
         response.body.len()

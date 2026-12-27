@@ -8,9 +8,11 @@ pub mod github;
 pub mod glide;
 mod guarded;
 mod guide;
+pub mod linkedin;
 pub mod mcp;
 pub mod meeting;
 pub mod pictures;
+pub mod posts;
 pub mod reply;
 pub mod report;
 #[cfg(feature = "eyes")]

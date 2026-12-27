@@ -2,6 +2,7 @@ pub mod app;
 pub mod browser;
 pub mod github;
 pub mod http;
+pub mod linkedin;
 pub mod pages;
 pub mod sarvam;
 

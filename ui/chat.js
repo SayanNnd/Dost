@@ -28,7 +28,7 @@ function load() {
 
 /** A chat is { id, title, lines }. A line is { role, content }, and `task` when it was for the computer and not for the chat.
  *  `image` is { id, name } and `meeting` is { id, at, seconds }: the picture and the transcript themselves are in store.js. */
-export function chat(birds) {
+export function chat(birds, draft) {
   const mascot = { state: (name) => birds.forEach((b) => b.state(name)) };
   let chats = load();
   let now = { id: crypto.randomUUID(), title: '', lines: [] };
@@ -117,6 +117,8 @@ export function chat(birds) {
       setTimeout(() => { copy.textContent = 'Copy'; }, 1500);
     };
     const row = make('div', { className: 'actions' }, copy);
+    // The chat cannot post. Its words can become a draft on the Work page, and there the user decides.
+    if (now.lines.some((l) => l.role === 'user' && /linked\s?-?in|लिंक्ड/i.test(l.content))) row.append(make('button', { type: 'button', textContent: 'Use as LinkedIn draft', onclick: () => draft(line.content.replaceAll('**', '')) }));
     if (line === now.lines.at(-1)) {
       const again = make('button', { type: 'button', textContent: 'Try again' });
       again.onclick = () => { now.lines.pop(); answer(); };

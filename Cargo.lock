@@ -1259,6 +1259,7 @@ dependencies = [
  "libc",
  "regex-lite",
  "reqwest",
+ "serde",
  "serde_json",
  "tempfile",
  "tokenizers",

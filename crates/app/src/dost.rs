@@ -21,6 +21,7 @@ use dost_core::{
         local as readers,
         look::look,
         meetings::write_notes,
+        posts::write_post,
         tts::open_speech,
     },
     settings::{Model, Settings},
@@ -32,9 +33,11 @@ use dost_desktop::{
     draw::Drawing,
     eyes::{self, Shot},
     github::{GITHUB, Github, Repo, check_token, github_tools},
+    linkedin::{Account, LINKEDIN, LinkedIn, check_token as check_linkedin},
     mcp::McpGate,
     meeting::{Meetings, Tell},
     pictures::{Seen, Sight},
+    posts::{Posts, post_tools},
     reply::{self, ReplyReader},
     report::Report,
     shots,
@@ -125,6 +128,13 @@ pub enum Ask {
     /// The app window wants to know how the meeting goes.
     MeetingWatch(Channel<Value>),
     MeetingNotes(Value, oneshot::Sender<Result<Value, String>>),
+    /// A change of the LinkedIn draft in the app window, or the yes to post it.
+    Post(Value, oneshot::Sender<Result<Value, String>>),
+    /// The picture or the video that the user chose for it: its name and its bytes.
+    PostFile(String, Vec<u8>, oneshot::Sender<Result<Value, String>>),
+    /// The bytes of that file, for the preview.
+    PostMedia(oneshot::Sender<Result<Vec<u8>, String>>),
+    PostWatch(Channel<Value>),
     /// Only in tests: a command for the driver.
     Drive(u64, String),
     /// Only in tests: Dost's own cursor goes along these places. No places: it goes away.
@@ -154,6 +164,19 @@ pub fn start(app: AppHandle, inbox: mpsc::UnboundedReceiver<Ask>, test: Option<T
         .expect("a thread");
 }
 
+/// Where a page hears how something goes.
+type Watch = Rc<RefCell<Option<Channel<Value>>>>;
+
+fn watcher() -> (Watch, impl Fn(Value)) {
+    let watch = Watch::default();
+    let shared = watch.clone();
+    (watch, move |state| {
+        if let Some(watch) = &*shared.borrow() {
+            let _ = watch.send(state);
+        }
+    })
+}
+
 struct Dost {
     app: AppHandle,
     folder: PathBuf,
@@ -175,7 +198,10 @@ struct Dost {
     /// It does not know the engine: a recording goes on while Dost works, and Dost never hears it.
     meetings: Rc<Meetings>,
     /// Where the app window hears about a meeting.
-    meeting_watch: Rc<RefCell<Option<Channel<Value>>>>,
+    meeting_watch: Watch,
+    /// The LinkedIn draft. It stays when the engine starts again.
+    posts: Rc<Posts>,
+    post_watch: Watch,
     engine: RefCell<Option<Rc<Engine>>>,
     /// Hold to dictate. It does not know the engine, so its words start nothing.
     dictation: RefCell<Option<Rc<Dictation>>>,
@@ -225,9 +251,12 @@ async fn run(app: AppHandle, mut inbox: mpsc::UnboundedReceiver<Ask>, test: Opti
             saver.save().await;
         }
     });
-    let meeting_watch: Rc<RefCell<Option<Channel<Value>>>> = Rc::default();
+    let meeting_watch = Watch::default();
+    let (post_watch, tell_post) = watcher();
     let dost = Rc::new_cyclic(|dost: &Weak<Dost>| Dost {
         app,
+        posts: Posts::open(&folder, tell_post),
+        post_watch,
         meetings: open_meetings(dost.clone(), &folder, meeting_watch.clone()),
         meeting_watch,
         memory: Rc::new(Memory::new(MemoStore::new(&folder))),
@@ -263,6 +292,7 @@ async fn run(app: AppHandle, mut inbox: mpsc::UnboundedReceiver<Ask>, test: Opti
         spawn_local(async move { engine.pause(why).await });
     });
 
+    dost.open_linkedin().await;
     let mut first = true;
     while let Some(ask) = inbox.recv().await {
         let connected = matches!(ask, Ask::Connect(_));
@@ -287,7 +317,7 @@ async fn run(app: AppHandle, mut inbox: mpsc::UnboundedReceiver<Ask>, test: Opti
     }
 }
 
-fn open_meetings(dost: Weak<Dost>, folder: &Path, watch: Rc<RefCell<Option<Channel<Value>>>>) -> Rc<Meetings> {
+fn open_meetings(dost: Weak<Dost>, folder: &Path, watch: Watch) -> Rc<Meetings> {
     let settings = dost.clone();
     let settings = move || settings.upgrade().map(|dost| dost.settings.borrow().clone()).unwrap_or_default();
     Meetings::open(folder, settings, move |what| match what {
@@ -552,6 +582,19 @@ impl Dost {
                     reply.send(work.await.map(|notes| json!(notes)).map_err(|e| e.to_string()))
                 });
             }
+            (Ask::Post(change, reply), _) => {
+                spawn_local(async move { reply.send(self.post(&change).await.map_err(|e| e.to_string())) });
+            }
+            (Ask::PostFile(name, bytes, reply), _) => {
+                let _ = reply.send(self.posts.attach(&name, &bytes).map(Value::from).map_err(|e| e.to_string()));
+            }
+            (Ask::PostMedia(reply), _) => {
+                let _ = reply.send(self.posts.file().map_err(|e| e.to_string()));
+            }
+            (Ask::PostWatch(channel), _) => {
+                let _ = channel.send(self.posts.state());
+                self.post_watch.replace(Some(channel));
+            }
             (Ask::Glide(id, places), _) => {
                 spawn_local(async move {
                     for (x, y) in &places {
@@ -664,6 +707,8 @@ impl Dost {
         if let Some(github) = self.github().await {
             hands.tools.extend(github_tools(&Rc::new(github)));
         }
+        let app = self.app.clone();
+        hands.tools.extend(post_tools(&self.posts, move || windows::open_app(&app, "work")));
         let later = Rc::new(Later::new(ListStore::new(&self.folder, "later")));
         let engine = Engine::new(self.settings.borrow().clone(), hands, later, self.memory.clone(), emit);
         engine.set_reader(self.reader());
@@ -691,9 +736,51 @@ impl Dost {
         self.open_github(Repo::parse(&saved.repo).ok()?, saved.token).ok()
     }
 
+    /// Opens the account of the user for posts, or closes it. No request goes out here.
+    async fn open_linkedin(&self) {
+        // A test has an imitation of LinkedIn. The real token goes only to LinkedIn.
+        let base = self.fixed["linkedinUrl"].as_str().filter(|_| self.testing).unwrap_or(LINKEDIN);
+        let saved = self.connections.linkedin().await;
+        self.posts.connect(saved.map(|(account, token)| LinkedIn::new(base, token, account)));
+    }
+
+    async fn post(self: &Rc<Self>, change: &Value) -> Result<Value> {
+        let posts = &self.posts;
+        match text(change, "do").as_str() {
+            "write" => {
+                let settings = self.settings.borrow().clone();
+                let written = write_post(&settings, &text(change, "wish"), &text(&posts.state(), "text"), &Signal::new()).await?;
+                posts.write(&written.text)?;
+                return Ok(json!(written.check));
+            }
+            "type" => posts.typed(&text(change, "text"))?,
+            "audience" => posts.choose_audience(serde_json::from_value(change["audience"].clone())?)?,
+            "undo" => posts.undo()?,
+            "detach" => posts.detach()?,
+            "clear" => posts.clear()?,
+            "found" => posts.found(change["there"] == true)?,
+            "look" => return Ok(json!(posts.exact()?)),
+            // The page sends back the whole post that the user saw, and only that can go out.
+            "post" => return posts.publish(&serde_json::from_value(change["seen"].clone())?, &Signal::new()).await.map(Value::from),
+            "stop" => posts.cancel(),
+            _ => {}
+        }
+        Ok(Value::Null)
+    }
+
     /// The answer says what is connected, without the token.
     async fn connect(self: &Rc<Self>, change: &Value) -> Result<Value> {
-        if change["disconnect"] == true {
+        if change["linkedinOff"] == true {
+            self.connections.disconnect_linkedin().await?;
+            self.open_linkedin().await;
+        } else if let Some(token) = change["linkedin"].as_str().map(str::trim) {
+            check_linkedin(token)?;
+            let base = self.fixed["linkedinUrl"].as_str().filter(|_| self.testing).unwrap_or(LINKEDIN);
+            let nobody = Account { id: String::new(), name: String::new() };
+            let account = LinkedIn::new(base, token.to_owned(), nobody).who().await?;
+            self.connections.connect_linkedin(&account, token).await?;
+            self.open_linkedin().await;
+        } else if change["disconnect"] == true {
             self.connections.disconnect_github().await?;
             self.start_engine().await; // The old engine ends its calls, and forgets what it read.
         } else if let Some(repo) = change["repo"].as_str() {
@@ -709,7 +796,8 @@ impl Dost {
             self.start_engine().await;
         }
         let github = self.connections.github().await.map(|saved| json!({ "repo": saved.repo, "account": saved.account }));
-        Ok(json!({ "github": github, "requests": self.mcp_gate.seen() }))
+        let linkedin = self.connections.linkedin().await.map(|(account, _)| account.name);
+        Ok(json!({ "github": github, "linkedin": linkedin, "requests": self.mcp_gate.seen() }))
     }
 
     async fn save(self: &Rc<Self>, change: &Value) -> Result<()> {

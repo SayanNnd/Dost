@@ -125,7 +125,10 @@
     return memories;
   };
   let github = null;
+  let linkedin = null;
   const connections = async (change) => {
+    if (change?.linkedin) linkedin = 'Asha Rao';
+    if (change?.linkedinOff) linkedin = null;
     if (change?.disconnect) github = null;
     if (change?.repo) {
       if (!/^[\w.-]+\/[\w.-]+$/.test(change.repo)) throw 'Write the repository as owner/name, for example asha/shop.';
@@ -136,7 +139,7 @@
       { at, server: 'GitHub', tool: 'issue_read', what: 'issue_number 30, method get_comments, owner asha, page 9, perPage 5, repo shop', problem: '' },
       { at: at - 400, server: 'GitHub', tool: 'issue_read', what: 'issue_number 31, method get, owner asha, repo shop', problem: 'GitHub answered with an error.' },
     ] : [];
-    return { github, requests };
+    return { github, linkedin, requests };
   };
   window.preview = { start, answer, tables, tone, voice, memory, defaults };
 
@@ -169,6 +172,45 @@
     write() {
       meeting.tell({ state: 'writing' });
       meeting.wait = setTimeout(() => meeting.tell({ state: 'ready', seconds: 44, transcript: structuredClone(MEETING.transcript) }), 1200);
+    },
+  };
+  // `?post=unsure`, `?post=failed` and `?post=done` show what LinkedIn can answer.
+  const draft = {
+    now: { stage: 'draft', text: '', audience: 'everyone', media: null, account: { id: 'a1', name: 'Asha Rao' }, links: [], most: 3000, canUndo: false, problem: '', link: '', past: [] },
+    old: [],
+    text(text) {
+      if (draft.now.text) draft.old.push(draft.now.text);
+      draft.tell({ stage: 'draft', text, problem: '', links: text.match(/https?:\/\/\S+/g) ?? [], canUndo: draft.old.length > 0 });
+    },
+    async act(value) {
+      const how = new URLSearchParams(location.search).get('post');
+      const wait = (ms) => new Promise((done) => { setTimeout(done, ms); });
+      const { stage, text, account, audience, media } = draft.now;
+      if (value.do === 'write') {
+        await wait(700);
+        draft.text(text ? `${text.split('\n\n')[0]}\n\n#Sarvam` : 'Aaj humne Dost ka pehla demo diya.\n\nDost ek voice agent hai: aap bolte ho, woh aapke computer par kaam karta hai. 4 log, 5 din.\n\nDemo yahan hai: https://dost.example/demo\n\n#Sarvam');
+        return text ? [] : ['4', '5'];
+      }
+      if (value.do === 'type') draft.tell({ stage: 'draft', text: value.text, links: value.text.match(/https?:\/\/\S+/g) ?? [], problem: '' });
+      if (value.do === 'audience') draft.tell({ audience: value.audience });
+      if (value.do === 'undo') { const old = draft.old.pop(); draft.tell({ text: old, canUndo: draft.old.length > 0 }); }
+      if (value.do === 'detach') draft.tell({ media: null });
+      if (value.do === 'clear') { draft.old = []; draft.tell({ stage: 'draft', text: '', media: null, canUndo: false, problem: '' }); }
+      if (value.do === 'look') return { account, audience, text: text.trim(), media };
+      const done = (link) => draft.tell({ stage: 'posted', text: '', media: null, link, canUndo: false, problem: '', past: [{ at: Date.now(), account: account.name, text, link }, ...draft.now.past] });
+      if (value.do === 'found') value.there ? done('') : draft.tell({ stage: 'draft', problem: '' });
+      if (value.do === 'stop') draft.tell({ stage: 'failed', problem: 'You stopped it. Nothing was posted.' });
+      if (value.do === 'post') {
+        draft.tell({ stage: 'sending', problem: '' });
+        await wait(900);
+        if (draft.now.stage !== 'sending') return;
+        draft.tell({ stage: 'sent' });
+        await wait(700);
+        if (how === 'unsure') draft.tell({ stage: 'unsure', problem: 'LinkedIn did not answer after Dost sent the post. Nobody knows if the post is on LinkedIn. Look at your profile before you post it again.' });
+        else if (how === 'failed') draft.tell({ stage: 'failed', problem: 'LinkedIn takes no more requests from this account now. Try again later. Nothing was posted.' });
+        else done('https://www.linkedin.com/feed/update/urn:li:share:7000/');
+      }
+      void stage;
     },
   };
   /** Numbers that look real, for the dashboard. `?usage=none` shows the first day. */
@@ -225,6 +267,10 @@
       },
       meeting_file: async () => { meeting.tell({ state: 'writing', id: `m-${Date.now()}`, at: Date.now() }); meeting.write(); },
       meeting_notes: async () => { await new Promise((done) => { setTimeout(done, 900); }); return MEETING.notes; },
+      post_watch: ({ channel }) => { draft.tell = (state) => channel.onmessage(draft.now = { ...draft.now, ...state }); draft.tell({}); },
+      post: ({ value }) => draft.act(value),
+      post_file: async (bytes, name) => { draft.file = bytes; draft.tell({ media: { id: `file-${Date.now()}`, name, kind: name.endsWith('.mp4') ? 'video' : 'picture', size: bytes.length, mark: '' } }); },
+      post_media: async () => draft.file,
       chat_stop: () => { stopped = true; },
       do_task: () => {},
       // A blurred date, so that the page shows a doubt.
@@ -239,7 +285,7 @@
       window: { getCurrentWindow: () => ({ minimize: button('minimize'), toggleMaximize: button('maximize'), close: button('close') }) },
       core: {
         Channel: class {},
-        invoke: async (name, args) => (calls[name] ? calls[name](args) : answer(name.replaceAll('_', '-'), args?.value)),
+        invoke: async (name, args, options) => (calls[name] ? calls[name](args, decodeURIComponent(options?.headers?.['x-name'] ?? '')) : answer(name.replaceAll('_', '-'), args?.value)),
       },
     };
   } else {

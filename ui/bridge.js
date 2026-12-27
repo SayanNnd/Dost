@@ -15,6 +15,19 @@ export const ask = (name, value) => invoke(name, { value });
 /** A file goes as bytes, and the app answers. */
 export const upload = (name, bytes) => invoke(name, bytes);
 
+/** A file with a name. The bytes are the body, so the name goes in a header. */
+export const attach = (name, file, bytes) => invoke(name, bytes, { headers: { 'x-name': encodeURIComponent(file) } });
+
+/** Asks for the bytes of a file. */
+export const bytes = (name) => invoke(name);
+
+/** The present state at once, and then each change. */
+export function follow(name, handler) {
+  const channel = new Channel();
+  channel.onmessage = handler;
+  invoke(name, { channel }).catch((error) => console.warn(name, plain(error)));
+}
+
 /** Sound goes as bytes and everything else as JSON. */
 export function send(name, value = null) {
   invoke(name.replaceAll('-', '_'), value instanceof Uint8Array ? value : { value }).catch((error) => console.warn(name, plain(error)));
@@ -25,13 +38,6 @@ export function converse(lines, show) {
   const channel = new Channel();
   channel.onmessage = show;
   return invoke('chat', { value: lines, channel });
-}
-
-/** How the meeting goes: the present state at once, and then each change. */
-export function watch(handler) {
-  const channel = new Channel();
-  channel.onmessage = handler;
-  invoke('meeting_watch', { channel }).catch((error) => console.warn('meeting', plain(error)));
 }
 
 /** Calls the handler for everything that the engine shows. The app starts the engine after this. */

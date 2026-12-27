@@ -5,6 +5,7 @@ pub mod http;
 pub mod local;
 pub mod look;
 pub mod meetings;
+pub mod posts;
 pub mod stt;
 pub mod translate;
 pub mod tts;
