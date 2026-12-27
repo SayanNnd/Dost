@@ -62,7 +62,7 @@ Answer with one word: yes, no, change or unclear."""
 
 def main():
     name, *models = sys.argv[1:]
-    lines = read(DATA / f"{name}.jsonl")
+    lines = read(DATA / f"{name}.jsonl", source="person" if name == "test" else "generated")
     _, ask, criteria, _ = app_request()
     for model in models:
         work = (lambda l: prism(l, ask, criteria)) if model == "prism" else (lambda l: prism(l, ask, STRICT)) if model == "prism-strict" else (lambda l: chat(l, model))

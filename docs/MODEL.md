@@ -70,7 +70,7 @@ All replies here are generated, so these numbers cannot let a model into the app
 - **The limit for a yes** of a trained model is 0.3 for both, chosen on `hold2.jsonl` only.
 - **The stricter question** gives Prism about a quarter (written) to a third (spoken) of the earlier false yes. It needs no new model. It is in the release branch, in `crates/core/src/agent/safety.rs`.
 - **sarvam-1 version 2** has the most correct replies. Its licence keeps it out of the app. "agu" (stop, in Telugu) is still read as yes.
-- **MuRIL** is nearly as good on written replies and answers in about 0.02 s. Its licence permits use in the app. Spoken Malayalam is weak (71%).
+- **MuRIL** is nearly as good on written replies and answers in about 0.02 s. Its licence permits use in the app. Since 27 December 2026 the desktop app can use it as a second reader next to Prism: a yes needs both. Together they have 1,345 of 1,450 written replies right with 3 false yes, and 723 of 784 spoken replies with 10 false yes. They miss 30 of 324 written yes, and Dost asks again. Spoken Malayalam is weak (71%).
 - **The rules above still hold:** no test set of real replies, no fallback in the code, no option. So no trained model goes into the app.
 
 ## Results of version 1

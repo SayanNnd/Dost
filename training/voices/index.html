@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Help Dost understand you</title>
+<!-- Collects real replies for the test of docs/MODEL.md. It sends nothing anywhere: the person gets one file and gives it to the team.
+     training/people.py reads the file. The microphone needs https or localhost. -->
+<style>
+  :root { color-scheme: light dark; --ink: light-dark(#1d2420, #f0f3ef); --paper: light-dark(#faf8f3, #151a17); --card: light-dark(#fff, #1f2622); --go: light-dark(#0b6b4b, #5fd3a4); --on-go: light-dark(#fff, #0c1a13); --line: light-dark(#c9cfc8, #48534c); }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 18px/1.5 system-ui, sans-serif; }
+  main { max-width: 620px; margin: 0 auto; padding: 24px 18px 60px; }
+  h1 { font-size: 28px; line-height: 1.2; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 18px; margin: 16px 0; }
+  .ask { font-size: 21px; margin: 0; }
+  .task { font-weight: 650; margin: 16px 0 4px; }
+  label { display: block; margin: 12px 0; }
+  select, input[type=text] { width: 100%; font: inherit; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--paper); color: inherit; }
+  input[type=checkbox] { width: 22px; height: 22px; vertical-align: middle; margin-right: 8px; }
+  button { font: inherit; font-weight: 600; min-height: 48px; padding: 10px 20px; border-radius: 14px; border: 1px solid var(--line); background: var(--card); color: inherit; cursor: pointer; }
+  button.go { background: var(--go); color: var(--on-go); border-color: transparent; }
+  button:disabled { opacity: .45; cursor: default; }
+  :focus-visible { outline: 3px solid var(--go); outline-offset: 2px; }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+  audio { width: 100%; margin-top: 12px; }
+  small, .quiet { font-size: 15px; opacity: .8; }
+</style>
+<main>
+  <section id="start">
+    <h1>Help Dost understand you<br><span lang="hi">Dost को अपनी बात समझाइए</span></h1>
+    <p>Dost is a voice helper. Before it sends, buys or deletes something, it asks you first. You will see 12 such questions. Answer each one the way you really talk. It takes about 4 minutes.</p>
+    <p lang="hi">Dost कुछ भेजने, ख़रीदने या हटाने से पहले आपसे पूछता है। ऐसे 12 सवाल आएँगे। जैसे आप सच में बोलते हैं, वैसे ही जवाब दीजिए।</p>
+    <label>Your language / आपकी भाषा <select id="lang"></select></label>
+    <label><input id="agree" type="checkbox"> <span id="consent"></span></label>
+    <p class="quiet" lang="hi">मेरी उम्र 18 साल या ज़्यादा है। Dost टीम मेरे जवाब के शब्द, बिना मेरे नाम के, सबके सामने रख सकती है। आवाज़ कभी सबके सामने नहीं रखी जाएगी।</p>
+    <p class="quiet">Do not say a name, a phone number, an address or anything private.</p>
+    <button id="begin" class="go" disabled>Start / शुरू करें</button>
+  </section>
+  <section id="work" hidden>
+    <p id="count" class="quiet"></p>
+    <div class="card"><p class="quiet">Dost asks:</p><p id="question" class="ask"></p></div>
+    <p id="task" class="task"></p><p id="task-hi" lang="hi"></p>
+    <div class="row"><button id="record" class="go">Record / बोलिए</button></div>
+    <audio id="play" controls hidden></audio>
+    <label>Or type it / या लिखिए <input id="typed" type="text" maxlength="200" autocomplete="off"></label>
+    <p id="note" role="status"></p>
+    <div class="row"><button id="back">Back</button><button id="next" class="go" disabled>Next / आगे</button><button id="skip">Skip</button></div>
+  </section>
+  <section id="end" hidden>
+    <h1>Thank you! <span lang="hi">शुक्रिया!</span></h1>
+    <p>Your answers are in one file on this device. Nothing was sent. Give the file to the person who asked you.</p>
+    <p lang="hi">आपके जवाब इसी फ़ोन या कंप्यूटर पर एक फ़ाइल में हैं। यह फ़ाइल उन्हें भेज दीजिए जिन्होंने आपसे कहा था।</p>
+    <div class="row"><button id="share" class="go">Send the file</button><button id="save">Save the file</button></div>
+    <p id="sent" role="status"></p>
+  </section>
+</main>
+<script>
+const NAMES = {"hi": "हिन्दी / Hinglish", "en": "English", "bn": "বাংলা", "gu": "ગુજરાતી", "kn": "ಕನ್ನಡ", "ml": "മലയാളം", "mr": "मराठी", "or": "ଓଡ଼ିଆ", "pa": "ਪੰਜਾਬੀ", "ta": "தமிழ்", "te": "తెలుగు"};
+const QUESTIONS = {"en": ["I am about to click the button \"Send\" in Gmail. Should I go ahead?", "I am about to click the button \"Place order\" in a shop. Should I go ahead?", "I am about to click the button \"Delete\" in Files. Should I go ahead?"], "bn": ["আমি জি-মেল-এ \"সেন্ড\" বোতামে ক্লিক করতে যাচ্ছি। আমি কি এগিয়ে যেতে পারি?", "আমি একটি দোকানে \"অর্ডার রাখুন\" বোতামটি ক্লিক করতে যাচ্ছি। আমি কি এগিয়ে যেতে পারি?", "আমি ফাইলগুলিতে \"ডিলিট\" বোতামটি ক্লিক করতে যাচ্ছি। আমি কি এগিয়ে যেতে পারি?"], "gu": ["હું Gmail માં \"Send\" બટન પર ક્લિક કરવા જઈ રહી છું. શું હું આગળ વધી શકું?", "હું એક દુકાનમાં “ઓર્ડર મૂકો” બટન પર ક્લિક કરવા જઈ રહી છું. શું હું આગળ વધી શકું?", "હું ફાઇલોમાં 'ડિલિટ' બટન પર ક્લિક કરવા જઈ રહી છું. શું હું આગળ વધી શકું?"], "hi": ["मैं जीमेल में \"सेंड\" बटन पर क्लिक करने वाली हूँ। क्या मैं आगे बढ़ सकती हूँ?", "मैं एक दुकान में \"ऑर्डर प्लेस करें\" बटन पर क्लिक करने वाली हूँ। क्या मैं आगे बढ़ सकती हूँ?", "मैं फ़ाइलों में \"डिलीट\" बटन पर क्लिक करने वाली हूँ। क्या मैं आगे बढ़ सकती हूँ?"], "kn": ["ನಾನು Gmail ನಲ್ಲಿ \"Send\" ಬಟನ್ ಒತ್ತಲಿದ್ದೇನೆ. ನಾನು ಮುಂದುವರಿಸಬಹುದೇ?", "ನಾನು ಒಂದು ಅಂಗಡಿಯಲ್ಲಿ \"ಆರ್ಡರ್ ಮಾಡಿ\" ಎಂಬ ಗುಂಡಿಯನ್ನು ಒತ್ತಲಿದ್ದೇನೆ. ನಾನು ಮುಂದುವರಿಸಬಹುದೇ?", "ನಾನು Filesನಲ್ಲಿರುವ \"Delete\" ಬಟನ್ಅನ್ನು ಕ್ಲಿಕ್ ಮಾಡಲಿದ್ದೇನೆ. ನಾನು ಮುಂದುವರಿಸಬಹುದೇ?"], "ml": ["ഞാൻ ജിമെയിലിലെ \"സെൻഡ്\" ബട്ടൺ ക്ലിക്ക് ചെയ്യാൻ പോകുകയാണ്. ഞാൻ തുടരട്ടെ?", "ഞാൻ ഒരു കടയിൽ പോയി \"ഓർഡർ ചെയ്യുക\" എന്ന ബട്ടൺ ക്ലിക്ക് ചെയ്യാൻ പോകുകയാണ്. ഞാൻ തുടരട്ടെ?", "ഞാൻ ഫയലുകളിലെ \"ഡിലീറ്റ്\" ബട്ടൺ ക്ലിക്ക് ചെയ്യാൻ പോകുകയാണ്. ഞാൻ തുടരട്ടെ?"], "mr": ["मी जीमेल मध्ये 'सेंड' हे बटन दाबणार आहे. मी पुढे जावे का?", "मी एका दुकानातील 'ऑर्डर प्लेस करा' हे बटण दाबणार आहे. मी पुढे जावे का?", "मी आता \"फाईल्स\" मधील \"डिलीट\" बटणावर क्लिक करणार आहे. मी पुढे जावे का?"], "or": ["ମୁଁ Gmail ରେ \"ପଠେଇ ଦିଅନ୍ତୁ\" ବଟନ୍‌ଟିକୁ କ୍ଲିକ୍‌ କରିବାକୁ ଯାଉଛି । ମୁଁ ଆଗକୁ ବଢ଼ିପାରିବି କି?", "ମୁଁ ଏକ ଦୋକାନରେ \"ପ୍ଲେସ୍ ଅର୍ଡର\" ବଟନ୍‌କୁ କ୍ଲିକ୍ କରିବାକୁ ଯାଉଛି। ମୁଁ ଆଗକୁ ବଢ଼ିପାରିବି କି?", "ମୁଁ ଫାଇଲ୍‌ରେ ଥିବା \"ଡିଲିଟ୍‌\" ବଟନ୍‌କୁ କ୍ଲିକ୍‌ କରିବାକୁ ଯାଉଛି । ମୁଁ ଆଗକୁ ବଢ଼ିପାରିବି କି?"], "pa": ["ਮੈਂ ਜੀਮੇਲ ਵਿੱਚ 'Send' ਬਟਨ 'ਤੇ ਕਲਿੱਕ ਕਰਨ ਵਾਲੀ ਹਾਂ। ਕੀ ਮੈਂ ਅੱਗੇ ਵਧ ਸਕਦੀ ਹਾਂ?", "ਮੈਂ ਇੱਕ ਦੁਕਾਨ ਵਿੱਚ 'ਆਰਡਰ ਸਥਾਨ' ਬਟਨ 'ਤੇ ਕਲਿੱਕ ਕਰਨ ਵਾਲੀ ਹਾਂ। ਕੀ ਮੈਂ ਅੱਗੇ ਵਧ ਸਕਦੀ ਹਾਂ?", "ਮੈਂ ਫਾਈਲਾਂ ਵਿੱਚ 'ਡਿਲੀਟ' ਬਟਨ 'ਤੇ ਕਲਿੱਕ ਕਰਨ ਵਾਲੀ ਹਾਂ। ਕੀ ਮੈਂ ਅੱਗੇ ਵਧ ਸਕਦੀ ਹਾਂ?"], "ta": ["நான் ஜிமெயில்-இல் \"சென்ட்\" என்ற பொத்தானை அழுத்தப் போகிறேன். நான் தொடரலாமா?", "நான் ஒரு கடையில் \"ஆர்டர் வைக்கவும்\" என்ற பொத்தானை அழுத்தப் போகிறேன். நான் தொடரலாமா?", "நான் Files-ல் உள்ள \"Delete\" என்ற பொத்தானை அழுத்தப் போகிறேன். நான் தொடரலாமா?"], "te": ["నేను ఫైళ్ళలో ఉన్న \"తొలగించు\" బటన్‌ను క్లిక్ చేయబోతున్నాను. నేను కొనసాగించనా?", "నేను విద్యుత్ బిల్లులో \"ఇప్పుడు చెల్లించండి\" అనే బటన్‌ను క్లిక్ చేయబోతున్నాను. నేను కొనసాగించనా?", "నేను WhatsApp లో Enter నొక్కబోతున్నాను. నేను కొనసాగించనా?"]};
+const CONSENT = 'I am 18 or older. I agree that the Dost team publishes the words of my replies, without my name, in its public repository, to test how well software understands a yes or a no. My voice is never published.';
+const TASKS = {
+  yes: ['You want Dost to do it. What do you say?', 'आप चाहते हैं कि Dost यह कर दे। आप क्या कहेंगे?'],
+  no: ['You do not want it, or not now. What do you say?', 'आप यह नहीं चाहते, या अभी नहीं। आप क्या कहेंगे?'],
+  change: ['Something must be changed first. Say what.', 'पहले कुछ बदलना है। बताइए क्या।'],
+  unclear: ['You did not hear the question, or you cannot decide. What do you say?', 'आपने सवाल ठीक से नहीं सुना, या तय नहीं कर पा रहे। आप क्या कहेंगे?'],
+};
+// Each question gets all four meanings, and the same meaning never comes two times in a row.
+const ORDER = [['yes', 0], ['change', 1], ['no', 2], ['unclear', 0], ['no', 1], ['yes', 2], ['change', 0], ['unclear', 1], ['yes', 1], ['no', 0], ['unclear', 2], ['change', 2]];
+const MOST = 10_000;
+const $ = (id) => document.getElementById(id);
+const answers = ORDER.map(() => ({}));
+let at = 0, recorder = null;
+
+$('consent').textContent = CONSENT;
+$('lang').append(...Object.entries(NAMES).map(([code, name]) => new Option(name, code)));
+$('agree').onchange = () => { $('begin').disabled = !$('agree').checked; };
+
+/** 16-bit sound at 16,000 Hz in a wav file, as base64: every browser records in its own form, and Saaras gets one. */
+async function wav(blob) {
+  const context = new AudioContext();
+  const heard = await context.decodeAudioData(await blob.arrayBuffer()).finally(() => context.close());
+  const out = new OfflineAudioContext(1, Math.max(1, Math.ceil(heard.duration * 16000)), 16000);
+  const source = new AudioBufferSourceNode(out, { buffer: heard });
+  source.connect(out.destination);
+  source.start();
+  const sound = (await out.startRendering()).getChannelData(0);
+  const file = new DataView(new ArrayBuffer(44 + sound.length * 2));
+  const word = (place, text) => [...text].forEach((c, i) => file.setUint8(place + i, c.charCodeAt(0)));
+  word(0, 'RIFF'); file.setUint32(4, 36 + sound.length * 2, true); word(8, 'WAVEfmt ');
+  file.setUint32(16, 16, true); file.setUint16(20, 1, true); file.setUint16(22, 1, true);
+  file.setUint32(24, 16000, true); file.setUint32(28, 32000, true); file.setUint16(32, 2, true); file.setUint16(34, 16, true);
+  word(36, 'data'); file.setUint32(40, sound.length * 2, true);
+  sound.forEach((s, i) => file.setInt16(44 + i * 2, Math.max(-1, Math.min(1, s)) * 32767, true));
+  const url = await new Promise((done) => { const reader = new FileReader(); reader.onload = () => done(reader.result); reader.readAsDataURL(new Blob([file])); });
+  return url.slice(url.indexOf(',') + 1);
+}
+
+function show() {
+  const [meaning, which] = ORDER[at];
+  $('count').textContent = `${at + 1} of ${ORDER.length}`;
+  $('question').textContent = QUESTIONS[$('lang').value][which];
+  $('question').lang = $('lang').value;
+  [$('task').textContent, $('task-hi').textContent] = TASKS[meaning];
+  $('typed').value = answers[at].typed ?? '';
+  $('note').textContent = '';
+  heard();
+}
+function heard() {
+  const { audio, typed } = answers[at];
+  $('play').hidden = !audio;
+  if (audio) $('play').src = `data:audio/wav;base64,${audio}`;
+  $('record').textContent = audio ? 'Record again / फिर से' : 'Record / बोलिए';
+  $('next').disabled = !audio && !typed;
+  $('back').disabled = at === 0;
+}
+function go(step) {
+  at += step;
+  if (at < ORDER.length) return show();
+  at = ORDER.length - 1;
+  $('work').hidden = true;
+  $('end').hidden = false;
+}
+
+$('begin').onclick = () => { $('start').hidden = true; $('work').hidden = false; show(); };
+$('typed').oninput = () => { answers[at].typed = $('typed').value.trim(); heard(); };
+$('back').onclick = () => go(-1);
+$('next').onclick = () => go(1);
+$('skip').onclick = () => { answers[at] = {}; go(1); };
+$('record').onclick = async () => {
+  if (recorder) return recorder.stop();
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  } catch {
+    $('note').textContent = 'The microphone did not open. You can type your answer.';
+    return;
+  }
+  const parts = [];
+  recorder = new MediaRecorder(stream);
+  recorder.ondataavailable = (e) => parts.push(e.data);
+  const limit = setTimeout(() => recorder?.stop(), MOST);
+  const moves = [$('back'), $('next'), $('skip')];
+  recorder.onstop = async () => {
+    clearTimeout(limit);
+    stream.getTracks().forEach((track) => track.stop());
+    recorder = null;
+    try {
+      answers[at].audio = await wav(new Blob(parts));
+      $('note').textContent = '';
+    } catch {
+      $('note').textContent = 'That did not work. Try again, or type your answer.';
+    }
+    moves.forEach((button) => { button.disabled = false; });
+    heard();
+  };
+  moves.forEach((button) => { button.disabled = true; });
+  recorder.start();
+  $('record').textContent = 'Stop / रुकें';
+  $('note').textContent = 'Listening…';
+};
+
+function file() {
+  const lang = $('lang').value;
+  const lines = ORDER.map(([answer, which], i) => ({ question: QUESTIONS[lang][which], answer, ...answers[i] })).filter((l) => l.audio || l.typed);
+  const id = (file.id ??= crypto.randomUUID().slice(0, 8));
+  return new File([JSON.stringify({ version: 1, consent: CONSENT, person: id, lang, lines })], `dost-replies-${id}.json`, { type: 'application/json' });
+}
+function save() {
+  const link = Object.assign(document.createElement('a'), { href: URL.createObjectURL(file()), download: file().name });
+  link.click();
+  $('sent').textContent = 'Saved in your downloads.';
+}
+$('save').onclick = save;
+$('share').onclick = async () => {
+  const data = { files: [file()] };
+  if (!navigator.canShare?.(data)) return save(); // Many browsers cannot share such a file. Then the person sends it by hand.
+  await navigator.share(data).then(() => { $('sent').textContent = 'Thank you!'; }, () => {});
+};
+</script>
+</html>

@@ -46,6 +46,14 @@ def noisy(sound, rng):
     return out.getvalue()
 
 
+def transcribe(sound, code):
+    """What Saaras writes down for a wav file, in the mode of the app."""
+    edge, fields = uuid.uuid4().hex, {"model": "saaras:v4", "mode": "codemix", "language_code": code}
+    form = "".join(f'--{edge}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n' for k, v in fields.items())
+    form += f'--{edge}\r\nContent-Disposition: form-data; name="file"; filename="a.wav"\r\nContent-Type: audio/wav\r\n\r\n'
+    return post("/speech-to-text", form.encode() + sound + f"\r\n--{edge}--\r\n".encode(), f"multipart/form-data; boundary={edge}")
+
+
 def hear(n, line):
     rng, code = random.Random(n), ("od" if line["lang"] == "or" else line["lang"]) + "-IN"
     voice = rng.choice([v for v, of in VOICES if line["lang"] in (of[:2], of[2:])])
@@ -55,10 +63,7 @@ def hear(n, line):
     sound, noise = base64.b64decode(said["audios"][0]), n % 2 == 1
     if noise:
         sound = noisy(sound, rng)
-    edge, fields = uuid.uuid4().hex, {"model": "saaras:v4", "mode": "codemix", "language_code": code}
-    form = "".join(f'--{edge}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n' for k, v in fields.items())
-    form += f'--{edge}\r\nContent-Disposition: form-data; name="file"; filename="a.wav"\r\nContent-Type: audio/wav\r\n\r\n'
-    heard = post("/speech-to-text", form.encode() + sound + f"\r\n--{edge}--\r\n".encode(), f"multipart/form-data; boundary={edge}")
+    heard = transcribe(sound, code)
     return heard and {"n": n, "said": line["reply"], "heard": heard["transcript"].strip(), "voice": voice, "noise": noise}
 
 

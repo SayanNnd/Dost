@@ -91,6 +91,8 @@ Each file is JSON Lines in UTF-8. One line is one reply.
 | `data/bench.jsonl` | `collect.py` | The written benchmark. Never used for training |
 | `data/bench-spoken.jsonl` | `speak.py` | The spoken benchmark: Bulbul says a reply and Saaras writes it down |
 | `results/` | `baseline.py`, `train.py`, `compare.py` | The answer of each model for each reply, and the numbers. In git |
+| `voices/index.html`, `people.py` | Written by hand | The page that collects real replies, and the script that reads its files |
+| `pack.py` | Written by hand | Makes `reply-reader.gguf` (248 MB) for the desktop app from the trained MuRIL |
 | `out/` | `train.py` | Weights, adapters and logs. Not in git |
 
 ### Training and development: generated
@@ -124,10 +126,10 @@ A wrong sentence in the data is worse than a missing one. If you speak one of th
 
 How the team collects it:
 
-1. Make a short form. It shows the question of Dost in the language of the person, as the app shows it.
-2. The first field of the form is the consent sentence: "I agree that the Dost team publishes my replies, without my name, in its public repository, to test how well software understands a yes or a no."
-3. The form asks: "What do you say or type when you mean yes? When you mean no? When you want a change first? When you did not hear the question?" It asks for three replies each, written as the person speaks.
-4. For spoken replies, the person talks to Dost and we keep the text that Saaras returned. Do not correct it.
+1. Put `voices/index.html` on an https address, because a browser gives the microphone only there. It is one file with no server. It shows 12 questions of Dost in the language of the person, and each person must agree to the consent sentence first.
+2. The person answers in their own words, by voice or by typing: three times yes, no, a change first, and "I did not hear" or "I cannot decide". The page sends nothing. The person gets one file and gives it to you.
+3. `people.py read FILES` writes what Saaras heard to `out/people.jsonl`. It needs the key. Do not correct the words.
+4. Read that file and do points 5 and 6. Then `people.py build` writes `data/test.jsonl` and says how far it is from the goal. Delete the files with the voices.
 5. The answer of a line is what the person meant. If the border rules above give another answer, leave the line out and write the case down in `docs/MODEL.md`.
 6. Remove each reply that has a name, a phone or account number, an address or a private message.
 7. Write the lines in the form above, with `"source": "person"`. Do not add generated lines.
@@ -135,7 +137,7 @@ How the team collects it:
 
 A useful size is 300 replies or more from 20 people or more, with 200 or more that are not a yes. With fewer, one false yes changes the rate too much.
 
-`prepare.py`, `train.py` and `compare.py` read `data/test.jsonl` when it exists, and check that each line says `"source": "person"`. `baseline.py` measures Prism on it with `--set test`.
+`prepare.py`, `train.py` and `compare.py` read `data/test.jsonl` when it exists, and check that each line says `"source": "person"`. `baseline.py` measures Prism on it with `--set test`. For the app: `measure.py test prism-strict`, `predict.py FOLDER muril-v2 test`, then `report.py` shows Prism, MuRIL and both together.
 
 ## Run it again
 

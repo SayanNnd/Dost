@@ -23,24 +23,37 @@ def limit_of(model):
     return APP_LIMIT if model.startswith("prism") else 0
 
 
+def agree(prism, second):
+    """As `agree` in crates/core/src/agent/safety.rs."""
+    return "unclear" if second == "yes" != prism else second
+
+
 def main():
+    assert [agree(*p) for p in (("yes", "yes"), ("no", "yes"), ("yes", "no"), ("no", "change"))] == ["yes", "unclear", "no", "change"]
     md = ["# The benchmark of replies", "", "Made by `training/report.py`. Models wrote the replies, three models labelled them, and a second reader decided the disputed ones. No real user said them.", ""]
-    for name, title in (("dev", "The older development replies"), ("bench", "Written replies"), ("bench-spoken", "Spoken replies, as Saaras heard them")):
-        lines = read(DATA / f"{name}.jsonl")
+    for name, title in (("dev", "The older development replies"), ("bench", "Written replies"), ("bench-spoken", "Spoken replies, as Saaras heard them"), ("test", "Replies of real people")):
+        if not (DATA / f"{name}.jsonl").exists():
+            continue
+        lines = read(DATA / f"{name}.jsonl", source="person" if name == "test" else "generated")
         table, by = [], defaultdict(dict)
+        found = {}
         for model, label in MODELS.items():
             got = rows(RESULTS / f"{model}.{name}.jsonl")
             if sum(key(l) in got for l in lines) < len(lines):
                 print(f"{model} has {len(got)} of {len(lines)} answers for {name}: left out")
                 continue
             limit = limit_of(model)
-            n = numbers(lines, [answer(got[key(l)]["probabilities"], limit) for l in lines])
+            found[model] = [answer(got[key(l)]["probabilities"], limit) for l in lines]
+            n = numbers(lines, found[model])
             times = [got[key(l)]["seconds"] for l in lines if "seconds" in got[key(l)]]
             facts = RESULTS / f"{model}.json"
             seconds = statistics.median(times) if times else json.loads(facts.read_text())["reply seconds median"]
             table.append(f"| {label} | {limit or '-'} | {share(n['right'], n['lines'])} | {share(n['false yes'], n['not yes'])} | {share(n['missed yes'], n['yes'])} | {seconds:.2f} s |")
             for lang, (right, total) in n["groups"]["language"].items():
                 by[lang][label] = f"{100 * right / total:.0f}%"
+        if {"prism-strict", "muril-v2"} <= found.keys():
+            n = numbers(lines, [agree(*pair) for pair in zip(found["prism-strict"], found["muril-v2"])])
+            table.append(f"| **The app: a yes needs Prism and MuRIL** | - | {share(n['right'], n['lines'])} | {share(n['false yes'], n['not yes'])} | {share(n['missed yes'], n['yes'])} | - |")
         md += [f"## {title}: {len(lines)}", "", "| Model | Limit for a yes | Right | False yes | Missed yes | Time for one reply |", "|---|---|---|---|---|---|", *table, ""]
         labels = list(next(iter(by.values()), {}))
         md += ["Right, by language:", "", "| Language | " + " | ".join(labels) + " |", "|---" * (len(labels) + 1) + "|", *(f"| {lang} | " + " | ".join(by[lang][l] for l in labels) + " |" for lang in sorted(by)), ""]

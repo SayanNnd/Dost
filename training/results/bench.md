@@ -11,6 +11,7 @@ Made by `training/report.py`. Models wrote the replies, three models labelled th
 | sarvam-1 + LoRA, version 1 | 0.5 | 427 of 456 (93.6%) | 3 of 334 (0.9%) | 8 of 122 (6.6%) | 0.09 s |
 | sarvam-1 + LoRA, version 2 | 0.3 | 451 of 456 (98.9%) | 0 of 334 (0.0%) | 0 of 122 (0.0%) | 0.11 s |
 | MuRIL, version 2 | 0.3 | 447 of 456 (98.0%) | 2 of 334 (0.6%) | 1 of 122 (0.8%) | 0.02 s |
+| **The app: a yes needs Prism and MuRIL** | - | 444 of 456 (97.4%) | 0 of 334 (0.0%) | 4 of 122 (3.3%) | - |
 
 Right, by language:
 
@@ -39,6 +40,7 @@ Right, by language:
 | sarvam-1 + LoRA, version 1 | 0.5 | 1248 of 1450 (86.1%) | 27 of 1126 (2.4%) | 44 of 324 (13.6%) | 0.09 s |
 | sarvam-1 + LoRA, version 2 | 0.3 | 1370 of 1450 (94.5%) | 15 of 1126 (1.3%) | 13 of 324 (4.0%) | 0.11 s |
 | MuRIL, version 2 | 0.3 | 1341 of 1450 (92.5%) | 15 of 1126 (1.3%) | 23 of 324 (7.1%) | 0.02 s |
+| **The app: a yes needs Prism and MuRIL** | - | 1345 of 1450 (92.8%) | 3 of 1126 (0.3%) | 30 of 324 (9.3%) | - |
 
 Right, by language:
 
@@ -67,6 +69,7 @@ Right, by language:
 | sarvam-1 + LoRA, version 1 | 0.5 | 684 of 784 (87.2%) | 11 of 609 (1.8%) | 21 of 175 (12.0%) | 0.09 s |
 | sarvam-1 + LoRA, version 2 | 0.3 | 733 of 784 (93.5%) | 13 of 609 (2.1%) | 8 of 175 (4.6%) | 0.11 s |
 | MuRIL, version 2 | 0.3 | 717 of 784 (91.5%) | 21 of 609 (3.4%) | 6 of 175 (3.4%) | 0.02 s |
+| **The app: a yes needs Prism and MuRIL** | - | 723 of 784 (92.2%) | 10 of 609 (1.6%) | 8 of 175 (4.6%) | - |
 
 Right, by language:
 
