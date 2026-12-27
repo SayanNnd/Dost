@@ -11,7 +11,7 @@ use dost_core::{
         safety::Decide,
         tool::{Args, Output, Tool, note},
     },
-    sarvam::chat::{ChatReply, ChatRequest},
+    sarvam::chat::{ChatReply, ChatRequest, Think},
     settings::Habits,
 };
 use serde_json::{Value, json};
@@ -21,7 +21,7 @@ struct Script(RefCell<VecDeque<Value>>, Option<Signal>, RefCell<Vec<bool>>);
 
 impl Chat for Script {
     fn chat<'a>(&'a self, request: ChatRequest<'a>) -> LocalBoxFuture<'a, Result<ChatReply>> {
-        self.2.borrow_mut().push(request.stuck);
+        self.2.borrow_mut().push(request.think == Think::Longer);
         if let Some(signal) = &self.1 {
             signal.cancel();
         }
@@ -134,6 +134,20 @@ fn only_the_newest_screen_view_is_sent() {
     assert_eq!(sent[0]["content"], "Clicked. (old screen view removed)");
     assert_eq!(sent[1]["content"], "new page");
     assert!(sent.as_array().unwrap().iter().all(|m| m.get("view").is_none()));
+}
+
+#[test]
+fn the_last_view_of_another_place_stays_without_its_numbers() {
+    let view = |content: &str| Message::Tool { id: "x".into(), content: content.into(), view: true };
+    let bill = "Switched.\n\nPage: Bill\nScrolled: 100% of the page seen\n\nAmount due: Rs 2,365\n[1] button \"Pay now\"";
+    let mail = |body: &str| view(&format!("Typed.\n\nPage: Mail\n\nYour bill is Rs 1,240\n[3] textbox \"Message body\" {body}"));
+    let messages = [view("Looked.\n\nPage: News\n\nRain"), view(bill), view(bill), mail("(empty)"), mail("value=\"Hi\"")];
+    let sent: Vec<_> = for_model(&messages).into_iter().map(|m| m.content.into_owned()).collect();
+    assert_eq!((sent[0].as_str(), sent[1].as_str()), ("Looked. (old screen view removed)", "Switched. (old screen view removed)"));
+    assert!(sent[2].starts_with("Switched.\n") && sent[2].contains("Amount due: Rs 2,365\nbutton \"Pay now\""), "{}", sent[2]);
+    assert!(sent[2].contains("not in front now") && !sent[2].contains("[1]"), "{}", sent[2]);
+    assert_eq!(sent[3], "Typed. (old screen view removed)");
+    assert!(sent[4].contains("[3] textbox \"Message body\" value=\"Hi\""));
 }
 
 #[test]
@@ -445,6 +459,22 @@ async fn asking_to_continue_goes_back_one_time_and_other_questions_do_not() {
     assert_eq!(run(&mut vec![], &[], &script([say("Continue?"), say("Continue?")]), None).await.unwrap(), "Continue?");
 }
 
+#[tokio::test]
+async fn asking_for_a_yes_in_words_goes_back_one_time_after_some_work() {
+    let tools = || [tool("click", &[], || Ok(Output::view("Clicked.\n\nnew page")))];
+    let work = || raw("click", r#"{"ref":1,"name":"Compose"}"#);
+    for question in ["Mail taiyaar hai. Ab send kar doon?", "All is filled in. Should I go ahead and click Send?", "मेल तैयार है। भेज दूँ?"]
+    {
+        let said = run(&mut vec![], &tools(), &script([work(), say(question), say("ok")]), None).await.unwrap();
+        assert_eq!(said, "ok", "{question}");
+        // Nothing is done yet, so this can be a real question.
+        assert_eq!(run(&mut vec![], &tools(), &script([say(question)]), None).await.unwrap(), question);
+    }
+    for other in ["Kaunsi Asha ko bhejna hai?", "Which order do you mean?", "Mail bhej diya. Aur kuch?"] {
+        assert_eq!(run(&mut vec![], &tools(), &script([work(), say(other)]), None).await.unwrap(), other);
+    }
+}
+
 /// A page of some screens. The tool scrolls through them, and the output says how often it ran.
 fn page(screens: i32) -> (Tool, std::rc::Rc<Cell<usize>>) {
     let runs = std::rc::Rc::new(Cell::new(0));
@@ -469,6 +499,7 @@ async fn scrolling_up_and_down_without_progress_gets_a_hint_and_then_ends() {
         let mut messages = vec![];
         let answers = (0..25).map(|i| scroll(if i % 2 == 0 { "down" } else { "up" }));
         let text = run(&mut messages, &[tool], &script(answers), None).await.unwrap();
+        // The model gets one last word. This one does not take it.
         assert!(text.contains("not done"), "{text}");
         assert!(runs.get() < 10, "{}", runs.get());
         assert!(results(&messages).iter().any(|r| r.contains("nothing new")));

@@ -4,15 +4,19 @@ use std::{
     cell::RefCell,
     collections::HashSet,
     hash::{DefaultHasher, Hash, Hasher},
-    sync::atomic::{AtomicUsize, Ordering},
+    sync::{
+        LazyLock,
+        atomic::{AtomicUsize, Ordering},
+    },
 };
 
+use regex_lite::Regex;
 use serde::Serialize;
 
 use super::{
     checklist::{CHECKLIST, Checklist},
     computer_tools::{SAME_PICTURE, click_word},
-    doubt::{Doubt, STARTED, Watch, admits},
+    doubt::{Doubt, STARTED, Watch, admits, view_of, window_of},
     planner::{PLAN, Planner, Planning, Trace},
     safety::{Decide, did_work},
     tool::{Args, Output, Tool, cut, text, to_schema, yes},
@@ -20,7 +24,7 @@ use super::{
 use crate::{
     Error, LocalBoxFuture, Result, Signal,
     rt::{ms, sleep},
-    sarvam::chat::{ChatReply, ChatRequest, Function, Incoming, Outgoing, ToolCall},
+    sarvam::chat::{ChatReply, ChatRequest, Function, Incoming, Outgoing, Think, ToolCall},
     settings::Habits,
 };
 
@@ -30,6 +34,8 @@ const FEW_STEPS: usize = 25;
 const READ_SCREEN: &str = "read_screen";
 const MAX_REPEATS: usize = 3;
 const KEEP_MESSAGES: usize = 60;
+/// How much stays of the window or page that was in front before this one.
+const OTHER_LETTERS: usize = 4000;
 /// Scrolls without progress before the model gets a hint, and before the work stops.
 const LOST_HINT: usize = 3;
 const LOST_LIMIT: usize = 6;
@@ -76,17 +82,55 @@ impl Message {
     }
 }
 
-/// Only the newest screen view is useful. Older ones cost tokens and confuse the model.
-pub fn for_model(messages: &[Message]) -> Vec<Outgoing<'_>> {
-    let last_view = messages.iter().rposition(|m| matches!(m, Message::Tool { view: true, .. }));
-    messages.iter().enumerate().map(|(i, m)| outgoing(m, Some(i) == last_view)).collect()
+/// What the model still sees of a view.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Keep {
+    All,
+    /// The words, without the numbers of the items: nobody can use them from another place.
+    Words,
+    Nothing,
 }
 
-fn outgoing(message: &Message, newest: bool) -> Outgoing<'_> {
+/// The newest screen view counts, and older ones cost tokens and confuse the model. One of them stays: the last view of the window or page
+/// that was in front before this one. A task that takes a fact from one place to another needs both, and the model often makes no note.
+/// Without it, Dost took the amount of another bill that stood on the page where it wrote.
+pub fn for_model(messages: &[Message]) -> Vec<Outgoing<'_>> {
+    let mut views = messages
+        .iter()
+        .enumerate()
+        .rev()
+        .filter_map(|(i, m)| if let Message::Tool { content, view: true, .. } = m { Some((i, window_of(content))) } else { None });
+    let newest = views.next();
+    let before = newest.as_ref().and_then(|(_, here)| views.find(|(_, place)| !place.is_empty() && place != here)).map(|(i, _)| i);
+    let newest = newest.map(|(i, _)| i);
+    let keep = |i| {
+        if Some(i) == newest {
+            Keep::All
+        } else if Some(i) == before {
+            Keep::Words
+        } else {
+            Keep::Nothing
+        }
+    };
+    messages.iter().enumerate().map(|(i, m)| outgoing(m, keep(i))).collect()
+}
+
+/// The words of a view from another place.
+fn words_of(view: &str) -> String {
+    static NUMBER: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?m)^(\s*)\[\d+\] ").unwrap());
+    format!(
+        "{}\n\n(This place is not in front now. Its words stay here for facts, and its items cannot be used from where you are.)\n{}",
+        view.lines().next().unwrap_or_default(),
+        cut(&NUMBER.replace_all(view_of(view), "$1"), OTHER_LETTERS),
+    )
+}
+
+fn outgoing(message: &Message, keep: Keep) -> Outgoing<'_> {
     let (content, tool_calls, tool_call_id): (Cow<'_, str>, &[ToolCall], Option<&str>) = match message {
         Message::System(text) | Message::User(text) | Message::Aside(text) => (text.into(), &[], None),
         Message::Assistant { content, calls } => (content.into(), calls, None),
-        Message::Tool { id, content, view: true } if !newest => {
+        Message::Tool { id, content, view: true } if keep == Keep::Words => (words_of(content).into(), &[], Some(id)),
+        Message::Tool { id, content, view: true } if keep == Keep::Nothing => {
             (format!("{} (old screen view removed)", content.lines().next().unwrap_or_default()).into(), &[], Some(id))
         }
         Message::Tool { id, content, .. } => (content.into(), &[], Some(id)),
@@ -208,13 +252,29 @@ impl Scrolls {
     }
 }
 
+/// The question at the end of an answer, in small letters.
+fn question(text: &str) -> Option<String> {
+    let text = text.trim_end().to_lowercase();
+    let last = text.trim_end_matches(['?', '？']);
+    (last.len() < text.len()).then(|| last.rsplit(['.', '!', '।', '\n']).next().unwrap_or_default().to_owned())
+}
+
 /// "Should I continue?" is no answer: the user already asked for the task.
 fn asks_to_go_on(text: &str) -> bool {
     const GO_ON: [&str; 8] = ["continue", "go on", "keep going", "keep trying", "aage badh", "jaari rakh", "आगे बढ़", "जारी रख"];
-    let text = text.trim_end().to_lowercase();
-    let last = text.trim_end_matches(['?', '？']);
-    let question = last.rsplit(['.', '!', '।', '\n']).next().unwrap_or_default();
-    last.len() < text.len() && GO_ON.iter().any(|words| question.contains(words))
+    question(text).is_some_and(|question| GO_ON.iter().any(|words| question.contains(words)))
+}
+
+/// "Send kar doon?" The app asks this itself, with the exact action, when the button is pressed. A yes to these words would only bring the same
+/// question a second time.
+fn asks_for_a_yes(text: &str) -> bool {
+    const I: [&str; 13] = ["should i ", "shall i ", "want me to ", "may i ", "can i ", " doon", " dun", " du ", " karoon", " karun", " दूँ", " दूं", " करूँ"];
+    const ACT: [&str; 16] =
+        ["send", "bhej", "order", "submit", "click", "press", "book", "pay", "delete", "post", "भेज", "सेंड", "ऑर्डर", "सबमिट", "डिलीट", "क्लिक"];
+    question(text).is_some_and(|question| {
+        let question = format!(" {} ", question.trim());
+        I.iter().any(|word| question.contains(word)) && ACT.iter().any(|word| question.contains(word))
+    })
 }
 
 /// "Compose button kidhar hai?" The user wants to see the place.
@@ -397,7 +457,8 @@ impl Agent<'_> {
             } else {
                 // New words can make this request useless.
                 self.ready().await?;
-                let request = ChatRequest { messages: for_model(messages), tools: &schema, signal: self.signal, stuck: stuck && self.habits.think_harder };
+                let think = if stuck && self.habits.think_harder { Think::Longer } else { Think::Usual };
+                let request = ChatRequest { messages: for_model(messages), tools: &schema, signal: self.signal, think };
                 planning.beside(crate::until(self.signal, self.chat.chat(request))).await?
             };
             self.ready().await?;
@@ -429,6 +490,16 @@ impl Agent<'_> {
                     messages.push(Message::Aside(
                         "(Not from the user: a check by Dost. Nobody heard your answer yet.) Do not ask whether to continue. \
                          Go on in a safe way. If no way works, say what blocks you, what is done and what is not."
+                            .into(),
+                    ));
+                    continue;
+                }
+                if self.habits.step_budget && asks_for_a_yes(text) && !(told || refused || closing || lesson) && !self.trail.borrow().steps.is_empty() {
+                    told = true;
+                    messages.push(Message::Aside(
+                        "(Not from the user: a check by Dost. Nobody heard your answer yet.) Do not ask for permission in words. \
+                         When the user asked for this action and all is filled in, press the button now: the app asks the user before anything is sent, bought or deleted. \
+                         When they did not ask for it, or when a detail is missing, give your question again."
                             .into(),
                     ));
                     continue;
@@ -590,7 +661,7 @@ impl Agent<'_> {
                 if call.function.name == "scroll" && lost >= LOST_HINT {
                     output
                         .text
-                        .insert_str(0, "Scrolling shows nothing new. What you look for is not here. Take another way: a link, a search or another page. ");
+                        .insert_str(0, "Scrolling shows nothing new. What you look for is not here. Take another way: a link, a search or another page. When there is none, tell the user that it is not here. ");
                 }
                 let blocked = self.habits.step_budget && idle >= BLOCKED;
                 if self.habits.step_budget && failed && !blocked && idle >= STALLED && call.function.name != "scroll" {
@@ -600,7 +671,7 @@ impl Agent<'_> {
                     output.text.insert_str(0, "Nothing changed on the screen after this. It may need a moment, or it was the wrong item. ");
                 }
                 // The next request is the last one. The model says itself where it got stuck, in the user's language.
-                if blocked || step + 2 >= max {
+                if blocked || lost >= LOST_LIMIT || step + 2 >= max {
                     closing = true;
                     output.text.insert_str(0, "No more actions are possible. Use no tool. Say what blocks you, what is done and what is not. ");
                 }
@@ -608,10 +679,6 @@ impl Agent<'_> {
                     planning.again(&trace);
                 }
                 messages.push(Message::Tool { id: call.id, content: output.text, view: output.view });
-                if lost >= LOST_LIMIT {
-                    self.trail.borrow_mut().stuck = true;
-                    return Ok(answer(messages, "I got stuck: I scrolled up and down and found nothing new. The task is not done."));
-                }
             }
         }
         self.trail.borrow_mut().stuck = true;

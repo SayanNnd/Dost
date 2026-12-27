@@ -13,7 +13,7 @@ use crate::{
     engine::{Emit, Event, HOLD_LIMIT_BYTES, LAST_WORDS_MS, TAIL_MS, TAP_BYTES},
     rt,
     sarvam::{
-        chat::{ChatRequest, Outgoing, chat},
+        chat::{ChatRequest, Outgoing, Think, chat},
         stt::{Heard, Stt, open_stt},
     },
     settings::{Model, Settings},
@@ -304,14 +304,13 @@ impl Dictation {
 
     /// One request to Sarvam 105B without tools and without thinking. Any problem gives the words as heard.
     async fn clean(&self, heard: &str, signal: &Signal) -> String {
-        let quick = Settings { reasoning: "none".into(), ..self.settings.clone() };
         let messages = vec![
             Outgoing { role: "system", content: PROMPT.into(), tool_calls: &[], tool_call_id: None },
             Outgoing { role: "user", content: format!("<dictation>{heard}</dictation>").into(), tool_calls: &[], tool_call_id: None },
         ];
         let no_tools = Value::Null;
-        let request = ChatRequest { messages, tools: &no_tools, signal, stuck: false };
-        match rt::within(rt::ms(CLEAN_LIMIT_MS), chat(&quick, request, &self.conversation)).await {
+        let request = ChatRequest { messages, tools: &no_tools, signal, think: Think::No };
+        match rt::within(rt::ms(CLEAN_LIMIT_MS), chat(&self.settings, request, &self.conversation)).await {
             Some(Ok(reply)) if reply.finish.as_deref() != Some("length") => checked(heard, reply.message.content.as_deref().unwrap_or_default()),
             _ => one_line(heard),
         }

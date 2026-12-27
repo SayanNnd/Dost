@@ -143,7 +143,7 @@ async fn a_model_that_is_off_gets_no_request() {
     let on = Settings { api_base: "http://127.0.0.1:9".into(), ..settings() };
     let off = Settings { speech_input: false, spoken_replies: false, pictures: false, translation: false, risk_check: false, tasks: false, ..on };
     let signal = Default::default();
-    let request = chat::ChatRequest { messages: vec![], tools: &json!([]), signal: &signal, stuck: false };
+    let request = chat::ChatRequest { messages: vec![], tools: &json!([]), signal: &signal, think: chat::Think::Usual };
     let errors = [
         chat::chat(&off, request, "").await.err(),
         decide::decide(&off, json!({}), json!({})).await.err(),

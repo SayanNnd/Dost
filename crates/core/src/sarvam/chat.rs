@@ -46,13 +46,25 @@ pub struct Outgoing<'a> {
     pub tool_call_id: Option<&'a str>,
 }
 
+/// How long the model thinks before it answers.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Think {
+    /// For a short text from facts that are all in the request, such as a plan or an answer in between. Without tools, Sarvam 105B thinks for
+    /// seconds: measured on 28 December 2026, a plan took 8 to 14 s and half of them had no room left for the plan. Without thinking it was 0.6 s.
+    No,
+    /// As the user chose it.
+    #[default]
+    Usual,
+    /// One level more, because the last step did not work.
+    Longer,
+}
+
 pub struct ChatRequest<'a> {
     pub messages: Vec<Outgoing<'a>>,
     /// Null for a request without tools.
     pub tools: &'a Value,
     pub signal: &'a Signal,
-    /// The last step did not work, so the model thinks longer.
-    pub stuck: bool,
+    pub think: Think,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -114,7 +126,10 @@ pub async fn chat(settings: &Settings, request: ChatRequest<'_>, session: &str) 
 pub async fn chat_counted(settings: &Settings, request: &ChatRequest<'_>, session: &str) -> Result<(ChatReply, Count)> {
     settings.need(Model::Chat)?;
     let has_tools = !request.tools.is_null();
-    let mut effort = settings.effort(request.stuck);
+    let mut effort = match request.think {
+        Think::No => None,
+        think => settings.effort(think == Think::Longer),
+    };
     let mut all = Count::default();
     loop {
         let body = Request {

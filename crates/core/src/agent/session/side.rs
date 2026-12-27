@@ -6,7 +6,7 @@ use super::{Finally, Inner, Message, Run, Session, Show, State, for_model, langu
 use crate::{
     Error, Result, Signal,
     rt::{ms, within},
-    sarvam::chat::ChatRequest,
+    sarvam::chat::{ChatRequest, Think},
 };
 
 /// How long an action gets to come to its end before a correction stops it.
@@ -73,7 +73,7 @@ impl Session {
                 system.push_str(&format!("\n- The user asked you to talk to them in {}, so answer in it, in its own script.", language_name(code)));
             }
             let messages = [Message::System(system), Message::User(ask)];
-            let request = ChatRequest { messages: for_model(&messages), tools: &Value::Null, signal, stuck: false };
+            let request = ChatRequest { messages: for_model(&messages), tools: &Value::Null, signal, think: Think::No };
             let answer = self.deps.chat(request).await?.message.content.unwrap_or_default().trim().to_owned();
             if answer.is_empty() {
                 return Err(Error::new("Sarvam 105B sent an empty answer."));

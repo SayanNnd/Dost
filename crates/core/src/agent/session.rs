@@ -34,7 +34,7 @@ use crate::{
     languages::can_be_in,
     memory::{Kind, Memo, Memory, advice},
     rt::{ms, sleep},
-    sarvam::chat::{ChatReply, ChatRequest},
+    sarvam::chat::{ChatReply, ChatRequest, Think},
     settings::{Habits, Model},
 };
 
@@ -543,7 +543,7 @@ impl Session {
         // Without the translation, Sarvam 105B can do it. It gets no tools, so it cannot do anything again.
         let order = format!("Say the text of the user in {}, in its own script. Keep names, amounts and dates. Write only the result.", language_name(code));
         let messages = [Message::System(order), Message::User(answer.to_owned())];
-        let request = ChatRequest { messages: for_model(&messages), tools: &Value::Null, signal: &Signal::new(), stuck: false };
+        let request = ChatRequest { messages: for_model(&messages), tools: &Value::Null, signal: &Signal::new(), think: Think::No };
         let told = self.deps.chat(request).await.ok().and_then(|reply| reply.message.content).filter(|told| !told.trim().is_empty());
         told.unwrap_or_else(|| answer.to_owned())
     }
