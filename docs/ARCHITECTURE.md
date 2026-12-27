@@ -170,6 +170,18 @@ In the desktop app, the first page has "Read a bill" for a PDF, JPEG or PNG of a
 5. Dost says the result in the language of the user. The user can correct each field.
 6. Only the button "Save reminder" saves a task: the day before the last date at 9:00, or in one minute when that is over. It has the mark `remind`: at its time Dost says it, and no answer starts any work.
 
+## Pictures and meetings in Chat
+
+The chat page keeps its text in the local storage of the window, and pictures and transcripts in IndexedDB (`ui/store.js`). They go away with the last chat that has them.
+
+- **A picture** (`ui/pictures.js`): the page looks at the first bytes of the file, makes a smaller JPEG and shows it. The core checks it again (`check_picture`). The page has no way to take a picture of the screen.
+- **A meeting** (`crates/desktop/src/meeting.rs`, `crates/core/src/sarvam/meetings.rs`):
+  1. The recorder is in the floating window, because that window is always there. It sends 3 s of sound at a time, with a number. The app puts the pieces in order in one file.
+  2. After "Stop" the app waits for the last piece, writes the head of the WAV file and starts a batch job: create, get an address for the file, put it there, start, ask every 2 s, get the result. The address of the file is not a part of the API, so the key of the user never goes there.
+  3. The app window takes the transcript, and then the app deletes its files.
+  4. The page asks for the notes. When they do not work, the transcript stays and the user can try again.
+  5. A question in the chat takes the transcript with it, with the names that the user gave to the voices.
+
 ## Hold to dictate
 
 In the desktop app, Ctrl+Shift+D is only for dictation. `dictation.rs` is a path of its own: it has no link to the engine, the session or the agent, so its words start no task and answer no question.
@@ -263,19 +275,27 @@ An answer that does not say that something failed goes back to the model one tim
    - While a question is open, Dost asks the same question again in the new language.
    - While a task is paused, it stays paused.
    - After a task, Dost says the last answer again. No tool runs.
-2. **All other words** stop the present run first. Then Dost decides what they are. "Continue", "open that one" and "forget it, ..." need no model. For the rest Prism chooses.
+2. **All other words** hold the task: the present action comes to its end, and no new one begins until Dost knows what the words are. "Continue", "open that one", "after this, ..." and "forget it" need no model. For the rest Prism chooses.
+   - *A question about the task* ("kitna tha?"): Dost answers beside the task (`session/side.rs`), from what the tools showed. That request has no tools. An open question to the user stays open, and an answer never counts as a yes. When Dost has not seen it, it says so.
+   - *A task for later* ("after this, open Calendar"): it goes to the list (`session/list.rs`), and the present task goes on.
+   - *An urgent task* ("open Calculator now, then go on with this"): the present task goes back to the front of the list at a safe place. When it comes again, Dost reads the screen first, has no old permission, and knows which risky actions are done.
+   - *"Forget that"*: the present task ends, and the next one of the list begins.
    - *Go on:* the task stays as it is.
-   - *A correction:* the task gets the new words. An open question ends, and Dost asks again for the new version.
+   - *A correction:* the task gets the new words and keeps what is done, such as a draft. An open question ends, and Dost asks again for the new version.
    - *A new task:* the old one is over, with its plan, its permissions and its refusals. The planner, the gate and the check of the result get only the new words. The conversation stays, for words that point back.
    - *Prism is not sure:* Dost asks "Should I leave the task before and do only this?"
    - *No answer from Prism:* only the new words count, and Dost asks before every risky action.
+
+After a yes, the gate looks at the screen again. When the button or its window is another one now, Dost does nothing and looks again.
+
+"Stop" ends everything and holds the list. Nothing starts by itself until the user presses "Start these" or says "continue".
 
 The language stays until the user asks for another one. Without such a wish, Dost follows the language that it hears.
 
 ## Talking at the same time
 
 - Two words from the user make Dost quiet at once (`heard_partial`).
-- A complete sentence stops the work in progress and becomes part of the request.
+- A complete sentence holds the work in progress until Dost knows what it means (see above).
 - The hotkey stops everything.
 - Chromium removes most echo. With "Ignore the sound of this computer" (on by default) it also removes what other programs play. `is_echo` also drops a sentence when 70% of its words are words that Dost is saying.
 - With "Hold to talk", the words wait until the key goes up. Sarvam gets `end`, sends the last words, and only then does the request begin.

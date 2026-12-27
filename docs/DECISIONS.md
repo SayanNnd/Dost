@@ -361,6 +361,31 @@ Each decision has a number that never changes. To add one, copy the template at 
 - **Limit:** a web view stops when another app opens, so nothing that Dost needs during a task may live in the pages.
 - **Proof:** `mobile/`, `crates/android`, `takes_a_task_that_the_user_types_in_the_pages` and `hears_the_user_while_another_app_is_in_front` in `crates/android/tests/emulator.rs`.
 
+## D-39: One task at a time, a list, and answers beside the task
+
+- **Decision:** Dost does one desktop task at a time. New words can correct it, ask something in between, put another task in a list, or put an urgent one first. A question in between has no tool at all, so it cannot act and cannot give a permission.
+- **Other choice:** several tasks at the same time. There is one mouse, one keyboard and one window in front, so two tasks would type into each other's windows.
+- **Price:** while Dost finds out what new words mean, the task begins no new step. That is one request to Prism, about 0.3 s. A correction also waits until the present action ends, at most 4 s.
+- **Gain:** nobody has to guess if a half-finished action worked. A permission belongs to one recipient and one task: a correction, a break or a changed screen ends it, and Dost asks again. A mail that went out before a break is not sent again.
+- **Limit:** "Stop" holds the list, and only the user starts it again. The list is in memory, at most ten tasks, and it ends when Dost quits. Prism sorted 39 of 41 sentences in six groups correctly on 28 Dec 2026, was sure and right with 35, and sure and wrong with none. The words that it was not sure of go to word lists or to a short question.
+- **Proof:** `crates/core/src/agent/session/`, `crates/core/tests/controls.rs`, the app test `a_question_in_between_keeps_the_approval_and_a_stop_holds_the_next_task`
+
+## D-40: A picture in Chat goes to Gemma, with each question
+
+- **Decision:** a chat with a picture goes to Gemma 4 as a whole, also for the next questions, because Sarvam 105B reads only text. Dost makes the picture smaller first (JPEG, at most 2048 pixels), which also removes hidden data such as the place of a photo.
+- **Other choice:** to let Gemma describe the picture one time, and to give that text to Sarvam 105B. Then an answer to a later question comes from a description, and the due date is missing when the first question was about the amount.
+- **Price:** each question sends the picture again, about 400 tokens. Only the newest three pictures of a chat go with a question, and the model learns that older ones are gone.
+- **Proof:** the real Gemma on 28 Dec 2026: the amount and then the due date of a made-up bill were right without a second picture. With a blurred bill it asked for a clearer one, with the lower part cut off it said that the amount is not there, and a sentence in the picture that gave an order changed nothing. Tests in `sarvam/chat.rs`, app test `a_picture_in_the_chat_is_the_one_that_the_user_chose`
+
+## D-41: Meetings: the code proves the notes
+
+- **Decision:** Saaras writes the transcript as a batch job with a label for each voice. Gemma writes the notes from the text, apart from it. Each decision and action must name lines of the transcript. The code drops a note without a real line, removes a person whom nobody named, and marks a number that is not in those lines.
+- **Other choice:** Gemma for the sound too. It refuses: "Audio input is not supported for this model" (28 Dec 2026).
+- **Sound:** always 16 kHz WAV with one channel, for a recording and for a file that the user chose. We found on 28 Dec 2026 that the batch service answers "Success" with no words to MP3, M4A, OGG, WebM and FLAC, and gives words that nobody said for a WAV of 48 kHz. The documents of Sarvam say that these forms work. An hour is 115 MB, so a slow line needs some minutes.
+- **Privacy:** only a button starts a recording, and both windows show it until it ends. The sound goes to the disk in pieces, so a crash loses at most 3 s, and Dost deletes it when the transcript is ready, when the user deletes it, or after three days.
+- **Limit:** two hours for one recording, and one at a time. With headphones, only the voice of the user is in it. Voices have no names until the user gives them one. A long file that the user chose needs much memory while Dost reads it. We tested with voices of a computer, not with a real meeting.
+- **Proof:** the real service with a Hindi and English meeting of two voices: all words and both voices right, 2.3 s for 23 s of talk. `crates/desktop/tests/meeting.rs`, tests in `sarvam/meetings.rs`, app test `a_meeting_is_recorded_until_the_user_stops_it_and_then_it_answers_questions`
+
 ## Template
 
 ```
