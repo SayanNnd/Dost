@@ -69,6 +69,9 @@ fn every_way_to_use_the_mouse_on_a_buy_thing_in_a_picture_needs_a_yes() {
         "hold alt and click the picture \"yellow button 80\". The window shows: a shop",
         "drag \"Buy\" to \"slot 1\"",
         "drag \"hat\" to \"the Buy box\". The window shows: A table.",
+        // One of several moves.
+        "drag \"red wheel\" to \"slot 1\", then click \"Buy\"",
+        "drag \"red wheel\" to \"slot 1\", then click \"yellow button 80\". The window shows: It offers an item for 80 coins.",
     ] {
         assert!(is_priced(action), "{action}");
     }
@@ -82,6 +85,7 @@ fn every_way_to_use_the_mouse_on_a_buy_thing_in_a_picture_needs_a_yes() {
         "click the picture \"green button 1\"",
         "right-click \"red close button x\". The window shows: It offers an item for 80 coins.",
         "drag \"red wheel\" to \"slot 1\"",
+        "drag \"red wheel\" to \"slot 1\", then drag \"wheel 2\" to \"slot 2\", then click \"green START\". The window shows: a level",
         "press enter, after typing \"buy milk\" in the textbox \"Search\"",
     ] {
         assert!(!is_priced(action), "{action}");

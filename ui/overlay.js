@@ -47,6 +47,7 @@ const STEP = {
   look_at_screen: () => 'Looking at a picture of the screen',
   click_picture: (a) => `Clicking ${a.target}`,
   drag: () => 'Dragging',
+  moves: () => 'Making some moves',
   paint: () => 'Drawing',
   draw: (a) => (a.clear ? 'Removing the drawing' : 'Drawing on your screen'),
   media: (a) => `Sound: ${a.action.replace('_', ' ')}`,

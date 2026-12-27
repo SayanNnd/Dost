@@ -17,6 +17,7 @@ candle-nn = { version = "0.11", default-features = false }
 dost-core.workspace = true
 half = "2"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png"], optional = true }
+regex-lite = "0.1"
 # The core has it too. Only the connections of the desktop app use it here.
 reqwest = { version = "0.13", default-features = false, features = ["native-tls", "system-proxy"] }
 serde_json.workspace = true

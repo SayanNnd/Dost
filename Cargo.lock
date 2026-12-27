@@ -1236,6 +1236,7 @@ dependencies = [
  "dost-core",
  "half",
  "image",
+ "regex-lite",
  "reqwest",
  "serde_json",
  "tempfile",

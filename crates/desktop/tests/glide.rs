@@ -79,16 +79,24 @@ async fn a_stop_during_the_move_ends_the_action_too() {
 async fn a_still_picture_ends_the_wait_and_a_moving_one_cannot_make_it_long() {
     let waited = async |still_after: usize| {
         let (start, mut looks) = (tokio::time::Instant::now(), 0);
-        let last = settle(async || {
+        // Everything differs from the picture before.
+        let last = settle(&[100; 64], async || {
             looks += 1;
             Ok(vec![if looks > still_after { 0 } else { (looks % 2 * 200) as u8 }; 64])
         });
         last.await.unwrap();
         start.elapsed().as_millis()
     };
-    assert!(waited(0).await <= 400, "a still picture");
-    assert!((400..900).contains(&waited(3).await), "it moves for some time");
+    assert!(waited(0).await <= 200, "a still picture");
+    assert!((200..900).contains(&waited(3).await), "it moves for some time");
     assert!(waited(usize::MAX).await <= 1100, "it always moves");
+    // A game that did not react yet gets more time, and its late answer counts.
+    let start = tokio::time::Instant::now();
+    let late = settle(&[100; 64], async || Ok(vec![if start.elapsed().as_millis() < 400 { 100 } else { 0 }; 64])).await.unwrap();
+    assert!(late == [0; 64] && start.elapsed().as_millis() < 500);
+    let start = tokio::time::Instant::now();
+    settle(&[100; 64], async || Ok(vec![100; 64])).await.unwrap();
+    assert!((550..650).contains(&start.elapsed().as_millis()), "nothing changed");
 }
 
 #[tokio::test(start_paused = true)]

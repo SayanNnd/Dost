@@ -154,7 +154,7 @@ pub(super) fn only_looks(name: &str) -> bool {
 
 /// The text of a window can stay the same after these, also when they worked: a game, a volume, a drawing.
 fn may_work_unseen(name: &str) -> bool {
-    ["press_key", "mouse", "drag", "media", "click_picture", "paint"].contains(&name)
+    ["press_key", "mouse", "drag", "moves", "media", "click_picture", "paint"].contains(&name)
 }
 
 /// The call itself was wrong, so nothing ran.
@@ -264,6 +264,7 @@ fn way(call: &ToolCall) -> Option<String> {
         "draw" => "draw on the screen (a view never shows this)".into(),
         "paint" => "paint the shapes".into(),
         "drag" => format!("drag {} to {}", word("from"), word("to")),
+        "moves" => "do the moves in the picture".into(),
         RUN_COMMAND => format!("run the command {}", word("command")),
         name => name.to_owned(),
     })

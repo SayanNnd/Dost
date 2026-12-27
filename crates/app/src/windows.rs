@@ -20,7 +20,10 @@ use tokio::{
     time::{sleep, timeout},
 };
 
-use crate::dost::{Ask, Mail};
+use crate::{
+    dost::{Ask, Mail},
+    screen,
+};
 
 /// The page of the floating window is never larger than this, in the units of the page: see ui/overlay.css.
 const WIDTH: f64 = 276.0;
@@ -281,6 +284,13 @@ pub fn keep_out_of_pictures(app: &AppHandle, on: bool) {
     }
 }
 
+/// Windows forgets this for a window that was not on the screen, so a mark needs it again each time that it shows.
+fn keep_out_now(window: &WebviewWindow) {
+    if screen::is_hidden() {
+        let _ = window.set_content_protected(true);
+    }
+}
+
 /// A small window for a mark on the screen. Clicks go through it.
 async fn mark(app: &AppHandle, label: &str, page: &str) -> Option<WebviewWindow> {
     if let Some(mark) = app.get_webview_window(label) {
@@ -323,6 +333,7 @@ pub async fn point_at(app: &AppHandle, area: &Value, tip: Point) {
         // The driver counts in real pixels.
         let edge = (6.0 * scale_at(app, tip)).round() as i32;
         quiet::place(&ring, (number("x") - edge, number("y") - edge), (number("width") + 2 * edge, number("height") + 2 * edge));
+        keep_out_now(&ring);
         // GTK can let clicks through only a window that is on the screen.
         #[cfg(not(windows))]
         let _ = ring.set_ignore_cursor_events(true);
@@ -345,6 +356,8 @@ pub async fn point_at(app: &AppHandle, area: &Value, tip: Point) {
                 *now = Some((x, y));
             }
         };
+        place(from);
+        keep_out_now(&cursor);
         if !quiet::less_motion() {
             let start = Instant::now();
             while start.elapsed() < glide.time {
@@ -405,6 +418,7 @@ pub async fn draw(app: &AppHandle, drawing: &Drawing) -> bool {
     // Two times: on the way to a display with another scale the system changes the size of the window.
     quiet::place(&window, at, size);
     quiet::place(&window, at, size);
+    keep_out_now(&window);
     #[cfg(not(windows))]
     let _ = window.set_ignore_cursor_events(true);
     let _ = window.eval(format!("show({})", json!({ "area": drawing.area, "marks": drawing.marks, "keep": drawing.keep })));

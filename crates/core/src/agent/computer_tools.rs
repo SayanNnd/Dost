@@ -33,6 +33,10 @@ pub struct Window {
 
 /// What does the work.
 pub trait Computer {
+    /// The arguments of a click as the model meant them, when it wrote a number in a short form.
+    fn meant(&self, args: Args) -> Args {
+        args
+    }
     fn view(&self) -> LocalBoxFuture<'_, Result<String>>;
     /// The view after an action.
     fn view_after(&self) -> LocalBoxFuture<'_, Result<String>>;
@@ -269,6 +273,7 @@ pub fn computer_tools(computer: Rc<dyn Computer>) -> Vec<Tool> {
                 clicked.take();
                 let computer = computer.clone();
                 async move {
+                    let args = computer.meant(args);
                     let item = computer.describe(args["ref"].clone()).await?;
                     same_item(&args, &item.name)?;
                     if leaves_by_name(&item)

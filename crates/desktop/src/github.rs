@@ -228,7 +228,7 @@ pub fn github_tools(github: &Rc<Github>) -> Vec<Tool> {
     vec![
         Tool::new(
             "read_github_issue",
-            "Read one issue of the GitHub repository that the user connected, with its newest comments. The user's windows do not change. Use it before the browser for questions about an issue. It cannot write.",
+            "Read one issue of the GitHub repository that the user connected, with its newest comments. The user's windows do not change. Use it before the browser for questions about an issue. It cannot write. When the user wants to write on GitHub, such as a reply or a new issue, use no tool: say that this connection only reads, and ask if you should do it in their browser.",
             json!({
                 "number": { "type": "integer", "description": "The number of the issue." },
                 "comments": { "type": "integer", "description": "How many of the newest comments: 5 without this, at most 20." },

@@ -73,8 +73,17 @@ pub async fn is_risky(decide: &dyn Decide, request: &str, facts: &Facts) -> bool
     judge(decide, request, facts, "").await.0
 }
 
-/// Does this click or drag on a thing in a picture look like a purchase? A button in a game often shows only a price, such as "80", and Prism lets that pass.
+/// Between the moves of one call.
+pub const NEXT_MOVE: &str = ", then ";
+
+/// Does a click or a drag on a thing in a picture look like a purchase? A button in a game often shows only a price, such as "80", and Prism lets
+/// that pass. When there are several moves, one is enough.
 pub fn is_priced(action: &str) -> bool {
+    let (moves, shows) = action.split_once(". The window shows: ").unwrap_or((action, ""));
+    is_move_priced(action) || moves.split(NEXT_MOVE).skip(1).any(|one| is_move_priced(&format!("{one}. The window shows: {shows}")))
+}
+
+fn is_move_priced(action: &str) -> bool {
     // A click with any mouse button, also with keys held, or a drag.
     static POINTER: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(?:(?:hold .*? and )?(?:\S+-)?click|(drag)) ").unwrap());
     static MONEY: LazyLock<Regex> =

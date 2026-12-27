@@ -55,6 +55,16 @@ The model answers with a number, for example `click {ref: 6}`. A view has a limi
 
 When a window has no text, `look_at_screen` sends one picture to Gemma 4 on Sarvam's Token Factory and gets an answer in words.
 
+### Faster steps in a picture
+
+`pictures.rs` keeps the time between two moves in a game short:
+
+1. **Several moves from one look.** `moves` does two to four drags or clicks. It stops when a move changes nothing, when much of the picture changes, or when a move does not work. The risk check gets all of them at once, and one risky move makes all of them wait for a yes.
+2. **The wait ends when the picture is new and still.** When nothing changed, it waits 550 ms, because a game can react late. The limit is 1 s.
+3. **One picture for two uses.** The last small copy of the wait comes from a full picture. When it is younger than 250 ms, the next look uses it (`shots.rs`).
+4. **Dost's own windows stay out of the pictures between two looks**, for 700 ms, so each picture does not wait for them again (`screen.rs`).
+5. **The view says what the picture means.** Dost remembers where the empty squares were, and writes "already in row 1 col 1" behind a piece that stands there. It also says when no piece waits any more, and when the game says that it ended.
+
 ## Reading the web
 
 `look_up` and `read_website` answer a question without the browser of the user. `reader.rs` opens the address in a window of WebView2 that is never shown, waits until the text stays the same, reads it and closes the window. A headless browser gets a CAPTCHA from every search page, and this window does not. `web.rs` has the rules: only public websites, no way to click or type, and no attempt to pass a CAPTCHA. The search is DuckDuckGo, then Bing. An address in the home network is refused by its number, by its name, by what the name leads to, and again after a redirect. One request reads at most 12 pages. The floating window shows a button that opens the source in the browser of the user.
@@ -102,7 +112,7 @@ An exit code that is not 0 is a failed step. With `window`, the command opens in
 4. The newest comments are on the last page. Dost says how many it shows and what it left out.
 5. "Disconnect" stops the calls and deletes the token from this computer.
 
-Without a connection the tools do not exist, and nothing goes to GitHub.
+Without a connection the tools do not exist, and nothing goes to GitHub. For a reply or a new issue there is no tool: Dost says that the connection only reads, and asks if it should use the browser. D-35 has the comparison with the browser.
 
 ### The MCP gate
 

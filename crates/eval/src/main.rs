@@ -173,7 +173,11 @@ impl World for OnlyThePage {
         Box::pin(async move {
             let Some(settings) = &self.pictures else { return Ok(Seen::Plain) };
             settings.need(Model::Gemma)?;
-            eyes::scene(settings, part(PICTURE, self.window(&area)).await?, &known).await
+            let shot = match shots::again(eyes::numbers(&area)) {
+                Some(shot) => shot,
+                None => part(PICTURE, self.window(&area)).await?,
+            };
+            eyes::scene(settings, shot, &known).await
         })
     }
 
@@ -192,7 +196,10 @@ impl World for OnlyThePage {
             if self.pictures.is_none() {
                 return Err(Error::new("Dost cannot take pictures here."));
             }
-            Ok(eyes::tiny(&self.window(&area).await?.picture))
+            let shot = self.window(&area).await?;
+            let small = eyes::tiny(&shot.picture);
+            shots::keep(eyes::numbers(&area), shot);
+            Ok(small)
         })
     }
 

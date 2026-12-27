@@ -2,7 +2,7 @@
 use std::{cell::RefCell, rc::Rc};
 
 use dost_desktop::{
-    github::{Github, Repo, github_tools},
+    github::{GITHUB, Github, Repo, github_tools},
     mcp::{Access, McpGate},
     store::{ConnectionStore, GithubAccount, Vault},
 };
@@ -239,4 +239,17 @@ async fn the_token_is_locked_and_goes_away_with_the_connection() {
     assert_eq!(store.github().await.unwrap().token, TOKEN);
     store.disconnect_github().await.unwrap();
     assert!(store.github().await.is_none() && !folder.path().join("connections.json").exists());
+}
+
+/// The real GitHub, only to read. DOST_GITHUB_TOKEN=... cargo test -p dost-desktop --test github -- --ignored --nocapture
+#[tokio::test]
+#[ignore = "needs a token and the internet"]
+async fn reads_an_issue_from_the_real_github() {
+    let token = std::env::var("DOST_GITHUB_TOKEN").expect("set DOST_GITHUB_TOKEN");
+    let github = Github::new(GITHUB, Repo::parse("github/github-mcp-server").unwrap(), token, McpGate::new(Access::Read)).unwrap();
+    let start = std::time::Instant::now();
+    let text = github.issue(1805, 2).await.unwrap();
+    println!("read in {} ms", start.elapsed().as_millis());
+    assert!(text.starts_with("https://github.com/github/github-mcp-server/issues/1805\n") && text.matches("\nComment by ").count() == 2, "{text}");
+    assert!(github.issue(9_999_999, 2).await.unwrap_err().to_string().contains("GitHub shows no issue #9999999"));
 }

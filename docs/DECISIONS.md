@@ -304,6 +304,33 @@ Each decision has a number that never changes. To add one, copy the template at 
 - **Limit:** word lists find the wish for a language, so an unusual sentence goes to the model as before. In a small check with 36 sentences on 27 Dec 2026, Prism sorted 31 correctly, 2 wrongly, and was not sure of 3. Those 5 only pointed to something ("pehla kholo"), so a word list reads such words now. Whole tasks with a real voice were not compared.
 - **Proof:** `crates/core/src/agent/follow.rs`, and the tests from `a_wish_for_a_language_is_only_about_the_words_of_dost` on in `crates/core/tests/session.rs`
 
+## D-34: Several moves from one look, and the view says what the picture means
+
+- **Decision:** the tool `moves` does two to four moves in a picture without a new look between them. Dost also works out by itself in which square a piece stands, that no piece waits any more, and that the game ended, and writes that in the view.
+- **Other choice:** rules in the prompt, or no thinking at all in a game. We measured both on 27 Dec 2026. The rule changed nothing (1 of 8 right next steps, 3 of 8 without it), one line in the view gave 8 of 8. Without thinking a step was about as fast as before.
+- **Price:** the later moves use places from the first look. So it stops when a move changes nothing, when much of the picture changes, or when the window is another one. One risk check covers all the moves, and one of them that looks like a purchase makes all of them wait for a yes.
+- **Gain:** in a simulation with the real models, the median time from one action to the next went from 3.5 to 1.1 s in the cart level, and from 2.0 to 1.7 s in a game of single clicks. With the last version of the texts, the cart level ended right in 8 of 8 runs, and in 0 of 5 before.
+- **Limit:** the simulation has Dost's texts and the real models, but a browser without a screen in place of Windows, and two drawn games. It leaves out the move of Dost's own cursor. A move that needs a new look can still take more than 2 s: 9 of 25 steps did in the cart level, and 4 of 15 in the other game.
+- **Proof:** `crates/desktop/tests/pictures.rs`, `a_still_picture_ends_the_wait_and_a_moving_one_cannot_make_it_long` in `crates/desktop/tests/glide.rs`
+
+## D-35: The GitHub connection stays, and it only reads
+
+- **Decision:** questions about issues go through the connection when the user made one. Dost cannot write through it: it says so, and asks before it uses the browser. No other service comes before the hackathon ends.
+- **Other choice:** only the browser, or Notion and comments on GitHub as the next step.
+- **Price:** the user needs a token, because "Sign in with GitHub" needs a registered app.
+- **Gain:** on 27 Dec 2026, with the same questions about real public issues and the real Sarvam 105B: in the last round all 8 answers were right, with a median of 5.7 s and 7,200 tokens, and no window of the user changed. With a browser 3 of 7 were right, with 15.4 s and 18,900 tokens, and it took the window in front each time. Two times it took older comments for the newest.
+- **Limit:** a simulation with Dost's texts, not the app. The browser was not signed in. The invented traps (an order in a comment, a correction in a later comment, a wrong number) gave no wrong step in 12 runs, but 12 are few.
+- **Proof:** `crates/desktop/tests/github.rs`
+
+## D-36: A trained reader can take a yes away, and never give one
+
+- **Decision:** when the user chooses a reader on this computer, a spoken yes counts only when Prism and the reader both say yes. MuRIL runs inside Dost from one file.
+- **Other choice:** the reader in place of Prism, as before.
+- **Price:** a file of 250 MB that does not come with Dost, about 400 MB of memory while it is chosen, and about 30 of 324 real yes replies in the test set must be said again.
+- **Gain:** of 1,126 generated texts that are not a yes, Prism alone took 182 for a yes, and both together 5.
+- **Limit:** the replies are generated. The file is off until the user chooses it.
+- **Proof:** `a_yes_needs_prism_and_the_model_on_this_computer` in `crates/core/tests/safety.rs`, `crates/desktop/tests/reply.rs`
+
 ## Template
 
 ```

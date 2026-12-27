@@ -98,7 +98,7 @@ pub struct Desktop<W> {
     pub(crate) screens: Cell<bool>,
     last: RefCell<String>,
     /// The last view as the driver gave it.
-    raw: RefCell<Value>,
+    pub(crate) raw: RefCell<Value>,
     /// Goes on as soon as the window is still, instead of after a fixed time.
     freefall: Cell<bool>,
     /// The program and title of the window in whose picture Dost worked last.
@@ -261,6 +261,10 @@ impl<W: World> Computer for Desktop<W> {
         })
     }
 
+    fn meant(&self, args: Args) -> Args {
+        self.full_number(args)
+    }
+
     fn describe(&self, item: Value) -> LocalBoxFuture<'_, Result<Item>> {
         Box::pin(async move {
             if let Some(item) = self.picture_item(&item) {
@@ -296,6 +300,7 @@ impl<W: World> Computer for Desktop<W> {
             {
                 self.played.replace(window);
             }
+            let args = if name == "click" { self.meant(args) } else { args };
             let number = args.get("ref").cloned().unwrap_or_default();
             if name == "click" && self.picture_item(&number).is_some() {
                 return self.click_picture(number, args).await;

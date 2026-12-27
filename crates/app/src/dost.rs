@@ -820,7 +820,8 @@ impl Computer {
     async fn window(&self, area: &Value) -> Result<Shot> {
         let area = eyes::numbers(area);
         if self.0.testing {
-            let picture = image::RgbImage::from_fn(area[2] as u32, area[3] as u32, |x, _| image::Rgb([(x % 256) as u8; 3]));
+            // By the place on the screen, so that a part of a picture is the same as a picture of that part.
+            let picture = image::RgbImage::from_fn(area[2] as u32, area[3] as u32, |x, _| image::Rgb([(x as i32 + area[0]).rem_euclid(256) as u8; 3]));
             return Ok(Shot { picture, left: area[0], top: area[1] });
         }
         screen::window(&self.0.app, area).await
@@ -875,7 +876,11 @@ impl World for Computer {
         Box::pin(async move {
             let settings = self.0.settings.borrow().clone();
             settings.need(Model::Gemma)?;
-            eyes::scene(&settings, part(PICTURE, self.window(&area)).await?, &known).await
+            let shot = match shots::again(eyes::numbers(&area)) {
+                Some(shot) => shot,
+                None => part(PICTURE, self.window(&area)).await?,
+            };
+            eyes::scene(&settings, shot, &known).await
         })
     }
 
@@ -888,7 +893,12 @@ impl World for Computer {
     }
 
     fn glance(&self, area: Value) -> LocalBoxFuture<'_, Result<Vec<u8>>> {
-        Box::pin(async move { Ok(eyes::tiny(&self.window(&area).await?.picture)) })
+        Box::pin(async move {
+            let shot = self.window(&area).await?;
+            let small = eyes::tiny(&shot.picture);
+            shots::keep(eyes::numbers(&area), shot);
+            Ok(small)
+        })
     }
 
     fn let_through(&self, on: bool) {

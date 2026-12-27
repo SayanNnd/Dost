@@ -1,10 +1,14 @@
 //! Pictures of the screen, for the app and for the evaluation. Who calls this keeps Dost's own windows out of them.
-use std::io::Cursor;
+use std::{
+    cell::RefCell,
+    io::Cursor,
+    time::{Duration, Instant},
+};
 
 use base64::{Engine, prelude::BASE64_STANDARD};
 use dost_core::{Error, Result};
 use image::{
-    DynamicImage,
+    DynamicImage, RgbImage,
     codecs::jpeg::JpegEncoder,
     imageops::{self, FilterType},
 };
@@ -27,15 +31,38 @@ pub async fn window(area: [i32; 4]) -> Result<Shot> {
     taken.ok().flatten().ok_or_else(|| Error::new("The computer did not allow a picture of the window."))
 }
 
-fn take_window([x, y, width, height]: [i32; 4]) -> Option<Shot> {
+/// A picture is good for a second use only so long.
+const YOUNG: Duration = Duration::from_millis(250);
+
+thread_local!(static LAST: RefCell<Option<(Instant, [i32; 4], Shot)>> = const { RefCell::new(None) });
+
+/// Keeps the picture of a small copy, because the next look is often at the same moment.
+pub fn keep(area: [i32; 4], shot: Shot) {
+    LAST.replace(Some((Instant::now(), area, shot)));
+}
+
+/// The picture that `keep` got, when it is young and shows all of this area.
+pub fn again(area: [i32; 4]) -> Option<Shot> {
+    let (at, whole, shot) = LAST.take()?;
+    let ends = |[x, y, width, height]: [i32; 4]| (x + width, y + height);
+    let inside = area[0] >= whole[0] && area[1] >= whole[1] && ends(area).0 <= ends(whole).0 && ends(area).1 <= ends(whole).1;
+    if at.elapsed() > YOUNG || !inside { None } else if area == whole { Some(shot) } else { cut_out(&shot.picture, (shot.left, shot.top), area) }
+}
+
+fn take_window(area: [i32; 4]) -> Option<Shot> {
+    let [x, y, width, height] = area;
     let monitor = xcap::Monitor::from_point(x + width / 2, y + height / 2).ok()?;
-    let (left, top) = (monitor.x().ok()?, monitor.y().ok()?);
-    let picture = DynamicImage::from(monitor.capture_image().ok()?).to_rgb8();
+    let corner = (monitor.x().ok()?, monitor.y().ok()?);
+    cut_out(&DynamicImage::from(monitor.capture_image().ok()?).to_rgb8(), corner, area)
+}
+
+/// This area of the screen, from a picture with its corner at this place.
+fn cut_out(picture: &RgbImage, (left, top): (i32, i32), [x, y, width, height]: [i32; 4]) -> Option<Shot> {
     // A large window goes a little over the edge of its screen.
     let (from_x, from_y) = ((x - left).max(0), (y - top).max(0));
     let side = |to: i32, from: i32, all: u32| u32::try_from(to.min(all as i32) - from).ok();
     let (wide, high) = (side(x - left + width, from_x, picture.width())?, side(y - top + height, from_y, picture.height())?);
-    let picture = imageops::crop_imm(&picture, from_x as u32, from_y as u32, wide, high).to_image();
+    let picture = imageops::crop_imm(picture, from_x as u32, from_y as u32, wide, high).to_image();
     Some(Shot { picture, left: left + from_x, top: top + from_y })
 }
 
