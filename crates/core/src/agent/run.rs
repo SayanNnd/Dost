@@ -34,7 +34,8 @@ const FEW_STEPS: usize = 25;
 const READ_SCREEN: &str = "read_screen";
 const MAX_REPEATS: usize = 3;
 const KEEP_MESSAGES: usize = 60;
-/// How much stays of the window or page that was in front before this one.
+/// How many other windows and pages stay, and how much of each.
+const PLACES: usize = 3;
 const OTHER_LETTERS: usize = 4000;
 /// Scrolls without progress before the model gets a hint, and before the work stops.
 const LOST_HINT: usize = 3;
@@ -91,28 +92,25 @@ enum Keep {
     Nothing,
 }
 
-/// The newest screen view counts, and older ones cost tokens and confuse the model. One of them stays: the last view of the window or page
-/// that was in front before this one. A task that takes a fact from one place to another needs both, and the model often makes no note.
+/// The newest screen view counts, and older ones cost tokens and confuse the model. The last view of each other window or page stays too, for
+/// the newest `PLACES` of them: a task that takes facts from one place to another needs both, and the model often makes no note.
 /// Without it, Dost took the amount of another bill that stood on the page where it wrote.
 pub fn for_model(messages: &[Message]) -> Vec<Outgoing<'_>> {
-    let mut views = messages
-        .iter()
-        .enumerate()
-        .rev()
-        .filter_map(|(i, m)| if let Message::Tool { content, view: true, .. } = m { Some((i, window_of(content))) } else { None });
-    let newest = views.next();
-    let before = newest.as_ref().and_then(|(_, here)| views.find(|(_, place)| !place.is_empty() && place != here)).map(|(i, _)| i);
-    let newest = newest.map(|(i, _)| i);
-    let keep = |i| {
-        if Some(i) == newest {
-            Keep::All
-        } else if Some(i) == before {
-            Keep::Words
+    let mut places: Vec<String> = Vec::new();
+    let mut keep = vec![Keep::Nothing; messages.len()];
+    for (i, message) in messages.iter().enumerate().rev() {
+        let Message::Tool { content, view: true, .. } = message else { continue };
+        let place = window_of(content);
+        if places.is_empty() {
+            keep[i] = Keep::All;
+        } else if places.len() > PLACES || place.is_empty() || places.contains(&place) {
+            continue;
         } else {
-            Keep::Nothing
+            keep[i] = Keep::Words;
         }
-    };
-    messages.iter().enumerate().map(|(i, m)| outgoing(m, keep(i))).collect()
+        places.push(place);
+    }
+    messages.iter().zip(keep).map(|(message, keep)| outgoing(message, keep)).collect()
 }
 
 /// The words of a view from another place.

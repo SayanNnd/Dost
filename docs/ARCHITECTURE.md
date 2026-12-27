@@ -53,7 +53,7 @@ Window: Test Mail
 [6] button "Send"
 ```
 
-The model answers with a number, for example `click {ref: 6}`. A view has a limit of 9,000 characters, and what is visible goes in first. Each action returns the new view, so the model does not need a second request to look. Only the newest view stays in the history.
+The model answers with a number, for example `click {ref: 6}`. A view has a limit of 9,000 characters, and what is visible goes in first. Each action returns the new view, so the model does not need a second request to look. Only the newest view stays as it is. Of the three windows or pages before it, the last view stays without its numbers, so that a fact from one place is there in the next one (`for_model` in `run.rs`).
 
 When a window has no text, `look_at_screen` sends one picture to Gemma 4 on Sarvam's Token Factory and gets an answer in words.
 
@@ -258,13 +258,13 @@ Some rules do not depend on a model, because they are in the driver: no typing i
 
 ## When the model goes in circles
 
-The same call four times in a row is refused. Scrolling has its own limit, because up and down in turn are different calls: three scrolls that show nothing new give the model a hint, and six end the task with a clear sentence (`Scrolls` in `run.rs`).
+The same call four times in a row is refused. Scrolling has its own limit, because up and down in turn are different calls: three scrolls that show nothing new give the model a hint, and after six it can only say what it did not find (`Scrolls` in `run.rs`).
 
-After any two steps in a row that changed nothing, the model gets a hint to take another safe way, and the next step thinks one level longer. After eight, or after 60 steps, it can only say what blocks it. "Should I continue?" goes back to the model one time.
+After any two steps in a row that changed nothing, the model gets a hint to take another safe way, and the next step thinks one level longer. After eight, or after 60 steps, it can only say what blocks it. "Should I continue?" goes back to the model one time. So does "Shall I send it?": Dost presses the button, and the gate asks.
 
 ## Two agents: the planner and the executor
 
-The executor is the agent loop: it has the tools, the safety gate and the conversation. The planner (`planner.rs`) is a second request to Sarvam 105B without tools, so it can only think.
+The executor is the agent loop: it has the tools, the safety gate and the conversation. The planner (`planner.rs`) is a second request to Sarvam 105B without tools, so it can only write. It turns the thoughts of the model off: a plan is there in about half a second.
 
 1. The executor starts at once. At the same time Prism says if the request has several parts. If so, the planner writes at most six steps and a "Done when".
 2. The executor gets the plan between two steps, marked as advice and not as words of the user. A plan that is more than four steps old is dropped.

@@ -137,17 +137,20 @@ fn only_the_newest_screen_view_is_sent() {
 }
 
 #[test]
-fn the_last_view_of_another_place_stays_without_its_numbers() {
+fn the_last_view_of_each_other_place_stays_without_its_numbers() {
     let view = |content: &str| Message::Tool { id: "x".into(), content: content.into(), view: true };
-    let bill = "Switched.\n\nPage: Bill\nScrolled: 100% of the page seen\n\nAmount due: Rs 2,365\n[1] button \"Pay now\"";
-    let mail = |body: &str| view(&format!("Typed.\n\nPage: Mail\n\nYour bill is Rs 1,240\n[3] textbox \"Message body\" {body}"));
-    let messages = [view("Looked.\n\nPage: News\n\nRain"), view(bill), view(bill), mail("(empty)"), mail("value=\"Hi\"")];
+    let page = |name: &str, words: &str| view(&format!("Switched.\n\nPage: {name}\nScrolled: 100% of the page seen\n\n{words}"));
+    let bill = "Amount due: Rs 2,365\n[1] button \"Pay now\"";
+    let mail = |body: &str| page("Mail", &format!("Your bill is Rs 1,240\n[3] textbox \"Message body\" {body}"));
+    let messages =
+        [page("Old", "Snow"), page("News", "Rain"), page("Shop", "Tea Rs 150"), page("Bill", bill), page("Bill", bill), mail("(empty)"), mail("value=\"Hi\"")];
     let sent: Vec<_> = for_model(&messages).into_iter().map(|m| m.content.into_owned()).collect();
-    assert_eq!((sent[0].as_str(), sent[1].as_str()), ("Looked. (old screen view removed)", "Switched. (old screen view removed)"));
-    assert!(sent[2].starts_with("Switched.\n") && sent[2].contains("Amount due: Rs 2,365\nbutton \"Pay now\""), "{}", sent[2]);
-    assert!(sent[2].contains("not in front now") && !sent[2].contains("[1]"), "{}", sent[2]);
-    assert_eq!(sent[3], "Typed. (old screen view removed)");
-    assert!(sent[4].contains("[3] textbox \"Message body\" value=\"Hi\""));
+    let gone = "Switched. (old screen view removed)";
+    assert_eq!([&sent[0], &sent[3], &sent[5]], [gone; 3]);
+    assert!(sent[1].contains("Rain") && sent[2].contains("Tea Rs 150"));
+    assert!(sent[4].starts_with("Switched.\n") && sent[4].contains("Amount due: Rs 2,365\nbutton \"Pay now\""), "{}", sent[4]);
+    assert!(sent[4].contains("not in front now") && !sent[4].contains("[1]"), "{}", sent[4]);
+    assert!(sent[6].contains("[3] textbox \"Message body\" value=\"Hi\"") && !sent[6].contains("not in front"));
 }
 
 #[test]

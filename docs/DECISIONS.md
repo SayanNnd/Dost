@@ -414,8 +414,29 @@ Each decision has a number that never changes. To add one, copy the template at 
 ## D-45: Sarvam 105B thinks unless a request says "enable_thinking: false"
 
 - **Found:** on 28 Dec 2026 Sarvam 105B wrote thoughts before the answer with each value of `reasoning_effort`, also with `null`. The thoughts cost tokens and time, and a short limit for the answer can end inside them. Only `"chat_template_kwargs": {"enable_thinking": false}` turned them off.
-- **Decision:** dictation, translations and the notes of a meeting turn the thoughts off. The agent keeps them at Low.
+- **Decision:** dictation, translations, the plan, an answer in between and the notes of a meeting turn the thoughts off. The agent keeps them at Low.
 - **Proof:** `crates/core/src/sarvam/chat.rs`
+
+## D-46: The model keeps the words of the places it was in
+
+- **Found:** real runs on 28 Dec 2026 failed at a bill in one tab and a mail in another: 1 of 11 worked. The history kept only the newest view. As soon as Dost was back in the mail, the bill was gone, and it took the amount of another bill from the inbox. It also jumped between the two tabs up to eight times. The rule to make a note did not help: the model made none.
+- **Decision:** the newest view stays as it is. The last view of each of the three windows or pages before it stays too, up to 4,000 letters and without its numbers, so that nobody can click there.
+- **Other choice:** a note that the model must write before it leaves. It costs a request each time, and the model forgets it.
+- **Price:** a request in a long task has some thousand tokens more. Most of them come from the cache.
+- **Proof:** `for_model` in `crates/core/src/agent/run.rs`, `the_last_view_of_each_other_place_stays_without_its_numbers`, the tasks `hard-tabs-*` of the evaluation
+
+## D-47: The plan and an answer in between come without thoughts
+
+- **Found:** a plan needed 8 to 14 seconds and up to 4,096 tokens, and in half of the tries there was no room left for the plan itself. It came after five actions, or never. Without thoughts it is there in 0.6 s with 140 tokens, and it says the same. An answer to a question in between needs 0.2 to 0.4 s in place of 2 to 3 s, with the same facts.
+- **Decision:** both turn the thoughts off. The agent itself keeps them, because it decides what to click. The chat window keeps them too: without them it sometimes answered in another language.
+- **Proof:** `Think` in `crates/core/src/sarvam/chat.rs`
+
+## D-48: A no can bring the next wish with it
+
+- **Found:** "Leave the mail. Look in the inbox when the mess is closed" counted as a no, and the rest was lost.
+- **Decision:** Prism sorts such words as a new task when it is sure. When it is not, the model hears the no together with the words of the user, and does the other thing. The words are part of the request, and never a permission.
+- **Also:** Dost does not ask "Shall I send it?" in words. It presses the button, and the gate asks with the exact action. One question is enough.
+- **Proof:** `refusal` in `crates/core/src/agent/safety.rs`, `a_no_with_another_wish_in_it_stops_the_action_and_the_wish_stays`
 
 ## Template
 
