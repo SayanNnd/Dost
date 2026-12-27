@@ -8,6 +8,11 @@ pub fn now_ms() -> i64 {
     chrono::Utc::now().timestamp_millis()
 }
 
+/// A name that nothing else has.
+pub fn unique() -> String {
+    uuid::Uuid::new_v4().to_string()
+}
+
 pub fn ms(n: u64) -> Duration {
     Duration::from_millis(n)
 }

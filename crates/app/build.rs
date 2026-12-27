@@ -38,6 +38,8 @@ const COMMANDS: &[&str] = &[
     "post_file",
     "post_media",
     "post_watch",
+    "job",
+    "job_watch",
     "test_result",
 ];
 

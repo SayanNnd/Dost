@@ -170,7 +170,7 @@ impl Engine {
         }
         let system = system.to_owned() + &prompt::habits(settings.habits) + &settings.about_user() + &settings.style();
         let language = settings.language.clone();
-        let conversation = uuid::Uuid::new_v4().to_string();
+        let conversation = crate::rt::unique();
         timing::listen(&emit);
         let link =
             Rc::new(Link { settings, conversation, place, later, memory, emit, voice: RefCell::new(None), voice_id: Cell::new(0), reader: RefCell::default() });

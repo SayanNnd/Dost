@@ -25,7 +25,10 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use tokio::{sync::oneshot, task::spawn_local};
 
-use crate::linkedin::{Audience, Exact, Kind, LinkedIn, Media, Outcome, link};
+use crate::{
+    linkedin::{Audience, Exact, Kind, LinkedIn, Media, Outcome, link},
+    store::put,
+};
 
 /// How many old posts the list keeps.
 const KEEP: usize = 20;
@@ -185,17 +188,7 @@ impl Posts {
     }
 
     fn save(&self) -> Result<()> {
-        fs::create_dir_all(&self.folder).map_err(problem)?;
-        let (new, file) = (self.folder.join("post.json.new"), self.folder.join("post.json"));
-        let bytes = serde_json::to_vec_pretty(&*self.all.borrow())?;
-        let mut options = fs::File::options();
-        options.write(true).create(true).truncate(true);
-        #[cfg(unix)]
-        std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
-        let mut out = options.open(&new).map_err(problem)?;
-        std::io::Write::write_all(&mut out, &bytes).and_then(|()| out.sync_all()).map_err(problem)?;
-        drop(out);
-        fs::rename(new, file).map_err(problem)
+        put(&self.folder.join("post.json"), &*self.all.borrow()).map_err(problem)
     }
 
     /// Deletes the files that no draft uses.

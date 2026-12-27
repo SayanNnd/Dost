@@ -4,6 +4,7 @@ pub mod agent;
 pub mod dictation;
 pub mod engine;
 pub mod error;
+pub mod jobs;
 pub mod languages;
 pub mod later;
 pub mod mascots;

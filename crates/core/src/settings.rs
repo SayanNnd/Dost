@@ -112,6 +112,12 @@ pub struct Settings {
     pub mcp_gate: String,
     /// "Freefall": the screen goes with the first request, and Dost goes on as soon as a window is still.
     pub freefall: bool,
+    /// Long research that goes on while the user does something else. Off until the user turns it on. See `jobs`.
+    pub background_jobs: bool,
+    /// Who does such a job: dost, or managed for the agents that run at Sarvam. Everything else counts as dost.
+    pub job_worker: String,
+    /// The most that one job may cost, in rupees.
+    pub job_limit: f64,
 }
 
 impl Default for Settings {
@@ -149,6 +155,9 @@ impl Default for Settings {
             background_lookup: true,
             mcp_gate: "read".into(),
             freefall: false,
+            background_jobs: false,
+            job_worker: "dost".into(),
+            job_limit: 10.0,
         }
     }
 }

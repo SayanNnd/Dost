@@ -53,7 +53,7 @@
     userName: '', language: 'auto', voice: 'simran_enhi_customer', mascot: 'bulbul', sounds: {},
     custom: { name: 'Mera Dost', bird: 'neeli', head: '#e0457b', wing: '#2a9d8f', chest: '#ffe08a', beak: '#ff7a1a', manner: '' },
     size: 'medium', tasks: true, speechInput: true, spokenReplies: true, pictures: true, translation: true,
-    riskCheck: true, startWithComputer: true, holdToTalk: false, dictation: true, reasoning: 'low', replyReader: 'prism', planning: true, memory: true, fillPrivate: false, useTerminals: false, trustRequests: false, runCommands: true, screens: false, backgroundLookup: true, mcpGate: 'read', freefall: false,
+    riskCheck: true, startWithComputer: true, holdToTalk: false, dictation: true, reasoning: 'low', replyReader: 'prism', planning: true, memory: true, fillPrivate: false, useTerminals: false, trustRequests: false, runCommands: true, screens: false, backgroundLookup: true, mcpGate: 'read', freefall: false, backgroundJobs: false, jobWorker: 'dost', jobLimit: 10,
   };
 
   // ---------------------------------------------------------------- the engine
@@ -213,6 +213,48 @@
       void stage;
     },
   };
+  // `?job=failed` shows a job without its PDF, and `?job=slow` one that takes long.
+  const work = {
+    all: [],
+    show() { work.tell?.([...work.all].reverse()); },
+    async run(job) {
+      const how = new URLSearchParams(location.search).get('job');
+      const steps = ['Thinking about it', 'Searching: laptop under 80000 India', 'Reading croma.com', 'Reading reliancedigital.in', 'Reading flipkart.com', 'Writing the report', 'Making the PDF'];
+      Object.assign(job, { stage: 'working', began: Date.now(), ended: 0, problem: '', spent: 0 });
+      for (const step of steps) {
+        if (job.stage !== 'working') return;
+        Object.assign(job, { step, spent: job.spent + 0.09 });
+        work.show();
+        await new Promise((done) => { setTimeout(done, how === 'slow' ? 60000 : 900); });
+      }
+      if (job.stage !== 'working') return;
+      Object.assign(job, { ended: Date.now(), step: '', written: true, title: 'Three laptops under ₹80,000' });
+      if (how === 'failed' && !job.tried) Object.assign(job, { stage: 'failed', tried: true, problem: 'The report is written, but its PDF did not come out: The PDF did not come out whole. Try the PDF again.' });
+      else Object.assign(job, { stage: 'done', file: 'Three laptops under ₹80,000.pdf', unproven: 1 });
+      work.show();
+      work.next();
+    },
+    next() {
+      const job = work.all.find((j) => j.stage === 'waiting');
+      if (job && !work.all.some((j) => j.stage === 'working')) work.run(job);
+    },
+    act(value) {
+      const job = work.all.find((j) => j.id === value.id);
+      if (value.do === 'start') {
+        if (!value.request.trim()) throw 'Say what Dost should find out.';
+        const id = `job-${Date.now()}`;
+        work.all.push({ id, request: value.request, facts: value.facts, title: value.request, stage: 'waiting', step: '', spent: 0, most: 10, unproven: 0 });
+        work.next();
+        work.show();
+        return id;
+      }
+      if (value.do === 'cancel') Object.assign(job, { stage: 'stopped', ended: Date.now() });
+      if (value.do === 'again') Object.assign(job, { stage: 'waiting', step: '' });
+      if (value.do === 'remove') work.all = work.all.filter((j) => j !== job);
+      work.next();
+      work.show();
+    },
+  };
   /** Numbers that look real, for the dashboard. `?usage=none` shows the first day. */
   function usage() {
     if (new URLSearchParams(location.search).get('usage') === 'none') return {};
@@ -267,6 +309,8 @@
       },
       meeting_file: async () => { meeting.tell({ state: 'writing', id: `m-${Date.now()}`, at: Date.now() }); meeting.write(); },
       meeting_notes: async () => { await new Promise((done) => { setTimeout(done, 900); }); return MEETING.notes; },
+      job_watch: ({ channel }) => { work.tell = (state) => channel.onmessage(state); work.show(); },
+      job: async ({ value }) => work.act(value),
       post_watch: ({ channel }) => { draft.tell = (state) => channel.onmessage(draft.now = { ...draft.now, ...state }); draft.tell({}); },
       post: ({ value }) => draft.act(value),
       post_file: async (bytes, name) => { draft.file = bytes; draft.tell({ media: { id: `file-${Date.now()}`, name, kind: name.endsWith('.mp4') ? 'video' : 'picture', size: bytes.length, mark: '' } }); },

@@ -170,6 +170,19 @@
   <main id="work" class="page" hidden>
     <header class="top"><h1>Work</h1></header>
     <div class="body">
+      <section id="jobs" aria-labelledby="jobs-title">
+        <h2 id="jobs-title">Background jobs</h2>
+        <p>Dost looks things up on the web and makes a PDF, and you go on with your day. The job gets only what you write here: nothing from your screen, your chats or your files.</p>
+        <div id="job-off" class="knobs" hidden><button id="job-turn-on" class="key go" type="button">Turn on background jobs</button><span></span></div>
+        <form id="job-form" hidden>
+          <textarea class="field" name="request" rows="2" maxlength="2000" aria-label="What should Dost find out?" placeholder="For example: compare three laptops under ₹80,000, with prices and sources"></textarea>
+          <details><summary>Add facts for this job</summary><textarea class="field" name="facts" rows="2" maxlength="900" aria-label="Facts for this job" placeholder="For example: I travel a lot, and I need a Hindi keyboard"></textarea></details>
+          <div class="knobs"><button class="key go" type="submit">Start the job</button><span id="job-price"></span></div>
+        </form>
+        <p id="job-note" class="problem" role="alert"></p>
+        <span id="job-step" class="unseen" role="status"></span>
+        <ul id="job-list"></ul>
+      </section>
       <section id="post" aria-labelledby="post-title">
         <h2 id="post-title">LinkedIn post</h2>
         <p>Dost writes a draft, and you change it here or by voice. Nothing goes to LinkedIn before you see the whole post and press the last button.</p>
@@ -249,6 +262,14 @@
         <h2>Web</h2>
         <div class="rows">
         <label class="check"><input name="backgroundLookup" type="checkbox"> <span>Look things up in the background<small>Dost reads public websites where you do not see it, without your accounts. Off: a search opens in your browser.</small></span></label>
+        </div>
+      </section>
+      <section id="background" data-group="can">
+        <h2>Jobs</h2>
+        <div class="rows">
+        <label class="check"><input name="backgroundJobs" type="checkbox"> <span>Research that ends with a PDF<small>For example a comparison of laptops with their prices. Dost starts one when you ask for it, or on the Work page. It reads only public websites, and it never uses your mouse, your screen or your accounts.</small></span></label>
+        <label><span>Who does the work<small>An agent at Sarvam also goes on when this computer is off. Dost deletes it there after the job, and looks at the prices itself.</small></span> <select class="field" name="jobWorker"><option value="dost">Dost, on this computer</option><option value="managed">An agent at Sarvam</option></select></label>
+        <label><span>One job costs at most<small>By the public price list of Sarvam. A job stops there.</small></span> <select class="field" name="jobLimit"><option value="5">₹5</option><option value="10">₹10</option><option value="25">₹25</option></select></label>
         </div>
       </section>
       <section id="commands" data-group="can">

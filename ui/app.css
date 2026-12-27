@@ -191,6 +191,26 @@ kbd { display: inline-block; padding: 1px 5px; border: 1px solid var(--line); bo
 #work a.key { display: inline-flex; align-items: center; color: var(--ink); text-decoration: none; }
 #work [hidden] { display: none; }
 #work ul { list-style: none; margin: 6px 0 0; padding: 0; }
+#work #jobs { border-radius: 28px 28px 28px clamp(40px, 7cqi, 88px); }
+#job-form { margin-top: 16px; }
+#job-form textarea { width: 100%; font-size: 15px; line-height: 1.5; border-radius: 16px; resize: none; field-sizing: content; background: var(--panel); }
+#job-form details { margin-top: 8px; font-size: 13.5px; }
+#job-form summary { width: fit-content; color: var(--soft); cursor: pointer; }
+#job-form details textarea { margin-top: 8px; }
+#job-price, #job-off span { font-size: 13px; color: var(--soft); }
+#job-off span { flex: 1 1 280px; }
+#work #job-list { margin-top: 18px; }
+#work #job-list:empty { display: none; }
+#job-list li { padding: 14px 0; border-top: 1px solid var(--line); }
+#job-list li:last-child { padding-bottom: 0; }
+#job-list b { font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
+#job-list small { display: block; margin-top: 2px; font-size: 13px; color: var(--soft); overflow-wrap: anywhere; }
+#work #job-list p { margin-top: 5px; font-size: 13.5px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+#job-list [data-stage=working] p::before { content: ""; display: inline-block; width: 9px; height: 9px; margin-right: 9px; border-radius: 50%; background: var(--second); animation: beat 1.6s ease-in-out infinite; }
+#job-list [data-stage=failed] p { color: var(--alarm); }
+#work #job-list .knobs { margin-top: 9px; }
+@keyframes beat { 50% { opacity: .3; } }
+@media (prefers-reduced-motion: reduce) { #job-list p::before { animation: none; } }
 #post-write { display: flex; gap: 8px; margin: 16px 0 12px; }
 #post-write button { flex: none; }
 #post-text { font-size: 15px; line-height: 1.55; border-radius: 16px; overflow: hidden; resize: none; background: var(--panel); }

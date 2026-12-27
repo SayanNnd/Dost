@@ -101,6 +101,11 @@ pub(super) fn no_thinking() -> Value {
 }
 
 pub async fn chat(settings: &Settings, request: ChatRequest<'_>, session: &str) -> Result<ChatReply> {
+    Ok(chat_counted(settings, &request, session).await?.0)
+}
+
+/// The same, and what it used. Work in the background has a limit in rupees.
+pub async fn chat_counted(settings: &Settings, request: &ChatRequest<'_>, session: &str) -> Result<(ChatReply, Count)> {
     settings.need(Model::Chat)?;
     let has_tools = !request.tools.is_null();
     let effort = settings.effort(request.stuck);
@@ -118,8 +123,10 @@ pub async fn chat(settings: &Settings, request: ChatRequest<'_>, session: &str) 
     };
     let reply = post(settings, "/v2/chat/completions", &body, Some(request.signal), Some(session)).await?;
     let response: Response = crate::until(request.signal, reply.json()).await?;
-    usage::count(usage::CHAT, Count::tokens(&response.usage));
-    response.choices.into_iter().next().ok_or_else(|| Error::new("Sarvam 105B sent an empty answer."))
+    let count = Count::tokens(&response.usage);
+    usage::count(usage::CHAT, count);
+    let reply = response.choices.into_iter().next().ok_or_else(|| Error::new("Sarvam 105B sent an empty answer."))?;
+    Ok((reply, count))
 }
 
 /// One message of the chat window. The role is "user" or "assistant".

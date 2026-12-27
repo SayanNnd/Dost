@@ -1,0 +1,25 @@
+/* A report on paper: the page that becomes a PDF. */
+@font-face { font-family: Rozha; src: url("fonts/rozha-latin.woff2") format("woff2"); }
+@font-face { font-family: Rozha; src: url("fonts/rozha-devanagari.woff2") format("woff2"); unicode-range: U+0900-097F, U+200C-200D, U+25CC; }
+@font-face { font-family: Inter; src: url("fonts/inter.woff2") format("woff2"); font-weight: 100 900; }
+@page { size: A4; }
+* { box-sizing: border-box; }
+body { margin: 0; font: 10.5pt/1.5 Inter, "Segoe UI", "Nirmala UI", "Noto Sans", sans-serif; color: #1b1f3b; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+h1 { margin: 0; font: 400 27pt/1.12 Rozha, "Nirmala UI", serif; overflow-wrap: anywhere; }
+h2 { margin: 20pt 0 5pt; font: 400 15pt/1.2 Rozha, "Nirmala UI", serif; break-after: avoid; }
+p { margin: 0 0 6pt; overflow-wrap: anywhere; }
+.when { margin: 5pt 0 14pt; font-size: 9pt; color: #5f6178; }
+.summary { padding: 11pt 14pt; border-radius: 10pt 10pt 26pt 10pt; background: #e6f3ea; font-size: 11.5pt; }
+table { width: 100%; margin-top: 16pt; border-collapse: collapse; }
+thead { display: table-header-group; }
+th { padding: 0 8pt 5pt 0; border-bottom: 1.5pt solid #1b1f3b; font-size: 9pt; font-weight: 600; text-align: left; }
+td { padding: 9pt 10pt 9pt 0; border-bottom: .75pt solid #d5d7de; vertical-align: top; overflow-wrap: anywhere; }
+tr { break-inside: avoid; }
+td ul { margin: 3pt 0 0; padding-left: 12pt; font-size: 9.5pt; color: #45485f; }
+.price { width: 25%; font-size: 13pt; font-weight: 650; }
+.source { width: 24%; padding-right: 0; font-size: 9pt; }
+.unproven { display: block; width: fit-content; margin-top: 4pt; padding: 1pt 7pt; border: 1pt solid #b3261e; border-radius: 99pt; font-size: 8pt; font-weight: 600; color: #b3261e; }
+a { color: #1f6b44; }
+ul { margin: 0; padding-left: 14pt; }
+.sources { margin: 0; padding-left: 16pt; font-size: 8.5pt; }
+.sources a { overflow-wrap: anywhere; }

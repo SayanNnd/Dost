@@ -292,7 +292,7 @@ fn words(text: &str) -> Vec<String> {
 }
 
 /// The numbers of a text without commas, so that ₹8,000 and 8000 are the same. Digits of Indian scripts count too.
-pub(super) fn numbers(text: &str) -> HashSet<String> {
+pub(crate) fn numbers(text: &str) -> HashSet<String> {
     let digit = |c: char| {
         let code = u32::from(c);
         let place = code % 0x80;

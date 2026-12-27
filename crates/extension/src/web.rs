@@ -118,7 +118,7 @@ async fn watch(browser: &Browser, window: i32, url: &Url, page: &mut Value) -> R
 }
 
 impl Web for Browser {
-    const SHOW: &'static str = "open_url";
+    const SHOW: Option<&'static str> = Some("open_url");
 
     fn pages(&self) -> &Cell<u32> {
         &self.pages

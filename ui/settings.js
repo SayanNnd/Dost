@@ -49,6 +49,10 @@ fields.replyReader.value = settings.replyReader;
 if (!fields.replyReader.value) fields.replyReader.value = 'prism';
 fields.mcpGate.value = settings.mcpGate;
 if (!fields.mcpGate.value) fields.mcpGate.value = 'ask';
+fields.jobWorker.value = settings.jobWorker;
+if (!fields.jobWorker.value) fields.jobWorker.value = 'dost';
+fields.jobLimit.value = String(settings.jobLimit);
+if (!fields.jobLimit.value) fields.jobLimit.value = '10';
 const tryReader = async () => {
   const note = document.getElementById('reader-note');
   const model = fields.replyReader.value;
@@ -199,16 +203,18 @@ form.onsubmit = async (event) => {
   clearTimeout(soon);
   const first = !settings.hasKey;
   document.getElementById('save').classList.remove('done');
+  const jobs = { backgroundJobs: fields.backgroundJobs.checked, jobWorker: fields.jobWorker.value, jobLimit: Number(fields.jobLimit.value) };
   try {
     await ask('save_settings', {
       apiKey: fields.apiKey.value.trim(), userName: fields.userName.value.trim(), language: fields.language.value, ...picker.choice(), size: fields.size.value,
       holdToTalk: Boolean(fields.holdToTalk.value), reasoning: fields.reasoning.value, replyReader: fields.replyReader.value, mcpGate: fields.mcpGate.value,
       ...Object.fromEntries(switches.map((box) => [box.name, box.checked])),
+      ...jobs,
     });
     choose({ ...chosen(), ...(offered && { mic: picked(fields.mic), speaker: picked(fields.speaker) }), ignoreSound: ignoreSound.checked });
     fields.apiKey.value = '';
     showKey(true); // The page can save again without the key.
-    Object.assign(settings, picker.choice(), { hasKey: true });
+    Object.assign(settings, picker.choice(), jobs, { hasKey: true });
     document.body.classList.remove('new');
     saved();
     say(first ? `Saved. ${hotkey ? `${fields.holdToTalk.value ? 'Hold' : 'Press'} ${hotkey}` : 'Tap the microphone'} and talk.` : 'Saved');

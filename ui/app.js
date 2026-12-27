@@ -2,6 +2,7 @@
 import { bird, looks, tint } from './bird.js';
 import { chat } from './chat.js';
 import { home } from './home.js';
+import { jobs } from './jobs.js';
 import { post } from './post.js';
 import { settings, onSaved } from './settings.js';
 import { tiles } from './tiles.js';
@@ -23,7 +24,8 @@ const place = tiles(GROUPS);
 const choice = () => ({ id: settings.mascot, custom: settings.custom });
 const birds = [...document.querySelectorAll('#brand .bird, #perch .bird, #empty .bird, #tiles .bird')].map((canvas) => bird(canvas, { ...choice(), branch: false }));
 const draft = post();
-const pages = { home: home(), chat: chat(birds, (text) => { draft.take(text); location.hash = 'work'; }), work: draft, welcome: welcome(settings) };
+const work = jobs();
+const pages = { home: home(), chat: chat(birds, (text) => { draft.take(text); location.hash = 'work'; }), work: { show: () => { work.show(); draft.show(); } }, welcome: welcome(settings) };
 if (settings.userName) document.querySelector('#home h1').textContent = `Namaste, ${settings.userName}`;
 $('tour-again').onclick = () => { location.hash = 'welcome'; };
 

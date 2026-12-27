@@ -754,8 +754,8 @@ async fn a_guard_goes_off_only_after_the_warning() {
     settings.click("[name=trustRequests]").await;
     settings.see("dialog p", "may be impossible to undo").await;
     settings.eval("document.querySelector('dialog button').click()").await.unwrap();
-    // The browser takes the old dialog away a moment later.
-    wait_for("no dialog", 10_000, async || Ok(settings.eval("!document.querySelector('dialog')").await?.as_bool().filter(|gone| *gone))).await;
+    // The browser closes the old dialog a moment later.
+    wait_for("no dialog", 10_000, async || Ok(settings.eval("!document.querySelector('dialog[open]')").await?.as_bool().filter(|gone| *gone))).await;
     assert_eq!(saved().await, false);
     settings.click("[name=trustRequests]").await;
     settings.see("dialog p", "may be impossible to undo").await;
@@ -1568,4 +1568,103 @@ async fn a_linkedin_draft_goes_out_only_after_a_yes_to_the_whole_post() {
     assert_eq!((hub.attempts(), hub.state().posts.len()), (1, 1));
     assert!(hub.state().posts[0]["content"]["media"]["id"] == "urn:li:image:C1");
     dost.close().await;
+}
+
+/// The state of the only job, as the app window knows it.
+async fn job(app: &Window<'_>) -> Value {
+    let look = "new Promise((done) => { const c = new window.__TAURI__.core.Channel(); c.onmessage = (all) => done(all[0] ?? null); window.__TAURI__.core.invoke('job_watch', { channel: c }); })";
+    app.eval(look).await.unwrap_or_default()
+}
+
+async fn ask_job(app: &Window<'_>, change: Value) -> Value {
+    app.eval(&format!("window.__TAURI__.core.invoke('job', {{ value: {change} }})")).await.unwrap()
+}
+
+#[tokio::test]
+async fn a_job_in_the_background_ends_with_a_real_pdf_and_one_card() {
+    let mock = Mock::start().await;
+    let settings = json!({ "apiKey": "test-key", "apiBase": mock.url, "language": "hi-IN", "jobWorker": "practice" });
+    let dost = App::launch(env!("CARGO_BIN_EXE_dost"), settings, "practice", json!([])).await;
+    let overlay = dost.overlay();
+    overlay.eval(APP).await.unwrap();
+    let app = dost.settings();
+    app.see("#tiles", "Privacy").await;
+
+    // It is off until the user turns it on. Without it the model has no tool for it.
+    mock.plan([step(|_| words("Yeh nahi ho sakta."))]);
+    overlay.ask("Teen laptop compare karke PDF bana do").await;
+    dost.answer("Yeh nahi ho sakta").await;
+    assert!(!mock.state().bodies.join("").contains("background_report"));
+    app.eval("location.hash = 'work'").await.unwrap();
+    app.see("#job-off", "never more than ₹10").await;
+    app.click("#job-turn-on").await;
+    app.see("#job-price", "A job stops at ₹10").await;
+
+    mock.plan([
+        step(|_| Say::Tool("background_report", json!({ "request": "Teen laptop ₹80,000 se kam, daam aur source ke saath, PDF" }))),
+        step(|v| words(if v.has("NO result yet") { "Kaam shuru kar diya." } else { "PDF taiyaar hai." })),
+    ]);
+    overlay.ask("Teen laptop compare karke PDF bana do").await;
+    dost.answer("Kaam shuru kar diya").await;
+    app.see("#job-list [data-stage=working]", "Teen laptop").await;
+    // The user goes on with something else in the meantime.
+    mock.plan([step(|_| words("Dilli mein hawa kharab hai."))]);
+    overlay.ask("Dilli ki hawa kaisi hai").await;
+    dost.answer("Dilli mein hawa kharab hai").await;
+
+    overlay.see_within("#job h2", "Your PDF is ready", 40_000).await;
+    overlay.see("#job p", "Dost could not verify 1 price").await;
+    app.see("#job-list [data-stage=done]", "Practice three laptops अभ्यास.pdf").await;
+    let id = job(&app).await["id"].clone();
+    let file = ask_job(&app, json!({ "do": "open", "id": id })).await;
+    let pdf = std::fs::read(file.as_str().unwrap()).unwrap();
+    // A real one from WebView2 has its letters inside, so it is much larger than an empty page.
+    assert!(pdf.starts_with(b"%PDF-") && pdf.len() > 15_000, "{} bytes", pdf.len());
+    overlay.click("#job-close").await;
+    overlay.gone("#job").await;
+
+    // A cancel, and nothing comes after it.
+    ask_job(&app, json!({ "do": "start", "request": "Phones", "facts": "" })).await;
+    app.see("#job-list [data-stage=working]", "Phones").await;
+    app.click("#job-list [data-stage=working] button").await;
+    app.see("#job-list [data-stage=stopped]", "You stopped it").await;
+    sleep(2500).await;
+    overlay.gone("#job").await;
+    assert_eq!(std::fs::read_dir(std::path::Path::new(file.as_str().unwrap()).parent().unwrap()).unwrap().count(), 1);
+    dost.close().await;
+}
+
+/// A job with the real models and the real web. It costs some paise, so it runs only when somebody asks for it:
+/// JOB_WORKER=dost SARVAM_API_KEY=... cargo test -p dost-app --test app a_real_job -- --ignored --nocapture
+#[tokio::test]
+#[ignore = "uses credits"]
+async fn a_real_job() {
+    let from = |name: &str, usual: &str| std::env::var(name).ok().filter(|value| !value.is_empty()).unwrap_or_else(|| usual.into());
+    let worker = from("JOB_WORKER", "dost");
+    let request = from("JOB", "Compare three laptops under ₹80,000 and make me a PDF with prices and sources.");
+    let settings = json!({ "apiKey": from("SARVAM_API_KEY", ""), "backgroundJobs": true, "jobWorker": worker });
+    let dost = App::launch(env!("CARGO_BIN_EXE_dost"), settings, "practice", json!([])).await;
+    dost.overlay().eval(APP).await.unwrap();
+    let app = dost.settings();
+    app.see("#tiles", "Privacy").await;
+    let started = std::time::Instant::now();
+    ask_job(&app, json!({ "do": "start", "request": request, "facts": "" })).await;
+    let mut step = Value::Null;
+    let ended = wait_for("the end", 16 * 60_000, async || {
+        let job = job(&app).await;
+        if job["step"] != step {
+            step = job["step"].clone();
+            println!("{:>4} s  ₹{:.3}  {}", started.elapsed().as_secs(), job["spent"].as_f64().unwrap_or_default(), step.as_str().unwrap_or_default());
+        }
+        sleep(300).await;
+        Ok(["done", "failed"].contains(&job["stage"].as_str().unwrap_or_default()).then_some(job))
+    })
+    .await;
+    println!("{ended:#}");
+    if ended["stage"] == "done" {
+        let file = ask_job(&app, json!({ "do": "open", "id": ended["id"] })).await;
+        std::fs::copy(file.as_str().unwrap(), from("JOB_OUT", "job.pdf")).unwrap();
+    }
+    dost.close().await;
+    assert_eq!(ended["stage"], "done");
 }

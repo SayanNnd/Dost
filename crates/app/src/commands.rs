@@ -53,6 +53,8 @@ pub fn handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
         post_file,
         post_media,
         post_watch,
+        job,
+        job_watch,
         test_result
     ]
 }
@@ -276,6 +278,17 @@ async fn post_media(mail: State<'_, Mail>) -> Result<Response, String> {
 #[tauri::command]
 fn post_watch(mail: State<Mail>, channel: Channel<Value>) {
     mail.send(Ask::PostWatch(channel));
+}
+
+/// A job in the background: a new one, or a button of one. The floating window opens a finished PDF with it.
+#[tauri::command]
+async fn job(mail: State<'_, Mail>, value: Value) -> Result<Value, String> {
+    answer(mail, |reply| Ask::Job(value, reply)).await?
+}
+
+#[tauri::command]
+fn job_watch(mail: State<Mail>, channel: Channel<Value>) {
+    mail.send(Ask::JobWatch(channel));
 }
 
 #[tauri::command]

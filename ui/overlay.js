@@ -63,6 +63,9 @@ const STEP = {
   run_command: (a) => `Running ${a.command}`,
   read_github_issue: (a) => `Reading issue ${a.number} on GitHub`,
   list_github_issues: () => 'Reading the issues on GitHub',
+  linkedin_draft: () => 'Writing the LinkedIn draft',
+  linkedin_post: () => 'Posting on LinkedIn',
+  background_report: () => 'Starting the job',
   do_later: (a) => `Saving for later: ${a.task}`,
   list_later: () => 'Looking at saved tasks',
   cancel_later: () => 'Removing a saved task',
@@ -71,6 +74,7 @@ const STEP = {
 };
 
 let listening = false;
+let ended = null; // The job of the card.
 let mic = null;
 // What the one line shows: the words of the user, an error, the present action, or the state.
 const now = { state: 'idle', step: '', live: '', error: '', paused: '' };
@@ -277,6 +281,15 @@ const show = {
     $('guide').querySelector('h2').textContent = `Step ${card.step} of ${card.steps}`;
     $('guide').querySelector('p').textContent = card.say;
   },
+  /** A job in the background ended. It stays until the user closes it, also behind a question. */
+  job(news) {
+    $('job').hidden = !news;
+    if (!news) return;
+    ended = news;
+    $('job').querySelector('h2').textContent = news.good ? 'Your PDF is ready' : 'This job did not work';
+    $('job').querySelector('p').textContent = [news.title, news.text].filter(Boolean).join(news.good ? '. ' : ': ');
+    $('job-open').textContent = news.good ? 'Open the PDF' : 'Look at it';
+  },
   /** Dictated words that Dost did not type. */
   dictated(card) {
     $('dictated').hidden = !card;
@@ -337,6 +350,14 @@ $('secret').onsubmit = (event) => {
 $('secret-no').onclick = () => send('secret', null);
 $('recording-stop').onclick = () => send('meeting', { do: 'stop' });
 $('next-start').onclick = () => send('change-list', { start: true });
+$('job-open').onclick = () => {
+  show.job(null);
+  send('job', ended.good ? { do: 'open', id: ended.id } : { do: 'show' });
+};
+$('job-close').onclick = () => {
+  show.job(null);
+  send('job', { do: 'seen' });
+};
 $('continue').onclick = () => send('press', 'yes');
 $('end').onclick = () => send('press', 'no');
 $('source').onclick = () => send('open-source', source.url);

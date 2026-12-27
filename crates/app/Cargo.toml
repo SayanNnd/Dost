@@ -36,6 +36,8 @@ tokio = { workspace = true, features = ["rt", "time"] }
 url.workspace = true
 
 [target.'cfg(windows)'.dependencies]
+# The same one that Tauri has. It makes a PDF from a page.
+webview2-com = "0.39"
 windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Graphics_Dwm", "Win32_UI_WindowsAndMessaging"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]

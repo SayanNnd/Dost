@@ -46,8 +46,25 @@ async fn write(file: &Path, value: &Value) -> Result<()> {
     work.await.map_err(|e: io::Error| Error::new(format!("Dost could not save the file: {e}")))
 }
 
+/// The same without waiting for others, for a file that must be on the disk before the next step.
+pub(crate) fn put(file: &Path, value: &impl serde::Serialize) -> io::Result<()> {
+    if let Some(folder) = file.parent() {
+        std::fs::create_dir_all(folder)?;
+    }
+    let new = file.with_extension("json.new");
+    let mut options = std::fs::File::options();
+    options.write(true).create(true).truncate(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+    let mut out = options.open(&new)?;
+    io::Write::write_all(&mut out, &serde_json::to_vec_pretty(value)?)?;
+    out.sync_all()?;
+    drop(out);
+    std::fs::rename(new, file)
+}
+
 /// What the settings window can change. Everything else stays as it is in the file.
-const CHANGES: [&str; 27] = [
+const CHANGES: [&str; 30] = [
     "mcpGate",
     "freefall",
     "dictation",
@@ -75,6 +92,9 @@ const CHANGES: [&str; 27] = [
     "screens",
     "backgroundLookup",
     "userName",
+    "backgroundJobs",
+    "jobWorker",
+    "jobLimit",
 ];
 
 pub struct SettingsStore {

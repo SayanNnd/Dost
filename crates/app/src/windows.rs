@@ -66,9 +66,9 @@ impl Place {
     }
 }
 
-type Builder<'a> = WebviewWindowBuilder<'a, Wry, AppHandle>;
+pub type Builder<'a> = WebviewWindowBuilder<'a, Wry, AppHandle>;
 
-fn window<'a>(app: &'a AppHandle, label: &str, page: &str) -> Builder<'a> {
+pub fn window<'a>(app: &'a AppHandle, label: &str, page: &str) -> Builder<'a> {
     let test = app.state::<Place>().test.clone();
     let outside = app.clone();
     let switches = if test.is_some() { format!("{SWITCHES}{TEST_SWITCHES}") } else { SWITCHES.to_owned() };

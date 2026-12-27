@@ -3,6 +3,7 @@
 
 mod commands;
 mod dost;
+mod paper;
 mod reader;
 mod screen;
 mod testing;
@@ -95,9 +96,9 @@ fn main() {
     if dost_driver::main(&args) {
         return;
     }
+    dost_desktop::reply::use_one_thread();
     #[cfg(target_os = "linux")]
     use_x_windows();
-    dost_desktop::reply::use_one_thread();
 
     let test = testing::Test::from_environment();
     let mut builder = tauri::Builder::<Wry>::new();

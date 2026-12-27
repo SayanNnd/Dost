@@ -9,9 +9,15 @@ use std::{
 
 use dost_core::{
     Error, LocalBoxFuture, Result, Signal,
-    agent::{prompt::conversation, run::StepState, safety::Answer},
+    agent::{
+        prompt::conversation,
+        research::{Read, Researcher},
+        run::StepState,
+        safety::Answer,
+    },
     dictation::Dictation,
     engine::{Emit, Engine, Event},
+    jobs::{Order, Worker},
     languages::{LANGUAGES, sample, voices},
     later::{Later, Store, local},
     memory::Memory,
@@ -33,7 +39,9 @@ use dost_desktop::{
     draw::Drawing,
     eyes::{self, Shot},
     github::{GITHUB, Github, Repo, check_token, github_tools},
+    jobs::{Jobs, News, Office, Practice, job_tool},
     linkedin::{Account, LINKEDIN, LinkedIn, check_token as check_linkedin},
+    managed::{MANAGED, Managed},
     mcp::McpGate,
     meeting::{Meetings, Tell},
     pictures::{Seen, Sight},
@@ -59,12 +67,16 @@ use tokio::{
 };
 
 use crate::{
-    DICTATE, HOTKEY, reader, screen,
+    DICTATE, HOTKEY, paper, reader,
+    report::Report,
+    screen,
     testing::{self, Test},
     windows,
 };
 
 const HIDE_AFTER: Duration = Duration::from_secs(20);
+/// How long the user has to see that a job ended.
+const NEWS: Duration = Duration::from_secs(90);
 /// How often the numbers for the dashboard go to the disk.
 const SAVE_USAGE: Duration = Duration::from_secs(5);
 
@@ -135,6 +147,9 @@ pub enum Ask {
     /// The bytes of that file, for the preview.
     PostMedia(oneshot::Sender<Result<Vec<u8>, String>>),
     PostWatch(Channel<Value>),
+    /// A job in the background: a new one, or a button of one.
+    Job(Value, oneshot::Sender<Result<Value, String>>),
+    JobWatch(Channel<Value>),
     /// Only in tests: a command for the driver.
     Drive(u64, String),
     /// Only in tests: Dost's own cursor goes along these places. No places: it goes away.
@@ -202,6 +217,11 @@ struct Dost {
     /// The LinkedIn draft. It stays when the engine starts again.
     posts: Rc<Posts>,
     post_watch: Watch,
+    /// The work in the background. It goes on when the engine starts again.
+    jobs: Rc<Jobs>,
+    job_watch: Watch,
+    /// The card of a job that ended is on the screen, so the floating window stays longer.
+    news: Cell<bool>,
     engine: RefCell<Option<Rc<Engine>>>,
     /// Hold to dictate. It does not know the engine, so its words start nothing.
     dictation: RefCell<Option<Rc<Dictation>>>,
@@ -222,6 +242,55 @@ struct Dost {
     secret: RefCell<Option<oneshot::Sender<Option<String>>>>,
     /// How long the user needs to read what is on the screen now.
     reading: Cell<Duration>,
+}
+
+/// What the jobs in the background get from the app.
+struct Back {
+    dost: Weak<Dost>,
+    tell: Box<dyn Fn(Value)>,
+}
+
+impl Office for Back {
+    fn worker(&self, name: &str) -> Result<Rc<dyn Worker>> {
+        let dost = self.dost.upgrade().ok_or(Error::Aborted)?;
+        let settings = dost.settings.borrow().clone();
+        if !settings.background_jobs {
+            return Err(Error::new("Background jobs are off in Dost settings."));
+        }
+        settings.need(Model::Chat)?;
+        let app = dost.app.clone();
+        let read: Read = Rc::new(move |url| {
+            let app = app.clone();
+            Box::pin(async move { reader::read(&app, url).await.map_err(Error::new) })
+        });
+        Ok(match name {
+            "practice" if dost.testing => Rc::new(Practice { pause: Duration::from_millis(400), price: 0.25 }),
+            "managed" => {
+                Rc::new(Managed::new(dost.fixed["managedUrl"].as_str().filter(|_| dost.testing).unwrap_or(MANAGED), settings, read, Duration::from_secs(3)))
+            }
+            _ => Rc::new(Researcher::new(settings, read)),
+        })
+    }
+
+    fn print(&self, html: String, file: PathBuf) -> LocalBoxFuture<'static, Result<()>> {
+        let dost = self.dost.upgrade();
+        Box::pin(async move { paper::print(dost.ok_or(Error::Aborted)?.app.clone(), html, file).await.map_err(Error::new) })
+    }
+
+    fn show(&self, state: Value) {
+        (self.tell)(state);
+    }
+
+    fn news(&self, news: News) {
+        let Some(dost) = self.dost.upgrade() else { return };
+        dost.tell_overlay(&json!({ "type": "job", "payload": news }));
+        dost.news.set(true);
+        dost.open_overlay();
+        // Work or a question in front goes on as it is. Its end starts the time for the window.
+        if !dost.engine.borrow().as_ref().is_some_and(|engine| engine.busy()) {
+            dost.hide_soon();
+        }
+    }
 }
 
 fn make_driver() -> Driver {
@@ -253,10 +322,16 @@ async fn run(app: AppHandle, mut inbox: mpsc::UnboundedReceiver<Ask>, test: Opti
     });
     let meeting_watch = Watch::default();
     let (post_watch, tell_post) = watcher();
+    let (job_watch, tell_job) = watcher();
+    // A test never writes in the documents of the person who runs it.
+    let documents = dirs::document_dir().filter(|_| !testing).map_or_else(|| folder.join("Documents"), |place| place.join("Dost"));
     let dost = Rc::new_cyclic(|dost: &Weak<Dost>| Dost {
         app,
         posts: Posts::open(&folder, tell_post),
         post_watch,
+        jobs: Jobs::open(&folder, documents, Back { dost: dost.clone(), tell: Box::new(tell_job) }),
+        job_watch,
+        news: Cell::default(),
         meetings: open_meetings(dost.clone(), &folder, meeting_watch.clone()),
         meeting_watch,
         memory: Rc::new(Memory::new(MemoStore::new(&folder))),
@@ -489,7 +564,9 @@ impl Dost {
             (Ask::Hide, engine) => {
                 self.closed.set(true);
                 self.copying.set(false);
+                self.news.set(false);
                 self.tell_overlay(&json!({ "type": "dictated", "payload": null }));
+                self.tell_overlay(&json!({ "type": "job", "payload": null }));
                 self.hiding.borrow().cancel();
                 // While the microphone is open for a meeting, the user must see that.
                 if !self.meetings.recording() {
@@ -594,6 +671,13 @@ impl Dost {
             (Ask::PostWatch(channel), _) => {
                 let _ = channel.send(self.posts.state());
                 self.post_watch.replace(Some(channel));
+            }
+            (Ask::Job(change, reply), _) => {
+                let _ = reply.send(self.job(&change).map_err(|e| e.to_string()));
+            }
+            (Ask::JobWatch(channel), _) => {
+                let _ = channel.send(self.jobs.state());
+                self.job_watch.replace(Some(channel));
             }
             (Ask::Glide(id, places), _) => {
                 spawn_local(async move {
@@ -709,6 +793,10 @@ impl Dost {
         }
         let app = self.app.clone();
         hands.tools.extend(post_tools(&self.posts, move || windows::open_app(&app, "work")));
+        if self.settings.borrow().background_jobs {
+            let dost = Rc::downgrade(self);
+            hands.tools.push(job_tool(&self.jobs, move |request| dost.upgrade().map(|dost| dost.order(request, "")).unwrap_or_default()));
+        }
         let later = Rc::new(Later::new(ListStore::new(&self.folder, "later")));
         let engine = Engine::new(self.settings.borrow().clone(), hands, later, self.memory.clone(), emit);
         engine.set_reader(self.reader());
@@ -723,6 +811,48 @@ impl Dost {
         self.engine.replace(Some(engine.clone()));
         engine.keep_list(waiting); // A change in the settings does not lose what the user still wants.
         engine.start().await;
+        if self.has_key() {
+            self.jobs.wake();
+        }
+    }
+
+    /// A job with the limit and the worker of the settings.
+    fn order(&self, request: String, facts: &str) -> (Order, String) {
+        let settings = self.settings.borrow();
+        let most = settings.job_limit.clamp(1.0, 50.0);
+        (Order { request: request.trim().to_owned(), facts: facts.trim().to_owned(), most, ..Order::default() }, settings.job_worker.clone())
+    }
+
+    fn job(self: &Rc<Self>, change: &Value) -> Result<Value> {
+        let id = text(change, "id");
+        let what = text(change, "do");
+        if matches!(what.as_str(), "open" | "show" | "seen") {
+            self.news.set(false);
+            self.hide_soon();
+        }
+        match what.as_str() {
+            "start" => {
+                if !self.settings.borrow().background_jobs {
+                    return Err(Error::new("Background jobs are off in Dost settings."));
+                }
+                let (order, worker) = self.order(text(change, "request"), &text(change, "facts"));
+                return self.jobs.start(order, &worker).map(Value::from);
+            }
+            "cancel" => self.jobs.cancel(&id)?,
+            "again" => self.jobs.again(&id)?,
+            "remove" => self.jobs.remove(&id)?,
+            "open" => {
+                let file = self.jobs.pdf(&id)?;
+                // A test only wants to know which file it is.
+                if !self.testing {
+                    self.app.opener().open_path(file.to_string_lossy(), None::<&str>).map_err(|e| Error::new(e.to_string()))?;
+                }
+                return Ok(json!(file));
+            }
+            "show" => windows::open_app(&self.app, "work"),
+            _ => {}
+        }
+        Ok(Value::Null)
     }
 
     fn open_github(&self, repo: Repo, token: String) -> Result<Github> {
@@ -805,6 +935,9 @@ impl Dost {
         let start_with_computer = saved.start_with_computer;
         let old_size = self.settings.borrow().size.clone();
         self.settings.replace(fix(saved, &self.fixed));
+        if !self.settings.borrow().background_jobs {
+            self.jobs.stop();
+        }
         // Only the installed program starts with the computer, not a build that somebody works on.
         if !tauri::is_dev() && !self.testing {
             let start = self.app.autolaunch();
@@ -988,7 +1121,7 @@ impl Dost {
         let stop = Signal::new();
         self.hiding.replace(stop.clone()).cancel();
         let dost = self.clone();
-        let reading = self.reading.get();
+        let reading = if self.news.get() { NEWS } else { self.reading.get() };
         spawn_local(async move {
             tokio::select! {
                 () = stop.cancelled() => return,
