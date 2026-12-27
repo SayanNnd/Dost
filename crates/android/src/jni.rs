@@ -4,13 +4,14 @@ use std::{
     sync::{Arc, LazyLock, Mutex, PoisonError},
 };
 
+use dost_desktop::store::Vault;
 use jni::{
-    JNIEnv,
-    objects::{JByteArray, JClass},
+    JNIEnv, JavaVM,
+    objects::{GlobalRef, JByteArray, JClass, JValue},
     sys::{jbyteArray, jlong},
 };
 
-use crate::bridge::{Bridge, tables};
+use crate::bridge::{Bridge, Safe};
 
 static OPEN: LazyLock<Mutex<HashMap<jlong, Arc<Bridge>>>> = LazyLock::new(Mutex::default);
 
@@ -22,13 +23,52 @@ fn find(session: jlong) -> Option<Arc<Bridge>> {
     with(|open| open.get(&session).cloned())
 }
 
+/// Vault.kt. Its key never leaves the keystore of the phone.
+struct Keystore {
+    vm: JavaVM,
+    class: GlobalRef,
+}
+
+impl Keystore {
+    /// Only a thread of Java can find a class of the app, so this runs in `open`.
+    fn new(env: &mut JNIEnv) -> jni::errors::Result<Self> {
+        let class = env.find_class("in/dost/mobile/Vault")?;
+        Ok(Self { vm: env.get_java_vm()?, class: env.new_global_ref(class)? })
+    }
+
+    /// Null from Kotlin is None. So is a problem of Java, which must not stay in the thread.
+    fn call(&self, name: &str, bytes: &[u8]) -> Option<Vec<u8>> {
+        let mut env = self.vm.attach_current_thread().ok()?;
+        let given = env.byte_array_from_slice(bytes).ok()?;
+        let answer = env.call_static_method(&self.class, name, "([B)[B", &[JValue::Object(&given)]).and_then(|answer| answer.l());
+        if env.exception_check().unwrap_or(false) {
+            let _ = env.exception_clear();
+            return None;
+        }
+        let answer = answer.ok().filter(|answer| !answer.is_null())?;
+        env.convert_byte_array(JByteArray::from(answer)).ok()
+    }
+}
+
+impl Vault for Keystore {
+    fn lock(&self, text: &str) -> Option<Vec<u8>> {
+        self.call("lock", text.as_bytes())
+    }
+
+    fn open(&self, bytes: &[u8]) -> Option<String> {
+        String::from_utf8(self.call("open", bytes)?).ok()
+    }
+}
+
 fn give(env: &JNIEnv, bytes: Option<Vec<u8>>) -> jbyteArray {
     bytes.and_then(|b| env.byte_array_from_slice(&b).ok()).map_or(std::ptr::null_mut(), JByteArray::into_raw)
 }
 
 #[unsafe(no_mangle)]
-extern "system" fn Java_in_dost_mobile_Native_open(env: JNIEnv, _: JClass, config: JByteArray) -> jlong {
-    let Some(bridge) = env.convert_byte_array(&config).ok().and_then(|c| Bridge::open(&c)) else { return 0 };
+extern "system" fn Java_in_dost_mobile_Native_open(mut env: JNIEnv, _: JClass, config: JByteArray) -> jlong {
+    let Ok(safe) = Keystore::new(&mut env) else { return 0 };
+    let safe: Safe = Arc::new(safe);
+    let Some(bridge) = env.convert_byte_array(&config).ok().and_then(|c| Bridge::open(&c, Some(safe))) else { return 0 };
     with(|open| {
         let session = open.keys().max().unwrap_or(&0) + 1;
         open.insert(session, Arc::new(bridge));
@@ -64,9 +104,4 @@ extern "system" fn Java_in_dost_mobile_Native_close(_: JNIEnv, _: JClass, sessio
     if let Some(bridge) = find(session) {
         bridge.close();
     }
-}
-
-#[unsafe(no_mangle)]
-extern "system" fn Java_in_dost_mobile_Native_tables(env: JNIEnv, _: JClass) -> jbyteArray {
-    give(&env, serde_json::to_vec(&tables()).ok())
 }

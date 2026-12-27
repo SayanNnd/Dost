@@ -144,7 +144,7 @@ impl Screen {
     }
 
     pub fn to_text(&self) -> String {
-        let mut out = format!("App: {}\nScreen: {}\n\n", self.app, if self.title.is_empty() { &self.app } else { &self.title });
+        let mut out = format!("Program: {}\nWindow: {}\n\n", self.app, if self.title.is_empty() { &self.app } else { &self.title });
         let start = out.len();
         let owners = self.owners();
         let names: Vec<_> = (0..self.items.len()).map(|i| if self.items[i].is_item() { self.name_with(&owners, i) } else { String::new() }).collect();
@@ -184,7 +184,7 @@ impl Screen {
                 continue;
             }
             if out.len() + line.len() > LIMIT {
-                out.push_str("There is more. Scroll to see it.\n");
+                out.push_str("(There are more lines. Scroll to see them.)\n");
                 break;
             }
             out.push_str(&line);
@@ -221,7 +221,7 @@ mod tests {
         ]));
         assert_eq!(
             s.to_text(),
-            "App: Test\nScreen: Inbox\n\n[2] button \"Asha, Kal milte hain\"\n3 chats\n[6] button \"btn New Chat\"\n[7] checkbox \"Mute\" (checked)\n"
+            "Program: Test\nWindow: Inbox\n\n[2] button \"Asha, Kal milte hain\"\n3 chats\n[6] button \"btn New Chat\"\n[7] checkbox \"Mute\" (checked)\n"
         );
     }
 
@@ -263,7 +263,7 @@ mod tests {
     fn long_screens_end_with_a_hint() {
         let items: Vec<_> = (0..400).map(|i| json!({ "ref": i, "text": format!("A long line of text with the number {i}") })).collect();
         let text = screen(items.into()).to_text();
-        assert!(text.len() < LIMIT + 50 && text.ends_with("Scroll to see it.\n"));
+        assert!(text.len() < LIMIT + 50 && text.ends_with("Scroll to see them.)\n"));
     }
 
     #[test]

@@ -10,11 +10,14 @@ publish.workspace = true
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
+base64.workspace = true
 dost-core.workspace = true
+dost-desktop.workspace = true
 dost-driver.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tokio = { workspace = true, features = ["rt", "time"] }
+url.workspace = true
 
 [target.'cfg(target_os = "android")'.dependencies]
 jni = "0.21"

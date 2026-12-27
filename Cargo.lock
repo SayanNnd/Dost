@@ -1180,7 +1180,9 @@ dependencies = [
 name = "dost-android"
 version = "1.0.0"
 dependencies = [
+ "base64 0.23.1",
  "dost-core",
+ "dost-desktop",
  "dost-driver",
  "dost-testkit",
  "jni 0.21.1",
@@ -1188,6 +1190,7 @@ dependencies = [
  "serde_json",
  "tempfile",
  "tokio",
+ "url",
 ]
 
 [[package]]
@@ -1248,6 +1251,7 @@ dependencies = [
  "candle-core",
  "candle-nn",
  "dost-core",
+ "dost-driver",
  "half",
  "image",
  "regex-lite",
