@@ -195,7 +195,19 @@ kbd { display: inline-block; padding: 1px 5px; border: 1px solid var(--line); bo
 #message { display: block; width: 100%; min-height: 24px; max-height: 180px; padding: 1px 0; border: 0; resize: none; outline: none; background: none; font-size: 15px; line-height: 1.5; color: var(--ink); }
 #message::placeholder { color: var(--soft); opacity: 1; }
 #send-row { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
-#way { margin-left: -5px; background: var(--hover); }
+#attached { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; font-size: 13px; color: var(--soft); }
+#attached[hidden] { display: none; }
+#attached img { width: 56px; height: 56px; border-radius: 10px; object-fit: cover; background: var(--hover); }
+#attached span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#attached button { flex: none; width: 24px; height: 24px; border-radius: 50%; font-size: 16px; line-height: 1; color: var(--soft); }
+#attached button:hover { background: var(--hover); color: var(--ink); }
+.does #attached { opacity: .4; }
+.does #attach { display: none; }
+#attach { flex: none; width: 30px; height: 30px; margin-left: -5px; display: grid; place-items: center; border-radius: 50%; color: var(--soft); }
+#attach:hover { background: var(--hover); color: var(--ink); }
+#attach svg { width: 17px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+.does #way { margin-left: -5px; }
+#way { background: var(--hover); }
 #way-note { flex: 1; font-size: 12px; line-height: 1.35; color: var(--soft); }
 #send { flex: none; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; background: var(--ink); color: var(--panel); }
 #send:hover { opacity: .85; }
@@ -214,6 +226,11 @@ kbd { display: inline-block; padding: 1px 5px; border: 1px solid var(--line); bo
 .talking #composer { grid-row: 2; margin-bottom: 14px; }
 #lines { width: var(--column); margin: 0 auto; padding: 32px 0 28px; display: flex; flex-direction: column; gap: 24px; overflow-wrap: anywhere; font-size: 15px; line-height: 1.65; color: var(--ink); }
 #lines .user { align-self: flex-end; max-width: 78%; padding: 8px 14px; border-radius: 16px; background: var(--raised); white-space: pre-wrap; }
+#lines .picture { display: block; max-width: 220px; margin: 2px -6px 8px 0; border-radius: 10px; overflow: hidden; cursor: zoom-in; text-align: left; }
+#lines .picture:last-child { margin-bottom: 2px; }
+#lines .picture img { display: block; width: 100%; max-height: 260px; object-fit: cover; object-position: top; }
+#lines .picture.large { max-width: 100%; cursor: zoom-out; }
+#lines .picture.large img { max-height: none; }
 #lines .problem { color: var(--alarm); }
 #lines .assistant > :first-child { margin-top: 0; }
 #lines p, #lines ul, #lines ol, #lines pre { margin: 12px 0 0; }

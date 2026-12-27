@@ -197,7 +197,7 @@ fn a_stream_can_break_anywhere() {
 #[test]
 fn a_long_chat_loses_its_oldest_part_and_starts_with_the_user() {
     use dost_core::sarvam::chat::{Line, newest};
-    let line = |role: &str, letters: usize| Line { role: role.into(), content: "a".repeat(letters) };
+    let line = |role: &str, letters: usize| Line { role: role.into(), content: "a".repeat(letters), image: None };
     let short = [line("user", 5), line("assistant", 5), line("user", 5)];
     assert_eq!(newest(&short).len(), 3);
     let long = [line("user", 50_000), line("assistant", 20_000), line("user", 5), line("assistant", 5), line("user", 5)];

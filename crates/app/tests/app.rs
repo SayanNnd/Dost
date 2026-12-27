@@ -344,6 +344,66 @@ async fn the_app_window_chats_and_counts_what_it_used() {
 }
 
 #[tokio::test]
+async fn a_picture_in_the_chat_is_the_one_that_the_user_chose() {
+    let mock = Mock::start().await;
+    let dost = start(&mock, json!([])).await;
+    dost.overlay().eval(APP).await.unwrap();
+    let app = dost.settings();
+    app.see("#tiles", "Privacy").await;
+    app.eval("location.hash = 'chat'").await.unwrap();
+    // A file from the dialog, or a paste: 300 x 200, so that nobody can take it for a picture of the screen.
+    let file = "(async () => { const c = new OffscreenCanvas(300, 200); c.getContext('2d').fillRect(0, 0, 100, 100); const d = new DataTransfer(); \
+                d.items.add(new File([await c.convertToBlob({ type: 'image/png' })], 'bill.png', { type: 'image/png' }));";
+    let choose = format!("{file} const i = document.getElementById('picture'); i.files = d.files; i.dispatchEvent(new Event('change')); return true; }})()");
+    let paste = format!(
+        "{file} document.getElementById('message').dispatchEvent(new ClipboardEvent('paste', {{ clipboardData: d, cancelable: true }})); return true; }})()"
+    );
+    let say = |text: &str| format!("(() => {{ document.getElementById('message').value = '{text}'; document.getElementById('composer').requestSubmit(); }})()");
+    let last = || serde_json::from_str::<Value>(mock.state().bodies.last().unwrap()).unwrap();
+    mock.plan([step(|_| words("Bina photo ke.")), step(|_| words("Bill **1,240** ka hai.")), step(|_| words("5 January."))]);
+
+    // Attached and removed again: nothing of it goes out.
+    app.eval(&choose).await.unwrap();
+    app.see("#attached", "bill.png").await;
+    app.click("#attached button").await;
+    app.gone("#attached").await;
+    app.eval(&say("hello")).await.unwrap();
+    app.see("#lines .assistant:last-child", "Bina photo ke.").await;
+    assert!(last()["model"] == "sarvam-105b" && !last().to_string().contains("image_url"));
+
+    app.eval(&paste).await.unwrap();
+    app.see("#attached", "bill.png").await;
+    app.eval(&say("kitna?")).await.unwrap();
+    app.see("#lines .assistant:last-child strong", "1,240").await;
+    app.see("#lines .user .picture img", "").await;
+    app.gone("#attached").await;
+    app.eval(&say("due date?")).await.unwrap();
+    app.see("#lines .assistant:last-child", "5 January.").await;
+    // The second question has the same picture and no other one.
+    let body = last();
+    assert_eq!(
+        (&body["model"], body.to_string().matches("image_url\":{").count()),
+        (&json!("gemma4"), 1),
+        "{}",
+        body.to_string().chars().take(900).collect::<String>()
+    );
+    let url = body["messages"].as_array().unwrap().iter().find_map(|m| m["content"][1]["image_url"]["url"].as_str()).unwrap().to_owned();
+    let size = format!(
+        "createImageBitmap(new Blob([Uint8Array.from(atob('{}'), (c) => c.charCodeAt(0))])).then((p) => [p.width, p.height])",
+        url.strip_prefix("data:image/jpeg;base64,").unwrap()
+    );
+    assert_eq!(app.eval(&size).await.unwrap(), json!([300, 200]));
+
+    // With this model off, no picture leaves the computer.
+    let asked = mock.state().bodies.len();
+    app.eval("window.__TAURI__.core.invoke('save_settings', { value: { pictures: false } })").await.unwrap();
+    app.eval(&say("aur?")).await.unwrap();
+    app.see("#lines .problem", "Pictures are off").await;
+    assert_eq!(mock.state().bodies.len(), asked);
+    dost.close().await;
+}
+
+#[tokio::test]
 async fn the_app_window_has_its_own_title_bar() {
     let mock = Mock::start().await;
     let dost = start(&mock, json!([])).await;

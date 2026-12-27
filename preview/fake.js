@@ -182,8 +182,9 @@
       voice: ({ value }) => voice(value),
       sample: () => tone().buffer,
       home: () => ({ today: new Date().toISOString().slice(0, 10), days: usage(), tasks: TASKS, waiting: line, pricesFrom: '25 December 2026' }),
-      chat: async ({ channel }) => {
-        const words = new URLSearchParams(location.search).get('answer') ?? 'Try **khichdi**. It takes 25 minutes and one cooker:\n\n1. Wash 1 cup rice and half a cup moong dal.\n2. Fry jeera, haldi and *hing* in ghee.\n3. Add 4 cups water and `salt`, then three whistles.\n\nEat it with dahi and papad. Aur kuch hai ghar mein?';
+      chat: async ({ value, channel }) => {
+        const sees = value.some((line) => line.image);
+        const words = new URLSearchParams(location.search).get('answer') ?? (sees ? 'Yeh bijli ka bill **₹1,240** ka hai. Last date **5 January 2027** hai.' : null) ?? 'Try **khichdi**. It takes 25 minutes and one cooker:\n\n1. Wash 1 cup rice and half a cup moong dal.\n2. Fry jeera, haldi and *hing* in ghee.\n3. Add 4 cups water and `salt`, then three whistles.\n\nEat it with dahi and papad. Aur kuch hai ghar mein?';
         for (const word of words.match(/\S+\s*/g)) {
           await new Promise((done) => { setTimeout(done, 25); });
           if (stopped) break;

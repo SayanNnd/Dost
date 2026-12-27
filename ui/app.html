@@ -148,13 +148,16 @@
     </div>
     <div id="empty"><div id="seat" class="perch"><canvas class="bird" aria-hidden="true"></canvas></div><h1></h1></div>
     <form id="composer">
+      <div id="attached" hidden><img alt=""><span></span><button type="button" aria-label="Remove the picture" title="Remove the picture">×</button></div>
       <textarea id="message" rows="1" aria-label="Message" placeholder="Ask anything, in any language"></textarea>
       <div id="send-row">
+        <button id="attach" type="button" aria-label="Attach a picture" title="Attach a picture, or paste one"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 3.5h11v9h-11z"/><path d="M2.5 10.5l3-3 2.5 2.5 2-2 3.5 3.5"/><path d="M10.4 6.1h.2"/></svg></button>
+        <input id="picture" type="file" accept="image/jpeg,image/png,image/webp" hidden>
         <fieldset id="way" class="tabs"><legend>What should Dost do?</legend>
           <label><input type="radio" name="way" value="chat" checked><span>Chat</span></label>
           <label><input type="radio" name="way" value="do"><span>Do it</span></label>
         </fieldset>
-        <span id="way-note"></span>
+        <span id="way-note" role="status"></span>
         <button id="send" type="submit" aria-label="Send"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="go" d="M8 13V3M3.8 7.2L8 3l4.2 4.2"/><path class="halt" d="M5 5h6v6H5z"/></svg></button>
       </div>
     </form>
@@ -205,7 +208,7 @@
       <section id="sight" data-group="can">
         <h2>Screen</h2>
         <div class="rows">
-        <label class="check"><input name="pictures" type="checkbox"> <span>Seeing the screen<small>Gemma 4. Without it, Dost reads only text and tells you when a task needs a picture.</small></span></label>
+        <label class="check"><input name="pictures" type="checkbox"> <span>Seeing the screen<small>Gemma 4. It also reads the pictures that you attach in Chat. Without it, Dost reads only text and tells you when a task needs a picture.</small></span></label>
         <label id="screens" class="check guard"><input name="screens" type="checkbox"> <span><b>Allow tasks across monitors</b><small>Dost knows which display a window is on, and can look at a picture of that display when the task needs it.</small></span></label>
         <p class="guards-note" role="status"></p>
         </div>

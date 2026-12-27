@@ -180,7 +180,10 @@ fn answer(request: &Request, state: &mut State) -> Response {
             let spot = if ask.contains("missing") { json!({ "box_2d": null }) } else { json!({ "box_2d": [500, 250, 600, 350], "words": words }) };
             reply(200, &json!({ "choices": [{ "message": { "content": format!("```json\n{spot}\n```") } }] }))
         }
-        "/v2/chat/completions" if body["model"] == "gemma4" => reply(200, &json!({ "choices": [{ "message": { "content": "A red flower." } }] })),
+        // In a chat with a picture it streams, and the plan has its words.
+        "/v2/chat/completions" if body["model"] == "gemma4" && body["stream"] != true => {
+            reply(200, &json!({ "choices": [{ "message": { "content": "A red flower." } }] }))
+        }
         "/v2/chat/completions" => {
             if body["tools"].is_null() && body["stream"] != true {
                 let plan = state.planner.pop_front().unwrap_or_default();

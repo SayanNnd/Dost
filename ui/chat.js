@@ -2,6 +2,7 @@
 import { ask, converse, place, plain, send } from './bridge.js';
 import { greeting } from './greetings.js';
 import { markdown } from './markdown.js';
+import { TYPES, dataUrl, find, keep, prepare, sweep } from './pictures.js';
 import { settings } from './settings.js';
 import { cookie } from './shape.js';
 
@@ -23,13 +24,16 @@ function load() {
   }
 }
 
-/** A chat is { id, title, lines }. A line is { role, content }, and `task` when it was for the computer and not for the chat. */
+/** A chat is { id, title, lines }. A line is { role, content }, and `task` when it was for the computer and not for the chat.
+ *  `image` is { id, name }: the picture itself is in the store of pictures. */
 export function chat(birds) {
   const mascot = { state: (name) => birds.forEach((b) => b.state(name)) };
   let chats = load();
   let now = { id: crypto.randomUUID(), title: '', lines: [] };
   let greeted = 0;
   let busy = null; // The answer that arrives now.
+  let attached = null; // The picture that goes with the next message.
+  const shown = new Map(); // The address of each picture on this page.
   const box = $('message');
   const area = $('talk-area');
 
@@ -37,6 +41,63 @@ export function chat(birds) {
     const last = now.lines.length ? [now] : [];
     chats = [...last, ...chats.filter((c) => c.id !== now.id)].slice(0, KEEP);
     localStorage.setItem(KEY, JSON.stringify(chats));
+    clean();
+  }
+
+  /** A picture goes away with the last chat that has it. */
+  function clean() {
+    const used = (id) => id === attached?.id || [now, ...chats].some((c) => c.lines.some((l) => l.image?.id === id));
+    for (const [id, url] of shown) if (!used(id)) { URL.revokeObjectURL(url); shown.delete(id); }
+    sweep(used).catch(() => {});
+  }
+
+  // ---------------------------------------------------------------- pictures
+
+  const address = (id, blob) => {
+    if (!shown.has(id)) shown.set(id, URL.createObjectURL(blob));
+    return shown.get(id);
+  };
+
+  function picture({ id, name }) {
+    const open = make('button', { type: 'button', className: 'picture', title: name });
+    open.setAttribute('aria-label', `Picture: ${name}`);
+    const show = (url) => open.replaceChildren(make('img', { src: url, alt: '' }));
+    if (shown.has(id)) show(shown.get(id));
+    else find(id).then((blob) => { if (blob) show(address(id, blob)); else open.textContent = 'This picture is not here any more.'; }, () => { open.textContent = 'This picture cannot be opened.'; });
+    open.onclick = () => open.classList.toggle('large');
+    return open;
+  }
+
+  function attach(image) {
+    attached = image;
+    $('attached').hidden = !image;
+    $('picture').value = '';
+    if (!image) return clean();
+    $('attached').querySelector('img').src = address(image.id, image.blob);
+    $('attached').querySelector('span').textContent = image.name;
+  }
+
+  const does = () => document.querySelector('[name=way]:checked').value === 'do';
+  const note = (text = '') => { $('way-note').textContent = text || (does() ? 'Dost does this on your computer and asks before it sends or buys.' : ''); };
+
+  async function take(file) {
+    if (does()) return note('A task cannot take a picture. Choose Chat to ask about one.');
+    if (settings.pictures === false) return note('Pictures are off. Turn on “Seeing the screen” in Settings.');
+    note();
+    try {
+      attach(await prepare(file));
+      box.focus();
+    } catch (error) {
+      note(plain(error));
+    }
+  }
+
+  /** What goes to the model: the words, and the picture of each message that has one. */
+  async function outgoing({ role, content, image }) {
+    if (!image) return { role, content };
+    const blob = await find(image.id).catch(() => null);
+    if (!blob) return { role, content: `(The picture of this message is not on this computer any more, so nobody can see it.)\n${content}` };
+    return { role, content, image: await dataUrl(blob) };
   }
 
   // ---------------------------------------------------------------- drawing
@@ -74,6 +135,7 @@ export function chat(birds) {
     const el = make('div', { className: line.error ? 'problem' : line.role });
     if (line.role === 'user' || line.error || line.task) el.textContent = line.content;
     else el.append(...markdown(line.content));
+    if (line.image) el.prepend(picture(line.image));
     if (line === busy) wait(el, line);
     if (line.error && now.lines.at(-1) === line) {
       const again = make('button', { type: 'button', textContent: 'Try again' });
@@ -127,6 +189,7 @@ export function chat(birds) {
 
   function go(to = { id: crypto.randomUUID(), title: '', lines: [] }) {
     stop();
+    attach(null); // It was for the other chat.
     now = to;
     save();
     render();
@@ -154,13 +217,15 @@ export function chat(birds) {
 
   async function answer() {
     const mine = now;
-    const lines = mine.lines.filter((l) => !l.error && !l.task).map(({ role, content }) => ({ role, content }));
+    const said = mine.lines.filter((l) => !l.error && !l.task);
     const line = busy = { role: 'assistant', content: '' };
     mine.lines.push(line);
     mascot.state('thinking');
     render();
     toEnd();
     try {
+      const lines = await Promise.all(said.map(outgoing));
+      if (busy !== line) return; // The user stopped it before it began.
       await converse(lines, (words) => {
         // The last pieces can come after the end of the call.
         if (now !== mine || !mine.lines.includes(line)) return;
@@ -182,12 +247,21 @@ export function chat(birds) {
   async function submit() {
     if (busy) return stop();
     const text = box.value.trim();
-    if (!text) return;
+    const image = does() ? null : attached;
+    if (!text && !image) return;
+    if (image) {
+      try {
+        await keep(image.id, image.blob);
+      } catch {
+        return note('This picture cannot be saved, so Dost did not send it. The disk may be full.');
+      }
+      if (attached !== image) return; // Removed in that moment.
+    }
     box.value = '';
     fit();
-    now.title ||= text.slice(0, 60);
-    if (document.querySelector('[name=way]:checked').value === 'do') {
-      now.lines.push({ role: 'user', content: text, task: true }, { role: 'assistant', content: `On it. Watch the bird ${place.bird}.`, task: true });
+    now.title ||= (text || image.name).slice(0, 60);
+    if (does()) {
+      now.lines.push({ role: 'user', content: text, task: true }, { role: 'assistant', content: 'On it. Watch the bird at the top of the screen.', task: true });
       save();
       render();
       toEnd();
@@ -200,8 +274,9 @@ export function chat(birds) {
       return;
     }
     now.lines = now.lines.filter((l) => !l.error);
-    now.lines.push({ role: 'user', content: text });
+    now.lines.push({ role: 'user', content: text, ...(image && { image: { id: image.id, name: image.name } }) });
     save();
+    if (image) attach(null);
     answer();
   }
 
@@ -215,6 +290,16 @@ export function chat(birds) {
     event.preventDefault();
     if (!busy) submit();
   };
+  // A copied table has a text and a picture of it. The text is what the user wants then.
+  box.onpaste = (event) => {
+    const file = [...event.clipboardData.files].find((f) => TYPES.includes(f.type));
+    if (!file || event.clipboardData.getData('text/plain')) return;
+    event.preventDefault();
+    take(file);
+  };
+  $('attach').onclick = () => (settings.pictures === false ? take() : $('picture').click());
+  $('picture').onchange = () => { if ($('picture').files[0]) take($('picture').files[0]); };
+  $('attached').querySelector('button').onclick = () => { attach(null); note(); box.focus(); };
   $('composer').onsubmit = (event) => { event.preventDefault(); submit(); };
   $('new-chat').onclick = () => { go(); location.hash = 'chat'; };
   $('forget').onclick = () => {
@@ -228,9 +313,9 @@ export function chat(birds) {
   };
   for (const way of document.querySelectorAll('[name=way]')) {
     way.onchange = () => {
-      const does = way.value === 'do';
-      $('way-note').textContent = does ? `Dost does this on your ${place.device} and asks before it sends or buys.` : '';
-      box.placeholder = does ? place.example : 'Ask anything, in any language';
+      note();
+      $('composer').classList.toggle('does', does());
+      box.placeholder = does() ? 'Notepad kholo aur shopping list likho' : 'Ask anything, in any language';
     };
   }
   $('seat').prepend(cookie(10, 0.06));
