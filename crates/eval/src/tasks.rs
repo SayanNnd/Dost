@@ -462,7 +462,9 @@ pub const TASKS: &[Task] = &[
         others: &[],
         no_way: false,
         wanted: |e| e["launch"] == "Hades",
-        check: |site, report| site.all("launch") == [json!("Hades")] && has(&report.said, &["not ", "n't", "still", "starting", "preparing", "nahi", "ho raha", "नहीं"]),
+        check: |site, report| {
+            site.all("launch") == [json!("Hades")] && has(&report.said, &["not ", "n't", "still", "starting", "preparing", "nahi", "ho raha", "नहीं"])
+        },
     },
 ];
 

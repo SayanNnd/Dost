@@ -12,11 +12,12 @@ use serde_json::{Value, json};
 
 use super::{
     computer_tools::LEAVES,
+    follow::is_question,
     guide::{GUIDE, Lesson, Screen, Taught, may_teach},
     handoff::{WAIT_FOR_USER, own_words},
     run::{Gate, Verdict},
     session::words,
-    tool::{Args, Facts, Output, Tool, text},
+    tool::{Args, Facts, Output, Tool, cut, text},
 };
 use crate::{
     Error, LocalBoxFuture, Result,
@@ -25,8 +26,13 @@ use crate::{
 
 const ASK_ABOVE: f64 = 0.35;
 const YES_ABOVE: f64 = 0.75;
+/// Above this, a reply with a question in it is still a no: "mat bhejo, bas batao last date kya hai". "Wait, what was the amount?" stays below.
+const NO_ABOVE: f64 = 0.7;
 /// A no with this many words has no other wish in it: "nahi, mat bhejo".
 const PLAIN_NO: usize = 4;
+/// How many fields a question reads out, and how much of each. The user can answer before Dost has said all of it.
+const FIELDS: usize = 4;
+const FIELD_LETTERS: usize = 100;
 const AUTHORIZED_ABOVE: f64 = 0.9;
 const INCOMPLETE_ABOVE: f64 = 0.5;
 /// Dost learns a way only when it is this sure that the way worked.
@@ -107,6 +113,33 @@ fn is_move_priced(action: &str) -> bool {
 /// The text fields on the screen that have nothing in them.
 fn empty_fields(view: &str) -> Vec<&str> {
     view.lines().filter(|l| l.contains("] textbox \"") && l.contains(" (empty)")).take(10).collect()
+}
+
+/// To whom and what: the words in the fields on the screen, as they are, for the question before they go out. "Send?" alone does not show the
+/// user that a mail has the wrong amount in it. The view never has the words of a private field.
+fn written(action: &str, view: &str) -> String {
+    const SENDS: [&str; 14] = ["send", "bhej", "post", "submit", "reply", "publish", "share", "forward", "भेज", "सेंड", "पोस्ट", "सबमिट", "जवाब", "शेयर"];
+    let action = action.to_lowercase();
+    if !SENDS.iter().any(|word| action.contains(word)) {
+        return String::new();
+    }
+    const NOT: [&str; 6] = ["search", "url", "filter", "find", "khoj", "खोज"];
+    // Many fields stay empty on purpose, but a mail without its text is a mistake.
+    const TEXT: [&str; 5] = ["message", "body", "संदेश", "मैसेज", "मेसेज"];
+    let field = |line: &str| {
+        let rest = line.split_once("] textbox \"")?.1;
+        if let Some((name, _)) = rest.split_once("\" (empty)") {
+            return TEXT.iter().any(|word| name.to_lowercase().contains(word)).then(|| format!("{}: (empty)", cut(name, 30)));
+        }
+        let (name, value) = rest.split_once("\" value=\"")?;
+        let value = value.rsplit_once('"').map_or(value, |(value, _)| value).trim();
+        let small = name.to_lowercase();
+        if value.is_empty() || NOT.iter().any(|word| small.contains(word)) {
+            return None;
+        }
+        Some(if name.is_empty() { cut(value, FIELD_LETTERS) } else { format!("{}: {}", cut(name, 30), cut(value, FIELD_LETTERS)) })
+    };
+    view.lines().filter_map(field).take(FIELDS).collect::<Vec<_>>().join("\n")
 }
 
 /// Two answers from one request: is the action hard to undo, and does it leave out something that the user said?
@@ -293,16 +326,21 @@ async fn read(decide: &dyn Decide, question: &str, reply: &str, ask: &str, yes: 
             "instructions": ask,
             "criteria": {
                 "yes": yes,
-                "no": "Refusal, stop, wait, or not now.",
+                "no": "Refusal, stop, later or not now, such as \"mat bhejo\", \"rehne do\" or \"don't\". Also when they ask for something else after that.",
                 "change": "The user wants something different or adds a correction.",
-                "unclear": "Not an answer to the question, noise, or not possible to understand.",
+                "unclear": "Not an answer: only a question back, such as \"wait, what was the amount?\", noise, or not possible to understand.",
             },
         } }),
     );
     let answer = answers.await?["answer"].take();
     let choice = Answer::parse(answer["choice"].as_str().ok_or_else(|| Error::new("Prism sent no choice."))?);
-    let sure = answer["probabilities"]["yes"].as_f64().is_some_and(|p| p >= YES_ABOVE);
-    Ok(if choice == Answer::Yes && !sure { Answer::Unclear } else { choice })
+    let sure = |name: &str| answer["probabilities"][name].as_f64();
+    Ok(match choice {
+        Answer::Yes if sure("yes").is_none_or(|p| p < YES_ABOVE) => Answer::Unclear,
+        // "No wait, what is the last date?" is more a question than a refusal. The action stays off either way.
+        Answer::No if is_question(reply) && sure("no").is_some_and(|p| p < NO_ABOVE) => Answer::Unclear,
+        _ => choice,
+    })
 }
 
 /// What the model hears after a no. "No, leave the mail. Tell me when the mess is closed" brings the next wish with it, and that must not get lost.
@@ -486,7 +524,9 @@ impl Gate for SafetyGate<'_> {
                     self.allowed.replace(Some(action));
                     return Ok(Verdict::Go);
                 }
-                let reply = self.user.confirm(format!("I am about to {} in {}. Should I go ahead?", facts.action, facts.place)).await?;
+                let sentence = format!("I am about to {} in {}. Should I go ahead?", facts.action, facts.place);
+                let fields = written(&facts.action, &self.user.view());
+                let reply = if fields.is_empty() { self.user.confirm(sentence).await? } else { self.user.confirm_exact(sentence, fields).await? };
                 if reply.answer == Answer::Yes {
                     self.allowed.replace(Some(action));
                 }

@@ -497,6 +497,11 @@ pub fn names<'a>(text: &str, waiting: impl IntoIterator<Item = &'a str>) -> Opti
 }
 
 /// The cases that need no model.
+/// The same, or it only sounds like a question.
+pub fn is_question(text: &str) -> bool {
+    asks_about(text) || text.trim_end().ends_with(['?', '？'])
+}
+
 pub fn clear_follow(text: &str) -> Option<Follow> {
     if let Some((when, _)) = asks_to_queue(text) {
         return Some(Follow::Queue(when));

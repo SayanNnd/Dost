@@ -30,6 +30,7 @@ main { flex: 1; min-height: 0; overflow-y: auto; padding: 16px; display: flex; f
 
 #ask, #secret { margin: 3px 16px 16px; padding: 12px; --edge: var(--saffron); }
 #ask p, #secret p { margin: 0 0 10px; font-weight: 600; overflow-wrap: anywhere; white-space: pre-line; max-height: 40vh; overflow-y: auto; }
+#ask .exact { padding: 8px 10px; background: rgb(0 0 0 / .14); font-weight: 400; max-height: 28vh; }
 #ask .key, #secret .key, #secret .field { --edge: #1b1f3b; }
 #secret .field { display: block; width: calc(100% - 4px); margin-bottom: 12px; }
 #secret small { display: block; margin-top: 8px; color: var(--soft); }

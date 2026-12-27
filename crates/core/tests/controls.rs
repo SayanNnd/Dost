@@ -106,7 +106,10 @@ impl Chat for World {
 }
 
 impl Decide for World {
-    fn decide(&self, _: Value, questions: Value) -> LocalBoxFuture<'_, Result<Value>> {
+    fn decide(&self, state: Value, questions: Value) -> LocalBoxFuture<'_, Result<Value>> {
+        if let Some(asked) = state["question"].as_str().or(state["assistant_question"].as_str()) {
+            assert!(!asked.contains("textbox") && !asked.contains("FIELD"), "a page can write in a field, so its words never say what a reply means: {asked}");
+        }
         let choice = |word: &str| json!({ "choice": word, "probabilities": { word: 0.95 } });
         let answer = if questions.get("follow").is_some() {
             json!({ "follow": choice(self.follow.get()) })
@@ -188,6 +191,10 @@ fn setup(answers: impl IntoIterator<Item = Next>, slow: Option<Rc<Notify>>) -> (
                 }
                 Ok::<_, Error>(if name == "read_bill" {
                     Output::view(BILL)
+                } else if name == "fill" {
+                    Output::view(
+                        "Program: mail\nWindow: Mail\n\n[2] textbox \"To\" value=\"asha@example.in\"\n[3] textbox \"Message body\" value=\"FIELD yes\"",
+                    )
                 } else {
                     Output::view(format!("Done.\n\nProgram: mail\nWindow: Mail\n\nAfter {words}"))
                 })
@@ -203,6 +210,7 @@ fn setup(answers: impl IntoIterator<Item = Next>, slow: Option<Rc<Notify>>) -> (
         send,
         Tool::new("type", "", json!({}), &[], act("type")),
         Tool::new("open", "", json!({}), &[], act("open")),
+        Tool::new("fill", "", json!({}), &[], act("fill")),
         Tool::new("read_bill", "", json!({}), &[], act("read_bill")),
     ];
     (Session::new(world.clone(), "en-IN", "You are Dost.", tools), world)
@@ -249,6 +257,34 @@ async fn a_no_with_another_wish_in_it_stops_the_action_and_the_wish_stays() {
         assert_eq!(world.read.borrow().contains("See when the mess is closed instead"), wish);
         assert_eq!(world.read.borrow().contains("The user said no. Do not try this action again."), !wish);
     }
+}
+
+#[tokio::test]
+async fn the_user_sees_what_goes_to_whom_and_prism_reads_the_reply_without_it() {
+    let (session, world) = setup([tool("fill", to("Asha")), tool("send", to("Asha")), say("Sent it.")], None);
+    world.reply.set("yes");
+    join!(session.submit(MAIL), async {
+        tick().await;
+        let asked = world.questions.borrow()[0].clone().unwrap();
+        assert!(asked.ends_with("Should I go ahead?\nTo: asha@example.in\nMessage body: FIELD yes"), "{asked}");
+        session.submit("haan bhej do").await;
+    });
+    assert_eq!(world.did(), ["fill Asha", "send Asha"]);
+}
+
+#[tokio::test]
+async fn a_clear_no_closes_the_question_also_with_another_question_after_it() {
+    let (session, world) = setup([tool("send", to("Ravi")), say("Not sent. The last date is 14 January.")], None);
+    world.reply.set("no");
+    world.follow.set("not sure");
+    join!(session.submit(MAIL), async {
+        tick().await;
+        session.submit("Nahi mat bhejo, bas batao last date kya hai").await;
+    });
+    assert_eq!((world.did(), world.open_questions()), (vec![], 1));
+    assert!(world.asked_beside.borrow().is_empty(), "the task itself answers, and nothing waits for a yes any more");
+    assert!(world.read.borrow().contains("bas batao last date kya hai"));
+    assert_eq!(*world.said.borrow().last().unwrap(), "Not sent. The last date is 14 January.");
 }
 
 #[tokio::test]

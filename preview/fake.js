@@ -2,7 +2,7 @@
 // Add a scene here to see a new state: each entry is [milliseconds to wait, event, payload].
 (() => {
   const REQUEST = 'Asha ko mail karo ki kal 5 baje milte hain';
-  const QUESTION = 'Dost will click "Send" in Gmail.\nTo: asha@example.com\nMessage: Kal 5 baje milte hain.\nक्या मैं यह मेल भेज दूँ?';
+  const QUESTION = 'मैं Gmail में "सेंड" बटन पर क्लिक करने वाली हूँ। क्या मैं आगे बढ़ सकती हूँ?\nTo: asha@example.com\nSubject: Bijli ka bill\nMessage body: Rakam Rs 2,365 hai. Last date 14 January 2027 hai.';
   const TASKS = [
     { id: 'a', at: Date.now() + 86400000, repeat: 'none', task: 'Pay the electricity bill' },
     { id: 'b', at: Date.now() + 172800000, repeat: 'daily', task: 'दवाई लेने की याद दिलाओ' },

@@ -41,6 +41,8 @@ async fn writes_a_mail_asks_before_it_sends_and_sends_after_yes() {
     panel.ask("Asha ko mail karo ki kal 5 baje milte hain").await;
     let question = panel.see("#ask p", "Send").await;
     assert!(question.starts_with("[hi-IN]"), "{question}");
+    let goes_out = panel.see("#ask .exact", "To: asha@example.in").await;
+    assert!(goes_out.contains("Subject: Kal ki meeting") && goes_out.contains("कल 5 बजे मिलते हैं"), "{goes_out}");
     assert_eq!(dost.site.all("sent"), Vec::<Value>::new());
     panel.click("#yes").await;
     panel.see(".dost", "आशा को मेल भेज दिया").await;

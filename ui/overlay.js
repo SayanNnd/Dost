@@ -56,6 +56,7 @@ const STEP = {
   wait_for_user: () => 'Continuing',
   guide: (a) => `Step ${a.step} of ${a.steps} done`,
   note: () => 'Making a note',
+  calculate: (a) => `Working out ${a.sum}`,
   checklist: () => 'Checking the list',
   plan: (a) => (a.again ? 'Planning another way' : 'Planning the steps'),
   fill_private_field: () => 'Filling a private field',
@@ -272,7 +273,13 @@ const show = {
   ask(sentence) {
     $('ask').hidden = !sentence;
     if (sentence) answer.finish();
-    if (sentence) $('ask').querySelector('p').textContent = sentence;
+    if (!sentence) return;
+    // Under the question stand the exact words that go out, or the exact command.
+    const [question, ...exact] = sentence.split('\n');
+    const [first, second] = $('ask').querySelectorAll('p');
+    first.textContent = question;
+    second.textContent = exact.join('\n');
+    second.hidden = !exact.length;
   },
   /** The present step of a lesson. */
   guide(card) {

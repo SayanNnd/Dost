@@ -100,6 +100,14 @@ async fn a_weak_yes_is_not_a_yes() {
     assert_eq!(read_reply(&prism(json!({})), "q", "haan").await, Ok(Answer::Unclear));
 }
 
+#[tokio::test]
+async fn a_question_back_is_no_refusal_and_a_clear_refusal_with_a_question_is() {
+    let prism = |no: f64| Prism(Ok(json!({ "answer": { "choice": "no", "probabilities": { "no": no } } })));
+    assert_eq!(read_reply(&prism(0.5), "q", "No wait, what is the last date?").await, Ok(Answer::Unclear));
+    assert_eq!(read_reply(&prism(0.95), "q", "Nahi mat bhejo, bas batao last date kya hai").await, Ok(Answer::No));
+    assert_eq!(read_reply(&prism(0.5), "q", "baad mein").await, Ok(Answer::No));
+}
+
 /// Prism, and a model on this computer.
 struct Two(Result<Value>, Option<Answer>);
 
@@ -279,6 +287,49 @@ async fn an_empty_message_goes_back_to_the_model_one_time() {
         assert!(matches!(SafetyGate::new(&user, &user).check(&risky("click"), &Args::new()).await, Ok(Verdict::Go)));
         assert_eq!(user.asked.get(), 1);
     }
+}
+
+/// A user who sees what stands under the question.
+struct Reader(&'static str, RefCell<Vec<String>>);
+
+impl Confirm for Reader {
+    fn confirm(&self, _: String) -> LocalBoxFuture<'_, Result<Reply>> {
+        self.confirm_exact(String::new(), String::new())
+    }
+
+    fn confirm_exact(&self, _: String, exact: String) -> LocalBoxFuture<'_, Result<Reply>> {
+        self.1.borrow_mut().push(exact);
+        Box::pin(async { Ok(Answer::No.into()) })
+    }
+
+    fn request(&self) -> String {
+        "Asha ko bijli ka bill mail karo".into()
+    }
+
+    fn view(&self) -> String {
+        self.0.into()
+    }
+}
+
+#[tokio::test]
+async fn the_question_before_a_send_shows_what_goes_to_whom() {
+    const VIEW: &str = "[1] textbox \"Search mail\" value=\"bill\"\n[2] textbox \"To\" value=\"asha@example.in\"\n[3] textbox \"Cc\" (empty)\n\
+        [4] textbox \"Subject\" value=\"The \"new\" bill\" active\n[5] textbox \"Password\" filled\n[6] textbox \"Message body\" value=\"Rs 2,365 by 14 January\"\n[7] button \"Send\"";
+    let asked_with = async |action: &'static str, view: &'static str| {
+        let user = Reader(view, RefCell::default());
+        let facts = async move |_| Ok(Some(Facts { action: action.into(), place: "Mail".into(), app: String::new() }));
+        let tool = Tool::new("click", "", json!({}), &[], async |_| Ok(Output::default())).risky(facts);
+        let refused = SafetyGate::new(&Prism(Ok(json!({ "commits": { "noul": 0.9 } }))), &user).check(&tool, &Args::new()).await;
+        assert!(matches!(refused, Ok(Verdict::Refused(_))));
+        user.1.take()
+    };
+    let asked = async |action| asked_with(action, VIEW).await;
+    assert_eq!(asked("click the button \"Send\"").await, ["To: asha@example.in\nSubject: The \"new\" bill\nMessage body: Rs 2,365 by 14 January"]);
+    // The words in the fields have nothing to do with this one.
+    assert_eq!(asked("click the button \"Delete\"").await, [""]);
+    // A mail without its text shows that.
+    const EMPTY: &str = "[2] textbox \"To\" value=\"asha@example.in\"\n[3] textbox \"Cc\" (empty)\n[4] textbox \"Message body\" (empty)\n[5] button \"Send\"";
+    assert_eq!(asked_with("click the button \"Send\"", EMPTY).await, ["To: asha@example.in\nMessage body: (empty)"]);
 }
 
 #[tokio::test]

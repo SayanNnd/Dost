@@ -206,6 +206,17 @@ A cancel ends the worker and deletes the agent at Sarvam. Without the internet, 
 
 **Managed Agents** (docs.sarvam.ai/managed-agents, tried on 28 Dec 2026): an agent, a conversation and a question with a number of its own. The same number twice is one piece of work: we sent it twice and got `duplicate: true`. The documents give no price, no limit for requests and no time after which Sarvam deletes the data. The usage has only tokens, so the rupees in Dost are the token prices of 105B, and a search can cost more.
 
+**Measured** on 28 Dec 2026 with "Compare three laptops under ₹80,000 and make me a PDF with prices and sources." The rules and the texts of Dost ran in a browser on a server, not in the app, so these are not times of the app:
+
+| | Time | Cost (tokens) | Prices | Check of each price |
+|---|---|---|---|---|
+| Job in Dost, 9 runs | 52 to 107 s | ₹0.29 to ₹0.64 | 17 of 27 found on their page | yes, the others say "not verified" |
+| Job in Dost, best runs, before the shops refused the server | 22 to 44 s | ₹0.26 to ₹0.48 | 3 of 3 | yes |
+| Answer in the conversation (`look_up`) | 7 to 14 s | ₹0.09 to ₹0.20 | 3, from one site | no |
+| Sarvam Managed Agents, 1 run | 19 s | about ₹0.35 | 3, from one blog | only by Dost, after it |
+
+Two of the nine reports had no price at all. The rule was repaired after that (a price of a list counts when the page of the shop does not answer) and not measured again. Some shops refuse a server, and a home computer can get other answers.
+
 ## Sync
 
 `crates/core/src/sync/` has the copy of a device, the rules for two versions (`things.rs`), the keys and the closed letters (`seal.rs`) and the exchange (`mod.rs`). `list.rs` shares each change of the saved tasks. `crates/desktop/src/sync.rs` has the file, and `Board`, which tells the other devices how the tasks here go. `crates/testkit/src/sync.rs` is the server for tests. [SYNC.md](SYNC.md) has the rest.
@@ -230,8 +241,8 @@ A field is something that takes text: an edit box, or a document or an editable 
 
 1. A tool says what it is about to do, as facts from the screen: `click the button "Send" in Inbox - Gmail`. The language model does not write this sentence.
 2. Prism gives the probability that the action is hard to undo. Above 0.35, Dost asks. When text fields on the screen are empty, the same request asks if one of them must have content. If so, the language model gets a hint one time and can fill it before the user is asked.
-3. The question is translated, spoken and shown with two buttons.
-4. A spoken reply goes to Prism: yes, no, change or unclear. "Yes" needs 0.75 or more, and a yes with a word such as "lekin", "but" or "pehle" counts as a change (`adds_a_wish`). For a test, the settings can put a model on this computer next to Prism (`sarvam/local.rs`). Then a yes needs both (`agree`), so the model can never add a permission. MuRIL version 2 runs inside Dost when `reply-reader.gguf` is in the settings folder (`crates/desktop/src/reply.rs`). The others need `training/serve.py`. The model gets no API key, and Prism reads the reply alone when it does not answer in 2 seconds.
+3. The question is translated, spoken and shown with two buttons. Before something goes out, such as a mail, up to four fields of the screen stand under it as they are: to whom, the subject, the message (`written`). They are not translated.
+4. A spoken reply goes to Prism: yes, no, change or unclear. Prism gets the sentence of Dost and never the words of the fields, because a page can write there. A question back, such as "wait, what was the amount?", is unclear, so Dost answers it and the first question stays open. A clear no with a question after it closes the first question. "Yes" needs 0.75 or more, and a yes with a word such as "lekin", "but" or "pehle" counts as a change (`adds_a_wish`). For a test, the settings can put a model on this computer next to Prism (`sarvam/local.rs`). Then a yes needs both (`agree`), so the model can never add a permission. MuRIL version 2 runs inside Dost when `reply-reader.gguf` is in the settings folder (`crates/desktop/src/reply.rs`). The others need `training/serve.py`. The model gets no API key, and Prism reads the reply alone when it does not answer in 2 seconds.
 5. An error at any point means "ask the user" or "do not do it".
 
 Two checks need no model. A click also carries the name of the item, and a name that does not belong to the number stops the click. A risky action that this task did already goes back to the language model one time, so an order does not go out two times by mistake.

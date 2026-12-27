@@ -20,7 +20,7 @@ pub use list::{Change, Waits};
 use list::Queued;
 
 use super::{
-    follow::{Follow, Wish, asks_about, asks_for_language, clear_follow, guess_follow, language_name, read_follow, writes},
+    follow::{Follow, Wish, asks_about, asks_for_language, clear_follow, guess_follow, is_question, language_name, read_follow, writes},
     guide::{Card, GUIDE, Lesson, Screen, Taught, Voice, asks_to_do, asks_to_learn, teach},
     planner::{PLAN, Planner},
     prompt::user_message,
@@ -1174,24 +1174,26 @@ impl Session {
 
     async fn reply(&self, text: &str) {
         let Some((id, question, step, task)) = self.s.borrow().waiting.as_ref().map(|w| (w.id, w.question.clone(), w.step, w.task)) else { return };
+        // Only the own sentence of Dost says what a reply means. The exact words under it can come from a page, and "yes" can stand there too.
+        let asked = self.s.borrow().waiting.as_ref().and_then(|w| Some(w.question.strip_suffix(&*w.exact)?.trim_end().to_owned())).unwrap_or_default();
         let decide: &dyn Decide = &*self.deps;
         let answer = if is_no(text) {
             Answer::No
         } else if step {
             // Nothing is allowed here, so words that Prism cannot read go to the model.
-            read_step_reply(decide, &question, text).await.unwrap_or(Answer::Change)
+            read_step_reply(decide, &asked, text).await.unwrap_or(Answer::Change)
         } else {
-            read_reply(decide, &question, text).await.unwrap_or(Answer::Unclear)
+            read_reply(decide, &asked, text).await.unwrap_or(Answer::Unclear)
         };
         // "Haan, kitna tha?" is a question and allows nothing.
-        let asks = asks_about(text) || text.trim_end().ends_with(['?', '？']);
+        let asks = is_question(text);
         let answer = if asks && answer == Answer::Yes { Answer::Unclear } else { answer };
         // "Open Calculator" is no answer. A plain no needs no second look.
         if answer != Answer::Yes && !is_no(text) && task {
             let request = self.s.borrow().request.clone();
             let follow = match clear_follow(text) {
                 Some(follow) => Some(follow),
-                None => read_follow(decide, &request, &question, text).await.unwrap_or_default().or(asks.then_some(Follow::Ask)),
+                None => read_follow(decide, &request, &asked, text).await.unwrap_or_default().or((asks && answer != Answer::No).then_some(Follow::Ask)),
             };
             if !self.is_waiting(id) {
                 return;

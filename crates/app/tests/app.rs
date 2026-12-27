@@ -39,6 +39,8 @@ async fn writes_a_mail_asks_before_it_sends_and_sends_after_yes() {
     dost.overlay().ask("Asha ko mail karo ki kal 5 baje milte hain").await;
     let question = dost.overlay().see("#ask p", "Send").await;
     assert!(question.starts_with("[hi-IN]") && question.contains("button \"Send\" in Test Mail"), "{question}");
+    let goes_out = dost.overlay().see("#ask .exact", "To: asha@example.in").await;
+    assert!(goes_out.ends_with("कल 5 बजे मिलते हैं"), "the user sees what goes to whom: {goes_out}");
     assert_eq!(dost.done().await["sent"], json!([]));
     dost.overlay().click("#yes").await;
     dost.answer("आशा को मेल भेज दिया").await;

@@ -435,8 +435,17 @@ Each decision has a number that never changes. To add one, copy the template at 
 
 - **Found:** "Leave the mail. Look in the inbox when the mess is closed" counted as a no, and the rest was lost.
 - **Decision:** Prism sorts such words as a new task when it is sure. When it is not, the model hears the no together with the words of the user, and does the other thing. The words are part of the request, and never a permission.
+- **A question back is no refusal:** "wait, what was the amount?" leaves the question of Dost open. "Mat bhejo, bas batao last date kya hai" closes it. With the first text for Prism both were a no (0.80 and 0.89). With the present text the first is unclear (0.95) and the second a no (0.94). 34 replies in Hindi, English, Hinglish and Tamil were tried, and no "yes" changed.
 - **Also:** Dost does not ask "Shall I send it?" in words. It presses the button, and the gate asks with the exact action. One question is enough.
-- **Proof:** `refusal` in `crates/core/src/agent/safety.rs`, `a_no_with_another_wish_in_it_stops_the_action_and_the_wish_stays`
+- **Proof:** `refusal` in `crates/core/src/agent/safety.rs`, `a_no_with_another_wish_in_it_stops_the_action_and_the_wish_stays`, `a_clear_no_closes_the_question_also_with_another_question_after_it`
+
+## D-49: The question before a send shows what goes to whom
+
+- **Found:** "I am about to click Send. Should I go ahead?" does not say that the mail has the wrong amount in it, or a sentence that nobody said (issue #36). The user could only see it in the window behind.
+- **Decision:** up to four filled fields of the screen stand under the question, with 100 letters each. Dost says them too, and the user can answer before it has said them all. Private fields and search boxes are not there.
+- **Other choice:** a summary by the model. It can be wrong in the same way as the mail.
+- **Safety:** Prism never gets these words when it reads the reply, because a page can put "yes" into a field.
+- **Proof:** `written` in `crates/core/src/agent/safety.rs`, `the_question_before_a_send_shows_what_goes_to_whom`, `the_user_sees_what_goes_to_whom_and_prism_reads_the_reply_without_it`
 
 ## Template
 
