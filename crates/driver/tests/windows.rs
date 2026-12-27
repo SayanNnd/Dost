@@ -46,9 +46,9 @@ fn driver() -> Driver {
     Driver::new(env!("CARGO_BIN_EXE_dost-driver"), &["--driver", "0"])
 }
 
-/// Reads the screen until it contains the words.
+/// Reads the screen until it contains the words. The first start of Edge on a new computer of GitHub can take more than 15 seconds.
 async fn see(driver: &Driver, words: &str) -> View {
-    let text = wait_for(words, 15_000, async || {
+    let text = wait_for(words, 60_000, async || {
         let text = driver.call("view", json!({})).await.map_err(|e| e.to_string())?["text"].as_str().unwrap_or_default().to_owned();
         if text.contains(words) { Ok(Some(text)) } else { Err(text) }
     });
@@ -392,6 +392,80 @@ async fn hits_the_right_target_at_every_scale_and_after_another_window() {
                 set_scale(0);
             }
             println!("Right at these scales: {}", json!(seen));
+        })
+        .await;
+}
+
+/// The second display on a machine of GitHub comes from `.github/second-display.ps1`.
+#[tokio::test]
+#[ignore = "it uses the screen and the keyboard"]
+async fn hits_the_right_target_on_two_displays_with_different_scales() {
+    use windows::Win32::{
+        Foundation::HWND,
+        UI::{
+            HiDpi::{DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetThreadDpiAwarenessContext},
+            WindowsAndMessaging::{SWP_NOACTIVATE, SWP_NOZORDER, SetWindowPos},
+        },
+    };
+    // Windows gives the test the same numbers for a place as the driver.
+    unsafe { SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) };
+    LocalSet::new()
+        .run_until(async {
+            let (driver, site) = (driver(), Site::serve().await);
+            let displays = driver.call("displays", json!({})).await.unwrap()["all"].take();
+            println!("Displays: {displays}");
+            if displays[1].is_null() {
+                return println!("There is only one display, so this test did nothing.");
+            }
+            let _edge = Edge::open(&format!("{}/target.html", site.url));
+            see(&driver, "B48").await;
+            let front = driver.call("windows", json!({})).await.unwrap()[0].take();
+            assert!(front["title"].as_str().unwrap().contains("Test Target"), "{front}");
+            let window = HWND(front["window"].as_str().unwrap().parse::<isize>().unwrap() as _);
+            let (home, mut scales) = (mouse(), Vec::new());
+            // To the other display and back, so the same window gets another scale two times.
+            for (turn, on) in [0, 1, 0].into_iter().enumerate() {
+                driver.call("picture_place", json!({})).await.unwrap();
+                let side = |key: &str| displays[on]["box"][key].as_i64().unwrap() as i32;
+                // Windows gives the window a new size for the new scale, so the second time sets the size.
+                for _ in 0..2 {
+                    unsafe { SetWindowPos(window, None, side("x") + 60 + 10 * turn as i32, side("y") + 40, 900, 640, SWP_NOACTIVATE | SWP_NOZORDER) }.unwrap();
+                    tokio::time::sleep(Duration::from_millis(800)).await;
+                }
+                let refusal = fails(&driver, "click_at", json!({ "x": side("x") + 200, "y": side("y") + 200 })).await;
+                assert!(refusal.contains("The window moved"), "a place in an old picture: {refusal}");
+                let first = driver.call("view", json!({})).await.unwrap()["text"].clone();
+                for _ in 0..4 {
+                    assert_eq!(driver.call("view", json!({})).await.unwrap()["text"], first, "the same window reads the same");
+                }
+                assert_eq!(driver.call("displays", json!({})).await.unwrap()["front"], on + 1, "Dost knows the display");
+                let page = View(first.as_str().unwrap().to_owned());
+                for name in ["B01", "B24", "B48"] {
+                    let item = page.item(&format!("button \"{name}\""));
+                    driver.call("click", json!({ "ref": item, "button": "middle" })).await.unwrap();
+                    let area = driver.call("describe", json!({ "ref": item })).await.unwrap()["box"].take();
+                    let middle = |at: &str, size: &str| area[at].as_i64().unwrap() + area[size].as_i64().unwrap() / 2;
+                    driver.call("picture_place", json!({})).await.unwrap();
+                    driver.call("click_at", json!({ "x": middle("x", "width"), "y": middle("y", "height") })).await.unwrap();
+                    wait_for(name, 5000, async || {
+                        let hits = site.all("hit");
+                        if hits.iter().filter(|hit| **hit == name).count() == 2 * (turn + 1) { Ok(Some(())) } else { Err(format!("{hits:?}")) }
+                    })
+                    .await;
+                }
+                assert_eq!(site.all("hit").len(), 6 * (turn + 1), "nothing else was hit");
+                assert_eq!(mouse(), home, "the mouse of the user is back on its own display");
+                let words = format!("नमस्ते Ravi, turn {turn}");
+                typed(&driver, &page, "textbox", &words, true).await;
+                wait_for("the note", 5000, async || {
+                    let last = site.last("typing");
+                    if last == Some(json!(words)) { Ok(Some(())) } else { Err(format!("{last:?}")) }
+                })
+                .await;
+                scales.push(site.last("scale").unwrap());
+            }
+            println!("Right on displays with these scales: {}", json!(scales));
+            assert!(scales[0] == scales[2] && (scales[0] != scales[1] || std::env::var_os("CI").is_none()), "{scales:?}");
         })
         .await;
 }

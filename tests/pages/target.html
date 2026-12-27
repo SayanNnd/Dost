@@ -15,8 +15,15 @@
     document.getElementById('grid').append(line);
   }
   addEventListener('mousedown', (e) => { if (e.button === 1) e.preventDefault(); });
-  addEventListener('mouseup', (e) => tell({ hit: e.target.textContent.slice(0, 9), button: e.button }));
+  // Also where it was in the window: from 0 at the left and at the top to 1.
+  const part = (e) => [e.clientX / innerWidth, (e.clientY + outerHeight - innerHeight) / outerHeight];
+  addEventListener('mouseup', (e) => tell({ hit: e.target.textContent.slice(0, 9), button: e.button, part: part(e) }));
   document.getElementById('note').onchange = (e) => tell({ note: e.target.value });
   document.getElementById('note').oninput = (e) => tell({ typing: e.target.value });
-  tell({ scale: devicePixelRatio });
+  // Again when the window goes to a display with another scale.
+  const scale = () => {
+    tell({ scale: devicePixelRatio });
+    matchMedia(`(resolution: ${devicePixelRatio}dppx)`).addEventListener('change', scale, { once: true });
+  };
+  scale();
 </script></html>

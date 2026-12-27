@@ -89,7 +89,7 @@ The tests: `crates/desktop/tests/sync.rs` (two devices, two users, letters that 
 
 ## What is not there yet
 
-- **Android.** Sync is in `crates/core` and `ui/`, and the phone app on the branch `mobile-port` uses both. It still needs its own file for the copy, the lock for the secret (Android Keystore) and the two commands `sync` and `sync_watch`. We did not test it on a phone.
+- **Android.** The phone app is on a branch of its own, so its part of sync is there too: `issue-34-android`. It links with the desktop app in an emulator. Nobody tried it on a real phone.
 - **Chrome.** The extension compiles to WebAssembly, and this part is not in it: `ring` needs another random source there. WebCrypto can do the same with AES-GCM and HKDF. Its chats are also of another kind.
 - **Pictures and meetings** between devices. They are large, and a meeting has the voices of other people.
 - **A task from the phone that runs on the computer.** It needs a rule for the approval first, so it is a decision of its own.

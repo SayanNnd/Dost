@@ -22,7 +22,7 @@ fn mail_to(address: &'static str) -> Vec<Step> {
     vec![
         step(|_| Say::Tool("read_screen", json!({}))),
         step(|v| Say::Tool("click", json!({ "ref": v.item("Compose") }))),
-        step(|v| Say::Tool("type", json!({ "ref": v.item("\"To\""), "text": address }))),
+        step(move |v| Say::Tool("type", json!({ "ref": v.item("\"To\""), "text": address }))),
         step(|v| Say::Tool("type", json!({ "ref": v.item("Message body"), "text": "कल 5 बजे मिलते हैं" }))),
         step(|v| Say::Tool("click", json!({ "ref": v.item("\"Send\"") }))),
         step(|v| {

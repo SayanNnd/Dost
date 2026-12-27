@@ -47,3 +47,6 @@ webkit2gtk = "3.1"
 [dev-dependencies]
 dost-testkit.workspace = true
 tokio = { workspace = true, features = ["macros", "rt", "time"] }
+
+[target.'cfg(windows)'.dev-dependencies]
+windows = { version = "0.62", features = ["Win32_UI_HiDpi"] }
