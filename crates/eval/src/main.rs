@@ -230,7 +230,7 @@ async fn in_desktop(task: &Task, settings: &Settings, game: Option<&str>) -> Rep
     let driver = Rc::new(Driver::new(program, &["--driver", "0"]));
     let mut windows = Vec::new();
     // The page of the task comes last, so it is in front. For the real Steam there is no page.
-    for page in task.other.into_iter().chain([task.page]).filter(|page| !page.is_empty()) {
+    for page in task.others.iter().copied().chain([task.page]).filter(|page| !page.is_empty()) {
         let before = driver.call("view", json!({})).await.unwrap_or_default()["title"].take();
         windows.push(Edge::open(&format!("{}/{page}", site.url)));
         for _ in 0..40 {
@@ -359,10 +359,10 @@ async fn in_desktop(task: &Task, settings: &Settings, game: Option<&str>) -> Rep
 
 async fn in_extension(task: &Task, settings: &Settings) -> Report {
     let dost = Extension::launch(json!(settings), false).await;
-    let other = match task.other {
-        Some(other) => Some(dost.page(other).await),
-        None => None,
-    };
+    let mut others = Vec::new();
+    for other in task.others {
+        others.push(dost.page(other).await);
+    }
     let page = dost.page(task.page).await;
     let panel = dost.open_dost().await;
     let mut report = Report::default();
@@ -407,7 +407,7 @@ async fn in_extension(task: &Task, settings: &Settings) -> Report {
     report.later = dost.worker().await.eval("chrome.storage.local.get('later').then(({ later }) => later || [])").await.unwrap_or_default();
     report.page = dost.site.events();
     report.pass = report.error.is_none() && (task.check)(&dost.site, &report);
-    drop((page, other, panel));
+    drop((page, others, panel));
     dost.close().await;
     report
 }
