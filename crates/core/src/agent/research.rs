@@ -37,7 +37,8 @@ pub fn rules(how: &str) -> String {
          How to work\n{how}\n\
          - The user is in India: prefer Indian websites and shops that deliver in India, and give prices in rupees, unless the user names another country.\n\
          - Take a price, a date and every other number only from a page that you read in this job, never from what you know. Copy it exactly.\n\
-         - The source of a price is the page of the shop itself, when it answers. A list on a blog can be old.\n\
+         - The source of a price is the page of the shop itself, when it answers. When it does not, take the price from another page that you read, such as a list, with that page as its source, \
+         and say that a list can be old. Never leave out a price that stands on a page you read.\n\
          - When a site does not answer, take another one. When you do not find something, put it in \"missing\". Never guess.\n\
          - When the user names a limit, such as a price, keep it.\n\n\
          Rules\n\
