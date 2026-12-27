@@ -16,7 +16,8 @@ pub fn later_tools(later: &Rc<Later>) -> Vec<Tool> {
     vec![
         Tool::new(
             "do_later",
-            "Save a task that Dost must do at a later time, or a reminder. Use it when the user says \"later\", \"tomorrow\", \"at 6\" or \"every morning\". Do not do the task now.",
+            "Save a task that Dost must do at a later time, or a reminder. Use it when the user says \"later\", \"tomorrow\", \"at 6\" or \"every morning\". Do not do the task now. \
+             It is not a calendar: put a meeting, an event or a booking with a date in the calendar or the form that is open, now.",
             json!({
                 "task": { "type": "string", "description": "The full task in the words of the user, with every detail needed to do it." },
                 "at": { "type": "string", "description": "Local date and time, for example 2026-12-26T18:30." },
@@ -28,7 +29,7 @@ pub fn later_tools(later: &Rc<Later>) -> Vec<Tool> {
                 async move {
                     let repeat = args.get("repeat").map(|_| text(&args, "repeat"));
                     let task = later.add(&text(&args, "task"), &text(&args, "at"), repeat.as_deref(), crate::rt::now_ms()).await?;
-                    Ok(Output::text(format!("Saved. {}", show(&task))))
+                    Ok(Output::text(format!("Saved as a reminder in Dost, and in no calendar. {}", show(&task))))
                 }
             },
         ),
