@@ -145,6 +145,8 @@ The packages and their versions are in `requirements.txt`. `train.py --base sarv
 
 ## Try a model in Dost
 
+**MuRIL version 2** needs no Python. Put `reply-reader.gguf` (248 MB, not in git) in the settings folder of Dost: `%APPDATA%\Dost` on Windows. Choose "MuRIL, version 2" in Settings, Sarvam, Fine-tuned. The line under the list says if it runs. A yes then needs Prism and this model. For the other models:
+
 This is a test. No test set of real replies exists yet, and a model can read a no as a yes. Use it only for actions that you can undo.
 
 1. Install the packages of `training/requirements.txt`.
