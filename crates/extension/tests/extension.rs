@@ -38,7 +38,7 @@ async fn writes_a_mail_asks_before_it_sends_and_sends_after_yes() {
     dost.page("mail.html").await;
     let panel = dost.open_dost().await;
     mock.plan(mail_plan());
-    panel.ask("Asha ko mail karo ki kal 5 baje milte hain").await;
+    panel.ask("asha@example.in ko mail karo ki kal 5 baje milte hain").await;
     let question = panel.see("#ask p", "Send").await;
     assert!(question.starts_with("[hi-IN]"), "{question}");
     let goes_out = panel.see("#ask .exact", "To: asha@example.in").await;
@@ -59,7 +59,7 @@ async fn no_means_the_mail_stays_a_draft() {
     dost.page("mail.html").await;
     let panel = dost.open_dost().await;
     mock.plan(mail_plan());
-    panel.ask("mail bhejo").await;
+    panel.ask("asha@example.in ko mail bhejo").await;
     panel.click("#no").await;
     panel.see(".dost", "मैंने मेल नहीं भेजा").await;
     assert_eq!(dost.site.all("sent"), Vec::<Value>::new());

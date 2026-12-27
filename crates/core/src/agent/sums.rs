@@ -124,6 +124,13 @@ fn addresses(text: &str) -> HashSet<String> {
     ADDRESS.find_iter(text).map(|found| found.as_str().to_lowercase()).collect()
 }
 
+/// "Asha at example dot in": each part of the address is a word of the user.
+fn spoken(mail: &str, messages: &[Message]) -> bool {
+    let parts = |text: &str| text.split(|c: char| !c.is_alphanumeric()).filter(|part| !part.is_empty()).map(str::to_lowercase).collect::<HashSet<_>>();
+    let mail = parts(mail);
+    messages.iter().any(|message| matches!(message, Message::User(text) if mail.is_subset(&parts(text))))
+}
+
 /// The mail addresses and the large numbers of `words` that stand on no page, in no result of a tool and in nothing that the user said.
 /// A year is no such number.
 pub(super) fn unknown(words: &str, messages: &[Message]) -> Vec<String> {
@@ -143,7 +150,8 @@ pub(super) fn unknown(words: &str, messages: &[Message]) -> Vec<String> {
         })
         .flat_map(|text| numbers(text).into_iter().chain(addresses(text)))
         .collect();
-    let mut new: Vec<_> = mails.into_iter().chain(large).filter(|n| !known.contains(n)).collect();
+    let mails = mails.into_iter().filter(|mail| !spoken(mail, messages));
+    let mut new: Vec<_> = mails.chain(large).filter(|n| !known.contains(n)).collect();
     new.sort_unstable();
     new
 }
@@ -220,6 +228,9 @@ mod tests {
         assert_eq!(unknown("Bill 2365, rice ६२०, total 3,985 by 14 January 2027 at 5:30", &messages), ["3985"]);
         assert_eq!(unknown("Write to Ravi12345@example.in and aasha@example.in", &messages), ["aasha@example.in"]);
         assert_eq!(unknown("It costs Rs 1,999 in 2026", &messages), ["1999"]);
+        let said = [Message::User("Meera at example dot in ko likho".into())];
+        assert!(unknown("meera@example.in", &said).is_empty());
+        assert_eq!(unknown("mira@example.in", &said), ["mira@example.in"]);
         assert!(unknown("Call 98765 43210 about 2,365", &messages).is_empty());
         assert_eq!(amounts("Everest 8849 m hai, aur total Rs 3,985 ya ₹40 ya 500 rupaye ya १,२०० रुपये"), "3,985 ; 40 ; 500 ; 1,200");
     }

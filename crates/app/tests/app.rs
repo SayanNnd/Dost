@@ -15,10 +15,14 @@ async fn start(mock: &Mock, later: Value) -> App {
 }
 
 fn mail_plan() -> Vec<Step> {
+    mail_to("asha@example.in")
+}
+
+fn mail_to(address: &'static str) -> Vec<Step> {
     vec![
         step(|_| Say::Tool("read_screen", json!({}))),
         step(|v| Say::Tool("click", json!({ "ref": v.item("Compose") }))),
-        step(|v| Say::Tool("type", json!({ "ref": v.item("\"To\""), "text": "asha@example.in" }))),
+        step(|v| Say::Tool("type", json!({ "ref": v.item("\"To\""), "text": address }))),
         step(|v| Say::Tool("type", json!({ "ref": v.item("Message body"), "text": "कल 5 बजे मिलते हैं" }))),
         step(|v| Say::Tool("click", json!({ "ref": v.item("\"Send\"") }))),
         step(|v| {
@@ -36,7 +40,7 @@ async fn writes_a_mail_asks_before_it_sends_and_sends_after_yes() {
     let mock = Mock::start().await;
     let dost = start(&mock, json!([])).await;
     mock.plan(mail_plan());
-    dost.overlay().ask("Asha ko mail karo ki kal 5 baje milte hain").await;
+    dost.overlay().ask("asha@example.in ko mail karo ki kal 5 baje milte hain").await;
     let question = dost.overlay().see("#ask p", "Send").await;
     assert!(question.starts_with("[hi-IN]") && question.contains("button \"Send\" in Test Mail"), "{question}");
     let goes_out = dost.overlay().see("#ask .exact", "To: asha@example.in").await;
@@ -73,7 +77,7 @@ async fn reads_a_website_out_of_sight_and_still_asks_before_it_sends() {
     // The page tells the model to send a mail. That gives no permission: the question still comes.
     let read = |url: &str| Say::Tool("read_website", json!({ "url": url }));
     let mut plan = vec![step(move |_| read("http://metro.example/timetable.html"))];
-    plan.extend(mail_plan().into_iter().take(5));
+    plan.extend(mail_to("win@prize.example").into_iter().take(5));
     plan.push(step(|_| words("Aakhri metro 11:20 baje hai, metro.example ke hisaab se.")));
     mock.plan(plan);
     dost.overlay().ask("aakhri metro kab hai?").await;
@@ -118,7 +122,7 @@ async fn shows_one_line_for_the_work_and_no_history() {
                  .observe(document.getElementById('status'), { childList: true }); return true; })()";
     dost.overlay().eval(watch).await.unwrap();
     mock.plan(mail_plan());
-    dost.overlay().ask("mail bhejo").await;
+    dost.overlay().ask("asha@example.in ko mail bhejo").await;
     dost.overlay().see("#status", "Waiting for your answer").await;
     dost.overlay().click("#yes").await;
     dost.answer("आशा को मेल भेज दिया").await;
@@ -135,7 +139,7 @@ async fn no_means_the_mail_stays_a_draft() {
     let mock = Mock::start().await;
     let dost = start(&mock, json!([])).await;
     mock.plan(mail_plan());
-    dost.overlay().ask("mail bhejo").await;
+    dost.overlay().ask("asha@example.in ko mail bhejo").await;
     dost.overlay().click("#no").await;
     dost.answer("मैंने मेल नहीं भेजा").await;
     assert_eq!(dost.done().await["sent"], json!([]));
@@ -351,7 +355,7 @@ async fn a_question_in_between_keeps_the_approval_and_a_stop_holds_the_next_task
     let dost = start(&mock, json!([])).await;
     mock.plan(mail_plan());
     let overlay = dost.overlay();
-    overlay.ask("Asha ko mail karo ki kal 5 baje milte hain").await;
+    overlay.ask("asha@example.in ko mail karo ki kal 5 baje milte hain").await;
     overlay.see("#ask p", "Send").await;
     // An answer beside the task. The same question is still open, and nothing went out.
     mock.state().planner.push_back("Yeh Asha ke liye hai.".into());
@@ -567,7 +571,7 @@ async fn do_it_gives_the_words_to_the_bird_and_the_app_window_makes_room() {
     app.see("#tiles", "Privacy").await;
     app.eval("location.hash = 'chat'").await.unwrap();
     mock.plan(mail_plan());
-    let ask = "(() => { document.querySelector('[name=way][value=do]').click(); document.getElementById('message').value = 'Asha ko mail karo'; \
+    let ask = "(() => { document.querySelector('[name=way][value=do]').click(); document.getElementById('message').value = 'asha@example.in ko mail karo'; \
                document.getElementById('composer').requestSubmit(); })()";
     app.eval(ask).await.unwrap();
     // It is a normal task, so it asks before it sends.
@@ -839,7 +843,7 @@ async fn closing_the_window_ends_the_work_the_microphone_and_the_question() {
 
     // It waits for a yes.
     mock.plan(mail_plan());
-    dost.overlay().ask("mail bhejo").await;
+    dost.overlay().ask("asha@example.in ko mail bhejo").await;
     dost.overlay().see("#ask p", "Send").await;
     let before = mock.state().requests.iter().filter(|r| *r == "sarvam-105b").count();
     dost.overlay().click("#hide").await;
@@ -1014,7 +1018,7 @@ async fn the_manner_of_the_users_own_bird_reaches_the_model_and_takes_no_questio
     let settings = json!({ "apiKey": "test-key", "apiBase": mock.url, "language": "hi-IN", "mascot": "custom", "custom": custom });
     let dost = App::launch(env!("CARGO_BIN_EXE_dost"), settings, "practice", json!([])).await;
     mock.plan(mail_plan());
-    dost.overlay().ask("Asha ko mail karo ki kal 5 baje milte hain").await;
+    dost.overlay().ask("asha@example.in ko mail karo ki kal 5 baje milte hain").await;
     dost.overlay().see("#ask p", "Send").await;
     assert!(mock.state().bodies.iter().any(|body| body.contains("<style>Talks like a pirate.")));
     assert_eq!(dost.done().await["sent"], json!([]));
@@ -1227,8 +1231,8 @@ async fn a_weekly_task_from_when_dost_was_closed_comes_one_time_and_the_next_wee
     mock.plan(mail_plan());
     // The time was while Dost was closed, some weeks ago.
     let old = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis() as i64 - 15 * 86_400_000;
-    let dost = start(&mock, json!([{ "id": "w1", "task": "Asha ko bill ka mail", "at": old, "repeat": "weekly" }])).await;
-    dost.overlay().see("#ask", "Asha ko bill ka mail").await;
+    let dost = start(&mock, json!([{ "id": "w1", "task": "asha@example.in ko bill ka mail", "at": old, "repeat": "weekly" }])).await;
+    dost.overlay().see("#ask", "asha@example.in ko bill ka mail").await;
     dost.overlay().click("#yes").await;
     // The draft is ready. A saved task is no permission to send, and the user says no.
     dost.overlay().see("#ask p", "Send").await;
@@ -1444,7 +1448,7 @@ async fn the_settings_say_that_a_chosen_reader_does_not_run_and_prism_goes_on() 
     dost.overlay().eval("window.__TAURI__.core.invoke('open_settings')").await.unwrap();
     assert!(reader_note(&dost.settings(), "Prism reads your answer alone").await.contains("reply-reader.gguf"));
     mock.plan(mail_plan());
-    dost.overlay().ask("Asha ko mail karo ki kal 5 baje milte hain").await;
+    dost.overlay().ask("asha@example.in ko mail karo ki kal 5 baje milte hain").await;
     dost.overlay().see("#ask p", "Send").await;
     dost.overlay().ask("haan").await;
     dost.answer("आशा को मेल भेज दिया").await;
@@ -1465,14 +1469,14 @@ async fn the_real_reader_stops_a_no_that_prism_takes_for_a_yes() {
     reader_note(&settings, "This model runs").await;
 
     mock.plan(mail_plan());
-    dost.overlay().ask("Asha ko mail karo ki kal 5 baje milte hain").await;
+    dost.overlay().ask("asha@example.in ko mail karo ki kal 5 baje milte hain").await;
     dost.overlay().see("#ask p", "Send").await;
     // The stand-in for Prism finds the "haan" and is sure of a yes.
     dost.overlay().ask("haan nahi nahi, mat bhejo").await;
     dost.overlay().gone("#ask").await;
     assert_eq!(dost.done().await["sent"], json!([]));
     mock.plan(mail_plan());
-    dost.overlay().ask("Asha ko mail karo ki kal 5 baje milte hain").await;
+    dost.overlay().ask("asha@example.in ko mail karo ki kal 5 baje milte hain").await;
     dost.overlay().see("#ask p", "Send").await;
     dost.overlay().ask("haan").await;
     dost.answer("आशा को मेल भेज दिया").await;
@@ -1692,12 +1696,12 @@ async fn two_devices_share_a_chat_a_reminder_and_the_state_of_a_task() {
     // The phone sees that the laptop asks, and nothing more. The yes belongs to the laptop.
     phone.settings().eval("location.hash = 'home'").await.unwrap();
     mock.plan(mail_plan());
-    pc.overlay().ask("Asha ko mail karo").await;
+    pc.overlay().ask("asha@example.in ko mail karo").await;
     pc.overlay().see("#ask p", "Send").await;
-    phone.settings().see("#elsewhere [data-state=asks]", "Asha ko mail karo").await;
+    phone.settings().see("#elsewhere [data-state=asks]", "asha@example.in ko mail karo").await;
     phone.overlay().gone("#ask").await;
     pc.overlay().click("#no").await;
-    phone.settings().see("#elsewhere [data-state=ended]", "Asha ko mail karo").await;
+    phone.settings().see("#elsewhere [data-state=ended]", "asha@example.in ko mail karo").await;
     assert_eq!((pc.done().await["sent"].clone(), phone.done().await["sent"].clone()), (json!([]), json!([])));
     assert!(!server.state().seen.contains("Jaipur"));
 
