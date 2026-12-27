@@ -167,6 +167,7 @@ const show = {
     draw();
   },
   user() {
+    $('dictated').hidden = true;
     if (!$('ask').hidden) return; // A spoken yes or no is not a new request.
     now.error = '';
     reply('');
@@ -216,6 +217,14 @@ const show = {
     if (!card) return;
     $('guide').querySelector('h2').textContent = `Step ${card.step} of ${card.steps}`;
     $('guide').querySelector('p').textContent = card.say;
+  },
+  /** Dictated words that Dost did not type. */
+  dictated(card) {
+    $('dictated').hidden = !card;
+    if (!card) return;
+    $('dictated').querySelector('p').textContent = card.why;
+    words.value = card.text;
+    $('copy').textContent = 'Copy';
   },
   later(tasks) {
     $('later').hidden = !tasks.length;
@@ -268,6 +277,21 @@ $('hide').onclick = () => {
   draw();
   leave();
   send('hide');
+};
+
+// To copy, the window has to take the cursor for a moment.
+const words = $('dictated').querySelector('textarea');
+words.onpointerdown = $('copy').onpointerdown = () => send('typing', true);
+$('copy').onclick = () => {
+  words.select();
+  // The new way to copy asks for a permission, and Dost gives its pages only the microphone.
+  const copied = document.execCommand('copy');
+  $('copy').textContent = copied ? 'Copied' : 'Press Ctrl+C';
+  if (copied) send('typing', false);
+};
+$('dictated-done').onclick = () => {
+  $('dictated').hidden = true;
+  send('dictation-done');
 };
 
 // The window normally cannot take the cursor. It may do so only while the user types a request here.

@@ -11,6 +11,7 @@
 - Your reply when Dost asks for permission, with the question: Sarvam Prism reads it. If you choose a test model under "Who reads your yes or no", they go to that model on your computer, and to Prism only when the model does not answer.
 - What you write in the chat of the app window, with the earlier messages of the same chat. The chat does not see your screen.
 - A bill that you choose with "Read a bill" (desktop app): the whole file, to Sarvam Document AI, and your language. Nothing goes before you choose the file, and the name of your file stays on your computer. Sarvam's answer also has links to the file. Dost does not keep them, log them or give them to a model. The sentence about the bill, with the sender and the amounts, goes to Sarvam for the translation and the voice.
+- With "Hold to dictate" (desktop app, Ctrl+Shift+D): your voice while you hold the keys, to Saaras, and then the words as heard to Sarvam 105B, one time, to clean them. Nothing else goes with them: no screen, no field, no chat. In a private field, a terminal or the registry editor the microphone does not open. With "Tasks and chat" off, the words are typed as heard.
 
 Use Dost only on windows that you are comfortable to share in this way. Sarvam's own terms apply to the data that it receives.
 
@@ -62,6 +63,7 @@ When you describe how your own Dost talks, these words go to Sarvam 105B with ea
 
 - To type in password, OTP, PIN and card fields. It does not read what is in fields that it knows are private. A badly made form can hide what a field is for, so stay careful on payment pages.
 - To type in terminals and in the registry editor.
+- To obey dictated words. They go only into the text field that had the cursor when you pressed the keys, and Dost never presses Enter. When you are in another field at the end, Dost types nothing and shows the words, so that you can copy them. The settings for private fields and terminals below do not apply to dictation.
 - To send, buy, delete or submit without your yes. Prism decides what counts as risky, and a model can be wrong, so watch the screen for important work.
 
 **Settings for these refusals**

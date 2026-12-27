@@ -240,6 +240,14 @@ Each decision has a number that never changes. To add one, copy the template at 
 - **Limit:** a high confidence does not prove that a value is right. The user checks it against the bill. Not yet tried with real bills in the app.
 - **Proof:** `crates/core/src/sarvam/documents.rs`, `crates/core/tests/bill.rs`, `reads_a_bill_and_saves_a_reminder_only_after_the_click_of_the_user` in `crates/app/tests/app.rs`.
 
+## D-26: Dictation is a path of its own, and code checks its numbers
+
+- **Decision:** Ctrl+Shift+D, held down, writes speech into the field that had the cursor. The words never reach the agent. One request to Sarvam 105B cleans them, and code rejects a cleaning that changes a number.
+- **Other choice:** let the agent type them with its tools, or trust the cleaned text.
+- **Price:** only the desktop app, and only after the key goes up. A right cleaning can be refused, such as "twenty five" written as "25". A wrong one can pass when it changes a name, or drops a number near a word such as "no". The words that mark a correction are a list. Some programs do not tell which field has the cursor, and then the words are only shown. The shortcut takes Ctrl+Shift+D from other programs while the switch is on.
+- **Gain:** "send it" or "delete everything" is only text. It cannot start a task, give a yes or press Enter.
+- **Proof:** `crates/core/src/dictation.rs`, `crates/core/tests/dictation.rs`, `dictated_words_are_cleaned_and_written_and_start_nothing` in `crates/app/tests/app.rs`. The reading of fields on Windows is not yet tried in real programs.
+
 ## Template
 
 ```

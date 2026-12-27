@@ -23,6 +23,7 @@ use crate::{
         session::{Deps, Session, Show},
         tool::{Tool, note},
     },
+    dictation::Dictated,
     languages::speech_language,
     later::{Later, Task, day_before},
     memory::Memory,
@@ -43,13 +44,13 @@ use crate::{
 const QUIET_LIMIT_MS: i64 = 45_000;
 const DUE_CHECK_MS: u64 = 10_000;
 /// The last word is still on its way from the microphone when the user lets go of the key.
-const TAIL_MS: u64 = 250;
+pub(crate) const TAIL_MS: u64 = 250;
 /// Less sound than this is a tap and not a sentence. 32 bytes are one millisecond.
-const TAP_BYTES: usize = 32 * 500;
+pub(crate) const TAP_BYTES: usize = 32 * 500;
 /// The system can lose the release of a key, so the microphone closes by itself.
-const HOLD_LIMIT_BYTES: usize = 32 * 60_000;
+pub(crate) const HOLD_LIMIT_BYTES: usize = 32 * 60_000;
 /// Sarvam sends the last words well within this time.
-const LAST_WORDS_MS: i64 = 4000;
+pub(crate) const LAST_WORDS_MS: i64 = 4000;
 
 /// What the window shows.
 #[derive(Debug, Clone, Serialize)]
@@ -71,6 +72,8 @@ pub enum Event {
     /// What the user is saying now.
     Live(String),
     Listening(bool),
+    /// Dictated words that Dost did not type, for the user to copy. None takes them away.
+    Dictated(Option<Dictated>),
     Later(Vec<Task>),
     /// The time of a saved task has come.
     Due(String),
@@ -240,6 +243,17 @@ impl Engine {
     /// The user let go of the key, and the last words are on their way.
     fn released(&self) -> bool {
         self.hold.borrow().as_ref().is_some_and(|h| h.released)
+    }
+
+    /// A task runs, or a spoken request is on its way to one. Dictation waits for the end of it.
+    pub fn busy(&self) -> bool {
+        self.released() || self.session.busy()
+    }
+
+    /// Closes the microphone and ends the voice, so that dictation has both to itself.
+    pub fn quiet(&self) {
+        self.stop_listening();
+        self.session.hush();
     }
 
     pub async fn listen(self: &Rc<Self>) {

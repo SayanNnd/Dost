@@ -54,6 +54,11 @@ pub fn listen(app: AppHandle) {
                 answer(&json!({ "id": id, "ok": true }));
                 continue;
             }
+            if let Some(down) = request["dictate"].as_bool() {
+                app.state::<Mail>().send(Ask::DictateKey(down));
+                answer(&json!({ "id": id, "ok": true }));
+                continue;
+            }
             if request["type"] == true {
                 app.state::<Mail>().send(Ask::Type);
                 answer(&json!({ "id": id, "ok": true }));

@@ -40,6 +40,15 @@
           </div>
         </section>
 
+        <section id="dictated" aria-live="polite" hidden>
+          <p></p>
+          <textarea class="field" rows="3" readonly aria-label="Dictated words"></textarea>
+          <div class="two">
+            <button id="copy" class="key go" type="button">Copy</button>
+            <button id="dictated-done" class="key" type="button">Close</button>
+          </div>
+        </section>
+
         <form id="secret" autocomplete="off" hidden>
           <p></p>
           <input class="field" name="value" type="password" autocomplete="off" aria-label="Private value">

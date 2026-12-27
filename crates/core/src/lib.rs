@@ -1,6 +1,7 @@
 //! The whole of Dost without a window. The desktop app and the browser extension share it: they give the engine
 //! their own tools and show what it emits. It runs natively and as WebAssembly, on one thread.
 pub mod agent;
+pub mod dictation;
 pub mod engine;
 pub mod error;
 pub mod languages;

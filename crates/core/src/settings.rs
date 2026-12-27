@@ -95,6 +95,8 @@ pub struct Settings {
     pub tasks: bool,
     /// Hold the shortcut to talk, instead of one press to start and one to stop.
     pub hold_to_talk: bool,
+    /// Hold Ctrl+Shift+D in the desktop app to dictate into the field that has the cursor. See `dictation`.
+    pub dictation: bool,
     /// The three below make Dost less careful. They are off until the user reads a warning and confirms.
     pub fill_private: bool,
     pub use_terminals: bool,
@@ -131,6 +133,7 @@ impl Default for Settings {
             risk_check: true,
             tasks: true,
             hold_to_talk: false,
+            dictation: true,
             fill_private: false,
             use_terminals: false,
             trust_requests: false,

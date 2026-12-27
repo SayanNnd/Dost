@@ -111,6 +111,18 @@ In the desktop app, the first page has "Read a bill" for a PDF, JPEG or PNG of a
 5. Dost says the result in the language of the user. The user can correct each field.
 6. Only the button "Save reminder" saves a task: the day before the last date at 9:00, or in one minute when that is over. It has the mark `remind`: at its time Dost says it, and no answer starts any work.
 
+## Hold to dictate
+
+In the desktop app, Ctrl+Shift+D is only for dictation. `dictation.rs` is a path of its own: it has no link to the engine, the session or the agent, so its words start no task and answer no question.
+
+1. The key goes down. The driver (`field`) says which window is in front, which text field in it has the cursor, and whether that is a private field or a terminal. In those two, nothing opens. While a task or a lesson runs, dictation does not start.
+2. Saaras listens, as for normal speech. The key goes up, and the last words arrive.
+3. One request to Sarvam 105B, without tools and without thinking, takes away "um" and repeated words and follows a correction. Code compares the numbers (`checked`): a new number, another order, or a number that is gone without being said twice or corrected gives the words as heard. So does a failure, an answer that is much longer, or 8 seconds without an answer.
+4. The driver (`field` again) must find the same window and field. Then `dictate` types letter by letter and looks before each letter. It waits until Shift, Ctrl, Alt and the Windows key are up. Line breaks become spaces, so it never presses Enter.
+5. When that is not possible, the floating window shows the words with a "Copy" button.
+
+A field is something that takes text: an edit box, or a document or an editable part of a page that is not read only. So dictated letters cannot act as the one-letter shortcuts of a page. A stop (Ctrl+Shift+Space, the main button or the close button) ends a dictation at any point. A program that has Ctrl+Shift+D already does not stop the start: Dost says so.
+
 ## Using websites in the extension
 
 `page.js` runs in the page and produces the same kind of text, with the same numbers and the same rule for private fields. The desktop app sees more programs. The extension works on more computers.

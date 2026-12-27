@@ -89,12 +89,27 @@ pub fn text(text: &str) -> Result<()> {
             combo(&[SHIFT], ENTER)?;
             continue;
         }
-        let stroke = |flags| keyboard(KEYBDINPUT { wScan: unit, dwFlags: flags, ..Default::default() });
-        send(&[stroke(KEYEVENTF_UNICODE), stroke(KEYEVENTF_UNICODE | KEYEVENTF_KEYUP)])?;
-        pause(3);
+        unit_of_text(unit)?;
     }
     pause(60);
     Ok(())
+}
+
+fn unit_of_text(unit: u16) -> Result<()> {
+    let stroke = |flags| keyboard(KEYBDINPUT { wScan: unit, dwFlags: flags, ..Default::default() });
+    send(&[stroke(KEYEVENTF_UNICODE), stroke(KEYEVENTF_UNICODE | KEYEVENTF_KEYUP)])?;
+    pause(3);
+    Ok(())
+}
+
+/// One letter and no wait after it, for a caller that looks at the field between the letters. Never a new line.
+pub fn letter(letter: char) -> Result<()> {
+    letter.encode_utf16(&mut [0; 2]).iter().try_for_each(|unit| unit_of_text(*unit))
+}
+
+/// Shift, Ctrl, Alt and the Windows keys. While one is down, a letter can be a command of the program.
+pub fn modifiers_are_up() -> bool {
+    [0x10, 0x11, 0x12, 0x5B, 0x5C].into_iter().all(|code| unsafe { GetAsyncKeyState(code) } >= 0)
 }
 
 fn mouse(flags: MOUSE_EVENT_FLAGS, data: i32) -> INPUT {

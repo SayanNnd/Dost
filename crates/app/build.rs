@@ -7,6 +7,7 @@ const COMMANDS: &[&str] = &[
     "press",
     "secret",
     "remove_later",
+    "dictation_done",
     "read_bill",
     "save_reminder",
     "open_source",

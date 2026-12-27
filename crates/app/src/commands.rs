@@ -22,6 +22,7 @@ pub fn handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
         press,
         secret,
         remove_later,
+        dictation_done,
         read_bill,
         save_reminder,
         open_source,
@@ -85,6 +86,11 @@ fn secret(mail: State<Mail>, value: Option<String>) {
 #[tauri::command]
 fn remove_later(mail: State<Mail>, value: String) {
     mail.send(Ask::RemoveLater(value));
+}
+
+#[tauri::command]
+fn dictation_done(mail: State<Mail>) {
+    mail.send(Ask::DictationDone);
 }
 
 /// A bill that the user chose. It comes as bytes, goes to Sarvam and is not kept.

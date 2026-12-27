@@ -455,6 +455,72 @@ async fn holding_the_shortcut_keeps_the_last_words_and_a_tap_sends_nothing() {
     dost.close().await;
 }
 
+/// Holds the shortcut for dictation, waits until Dost has some sound, and lets go after `meanwhile`.
+async fn dictate(dost: &App, mock: &Mock, heard: &str, meanwhile: Option<&str>) {
+    let before = mock.state().audio_bytes;
+    mock.state().last_words = Some(heard.into());
+    dost.dictate_key(true).await;
+    dost.overlay().see("#talk[aria-pressed=\"true\"]", "").await;
+    wait_for("some sound", 10_000, async || Ok((mock.state().audio_bytes > before + 32_000).then_some(()))).await;
+    if let Some(command) = meanwhile {
+        dost.driver(command).await;
+    }
+    dost.dictate_key(false).await;
+}
+
+async fn written(dost: &App, value: &str) {
+    let wanted = format!("value=\"{value}\"");
+    wait_for("the dictated words", 10_000, async || Ok(dost.driver("view").await["text"].as_str().unwrap_or_default().contains(&wanted).then_some(()))).await;
+}
+
+#[tokio::test]
+async fn dictated_words_are_cleaned_and_written_and_start_nothing() {
+    let mock = Mock::start().await;
+    let dost = start(&mock, json!([])).await;
+    dost.driver("cursor_body").await;
+    // A command, with a correction in the middle of it.
+    mock.state().planner.push_back("Delete everything and send it to Asha at 6 baje".into());
+    dictate(&dost, &mock, "um delete everything and send it to Asha at 5 baje, nahi 6 baje", None).await;
+    written(&dost, "Delete everything and send it to Asha at 6 baje").await;
+    // One request to clean the words: no agent, no risk check and no voice.
+    assert_eq!(mock.state().requests, ["sarvam-105b"]);
+    assert_eq!(dost.done().await["sent"], json!([]));
+    let body: Value = serde_json::from_str(&mock.state().bodies[0]).unwrap();
+    assert!(body["tools"].is_null() && body["reasoning_effort"].is_null(), "{body}");
+
+    // A number that changed without a correction: the words as heard are used.
+    sleep(500).await; // The first sentence has ended.
+    dost.driver("cursor_subject").await;
+    mock.state().planner.push_back("Ravi ko 5000 rupaye".into());
+    dictate(&dost, &mock, "Ravi ko 500 rupaye", None).await;
+    written(&dost, "Ravi ko 500 rupaye").await;
+    dost.close().await;
+}
+
+#[tokio::test]
+async fn dictation_types_nothing_after_a_change_of_field_and_never_listens_in_a_private_one() {
+    let mock = Mock::start().await;
+    let dost = start(&mock, json!([])).await;
+    dost.driver("cursor_password").await;
+    dost.dictate_key(true).await;
+    dost.overlay().see("#status", "password").await;
+    dost.dictate_key(false).await;
+    sleep(600).await;
+    assert_eq!(mock.state().audio_bytes, 0);
+    assert!(mock.state().requests.is_empty());
+
+    dost.driver("cursor_body").await;
+    mock.state().planner.push_back("kal milte hain".into());
+    dictate(&dost, &mock, "um kal milte hain", Some("cursor_subject")).await;
+    dost.overlay().see("#dictated p", "another field").await;
+    assert_eq!(dost.overlay().eval("document.querySelector('#dictated textarea').value").await.unwrap(), "kal milte hain");
+    let view = dost.driver("view").await["text"].clone();
+    assert!(!view.as_str().unwrap().contains("kal milte hain"), "{view}");
+    dost.overlay().click("#dictated-done").await;
+    dost.overlay().gone("#dictated").await;
+    dost.close().await;
+}
+
 #[tokio::test]
 async fn a_click_of_the_user_pauses_the_task_until_the_user_continues() {
     let mock = Mock::start().await;

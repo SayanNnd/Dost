@@ -9,6 +9,7 @@ use std::{
 use dost_core::{
     Error, LocalBoxFuture, Result, Signal,
     agent::{prompt::conversation, run::StepState, safety::Answer},
+    dictation::Dictation,
     engine::{Emit, Engine, Event},
     languages::{LANGUAGES, sample, voices},
     later::{Later, Store, local},
@@ -38,6 +39,7 @@ use tauri::{
     ipc::{Channel, InvokeResponseBody},
 };
 use tauri_plugin_autostart::ManagerExt;
+use tauri_plugin_global_shortcut::GlobalShortcutExt;
 use tauri_plugin_notification::NotificationExt;
 use tauri_plugin_opener::OpenerExt;
 use tokio::{
@@ -46,7 +48,7 @@ use tokio::{
 };
 
 use crate::{
-    HOTKEY, reader,
+    DICTATE, HOTKEY, reader,
     report::Report,
     screen,
     testing::{self, Test},
@@ -67,6 +69,10 @@ pub enum Ask {
     Talk,
     /// The shortcut goes down (true) or up.
     Key(bool),
+    /// The shortcut for dictation goes down (true) or up.
+    DictateKey(bool),
+    /// The user closed the words that Dost did not type.
+    DictationDone,
     Audio(Vec<u8>),
     MicFailed(String),
     Submit(String),
@@ -140,6 +146,10 @@ struct Dost {
     /// The key for the cache of Sarvam: the same for all requests of one chat window.
     chat_id: String,
     engine: RefCell<Option<Rc<Engine>>>,
+    /// Hold to dictate. It does not know the engine, so its words start nothing.
+    dictation: RefCell<Option<Rc<Dictation>>>,
+    /// Words that the user can copy are on the screen, so the floating window stays.
+    copying: Cell<bool>,
     screen: RefCell<Option<Channel<InvokeResponseBody>>>,
     hiding: RefCell<Signal>,
     report: RefCell<Report>,
@@ -194,6 +204,8 @@ async fn run(app: AppHandle, mut inbox: mpsc::UnboundedReceiver<Ask>, test: Opti
         chatting: RefCell::default(),
         chat_id: format!("chat-{}", rt::now_ms()),
         engine: RefCell::default(),
+        dictation: RefCell::default(),
+        copying: Cell::default(),
         screen: RefCell::default(),
         hiding: RefCell::default(),
         report: RefCell::default(),
@@ -254,7 +266,32 @@ impl Dost {
 
     /// Never waits, because the next mail can be the user who stops the work of this one.
     fn handle(self: Rc<Self>, ask: Ask) {
+        let dictation = self.dictation.borrow().clone();
+        if let Some(dictation) = dictation.as_ref().filter(|d| d.active()) {
+            match &ask {
+                // The shortcut and the main button stop, as they always do.
+                Ask::Talk | Ask::Key(true) => return dictation.cancel(),
+                Ask::Submit(_) | Ask::Hide => dictation.cancel(),
+                Ask::MicFailed(message) => {
+                    self.emit(Event::Error(message.clone()));
+                    return dictation.cancel();
+                }
+                _ => {}
+            }
+        }
         let ask = match ask {
+            Ask::Audio(pcm) if dictation.as_ref().is_some_and(|d| d.recording()) => {
+                if let Some(dictation) = dictation {
+                    dictation.audio(pcm);
+                }
+                return;
+            }
+            Ask::DictateKey(down) => {
+                if let Some(dictation) = dictation {
+                    self.dictate(dictation, down);
+                }
+                return;
+            }
             Ask::Key(down) if self.settings.borrow().hold_to_talk && self.has_key() => {
                 if let Some(engine) = self.engine.borrow().clone() {
                     if down {
@@ -344,8 +381,15 @@ impl Dost {
                     reply.send(saved.map(|task| json!(task)).map_err(|e| e.to_string()))
                 });
             }
+            (Ask::DictationDone, _) => {
+                self.copying.set(false);
+                windows::let_type(&self.app, false);
+                self.hide_soon();
+            }
             (Ask::Hide, engine) => {
                 self.closed.set(true);
+                self.copying.set(false);
+                self.tell_overlay(&json!({ "type": "dictated", "payload": null }));
                 self.hiding.borrow().cancel();
                 windows::hide_overlay(&self.app);
                 self.drawing.borrow().cancel();
@@ -413,7 +457,46 @@ impl Dost {
                     });
                 });
             }
-            (Ask::Key(_), _) | (_, None) => {} // Dost still starts.
+            (Ask::Key(_) | Ask::DictateKey(_), _) | (_, None) => {} // Dost still starts.
+        }
+    }
+
+    /// The shortcut for dictation. Its words go from the microphone to the field, and never to the engine.
+    fn dictate(self: &Rc<Self>, dictation: Rc<Dictation>, down: bool) {
+        if !down {
+            spawn_local(async move { dictation.release().await });
+            return;
+        }
+        if !self.has_key() {
+            return windows::open_app(&self.app, "welcome");
+        }
+        if !self.settings.borrow().dictation || dictation.active() {
+            return;
+        }
+        let engine = self.engine.borrow().clone();
+        let Some(engine) = engine else { return };
+        if engine.busy() {
+            return self.emit(Event::Error("Dost is working. Stop it first, then dictate.".into()));
+        }
+        engine.quiet();
+        self.open_overlay();
+        dictation.press();
+    }
+
+    /// Takes the shortcut for dictation, or gives it back. A program that has it already must not stop Dost.
+    fn set_dictation_key(&self) {
+        // Tests run many copies of the app, and only one of them can have the key.
+        if self.testing {
+            return;
+        }
+        let wanted = self.settings.borrow().dictation;
+        let keys = self.app.global_shortcut();
+        if wanted == keys.is_registered(DICTATE) {
+            return;
+        }
+        let changed = if wanted { keys.register(DICTATE) } else { keys.unregister(DICTATE) };
+        if wanted && changed.is_err() {
+            self.show(&Event::Error(format!("Another program uses {DICTATE}, so Dost cannot dictate with it.")));
         }
     }
 
@@ -422,8 +505,13 @@ impl Dost {
         if let Some(old) = old {
             old.close().await;
         }
+        if let Some(old) = self.dictation.take() {
+            old.cancel();
+        }
         let dost = self.clone();
         let emit: Emit = Rc::new(move |event| dost.emit(event));
+        self.dictation.replace(Some(Dictation::new(self.settings.borrow().clone(), self.driver.clone(), emit.clone())));
+        self.set_dictation_key();
         let hands = Desktop::new(self.driver.clone(), Computer(self.clone())).hands(&self.settings.borrow());
         let later = Rc::new(Later::new(ListStore::new(&self.folder, "later")));
         let engine = Engine::new(self.settings.borrow().clone(), hands, later, self.memory.clone(), emit);
@@ -544,6 +632,11 @@ impl Dost {
         if let Event::Guide(card) = &event {
             self.guiding.set(card.is_some());
         }
+        match &event {
+            Event::Dictated(card) => self.copying.set(card.is_some()),
+            Event::User(_) => self.copying.set(false),
+            _ => {}
+        }
         // Dost uses the mouse and the keyboard only in the state "thinking". New words end what still runs.
         // In a lesson the state is "guiding": the driver refuses to act, and the clicks of the user pause nothing.
         match &event {
@@ -567,9 +660,14 @@ impl Dost {
                 let _ = self.app.notification().builder().title("Dost: it is time").body(task).silent().show();
             }
             Event::State("idle") | Event::Listening(false) => self.hide_soon(),
-            Event::State(_) | Event::Listening(true) | Event::User(_) | Event::Ask(Some(_)) | Event::Guide(Some(_)) | Event::Dost(_) | Event::Error(_) => {
-                self.show_overlay()
-            }
+            Event::State(_)
+            | Event::Listening(true)
+            | Event::User(_)
+            | Event::Ask(Some(_))
+            | Event::Guide(Some(_))
+            | Event::Dictated(Some(_))
+            | Event::Dost(_)
+            | Event::Error(_) => self.show_overlay(),
             _ => {}
         }
     }
@@ -599,7 +697,7 @@ impl Dost {
                 () = tokio::time::sleep(reading) => {}
             }
             let listening = dost.engine.borrow().as_ref().is_some_and(|e| e.listening());
-            if !listening && !dost.guiding.get() && !windows::is_typing(&dost.app) {
+            if !listening && !dost.guiding.get() && !dost.copying.get() && !windows::is_typing(&dost.app) {
                 windows::hide_overlay(&dost.app);
             }
         });

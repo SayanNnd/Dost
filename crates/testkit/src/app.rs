@@ -104,6 +104,16 @@ impl App {
         self.call(json!({ "key": down })).await.unwrap();
     }
 
+    /// Presses the shortcut for dictation or lets it go.
+    pub async fn dictate_key(&self, down: bool) {
+        self.call(json!({ "dictate": down })).await.unwrap();
+    }
+
+    /// A command for the practice computer, such as one that puts the cursor of the user somewhere.
+    pub async fn driver(&self, command: &str) -> Value {
+        self.call(json!({ "driver": command })).await.unwrap()
+    }
+
     /// The user wants to type and has no mouse: the menu of the tray.
     pub async fn start_typing(&self) {
         self.call(json!({ "type": true })).await.unwrap();
