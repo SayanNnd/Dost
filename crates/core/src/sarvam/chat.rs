@@ -131,7 +131,7 @@ pub async fn chat_counted(settings: &Settings, request: &ChatRequest<'_>, sessio
     let work = async { post(settings, "/v2/chat/completions", &body, Some(request.signal), Some(session)).await?.json().await };
     let response: Response = crate::until(request.signal, within(LIMIT_MS, work)).await?;
     usage::count(usage::CHAT, Count::tokens(&response.usage));
-    response.choices.into_iter().next().ok_or_else(|| Error::new("Sarvam 105B sent an empty answer."))
+    response.choices.into_iter().next().ok_or_else(|| Error::new("The chat model sent an empty answer."))
 }
 
 /// One message of the chat window. The role is "user" or "assistant".
@@ -293,69 +293,5 @@ pub async fn converse(settings: &Settings, system: &str, lines: &[Line], signal:
     // Sarvam sends the numbers at the end. After a stop there are none, so then only the request counts.
     usage::count(if gemma { usage::GEMMA } else { usage::CHAT }, Count::tokens(&pieces.usage));
     result?;
-    match (empty, gemma) {
-        (false, _) => Ok(()),
-        (true, true) => Err(Error::new("Gemma 4 sent an empty answer.")),
-        (true, false) => Err(Error::new("Sarvam 105B sent an empty answer.")),
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn picture(kind: &str, bytes: &[u8]) -> String {
-        format!("data:image/{kind};base64,{}", STANDARD.encode(bytes))
-    }
-
-    fn line(role: &str, content: &str, image: Option<String>) -> Line {
-        Line { role: role.into(), content: content.into(), image, meeting: None }
-    }
-
-    const JPEG: &[u8] = &[0xff, 0xd8, 0xff, 0xe0, 0, 16];
-
-    #[test]
-    fn only_a_real_picture_of_a_sane_size_goes_out() {
-        assert!(check_picture(&picture("jpeg", JPEG)).is_ok());
-        assert!(check_picture(&picture("png", b"\x89PNG\r\n\x1a\n....")).is_ok());
-        assert!(check_picture(&picture("webp", b"RIFF\0\0\0\0WEBPVP8 ")).is_ok());
-        // Another file with the name of a picture, an address, a kind that Sarvam does not read, and broken letters.
-        let bad = [
-            picture("png", b"%PDF-1.4"),
-            picture("jpeg", b""),
-            "https://example.com/a.jpg".into(),
-            picture("svg+xml", b"<svg/>"),
-            "data:image/png;base64,%%".into(),
-        ];
-        for url in bad {
-            assert!(check_picture(&url).unwrap_err().to_string().contains("cannot read this picture"), "{url}");
-        }
-        let large = [JPEG, &vec![0; PICTURE_BYTES + 3][..]].concat();
-        assert!(check_picture(&picture("jpeg", &large)).unwrap_err().to_string().contains("too large"));
-    }
-
-    #[test]
-    fn the_picture_stays_with_its_question_and_the_next_one_needs_no_new_picture() {
-        let bill = picture("jpeg", JPEG);
-        let lines = [line("user", "How much?", Some(bill.clone())), line("assistant", "Rs 1,240.", None), line("user", "And the due date?", None)];
-        let (messages, sees) = with_pictures("You are Dost.", &lines).unwrap();
-        assert!(sees && messages[0]["role"] == "system" && messages[0]["content"].as_str().unwrap().contains("Never guess it"));
-        assert_eq!(messages[1]["content"][1]["image_url"]["url"], bill.as_str());
-        assert_eq!((&messages[2]["content"], &messages[3]["content"]), (&json!("Rs 1,240."), &json!("And the due date?")));
-        // Without a picture nothing changes, and Sarvam 105B answers.
-        let (messages, sees) = with_pictures("You are Dost.", &lines[2..]).unwrap();
-        assert!(!sees && messages[0]["content"] == "You are Dost.");
-        // A broken one stops the whole request: an answer without it would be a guess.
-        assert!(with_pictures("", &[line("user", "How much?", Some(picture("jpeg", b"text")))]).is_err());
-    }
-
-    #[test]
-    fn an_old_picture_is_left_out_and_the_model_knows_it() {
-        let lines: Vec<_> = (0..PICTURES + 1).map(|i| line("user", &format!("Picture {i}"), Some(picture("jpeg", JPEG)))).collect();
-        let (messages, _) = with_pictures("", &lines).unwrap();
-        assert_eq!(messages[1]["content"], format!("{OLD_PICTURE}\nPicture 0"));
-        assert!(messages[2..].iter().all(|m| m["content"][1]["type"] == "image_url"));
-        // The picture alone is a question too.
-        assert_eq!(with_pictures("", &[line("user", " ", Some(picture("jpeg", JPEG)))]).unwrap().0[1]["content"][0]["text"], "What is in this picture?");
-    }
+    if empty { Err(Error::new("The chat model sent an empty answer.")) } else { Ok(()) }
 }

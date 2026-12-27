@@ -39,9 +39,11 @@ use crate::{
         tts::{SAMPLE_RATE, open_speech, speakable},
     },
     settings::{Habits, Model, Settings},
-    timing, until,
+    timing, until, within,
 };
 
+/// While Sarvam connects, the microphone is open and its sound waits in memory.
+const CONNECT_LIMIT_MS: u64 = 10_000;
 const QUIET_LIMIT_MS: i64 = 45_000;
 const DUE_CHECK_MS: u64 = 10_000;
 /// The last word is still on its way from the microphone when the user lets go of the key.
@@ -287,16 +289,18 @@ impl Engine {
         *self.ears.borrow_mut() = Ears::Opening { id, early: Vec::new() };
         self.emit(Event::Listening(true));
 
+        #[cfg(not(target_arch = "wasm32"))]
+        rt::spawn({
+            let link = self.link.clone();
+            async move { crate::sarvam::http::warm(&link.settings).await }
+        });
         let engine = Rc::downgrade(self);
-        let opened = open_stt(
-            &self.link.settings,
-            Rc::new(move |heard| {
-                if let Some(engine) = engine.upgrade() {
-                    engine.hear(id, heard)
-                }
-            }),
-        )
-        .await;
+        let hear = Rc::new(move |heard| {
+            if let Some(engine) = engine.upgrade() {
+                engine.hear(id, heard)
+            }
+        });
+        let opened = within(CONNECT_LIMIT_MS, open_stt(&self.link.settings, hear)).await;
 
         // The user can press the key again while Sarvam connects.
         if self.ears.borrow().id() != Some(id) {
