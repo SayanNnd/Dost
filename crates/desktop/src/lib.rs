@@ -10,6 +10,7 @@ mod guarded;
 mod guide;
 pub mod mcp;
 pub mod pictures;
+pub mod reply;
 #[cfg(feature = "eyes")]
 pub mod shots;
 pub mod store;
