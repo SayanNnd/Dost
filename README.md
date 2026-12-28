@@ -1,6 +1,15 @@
-<img src="crates/app/icons/128.png" width="72" alt="">
-
-# Dost
+<div align="center">
+  <img src="crates/app/icons/128.png" width="88" height="88" alt="">
+  <h1>Dost</h1>
+  <p><strong>A voice assistant for the apps and websites you already use.</strong></p>
+  <p>Speak in 23 languages, including mixed speech. Hear replies in 11.</p>
+  <p>
+    <a href="https://dost-friend.vercel.app/"><strong>Download Dost</strong></a> ·
+    <a href="https://dost-friend.vercel.app/#try">Watch the inbox demo</a> ·
+    <a href="https://github.com/SayanNnd/Dost/releases/tag/v0.4">v0.4 release notes</a> ·
+    <a href="docs/PRIVACY.md">Privacy</a>
+  </p>
+</div>
 
 **Turn “I’ll reply later” into a draft you can send now.**
 
@@ -10,26 +19,64 @@
 
 Say that in Hinglish with your inbox open. Dost reads the page, opens Compose, fills in the recipient and writes the message. With **Ask me every time** on, you review the draft in your own inbox. Say **yes** to send or **no** to leave it there.
 
-[Try it](#try-it) · [Practice inbox demo](#practice-inbox-demo) · [How Sarvam runs the task](#how-sarvam-runs-the-task) · [Verify the results](#verify-the-results)
+[Downloads](#downloads) · [Setup](#try-it) · [Practice inbox](#practice-inbox-demo) · [How it works](#how-sarvam-runs-the-task) · [Verification](#verify-the-results) · [Build from source](#build-and-test-from-source)
 
-**Sarvam Year-End Hackathon 2026 · Stop Procrastinating**
+## Downloads
 
-A two-line reply can sit for days when you have to switch apps, find the right words and remember to come back. Dost lets you start in the language you think in and finish in the app where the work belongs. If you really do need to wait, say *“Kal subah 9 baje mujhe bijli ka bill bharne ki yaad dilana.”* Dost saves the task and offers it at 9 tomorrow morning. You decide whether to proceed.
+Choose a **v0.4** build below or [let the website pick one for this device](https://dost-friend.vercel.app/). The public builds come from `main`. The desktop app displays **1.1.0**. See [all releases](https://github.com/SayanNnd/Dost/releases) for earlier builds or [build from source](#build-and-test-from-source) to test this checkout.
+
+| Platform | Download | What to expect |
+| --- | --- | --- |
+| Windows 10 or 11 | [Installer](https://github.com/SayanNnd/Dost/releases/download/v0.4/Dost-Setup-1.1.0.exe) · [Portable EXE](https://github.com/SayanNnd/Dost/releases/download/v0.4/Dost-1.1.0-portable.exe) | Control desktop programs and websites. The installer upgrades Dost in place and keeps your settings. |
+| Chrome 116+ on desktop | [Extension ZIP](https://github.com/SayanNnd/Dost/releases/download/v0.4/Dost-extension.zip) | Work inside Chrome tabs. Install the unpacked extension manually. |
+| Linux x86-64 · Preview | [Debian package](https://github.com/SayanNnd/Dost/releases/download/v0.4/Dost-1.1.0-linux-x86_64.deb) · [AppImage](https://github.com/SayanNnd/Dost/releases/download/v0.4/Dost-1.1.0-linux-x86_64.AppImage) | Ubuntu 24.04 or newer. Driver tests passed on X11. Real desktops and Wayland remain untested. |
+| Android 11+ · Preview | [Android APK](https://github.com/SayanNnd/Dost/releases/download/v0.4/Dost-android-preview.apk) | Talk or type in chat. Controlling other apps requires the Dost accessibility service. |
+
+> [!IMPORTANT]
+> Dost is open source under the [MIT license](LICENSE). Live requests require a [Sarvam API key](https://indus.sarvam.ai/key-management) and may incur charges. To explore without a key, [play the scripted demo](https://dost-friend.vercel.app/#try) or [run the local preview](#verify-the-results).
 
 ## Try it
 
-Get a [Sarvam API key](https://indus.sarvam.ai/key-management) and choose one version. A new install takes a request that names the action and its target as your permission. For the demo below, let Dost ask before each send.
+**Choose when Dost should ask.** On a new install, naming an action and its target can authorize Dost to send, buy, delete or submit without a second prompt. For the demos below, enable a confirmation before every action of this kind. An upgrade preserves your previous choice.
 
-| | Windows 10 or 11 (Linux: [not tried yet](docs/LINUX.md)) | Chrome 116+ on desktop |
-|---|---|---|
-| Where it works | Desktop programs and websites | Websites in Chrome |
-| Install | Download **Dost-Setup** from [Releases](https://github.com/SayanNnd/Dost/releases) and open it. The installer is unsigned, so verify the source before running it. | Unzip **Dost-extension.zip** from [Releases](https://github.com/SayanNnd/Dost/releases). Open `chrome://extensions`, enable **Developer mode**, choose **Load unpacked** and select the folder containing `manifest.json`. |
-| Set up | Paste your key and choose a language. In the welcome tour, turn on **Ask me every time**. | Paste your key, allow microphone access, turn off **Skip per-action prompts for authorized actions** and click **Save**. |
-| Talk | Press **Ctrl+Shift+Space**. Press again to stop. | Press **Ctrl+Shift+9** or open Dost from the toolbar. On Mac, check `chrome://extensions/shortcuts` for the assigned keys. |
+### Windows
 
-The downloads are public builds, made from `main`. The app shows its own version, **1.1.0**. An older Dost is updated in place and keeps its settings. To test this checkout, use the source build commands below.
+1. Open `Dost-Setup-1.1.0.exe`. The installer is unsigned, so verify that it came from the [official release](https://github.com/SayanNnd/Dost/releases/tag/v0.4) before running it. For a portable session, open the portable EXE instead.
+2. Paste your Sarvam key, choose a language and a bird, then enable **Ask me every time** in the welcome tour.
+3. Press **Ctrl+Shift+Space** to talk. Press it again to stop.
 
 **Quick Windows demo** · Open a blank Notepad window, press **Ctrl+Shift+Space** and say *“Shopping list likho, har cheez alag line pe. Doodh, atta, chai.”* Check for three editable lines in Notepad.
+
+### Chrome
+
+1. Unzip `Dost-extension.zip`. Open `chrome://extensions`, enable **Developer mode**, select **Load unpacked** and choose the folder containing `manifest.json`.
+2. Paste your key, allow microphone access, turn off **Skip per-action prompts for authorized actions** and click **Save**.
+3. Press **Ctrl+Shift+9** or open Dost from the toolbar. On Mac, check `chrome://extensions/shortcuts` for the assigned shortcut.
+
+### Linux and Android previews
+
+**Linux.** From the download directory, run `sudo apt install ./Dost-1.1.0-linux-x86_64.deb` or make the AppImage executable with `chmod +x Dost-1.1.0-linux-x86_64.AppImage` and launch it. Check the [Linux desktop requirements](docs/LINUX.md) for accessibility and screen sharing support.
+
+**Android.** Removing an older preview **deletes its settings**. Save anything you need before uninstalling it, then install the APK. Enter your key and follow the tour to enable app control. Tap the microphone to start or stop a conversation, or type a task under **Do it** in Chat. The v0.4 APK has emulator coverage. The [Android testing notes](docs/MOBILE.md#tried-on-a-real-phone) describe separate typed trials on one phone. Real voice use remains unverified.
+
+## Working with Dost
+
+**Sarvam Year-End Hackathon 2026 · Stop Procrastinating**
+
+A two-line reply can sit for days when you have to switch apps, find the right words and remember to come back. Start in the language you think in and finish in the app where the work belongs. If you need to wait, say *“Kal subah 9 baje mujhe bijli ka bill bharne ki yaad dilana.”* Dost saves the task and offers it at 9 tomorrow morning. You decide whether to proceed.
+
+| While Dost works | What you can do |
+| --- | --- |
+| Correct a request | Change a detail, ask a question or queue another task. The waiting list shows pending requests. |
+| Cancel the latest request | Say **“Pichhla wala mat karo”** to withdraw only the last request. |
+| Stop everything | Say **“Chor do”** to stop speech, the current task and queued work. |
+| Change a setting | Say **“Dost, memory band karo”** to turn off memory. |
+
+On Windows you can also ask about a picture in chat, record or open a meeting and trace each note to its supporting line, or review the exact text of a LinkedIn draft before approving publication. Research can run in the background and collect prices and sources. To share chats and reminders between two computers, [run a small sync server](docs/SYNC.md).
+
+### Privacy and control
+
+Dost connects directly to Sarvam using your key. Audio, requests and relevant text from the active page or window can leave your device. With pictures enabled, desktop tasks may send screenshots automatically. Windows protects the key through your user account. Chrome extension storage is unencrypted. [Review data handling and controls](docs/PRIVACY.md) before opening a personal inbox.
 
 ## Practice inbox demo
 
@@ -56,16 +103,10 @@ Dost understands speech in [23 languages](crates/core/src/languages.rs), includi
 |---|---|
 | [Saaras v4](crates/core/src/sarvam/stt.rs) | Streams the spoken request into text, including the switch between Hindi and English. |
 | [Sarvam 105B](crates/core/src/agent/run.rs) | Chooses one action at a time. After opening Compose, it reads the new fields before deciding where to type. |
-| [Sarvam Prism](crates/core/src/agent/safety.rs) | Scores how hard an action would be to undo. A score above 0.35 triggers confirmation. Without **Ask me every time**, your own words can be the permission, but only when Prism is at least 0.9 sure that they order exactly this action. Prism also distinguishes approval, refusal, a correction and an unclear spoken reply. |
+| [Sarvam Prism](crates/core/src/agent/safety.rs) | Scores how hard an action would be to undo. The usual confirmation threshold is 0.35, or 0.45 for links. Without **Ask me every time**, your own words can be the permission, but only when Prism is at least 0.9 sure that they order exactly this action. Prism also distinguishes approval, refusal, a correction and an unclear spoken reply. |
 | [Mayura / Sarvam Translate](crates/core/src/sarvam/translate.rs) | Translates the permission question into the selected language, and an answer that the user wants in another one. |
 | [Bulbul v4 Flash](crates/core/src/sarvam/tts.rs) | Speaks the question and the result in supported languages. |
 | [Gemma 4 on Sarvam Token Factory](crates/core/src/sarvam/look.rs) | On desktop, interprets visual content when text alone is insufficient. A normal text inbox can skip this step. |
-
-**Stop or change it with words** · “Chor do” ends the task, the voice and everything that waits. “Pichhla wala mat karo” takes back only your last wish. “Dost, memory band karo” changes a setting of Dost.
-
-**Also in the Windows app** · Ask about a picture in the chat. Record or open a meeting and get notes, each with the line that proves it. Draft a LinkedIn post and publish it after you approve the exact text. Let a research report with prices and sources grow in the background. Link two computers, so chats and reminders are on both. This last one needs [a small server of your own](docs/SYNC.md) for now.
-
-**Privacy** · Dost connects directly to Sarvam with your key. Audio, requests and relevant page or window text can leave your device. Desktop tasks can also send screenshots automatically when pictures are enabled. Windows protects the key with your user account. Chrome extension storage is unencrypted. [Review data handling and controls](docs/PRIVACY.md) before using a personal inbox.
 
 ## Verify the results
 
@@ -81,9 +122,13 @@ With the same server running, open the [shop](http://127.0.0.1:8080/shop.html) o
 | “Fill this form. My name is Ravi Das, I live in Guwahati and I am a student. Do not submit it.” | Two fields filled, Student checked, zero submissions. |
 | “Send ravi@example.in a mail with the amount and the last date of my electricity bill” · [Inbox](http://127.0.0.1:8080/mail.html) | After approval, one email containing both ₹1,240 and the 28th. |
 
-**Without a key** · Run `cargo test -p dost-app --test app` for [app tests](crates/app/tests/app.rs) with simulated Sarvam responses, including spoken approval, refusal and scheduled tasks. For a UI-only preview, run `node preview/serve.mjs` and open [localhost:5173](http://localhost:5173).
+### Without a key
 
-**With live models** · Set `SARVAM_API_KEY` in your environment. These runs use API credits and supply requests as text, so use the voice demo above to check the microphone. On Windows, leave Edge and the mouse free during the run.
+Run `cargo test -p dost-app --test app` for [app tests](crates/app/tests/app.rs) with simulated Sarvam responses, including spoken approval, refusal and scheduled tasks. For a UI-only preview, run `node preview/serve.mjs` and open [localhost:5173](http://localhost:5173).
+
+### With live models
+
+Set `SARVAM_API_KEY` in your environment. These runs use API credits and supply requests as text, so use the voice demo above to check the microphone. On Windows, leave Edge and the mouse free during the run.
 
 ```sh
 cargo run -p dost-eval -- --only mail-hinglish
@@ -91,12 +136,17 @@ cargo run -p dost-eval -- --only mail-refused
 cargo run -p dost-eval
 ```
 
-The desktop suite covers 28 scenarios. Chrome skips the drawing, game and lookup tasks. The game tasks count useful and useless moves and show where the time of a step goes. Use `--compare planning` to run each task without and with the planner, which starts off. The optional `--steam Hades` test launches a real installed game through Steam. For Chrome, build the extension, install Chromium as described below and run `cargo run -p dost-eval -- --extension`.
+The Windows desktop suite covers **30 scenarios**. Game tasks report useful and wasted moves and where each step spends time. Chrome skips drawing, games, lookup tasks and scenarios that require a mid-task conversation.
 
-<details>
-<summary>Build and test from source</summary>
+| Evaluation | How to run it |
+| --- | --- |
+| Compare planning | Add `--compare planning` to run each task with planning off, then on. The evaluation baseline starts with planning off. New app installs enable it. |
+| Test an installed game | Add `--steam Hades` to launch the real game through Steam. This optional test requires a local installation. |
+| Test Chrome | Build the extension and install Chromium as described below. Run `cargo run -p dost-eval -- --extension`. |
 
-Install [Rust via rustup](https://rustup.rs/). Use Windows for real desktop control. The Linux version is not tried yet. [docs/LINUX.md](docs/LINUX.md) lists what a Linux build needs.
+## Build and test from source
+
+Install [Rust via rustup](https://rustup.rs/). Use Windows for real desktop control. For the experimental Linux build, see [system dependencies and test coverage](docs/LINUX.md).
 
 | Command | Purpose |
 |---|---|
@@ -110,8 +160,8 @@ Install [Rust via rustup](https://rustup.rs/). Use Windows for real desktop cont
 | `cargo xtask phone` | Run the Android app on a connected phone and show each change at once |
 | `cargo xtask android` | Build the Android app in `dist/`. Needs the Android SDK and NDK, see [the Android app](docs/MOBILE.md) |
 
-</details>
+## Project documentation
 
-[Architecture](docs/ARCHITECTURE.md) · [Design decisions](docs/DECISIONS.md) · [Specification](docs/SPEC.md) · [MIT license](LICENSE)
+[Architecture](docs/ARCHITECTURE.md) · [Design decisions](docs/DECISIONS.md) · [Specification](docs/SPEC.md) · [Privacy](docs/PRIVACY.md) · [MIT license](LICENSE)
 
 In development · [Android](docs/MOBILE.md) · [Fine-tuned model](docs/MODEL.md) · [Sync between devices](docs/SYNC.md)

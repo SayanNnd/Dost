@@ -29,15 +29,30 @@
     <a href="#boss">Safety</a>
   </nav>
   <button id="theme" type="button" aria-pressed="false">Light</button>
-  <a class="big small" href="#get">Get Dost</a>
+  <a id="get-dost" class="big small" href="#get">Get Dost</a>
 </header>
 
 <main id="main">
   <section class="hello" style="--w: var(--accent); --on-w: var(--on-accent)">
     <h1><span class="unseen">Namaste! I am Dost.</span><span id="hello" dir="auto" aria-hidden="true" lang="hi">नमस्ते!</span></h1>
     <p class="lead">I am Dost. Tell me what you need, in your own language, and I do it on your computer.</p>
-    <p class="row"><a class="big" href="#get">Download</a><a class="soft" href="#try">See me work</a></p>
-    <p class="fine">Free and open source for Windows and Chrome. <a href="#get">Try the Linux and Android previews</a></p>
+    <p class="row">
+      <a id="download" class="big" href="#get">
+        <svg width="23" height="23" viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd" aria-hidden="true">
+          <defs>
+            <path id="icon-download" d="M11 2h2v11l4-4 1.5 1.5L12 17l-6.5-6.5L7 9l4 4zM3 16h2v4h14v-4h2v6H3z"/>
+            <path id="icon-android" d="M1 18a11 11 0 0 1 5-9L3.8 5.2l1.2-.7 2.3 3.9a11 11 0 0 1 9.4 0L19 4.5l1.2.7L18 9a11 11 0 0 1 5 9ZM7 12a1 1 0 1 0 0 2 1 1 0 1 0 0-2m10 0a1 1 0 1 0 0 2 1 1 0 1 0 0-2"/>
+            <path id="icon-windows" d="M2 4l8-1v8H2zm10-1.3L22 1v10H12zM2 13h8v8l-8-1zm10 0h10v10l-10-1.7z"/>
+            <path id="icon-linux" d="M12 1c-4 0-4 4-4 7 0 2-5 6-5 11l-2 2 7 2 2-2h4l2 2 7-2-2-2c0-5-5-9-5-11 0-3 0-7-4-7ZM10 5a1 1.5 0 1 0 .1 0ZM14 5a1 1.5 0 1 0 .1 0ZM9 9l3-1 3 1-3 2zm3 3c5-4 7 8 2 8h-4c-5 0-3-12 2-8Z"/>
+            <path id="icon-chrome" d="M3 5.7A11 11 0 0 1 22 7H12a5 5 0 0 0-4.9 4ZM2.2 7.1A11 11 0 0 0 11 23l4-7a5 5 0 0 1-7.3-1.5ZM12.7 23a11 11 0 0 0 9.7-14.5H15.6a5 5 0 0 1 .7 6ZM12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 1 0 0-7"/>
+          </defs>
+          <use id="download-icon" href="#icon-download"/>
+        </svg>
+        <span id="download-label">Choose a download</span>
+      </a>
+      <a class="soft" href="#try">See me work</a>
+    </p>
+    <p class="fine">Free and open source. <a href="#get">View downloads for all devices <span aria-hidden="true">↓</span></a></p>
     <div id="flock" aria-hidden="true"></div>
   </section>
 
@@ -129,7 +144,7 @@
           <li>Follow the short welcome: paste your key, then choose your language and your bird.</li>
           <li>Press <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>Space</kbd> and talk.</li>
         </ol>
-        <a class="big" data-file="Dost-Setup-*.exe" href="https://github.com/SayanNnd/Dost/releases/download/v0.4/Dost-Setup-1.1.0.exe">Download for Windows</a>
+        <a class="big" id="windows" data-file="Dost-Setup-*.exe" href="https://github.com/SayanNnd/Dost/releases/download/v0.4/Dost-Setup-1.1.0.exe">Download for Windows</a>
         <a data-file="Dost-*-portable.exe" href="https://github.com/SayanNnd/Dost/releases/download/v0.4/Dost-1.1.0-portable.exe">Download the portable Windows app</a>
       </article>
       <article>
@@ -140,18 +155,18 @@
           <li>Open <code>chrome://extensions</code>, turn on <b>Developer mode</b>, click <b>Load unpacked</b> and choose the folder.</li>
           <li>Paste your key, allow the microphone, click <b>Save</b> and press <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>9</kbd>.</li>
         </ol>
-        <a class="big" data-file="Dost-extension.zip" href="https://github.com/SayanNnd/Dost/releases/download/v0.4/Dost-extension.zip">Download for Chrome</a>
+        <a class="big" id="chrome" data-file="Dost-extension.zip" href="https://github.com/SayanNnd/Dost/releases/download/v0.4/Dost-extension.zip">Download for Chrome</a>
       </article>
       <article>
         <h3>Linux preview</h3>
         <p>For Ubuntu 24.04 or newer on x86-64. Tests passed on X11. We haven’t tried it on a real desktop or on Wayland yet.</p>
         <a class="big" data-file="Dost-*-linux-x86_64.deb" href="https://github.com/SayanNnd/Dost/releases/download/v0.4/Dost-1.1.0-linux-x86_64.deb">Download .deb</a>
-        <a data-file="Dost-*-linux-x86_64.AppImage" href="https://github.com/SayanNnd/Dost/releases/download/v0.4/Dost-1.1.0-linux-x86_64.AppImage">Download AppImage</a>
+        <a id="linux" data-file="Dost-*-linux-x86_64.AppImage" href="https://github.com/SayanNnd/Dost/releases/download/v0.4/Dost-1.1.0-linux-x86_64.AppImage">Download AppImage</a>
       </article>
       <article>
         <h3>Android preview</h3>
-        <p>Tests passed with an imitation of a phone. We haven’t tried this build on a real phone yet. Remove an older preview first.</p>
-        <a class="big" data-file="Dost-android-preview.apk" href="https://github.com/SayanNnd/Dost/releases/download/v0.4/Dost-android-preview.apk">Download APK</a>
+        <p>Android 11 or newer. This APK was tested on an emulator. Before installing, remove the older preview. This deletes its settings.</p>
+        <a class="big" id="android" data-file="Dost-android-preview.apk" href="https://github.com/SayanNnd/Dost/releases/download/v0.4/Dost-android-preview.apk">Download APK</a>
       </article>
     </div>
     <footer>

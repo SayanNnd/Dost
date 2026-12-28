@@ -101,6 +101,29 @@ document.fonts?.ready.then(fit);
 
 // ---------------------------------------------------------------- the download
 
+function deviceDownload() {
+  const ua = navigator.userAgent;
+  const platform = navigator.userAgentData?.platform || ua;
+  if (/Android/i.test(platform)) return 'Android';
+  if (/iPhone|iPad|iPod|Mobile/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) return;
+  if (/Windows/i.test(platform)) return 'Windows';
+  if (/Linux/i.test(platform) && /x86_64|amd64/i.test(ua)) return 'Linux';
+  if (/Chrome\//.test(ua)) return 'Chrome';
+}
+
+const download = deviceDownload();
+if (download) {
+  const id = download.toLowerCase();
+  const label = `Download for ${download}`;
+  $('download-label').textContent = label;
+  $('download-icon').setAttribute('href', `#icon-${id}`);
+  $('get-dost').setAttribute('aria-label', `Get Dost — ${label}`);
+  for (const link of [$('download'), $('get-dost')]) {
+    link.href = $(id).href;
+    link.dataset.file = $(id).dataset.file;
+  }
+}
+
 // Keep the bundled release if GitHub is unavailable or the new release is incomplete.
 fetch('https://api.github.com/repos/SayanNnd/Dost/releases/latest').then((r) => r.json()).then(({ assets = [], tag_name, html_url }) => {
   const links = [...document.querySelectorAll('[data-file]')];

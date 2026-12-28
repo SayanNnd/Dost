@@ -59,6 +59,7 @@ kbd { display: inline-block; padding: 1px 8px 3px; border-radius: 6px; backgroun
 #hello.new { animation: pop .3s cubic-bezier(.2, 1.6, .4, 1); }
 .hello .lead { margin-top: 0; max-width: 40ch; }
 .hello .row { justify-content: center; }
+#download { grid-template-columns: auto 1fr; gap: 10px; padding-inline: 24px; }
 .hello .fine { margin-top: 18px; }
 #flock { display: flex; justify-content: center; gap: 1.6vw; width: 100%; max-width: 1120px; margin-top: 34px; }
 .nest { position: relative; flex: 0 1 150px; aspect-ratio: 1; animation: land .7s calc(var(--at) * 90ms) cubic-bezier(.2, 1.4, .4, 1) backwards; }
