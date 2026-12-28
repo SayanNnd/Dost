@@ -117,6 +117,14 @@ async fn tts_samples_survive_chunks_that_split_them() {
     assert_eq!(out, [1, 2, 3, 4]);
 }
 
+#[tokio::test(start_paused = true)]
+async fn tts_a_voice_that_stops_in_the_middle_is_given_up() {
+    let chunks = stream::iter([Ok(vec![1, 0])]).chain(stream::pending());
+    let mut blocks = PcmBlocks::new(chunks.boxed_local());
+    assert_eq!(blocks.next().await.unwrap(), Some(vec![1, 0]));
+    assert!(blocks.next().await.unwrap_err().to_string().contains("in time"));
+}
+
 #[test]
 fn tts_text_is_cleaned_before_it_is_read_out() {
     assert_eq!(speakable("**Done.** See [the page](https://a.in/b)\n- one https://x.in"), "Done. See the page one");

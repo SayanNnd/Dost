@@ -1243,7 +1243,7 @@ impl Dost {
         old != family
     }
 
-    async fn change_family(self: &Rc<Self>, change: &Value) -> Result<Value> {
+    async fn change_family(&self, change: &Value) -> Result<Value> {
         let what = text(change, "do");
         let done = match what.as_str() {
             "ask" => return Ok(json!({ "sentence": self.family.ask(&text(change, "language"))? })),
@@ -1253,7 +1253,11 @@ impl Dost {
         };
         if self.use_family() {
             self.show_mascot();
-            self.start_engine().await; // The old engine ends its voice in the middle of the word.
+            // Not a new engine: that closes the microphone, forgets the talk, and hears nothing while it starts.
+            let engine = self.engine.borrow().clone();
+            if let Some(engine) = engine {
+                engine.restyle(&self.settings.borrow().clone());
+            }
         }
         let settings = self.settings.borrow().clone();
         if what == "away" {

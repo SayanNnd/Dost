@@ -18,6 +18,8 @@ pub const SAMPLE_RATE: u32 = 24000;
 const MAX_CHARS: usize = 3500;
 /// The first sound comes in well under a second.
 const LIMIT_MS: u64 = 15_000;
+/// How long a stream can say nothing before Dost gives up. Without this, a voice that stalls keeps Dost "speaking" for minutes.
+const QUIET_MS: u64 = 10_000;
 
 /// Links, markdown and list marks sound bad when read out.
 pub fn speakable(text: &str) -> String {
@@ -52,8 +54,7 @@ impl PcmBlocks {
     }
 
     pub async fn next(&mut self) -> Result<Option<Vec<u8>>> {
-        while let Some(chunk) = self.stream.next().await {
-            let mut bytes = chunk?;
+        while let Some(mut bytes) = within(QUIET_MS, async { self.stream.next().await.transpose() }).await? {
             if let Some(odd) = self.odd.take() {
                 bytes.insert(0, odd);
             }

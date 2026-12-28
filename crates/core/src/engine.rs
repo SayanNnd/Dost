@@ -246,6 +246,7 @@ impl Engine {
         let conversation = crate::rt::unique();
         timing::listen(&emit);
         let link = Rc::new(Link {
+            family: RefCell::new(settings.family.clone()),
             settings,
             conversation,
             place,
@@ -280,8 +281,13 @@ impl Engine {
         engine
     }
 
-    /// The user changed only the tone. The talk and the task go on, and the next answer has it.
+    /// The user changed only the tone, or the voice of a family member. The talk, the task and the microphone go on, and the next answer has it.
     pub fn restyle(&self, settings: &Settings) {
+        if *self.link.family.borrow() != settings.family {
+            self.link.hush(); // The old voice ends in the middle of the word.
+            self.link.family.replace(settings.family.clone());
+            self.link.no_family.set(0.0); // An error of the voice before says nothing about this one.
+        }
         self.session.set_style(settings.style());
     }
 
@@ -958,6 +964,8 @@ struct Link {
     soft: Cell<bool>,
     /// The user asked for a slower voice.
     slow: Cell<bool>,
+    /// The voice of a family member that says the answers now, or empty. The user can change it while this engine runs.
+    family: RefCell<String>,
     /// The voice of the family member gave an error, so Bulbul talks until this time.
     no_family: Cell<f64>,
     reader: RefCell<Option<Reader>>,
@@ -988,8 +996,9 @@ impl Link {
         let stop = Signal::new();
         *self.voice.borrow_mut() = Some((id, stop.clone()));
 
-        let family = family && !self.settings.family.is_empty() && rt::clock() >= self.no_family.get();
-        let settings = Settings { slow: self.slow.get(), ..self.settings.clone() };
+        let voice = self.family.borrow().clone();
+        let family = family && !voice.is_empty() && rt::clock() >= self.no_family.get();
+        let settings = Settings { slow: self.slow.get(), family: voice, ..self.settings.clone() };
         let started = Cell::new(None::<f64>);
         let samples = Cell::new(0_usize);
         let play = async |family: bool| {
@@ -1007,9 +1016,16 @@ impl Link {
         let work = async {
             if !family {
                 play(false).await?;
-            } else if play(true).await.is_err() || started.get().is_none() {
-                self.no_family.set(rt::clock() + FAMILY_REST_MS);
-                play(false).await?;
+            } else {
+                let failed = match play(true).await {
+                    Ok(()) => started.get().is_none().then(|| "It sent no sound.".to_owned()),
+                    Err(error) => Some(error.to_string()),
+                };
+                if let Some(why) = failed {
+                    self.no_family.set(rt::clock() + FAMILY_REST_MS);
+                    (self.emit)(Event::Error(format!("The family voice did not work. {why} Dost uses its own voice for now.")));
+                    play(false).await?;
+                }
             }
             if let Some(started) = started.get() {
                 let left = started + samples.get() as f64 / f64::from(SAMPLE_RATE) * 1000.0 + 150.0 - rt::clock();

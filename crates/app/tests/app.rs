@@ -562,6 +562,20 @@ async fn a_family_voice_says_only_the_answers_and_goes_away_when_the_user_wants(
     dost.overlay().ask("mausam kaisa hai").await;
     dost.answer("Aaj mausam accha hai").await;
     wait_for("the standard voice", 5_000, async || Ok(bulbul(&mock).contains("Aaj mausam accha hai").then_some(()))).await;
+    dost.overlay().see("#status", "The family voice did not work").await;
+
+    // Off and on again is no new start: the talk goes on, and the next answer tries the voice at once.
+    settings.click("#relative-on").await;
+    settings.see("#relative-note", "Off. Dost talks in its own voice again").await;
+    settings.click("#relative-on").await;
+    settings.see("#relative-note", "On. From now on").await;
+    mock.state().clone_fails = false;
+    mock.plan([step(|_| words("Kal bhi dhoop rahegi."))]);
+    dost.overlay().ask("aur kal").await;
+    dost.answer("Kal bhi dhoop rahegi").await;
+    wait_for("the family voice again", 5_000, async || Ok((mock.state().cloned.len() == 2).then_some(()))).await;
+    let body = mock.state().bodies.iter().rfind(|b| b.contains("aur kal") && b.contains("tools")).cloned().unwrap();
+    assert!(body.contains("mausam kaisa hai"), "{body}");
 
     settings.click("#relative-away").await;
     settings.see("#relative-note", "Sarvam confirmed that this voice is deleted").await;
