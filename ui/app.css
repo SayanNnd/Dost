@@ -426,7 +426,7 @@ pre code { padding: 0; background: none; }
 #settings #start h2, #settings #connections h2, #settings #open h2, #settings #linkedin h2 { border-radius: 28px 28px 28px 90px; }
 #settings #switches h2, #settings #private h2, #settings #gate h2 { border-radius: 28px 90px 28px 90px; }
 #memory, #connections, #linkedin, #devices, #help { margin-top: 12px; }
-body:not(.new) :is(#memory, #connections, #linkedin, #help) { margin-top: 0; } /* The form ends with a gap already. */
+body:not(.new) :is(#memory, #connections, #devices) { margin-top: 0; } /* The first tile after the form: the form ends with a gap already. */
 #github .key, #github-off, #linkedin-form .key, #linkedin-off { margin: 12px 0 4px; }
 #github label:last-of-type, #linkedin-form label { border-bottom: 0; }
 #gate-list { max-height: 260px; margin: 4px 0 8px; padding: 0; overflow-y: auto; list-style: none; }
