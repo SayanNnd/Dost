@@ -328,7 +328,7 @@ impl Jobs {
         });
         let works = self.running.borrow().as_ref().filter(|(running, _)| running == id).map(|(_, stop)| stop.clone());
         match works {
-            Some(stop) => stop.cancel(), // Its own end takes away what it has at the other side.
+            Some(stop) => stop.cancel(),               // Its own end takes away what it has at the other side.
             None => self.leave(&job.worker, job.mark), // It waited to go on after a break.
         }
         let saved = self.save();

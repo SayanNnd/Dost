@@ -83,9 +83,11 @@ impl Phone {
 
     /// Taps something in the pages. The debug build tells where it is on the screen.
     async fn tap_page(&self, selector: &str) {
+        // While the page still loads, everything moves, and the tap would go beside it.
         let place = wait_for(selector, 40_000, async || {
             let place = self.dost("find", selector)?;
-            if place.is_array() { Ok(Some(place)) } else { Err(place.to_string()) }
+            sleep(250).await;
+            if place.is_array() && self.dost("find", selector)? == place { Ok(Some(place)) } else { Err(place.to_string()) }
         })
         .await;
         self.shell(&format!("input tap {} {}", place[0], place[1]));

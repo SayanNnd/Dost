@@ -17,6 +17,7 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import java.io.ByteArrayInputStream
+import java.io.File
 import org.json.JSONObject
 
 /**
@@ -107,11 +108,20 @@ class Pages(private val activity: MainActivity) : WebView(activity) {
 
     // ------------------------------------------------------------ the files
 
+    private val installed by lazy { activity.packageManager.getPackageInfo(activity.packageName, 0).lastUpdateTime }
+
+    /** A page that somebody changes at this moment: xtask/src/phone.rs puts it there. Only in the debug build, and only until the next install. */
+    private fun live(path: String): ByteArray? {
+        if (!BuildConfig.DEBUG) return null
+        val file = File(activity.filesDir, "live/$path")
+        return if (file.lastModified() > installed) runCatching { file.readBytes() }.getOrNull() else null
+    }
+
     private inner class Client : WebViewClient() {
         override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse {
             val path = request.url.path.orEmpty().removePrefix("/")
             val type = TYPES[path.substringAfterLast('.')]
-            val body = if (request.url.host == HOST && type != null && ".." !in path) runCatching { activity.assets.open(path).use { it.readBytes() } }.getOrNull() else null
+            val body = if (request.url.host == HOST && type != null && ".." !in path) (live(path) ?: runCatching { activity.assets.open(path).use { it.readBytes() } }.getOrNull()) else null
             if (body == null) return WebResourceResponse("text/plain", "utf-8", 404, "Not found", emptyMap(), ByteArrayInputStream(ByteArray(0)))
             val page = if (path == "ui/app.html") String(body).replace("</head>", "$ADDED\n</head>").toByteArray() else body
             return WebResourceResponse(type, "utf-8", 200, "OK", mapOf("Content-Security-Policy" to POLICY, "Cache-Control" to "no-store"), ByteArrayInputStream(page))

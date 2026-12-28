@@ -8,7 +8,7 @@ import android.view.View
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** Lets crates/android/tests/emulator.rs set up the app and see what it shows. The test taps the real buttons. */
+/** Lets crates/android/tests/emulator.rs set up the app and see what it shows. The test taps the real buttons. xtask/src/phone.rs shows a changed page with it. */
 class TestReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val text = intent.getStringExtra("text")?.let { String(Base64.decode(it, Base64.DEFAULT)) }.orEmpty()
@@ -21,6 +21,7 @@ class TestReceiver : BroadcastReceiver() {
             }
             "submit" -> Dost.submit(text)
             "find" -> return find(text)
+            "reload" -> Pages.now?.reload()
         }
         val panel = HandsService.now?.panelView()
         val state = JSONObject()
@@ -47,7 +48,7 @@ class TestReceiver : BroadcastReceiver() {
         }
         val pages = Pages.now ?: return answer("null")
         // The body has a zoom. A web view before version 128 gives the place of a thing without it, so compare the width of the body with the page.
-        val script = "(() => { const box = document.querySelector(${JSONObject.quote(selector)})?.getBoundingClientRect(); const zoom = innerWidth / document.body.getBoundingClientRect().width; return box?.width ? [(box.x + box.width / 2) * zoom, (box.y + box.height / 2) * zoom] : null })()"
+        val script = "(() => { if (document.readyState !== 'complete' || !document.body.dataset.page) return null; const box = document.querySelector(${JSONObject.quote(selector)})?.getBoundingClientRect(); const zoom = innerWidth / document.body.getBoundingClientRect().width; return box?.width ? [(box.x + box.width / 2) * zoom, (box.y + box.height / 2) * zoom] : null })()"
         pages.evaluateJavascript(script) { found ->
             if (found == "null") return@evaluateJavascript answer(found)
             val place = IntArray(2).also(pages::getLocationOnScreen)

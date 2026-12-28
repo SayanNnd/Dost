@@ -48,7 +48,7 @@ body[data-page="welcome"] { grid-template-columns: minmax(0, 1fr); }
 #filters .tabs span { padding: 0 8px; }
 #total { grid-area: auto / 1 / auto / -1; height: 236px; padding: 0 0 18px 24px; border-radius: 64px 28px 28px 28px; }
 #total strong { font-size: 82px; }
-#total span { padding: 26px 0 0 12px; }
+#total span { padding: 26px 0 0 12px; max-width: calc(100% - 152px); }
 /* The bird sits at the right end of the first shape, and the numbers stay free. */
 #perch { grid-area: auto / 1 / auto / -1; width: 134px; margin: -236px 6px 92px 0; }
 #numbers { grid-column: 1 / -1; padding: 26px 16px 16px; border-radius: 28px 28px 28px 64px; }

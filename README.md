@@ -97,16 +97,15 @@ Install [Rust via rustup](https://rustup.rs/). Use Windows for real desktop cont
 
 | Command | Purpose |
 |---|---|
-| `node preview/serve.mjs` | Shows every page in a browser with an imitation of the engine. Nothing is built, and a saved change shows at once |
-| `cargo test` | Tests the logic |
-| `cargo test -p dost-app --test app` | Tests the app with an imitation of Sarvam. No key needed |
-| `cargo xtask extension` | Makes the extension in `dist/extension`, ready for **Load unpacked** |
-| `cargo test -p dost-extension` | Tests that extension in Chromium. Run `npx playwright install chromium` one time first, or set `DOST_CHROMIUM` to the path of a Chromium |
-| `cargo test -p dost-driver --test windows -- --ignored --test-threads=1` | Tests the real driver with Notepad, Edge and a terminal. Windows only |
-| `cargo test -p dost-app --test windows` | Tests everything together with Edge. Windows only |
-| `cargo xtask android` | Makes the Android preview. See [the Android app](docs/MOBILE.md) |
-| `cargo run -p dost-eval`, `cargo run -p dost-eval -- --extension` | Ten everyday tasks and nine harder ones with the real models. `--compare planning` does each task with and without the planner, and `--steam Hades` uses the real Steam. Needs `SARVAM_API_KEY`. On GitHub: Actions, **real-api**, **Run workflow** |
-| `cargo xtask dist` | Makes the installer for Windows, or the `.deb` and the AppImage for Linux, in `dist/`. Needs `cargo install tauri-cli` one time |
+| `cargo run -p dost-app` | Start the desktop app |
+| `cargo test` | Run default workspace tests |
+| `cargo xtask extension` | Build the unpacked Chrome extension in `dist/extension` |
+| `cargo test -p dost-extension` | Test in Chromium. First run `npx playwright install chromium` or set `DOST_CHROMIUM` to a Chromium executable |
+| `cargo test -p dost-driver --test windows -- --ignored --test-threads=1` | Exercise Notepad, Edge and a terminal on Windows |
+| `cargo test -p dost-app --test windows` | Test the Windows app with Edge |
+| `cargo xtask dist` | Build the Windows installer in `dist/`. First run `cargo install tauri-cli` |
+| `cargo xtask phone` | Run the Android app on a connected phone and show each change at once |
+| `cargo xtask android` | Build the Android app in `dist/`. Needs the Android SDK and NDK, see [the Android app](docs/MOBILE.md) |
 
 </details>
 

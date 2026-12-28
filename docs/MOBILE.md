@@ -44,8 +44,9 @@ You need the Android SDK with an NDK (Android Studio, SDK Manager, SDK Tools), `
 | Command | What it does |
 |---|---|
 | `node preview/serve.mjs` | Shows the pages in a browser. The page "Android app" has the size of a phone |
-| `cargo xtask android` | Makes `dist/Dost-android-debug.apk`, for phones (arm64-v8a) and for the emulator (x86_64) |
-| `cargo xtask android --release` | Makes the small one, for phones only |
+| `cargo xtask phone` | Puts the app on the connected phone and follows your changes. See below |
+| `cargo xtask android` | Makes `dist/Dost-android-debug.apk`, for phones and for the emulator |
+| `cargo xtask android --release` | Makes the small one, for phones |
 | `cargo test -p dost-android` | Tests the engine and the rules with an imitation of a phone. No phone needed |
 | `./gradlew :app:testDebugUnitTest :app:lintDebug` in `mobile/` | Tests the Kotlin side on the computer, and runs Android lint |
 | `cargo test -p dost-android --test emulator -- --ignored --test-threads=1` | Tests the real app. Start an emulator and make the debug app first. It refuses real phones, because it deletes the settings of Dost |
@@ -102,6 +103,22 @@ Write down the phone, the Android version, and each step that fails.
 - Android allows the microphone in another app only to a service that started while Dost was open. So the first talk starts in Dost, and a notification with a stop button shows that it is on.
 - Dost looks at the screen only when the engine asks. It does not follow what you do.
 - An alarm of the phone rings for saved tasks, also when Dost is closed. Android can delay it by some minutes.
+
+## Try changes fast
+
+1. On the phone, turn on USB debugging: Settings, About phone, tap "Build number" 7 times, then Developer options. Connect the cable and allow it on the phone.
+2. Run `cargo xtask phone`. The first build takes some minutes, the next ones some seconds. Dost opens on the phone.
+3. Change something and save:
+
+| You change | What happens | Time on an emulator |
+|---|---|---|
+| `ui/` or `mobile/page/` | The page loads again, with your change. No build | less than 1 s |
+| Kotlin or a layout in `mobile/app` | A new app is built, installed and opened | 3 s |
+| Rust in `crates/` | The same, with a new engine | 10 s |
+
+The settings and the chats stay. A crash of an app shows in the terminal. With more than one phone, add `--device` and its name from `adb devices`. For somebody without the tools, send `dist/Dost-android-debug.apk`.
+
+We do not use Expo. Its app for quick tests cannot run an accessibility service, a panel over other apps or an engine in Rust, so each test would need a build of our own anyway, with React Native around the same pages.
 
 ## The pages on a phone
 

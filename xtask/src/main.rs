@@ -1,4 +1,6 @@
 //! The build scripts of Dost.
+mod phone;
+
 use std::{
     env,
     error::Error,
@@ -12,14 +14,15 @@ type Result<T = ()> = std::result::Result<T, Box<dyn Error>>;
 const HELP: &str = "\
 cargo xtask extension    makes the browser extension in dist/extension, ready for \"Load unpacked\"
 cargo xtask android      makes the Android app in dist/. Needs the Android SDK and its NDK. Add --release for the small one
-cargo xtask dist         makes the Windows installer and the portable program in dist/, or on Linux the .deb and the AppImage.
-                         Needs: cargo install tauri-cli";
+cargo xtask phone        puts the app on the phone at the cable (or the emulator), and shows each change of the code at once
+cargo xtask dist         makes the Windows installer and the portable program in dist/. Needs: cargo install tauri-cli";
 
 fn main() -> Result {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).parent().ok_or("no parent folder")?;
     match env::args().nth(1).as_deref() {
         Some("extension") => extension(root),
         Some("android") => android(root, env::args().any(|a| a == "--release")),
+        Some("phone") => phone::phone(root, env::args().skip_while(|a| a != "--device").nth(1)),
         Some("dist") => dist(root),
         _ => {
             println!("{HELP}");
@@ -95,8 +98,21 @@ fn newest(folder: &Path) -> Result<PathBuf> {
     all.filter_map(|entry| Some(entry.ok()?.path())).max_by_key(version).ok_or_else(|| format!("{} is empty", folder.display()).into())
 }
 
-/// Compiles the engine for phones, and then the Kotlin app around it.
+/// Nearly every phone has the first one. The emulator has the second one.
+const MACHINES: [(&str, &str); 2] = [("aarch64-linux-android", "arm64-v8a"), ("x86_64-linux-android", "x86_64")];
+
 fn android(root: &Path, release: bool) -> Result {
+    let (machines, tasks): (&[_], &[_]) =
+        if release { (&MACHINES[..1], &[":app:assembleRelease"]) } else { (&MACHINES, &[":app:assembleDebug", ":practice:assembleDebug"]) };
+    let app = android_app(root, release, machines, tasks)?;
+    let name = format!("Dost-android-{}.apk", if release { "release" } else { "debug" });
+    copy(&app, &root.join("dist").join(&name))?;
+    println!("Built dist/{name}.");
+    Ok(())
+}
+
+/// Compiles the engine for these machines, and then the Kotlin app around it. Returns the file of the app.
+fn android_app(root: &Path, release: bool, machines: &[(&str, &str)], tasks: &[&str]) -> Result<PathBuf> {
     /// Android 11
     const API: u32 = 30;
     let sdk = env::var_os("ANDROID_HOME").map(PathBuf::from).ok_or("Set ANDROID_HOME to the folder of the Android SDK.")?;
@@ -110,10 +126,6 @@ fn android(root: &Path, release: bool) -> Result {
     };
     let bin = ndk.join("toolchains/llvm/prebuilt").join(host).join("bin");
     let (script, program) = if cfg!(windows) { (".cmd", ".exe") } else { ("", "") };
-    // Nearly every phone has the first one. The emulator has the second one.
-    let machines = [("aarch64-linux-android", "arm64-v8a"), ("x86_64-linux-android", "x86_64")];
-    let machines = if release { &machines[..1] } else { &machines[..] };
-
     let mut build = cargo();
     build.current_dir(root).args(["build", "--package", "dost-android", "--lib", "--release"]);
     for (target, _) in machines {
@@ -146,13 +158,9 @@ fn android(root: &Path, release: bool) -> Result {
     copy(&mobile.join("page"), &pages.join("page"))?;
     let kind = if release { "release" } else { "debug" };
     let gradle = mobile.join(if cfg!(windows) { "gradlew.bat" } else { "gradlew" });
-    let tasks: &[&str] = if release { &[":app:assembleRelease"] } else { &[":app:assembleDebug", ":practice:assembleDebug"] };
     let version = format!("-PdostVersion={}", env!("CARGO_PKG_VERSION"));
     run(Command::new(gradle).current_dir(&mobile).args(["--quiet", "--console=plain", &version]).args(tasks))?;
-    let name = format!("Dost-android-{kind}.apk");
-    copy(&mobile.join(format!("app/build/outputs/apk/{kind}/app-{kind}.apk")), &root.join("dist").join(&name))?;
-    println!("Built dist/{name}.");
-    Ok(())
+    Ok(mobile.join(format!("app/build/outputs/apk/{kind}/app-{kind}.apk")))
 }
 
 fn dist(root: &Path) -> Result {

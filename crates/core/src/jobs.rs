@@ -95,8 +95,7 @@ pub type Pages = HashMap<String, String>;
 
 /// The same page can have a slash or a tracking word more. Every other word behind the question mark can mean another page.
 fn same_page(address: &str) -> String {
-    const EXTRA: [&str; 12] =
-        ["fbclid", "gbraid", "gclid", "igshid", "mc_cid", "mc_eid", "msclkid", "ref", "ref_", "referrer", "srsltid", "wbraid"];
+    const EXTRA: [&str; 12] = ["fbclid", "gbraid", "gclid", "igshid", "mc_cid", "mc_eid", "msclkid", "ref", "ref_", "referrer", "srsltid", "wbraid"];
     let address = address.trim().split('#').next().unwrap_or_default();
     let (place, query) = address.split_once('?').unwrap_or((address, ""));
     let place = place.trim_start_matches("https://").trim_start_matches("http://").trim_start_matches("www.").trim_end_matches('/').to_lowercase();

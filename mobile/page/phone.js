@@ -17,7 +17,11 @@
   };
   const toBytes = (text) => Uint8Array.from(atob(text), (letter) => letter.charCodeAt(0)).buffer;
 
+  // Drafts for LinkedIn, research jobs and meetings run only on a computer, so there is nothing to follow.
+  const ABSENT = ['post_watch', 'job_watch', 'meeting_watch'];
+
   function invoke(name, args) {
+    if (ABSENT.includes(name)) return Promise.resolve(null);
     const id = ++next;
     const value = args instanceof Uint8Array ? toText(args) : args?.value ?? null;
     return new Promise((resolve, reject) => {

@@ -471,7 +471,8 @@ pub fn asks_to_queue(text: &str) -> Option<(When, String)> {
     }
     let (goal, start) = without(text, AFTER)?;
     // "What happens after this?" is a question about the open task, and "click Save after that" can be a step of it.
-    let vague = start && names_an_event(text, &goal) || !start && (asks_about(&goal) || ["that", "it", "afterwards", "uske baad", "उसके बाद"].iter().any(|end| all.join(" ").ends_with(end)));
+    let vague = start && names_an_event(text, &goal)
+        || !start && (asks_about(&goal) || ["that", "it", "afterwards", "uske baad", "उसके बाद"].iter().any(|end| all.join(" ").ends_with(end)));
     (!goal.is_empty() && !vague).then_some((When::After, goal))
 }
 

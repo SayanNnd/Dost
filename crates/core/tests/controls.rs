@@ -825,7 +825,9 @@ async fn stop_holds_the_list_until_the_user_starts_it_again() {
 
 #[tokio::test]
 async fn a_spoken_stop_ends_the_task_and_holds_the_list() {
-    for (words, asks) in [("ruko", false), ("Nahi, ruko", false), ("Stop, stop!", false), ("Band karo", true), ("stop", true), ("Rukiye", true), ("Ab ruko", true)] {
+    for (words, asks) in
+        [("ruko", false), ("Nahi, ruko", false), ("Stop, stop!", false), ("Band karo", true), ("stop", true), ("Rukiye", true), ("Ab ruko", true)]
+    {
         let first = if asks { tool("send", to("Ravi")) } else { held(&Rc::default(), say("")) };
         let (session, world) = setup([first, say("Not sent.")], None);
         join!(session.submit(MAIL), async {
