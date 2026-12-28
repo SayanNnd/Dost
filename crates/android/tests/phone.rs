@@ -34,6 +34,7 @@ struct Practice {
     /// The messages of the app "chat".
     chat: Vec<&'static str>,
     keys: Vec<Value>,
+    media: Vec<Value>,
     dialled: Vec<Value>,
 }
 
@@ -126,6 +127,10 @@ impl Practice {
             "key" => {
                 self.keys.push(args["key"].clone());
                 self.app = "home";
+                Ok("Done.".into())
+            }
+            "media" => {
+                self.media.push(args["action"].clone());
                 Ok("Done.".into())
             }
             "dial" => {
@@ -735,6 +740,10 @@ async fn elder_mode_says_the_last_words_again_without_a_model() {
     assert!(third["pace"].as_f64() < first["pace"].as_f64() && third["text"] == first["text"], "{third}");
     test.tell("submit", "thoda tez bolo");
     assert_eq!(spoken(4).await.1, first);
+    // The phone gets louder, and Dost says it again.
+    test.tell("submit", "Mujhe awaaz nahi aa rahi");
+    assert_eq!(spoken(5).await.1, first);
+    assert_eq!(test.phone.lock().unwrap().media, [json!("volume_up")]);
     assert_eq!(test.mock.state().requests.iter().filter(|r| r.starts_with("sarvam-105b")).count(), asked, "no model");
     // An open question comes again too, and stays open.
     test.mock.plan(mail_plan());

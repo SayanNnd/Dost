@@ -89,6 +89,23 @@ pub fn asks_again(text: &str) -> Option<Again> {
     }
 }
 
+/// "Awaaz nahi aa rahi": the user cannot hear Dost well. The whole sentence is about that. "Awaaz kam karo" wants the opposite, and "Ravi ko awaaz
+/// nahi aa rahi" is about somebody else, so the model reads them.
+pub fn cannot_hear(text: &str) -> bool {
+    const QUIET: &str = "awaaz nahi aa|awaz nahi aa|aawaz nahi aa|awaaz nahin aa|awaaz kam|awaaz bahut kam|awaz kam|aawaz kam|awaaz dheemi|awaaz badhao|awaaz badha do|sunai nahi de|sunayi nahi de|\
+        zor se bolo|zor se boliye|आवाज़ नहीं आ|आवाज नहीं आ|आवाज़ कम|आवाज़ बहुत कम|आवाज कम|आवाज़ बढ़ाओ|आवाज बढ़ाओ|सुनाई नहीं दे|ज़ोर से बोलो|जोर से बोलो|ज़ोर से बोलिए|जोर से बोलिए|\
+        i can t hear|i cannot hear|can not hear|no sound|speak louder|louder|শোনা যাচ্ছে না|শুনতে পাচ্ছি না|জোরে বলুন|கேட்கல|கேக்கல|சத்தமா பேசுங்க|\
+        వినపడటం లేదు|వినిపించడం లేదు|గట్టిగా మాట్లాడండి|ऐकू येत नाही|आवाज येत नाही|मोठ्याने बोला|સંભળાતું નથી|અવાજ નથી આવતો|ಕೇಳಿಸ್ತಿಲ್ಲ|ಕೇಳಿಸುತ್ತಿಲ್ಲ|കേൾക്കുന്നില്ല|\
+        ਸੁਣਾਈ ਨਹੀਂ ਦੇ|ਆਵਾਜ਼ ਨਹੀਂ ਆ|ଶୁଣାଯାଉନାହିଁ|ଶୁଭୁନାହିଁ";
+    const BESIDE: &str = "mujhe mujhko aapki tumhari teri phone ki abhi kuch bhi haan arre beta beti you anything your voice is the please thoda zara aur bahut rahi raha rahe hai na ji \
+        मुझे आपकी तुम्हारी फ़ोन फोन की अभी कुछ भी बहुत थोड़ा ज़रा और रही रहा रहे है जी बेटा बेटी";
+    let all = format!(" {} ", words(text).join(" "));
+    QUIET.split('|').filter_map(|one| all.split_once(&format!(" {one} "))).any(|(before, after)| {
+        let mut rest = before.split_whitespace().chain(after.split_whitespace());
+        rest.all(|word| has(BESIDE, word))
+    })
+}
+
 /// "Ghar wapas": stop, and show the first screen of the phone. The button has these words in each language. "Ghar jaana hai" is a wish for a
 /// taxi or a map, so it is not here.
 pub fn asks_for_home(text: &str) -> bool {

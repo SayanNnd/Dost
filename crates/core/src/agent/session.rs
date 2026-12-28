@@ -21,7 +21,7 @@ use list::Queued;
 
 use super::{
     echo::sounds_like,
-    elder::{Again, CALL_FAMILY, Nag, OFFER, REMINDER, Reminded, asks_again, asks_for_home, is_done, wants_to_ask},
+    elder::{Again, CALL_FAMILY, Nag, OFFER, REMINDER, Reminded, asks_again, asks_for_home, cannot_hear, is_done, wants_to_ask},
     follow::{
         Follow, When, Wish, asks_about, asks_for_language, asks_to_queue, clear_follow, ends_all, guess_follow, is_question, language_name, opening,
         read_follow, writes,
@@ -597,6 +597,9 @@ impl Session {
         {
             return;
         }
+        if self.deps.elder() && cannot_hear(text) && self.louder().await {
+            return;
+        }
         if asks_if_fraud(text) && self.check_fraud(text).await {
             return;
         }
@@ -722,6 +725,20 @@ impl Session {
             if crate::until(&run.abort, said).await.is_ok() {
                 self.state(if self.paused() { State::Paused } else { State::Idle });
             }
+        }
+        true
+    }
+
+    /// "Awaaz nahi aa rahi": the phone gets louder, and Dost says the last words again. No model, and an open question stays open.
+    /// False when this place has no sound to change.
+    async fn louder(&self) -> bool {
+        let Some(tool) = self.tools.iter().find(|tool| tool.name == "media") else { return false };
+        if tool.run(Args::from_iter([("action".to_owned(), Value::from("volume_up"))])).await.is_err() {
+            return false;
+        }
+        if !self.again(Again::Same).await {
+            let words = self.translate("Can you hear me now? If not, say it again.").await;
+            self.announce(&words).await;
         }
         true
     }

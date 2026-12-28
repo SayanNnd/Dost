@@ -1,5 +1,5 @@
 //! Elder mode: the fixed rules, and a conversation with them. No network.
-use dost_core::agent::elder::{Again, about_medicine, asks_again, asks_for_home, is_done, wait_for_more, wants_to_ask};
+use dost_core::agent::elder::{Again, about_medicine, asks_again, asks_for_home, cannot_hear, is_done, wait_for_more, wants_to_ask};
 
 #[test]
 fn a_sentence_with_an_open_end_gets_more_time_and_a_plain_answer_gets_none() {
@@ -27,6 +27,16 @@ fn again_and_slower_are_the_whole_sentence_and_nothing_else() {
     // These are requests about something else.
     for other in ["Ravi ko phir se call karo", "phir se bhejo", "Ravi ko bolo dheere chale", "gaana dheere bajao", "bolo", "haan bolo", "phir", "phir kya hua", "Asha ko phir bolo ki main aa raha hoon", "kya"] {
         assert_eq!(asks_again(other), None, "{other}");
+    }
+}
+
+#[test]
+fn a_user_who_cannot_hear_gets_more_sound_and_not_less() {
+    for quiet in ["Awaaz nahi aa rahi", "mujhe sunai nahi de raha", "awaaz bahut kam hai", "Zor se boliye", "आवाज़ नहीं आ रही है", "I can't hear you", "Louder please", "கேட்கல"] {
+        assert!(cannot_hear(quiet), "{quiet}");
+    }
+    for other in ["awaaz kam karo", "Ravi ko awaaz nahi aa rahi", "gaane ki awaaz kam hai", "is video mein no sound", "mujhe sunai diya", ""] {
+        assert!(!cannot_hear(other), "{other}");
     }
 }
 
