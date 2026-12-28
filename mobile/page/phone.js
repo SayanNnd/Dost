@@ -126,12 +126,13 @@
     <label>Name <input id="trusted-name" class="field" maxlength="40" autocomplete="off"></label>
     <label>Phone number <input id="trusted-number" class="field" type="tel" maxlength="20" autocomplete="off"></label>
     <div class="pair"><button id="trusted-save" class="key go" type="button">Save this person</button><button id="trusted-remove" class="key" type="button">Remove</button></div>
-    <p id="trusted-state" role="status"></p></div>
+    <p id="trusted-state" role="status"></p>
+    <label class="check"><input id="trusted-missed" type="checkbox"> <span>Offer to call this person after a missed reminder<small>When you do not answer a reminder five times, Dost shows a button to call this person. It never calls by itself. A reminder of Dost is not a medical device: it can come late, or not at all when the phone is off. For a medicine, somebody must also look.</small></span></label></div>
     </div></section>`));
-  const person = { name: $('trusted-name'), number: $('trusted-number') };
+  const person = { name: $('trusted-name'), number: $('trusted-number'), missed: $('trusted-missed') };
   const trust = async (name, number, done) => {
     try {
-      await window.__TAURI__.core.invoke('save_settings', { value: { trusted: { name, number } } });
+      await window.__TAURI__.core.invoke('save_settings', { value: { trusted: { name, number, missed: Boolean(number) && person.missed.checked } } });
       [person.name.value, person.number.value] = [name, number];
       $('trusted-state').textContent = done;
     } catch (error) {
@@ -145,7 +146,11 @@
     if (!name || number.replace(/\D/g, '').length < 3) $('trusted-state').textContent = 'Write the name and the phone number first.';
     else trust(name, number, `Saved. The button says "${label('Call {name}').replace('{name}', name)}".`);
   };
-  $('trusted-remove').onclick = () => trust('', '', 'Removed. Dost offers nobody now.');
+  person.missed.addEventListener('change', () => $('trusted-save').click());
+  $('trusted-remove').onclick = () => {
+    person.missed.checked = false;
+    trust('', '', 'Removed. Dost offers nobody now.');
+  };
   document.querySelector('#home .body').prepend(make(`<section id="elder-home">
     <button id="elder-talk" class="wide" type="button"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="7.5" y="2.5" width="5" height="9" rx="2.5"/><path d="M4.5 9.5a5.5 5.5 0 0 0 11 0M10 15v3"/></svg><span data-label="Tap and talk"></span></button>
     <button id="elder-paper" class="wide" type="button"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 7.5h3l1.4-2.2h5.2L14 7.5h3v8.7H3zM10 9a2.6 2.6 0 1 1 0 5.2A2.6 2.6 0 0 1 10 9z"/></svg><span data-label="Show a paper"></span></button>
@@ -191,7 +196,7 @@
   };
   addEventListener('resize', fitWords);
   addEventListener('hashchange', () => requestAnimationFrame(fitWords));
-  window.__TAURI__.core.invoke('settings', { value: null }).then(({ trusted }) => { [person.name.value, person.number.value] = [trusted?.name ?? '', trusted?.number ?? '']; }, nothing);
+  window.__TAURI__.core.invoke('settings', { value: null }).then(({ trusted }) => { [person.name.value, person.number.value, person.missed.checked] = [trusted?.name ?? '', trusted?.number ?? '', Boolean(trusted?.missed)]; }, nothing);
   // The preview has no Kotlin that tells this.
   const chosen = $('form').elements;
   if (!native) {

@@ -88,6 +88,7 @@ object Dost {
     private const val SHOWN_FOR = 20_000L
     private const val ELDER_SHOWN_FOR = 60_000L
     private const val ASIDE_FOR = 20_000L
+    private const val REMINDS_FOR = 1_200_000L
     private const val TAP_COUNTS_FOR = 45_000L
 
     private lateinit var context: Context
@@ -295,6 +296,11 @@ object Dost {
         tell("mic_failed", why)
     }
 
+    private val awake by lazy { context.getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "dost:reminder").apply { setReferenceCounted(false) } }
+
+    /** A reminder of elder mode speaks again and again, also while the screen is off. The phone stays awake for it, and never longer than this. */
+    fun stayAwake(ms: Long) = awake.acquire(ms)
+
     /** From the thread of the microphone. */
     fun audio(pcm: ByteArray) = Native.audio(session, pcm)
 
@@ -431,7 +437,10 @@ object Dost {
             }
             "step" -> step(event.getJSONObject("payload"))
             "buttons" -> buttons = event.getJSONArray("payload").let { it.getString(0) to it.getString(1) }
-            "ask" -> question = words(event)
+            "ask" -> {
+                question = words(event)
+                if (question != null && buttons.first == "It is done") stayAwake(REMINDS_FOR) else if (elder && awake.isHeld) awake.release()
+            }
             "guide" -> lesson = event.optJSONObject("payload")
             "paused" -> paused = event.getString("payload")
             "later" -> {

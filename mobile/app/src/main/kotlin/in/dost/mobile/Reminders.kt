@@ -12,7 +12,10 @@ import android.net.Uri
 import java.io.File
 import org.json.JSONArray
 
-/** Rings when a saved task is due, also while Dost is closed. Dost offers the task by itself when it opens. */
+/**
+ * Rings when a saved task is due, also while Dost is closed. Dost offers the task by itself when it opens.
+ * `on` is the other device of the user that starts this task. Here it is only a reminder.
+ */
 class Reminders : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != RING) {
@@ -22,14 +25,16 @@ class Reminders : BroadcastReceiver() {
             return plan(context, saved)
         }
         val period = when (intent.getStringExtra("repeat")) { "daily" -> DAY; "weekly" -> 7 * DAY; else -> 0 }
-        if (period > 0) alarm(context, intent.data!!, intent.getStringExtra("task")!!, intent.getLongExtra("at", 0) + period, intent.getStringExtra("repeat")!!)
+        val other = intent.getStringExtra("on").orEmpty()
+        if (period > 0) alarm(context, intent.data!!, intent.getStringExtra("task")!!, intent.getLongExtra("at", 0) + period, intent.getStringExtra("repeat")!!, other)
+        if (Dost.elder) Dost.stayAwake(60_000) // The engine looks for due tasks each ten seconds.
         if (MainActivity.visible) return // Dost asks on the screen.
         val manager = context.getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(NotificationChannel("later", "Saved tasks", NotificationManager.IMPORTANCE_HIGH))
         val open = PendingIntent.getActivity(context, 0, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         val notification = Notification.Builder(context, "later")
             .setSmallIcon(R.drawable.small)
-            .setContentTitle("Dost: it is time")
+            .setContentTitle(if (other.isEmpty()) "Dost: it is time" else "Dost: it is time, on $other")
             .setContentText(intent.getStringExtra("task"))
             .setContentIntent(open)
             .setAutoCancel(true)
@@ -43,8 +48,8 @@ class Reminders : BroadcastReceiver() {
 
         private fun intent(context: Context, id: Uri) = Intent(context, Reminders::class.java).setAction(RING).setData(id)
 
-        private fun alarm(context: Context, id: Uri, task: String, at: Long, repeat: String) {
-            val ring = intent(context, id).putExtra("task", task).putExtra("at", at).putExtra("repeat", repeat)
+        private fun alarm(context: Context, id: Uri, task: String, at: Long, repeat: String, on: String) {
+            val ring = intent(context, id).putExtra("task", task).putExtra("at", at).putExtra("repeat", repeat).putExtra("on", on)
             val pending = PendingIntent.getBroadcast(context, 0, ring, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
             context.getSystemService(AlarmManager::class.java).setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending)
         }
@@ -59,7 +64,7 @@ class Reminders : BroadcastReceiver() {
                 val (id, at) = task.getString("id") to task.getLong("at")
                 ids += id
                 next.putLong(id, at)
-                if (at > System.currentTimeMillis() && known.getLong(id, 0) != at) alarm(context, Uri.fromParts("dost", id, null), task.getString("task"), at, task.optString("repeat", "none"))
+                if (at > System.currentTimeMillis() && known.getLong(id, 0) != at) alarm(context, Uri.fromParts("dost", id, null), task.getString("task"), at, task.optString("repeat", "none"), task.optString("on"))
             }
             for (id in known.all.keys - ids) {
                 val uri = Uri.fromParts("dost", id, null)

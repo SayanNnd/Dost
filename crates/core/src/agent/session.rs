@@ -20,7 +20,7 @@ pub use list::{Change, Waits};
 use list::Queued;
 
 use super::{
-    elder::{Again, CALL_FAMILY, asks_again, asks_for_home, wants_to_ask},
+    elder::{Again, CALL_FAMILY, Nag, OFFER, REMINDER, Reminded, asks_again, asks_for_home, is_done, wants_to_ask},
     follow::{
         Follow, When, Wish, asks_about, asks_for_language, asks_to_queue, clear_follow, ends_all, guess_follow, is_question, language_name, opening,
         read_follow, writes,
@@ -1032,15 +1032,64 @@ impl Session {
     /// "Skip it" takes this time away on all devices, and then `skipped` runs. False when the user stopped the question and gave no answer.
     pub async fn point_to(&self, task: &str, device: &str, gone: impl Future<Output = ()>, skipped: impl Future<Output = ()>) -> bool {
         let sentence = format!("It is time for this task: {task}. You can start it here: {device}.");
-        let skip = async |answer| {
-            if answer == Answer::No {
+        let skip = async |reply: Option<Reply>| {
+            if reply.is_some_and(|reply| reply.answer == Answer::No) {
                 skipped.await
             }
         };
         self.tell(("OK", "Skip it"), &sentence, gone, skip).await
     }
 
-    async fn tell(&self, buttons: (&'static str, &'static str), sentence: &str, gone: impl Future<Output = ()>, then: impl AsyncFnOnce(Answer)) -> bool {
+    /// Elder mode: says the reminder again and again until the user says "ho gaya" or "baad mein", but not for ever. `then` learns how it ended.
+    pub async fn remind_until(&self, what: &str, nag: Nag, gone: impl Future<Output = ()>, then: impl AsyncFnOnce(Reminded)) {
+        let ended = Cell::new(None);
+        let wish = RefCell::new(None);
+        let ends = async {
+            let again = async {
+                for _ in 1..nag.times {
+                    sleep(ms(nag.every_ms)).await;
+                    self.ask_again().await;
+                }
+                sleep(ms(nag.every_ms)).await;
+            };
+            tokio::select! {
+                () = gone => ended.set(Some(Reminded::Gone)),
+                () = again => ended.set(Some(Reminded::Missed)),
+            }
+        };
+        let over = async |reply: Option<Reply>| {
+            let how = ended.take().unwrap_or(match reply {
+                Some(Reply { answer: Answer::Yes, .. }) => Reminded::Done,
+                Some(Reply { answer: Answer::Change, text }) => {
+                    wish.replace(Some(text));
+                    Reminded::Later
+                }
+                // Also a stop. The reminder comes again, and nobody takes it for done.
+                _ => Reminded::Later,
+            });
+            then(how).await
+        };
+        self.tell(REMINDER, &format!("It is time: {what}. Say when it is done, or say later."), ends, over).await;
+        // The user wanted something else in that moment.
+        if let Some(text) = wish.take() {
+            self.start(&text, &text, None, false).await;
+        }
+    }
+
+    /// After a reminder that nobody answered: the offer to call the trusted person. Dost calls nobody, and the offer ends by itself.
+    pub async fn offer_family(&self, what: &str, nag: Nag) {
+        let Some(tool) = self.tools.iter().find(|tool| tool.name == CALL_FAMILY) else { return };
+        let call = async |reply: Option<Reply>| {
+            if reply.is_some_and(|reply| reply.answer == Answer::Yes) {
+                let _ = tool.run(Args::new()).await;
+            }
+        };
+        let sentence = format!("Nobody answered this reminder: {what}. Do you want to call someone you trust?");
+        self.tell(OFFER, &sentence, sleep(ms(nag.offer_ms)), call).await;
+    }
+
+    /// `then` gets the reply, or None when a stop came first.
+    async fn tell(&self, buttons: (&'static str, &'static str), sentence: &str, gone: impl Future<Output = ()>, then: impl AsyncFnOnce(Option<Reply>)) {
         if !self.turn().await {
             return false;
         }
@@ -1048,9 +1097,7 @@ impl Session {
         // As a step: every reply closes it, and a reply is not read as a permission.
         let ask = Question { buttons, sentence, exact: "", step: true, task: false };
         let reply = self.confirm_until(ask, &run.abort, gone).await;
-        if !run.abort.is_cancelled() {
-            then(reply.map_or(Answer::Yes, |reply| reply.answer)).await;
-        }
+        then(reply.ok()).await;
         drop(finish);
         if !run.abort.is_cancelled() {
             self.state(if self.paused() { State::Paused } else { State::Idle });
@@ -1534,8 +1581,11 @@ impl Session {
         let later = asks_to_queue(rest).filter(|(_, other)| says.is_some() && !other.is_empty());
         // "Rukiye" is a stop, and an open question has no yes after it.
         let plain = is_no(text) || ends_all(text);
+        let reminder = self.s.borrow().waiting.as_ref().is_some_and(|w| w.buttons == REMINDER);
         let answer = if plain || says == Some(false) && later.is_some() {
             Answer::No
+        } else if let Some(done) = is_done(text).filter(|_| reminder) {
+            if done { Answer::Yes } else { Answer::No }
         } else if step {
             // Nothing is allowed here, so words that Prism cannot read go to the model.
             read_step_reply(decide, &asked, text).await.unwrap_or(Answer::Change)
@@ -1617,7 +1667,9 @@ impl Session {
         // Without Prism nothing can read a reply for sure, so only the buttons give permission.
         let sure = self.deps.allows(Model::Prism);
         let again = self
-            .translate(if step {
+            .translate(if reminder {
+                "Say when it is done, or say later."
+            } else if step {
                 "Tell me when I can continue."
             } else if sure {
                 "Please say yes or no."

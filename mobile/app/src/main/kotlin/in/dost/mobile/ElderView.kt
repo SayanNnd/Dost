@@ -110,6 +110,8 @@ class ElderView(context: Context) : ScrollView(context) {
         }
         write(R.id.elder_state, Dost.live.ifEmpty { if (state.isEmpty()) "" else Words.of(state) }, cream)
 
+        val (name, number) = Dost.trusted
+        val known = name.isNotEmpty() && number.isNotEmpty()
         // Yes is round, green and above. No has corners, a frame and its place below. Nobody needs the colour or the words to know which is which.
         val (yes, no) = when {
             Dost.question != null -> Dost.buttons
@@ -117,8 +119,9 @@ class ElderView(context: Context) : ScrollView(context) {
             Dost.paused != null -> "Continue" to "Stop"
             else -> null to null
         }
-        button(R.id.elder_yes, yes?.let(Words::of), if (lesson != null && Dost.question == null) raised else GREEN, sign = if (no == null) "" else "✓  ")
-        button(R.id.elder_no, no?.let(Words::of), letters = cream, sign = "✕  ")
+        val agree = if (yes == "Call my family" && known) Words.of("Call {name}", name) else yes?.let { Words.of(it) }
+        button(R.id.elder_yes, agree, if (lesson != null && Dost.question == null) raised else GREEN, sign = if (no == null || yes == "Call my family") "" else "✓  ")
+        button(R.id.elder_no, no?.let(Words::of), letters = cream, sign = if (no == "Later") "" else "✕  ") // "Later" is no refusal.
 
         val closed = when (Dost.closedBy) {
             Dost.Why.CALL -> "In a call"
@@ -133,8 +136,6 @@ class ElderView(context: Context) : ScrollView(context) {
         button(R.id.elder_slower, Words.of("Slower").takeIf { repeats }, raised, cream)
         find<View>(R.id.elder_row).visibility = if (repeats) VISIBLE else GONE
         // These two open the dialler, and the user calls. Dost calls nobody.
-        val (name, number) = Dost.trusted
-        val known = name.isNotEmpty() && number.isNotEmpty()
         val family = when {
             // Before a risky step. The question stays open.
             known && Dost.question != null && Dost.buttons.first == PERMISSION -> Words.of("Ask {name} first", name)

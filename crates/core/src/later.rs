@@ -73,6 +73,15 @@ impl Later {
     }
 
     pub async fn add(&self, task: &str, at: &str, repeat: Option<&str>, now: i64) -> Result<Task> {
+        self.plan(task, at, repeat, false, now).await
+    }
+
+    /// The same for something that Dost only says at its time.
+    pub async fn add_reminder(&self, what: &str, at: &str, repeat: Option<&str>, now: i64) -> Result<Task> {
+        self.plan(what, at, repeat, true, now).await
+    }
+
+    async fn plan(&self, task: &str, at: &str, repeat: Option<&str>, remind: bool, now: i64) -> Result<Task> {
         let at = parse(at).ok_or_else(|| Error::new("The time is not valid. Use the form 2026-12-26T18:30."))?;
         if at <= now {
             return Err(Error::new("That time is in the past. Ask the user for a new time."));
@@ -83,7 +92,13 @@ impl Later {
             Some("weekly") => Repeat::Weekly,
             Some(_) => return Err(Error::new("repeat must be none, daily or weekly.")),
         };
-        self.keep(task, at, repeat, false).await
+        self.keep(task, at, repeat, remind).await
+    }
+
+    /// "Baad mein": this time of the reminder is over, and the same words come again at `at`.
+    pub async fn snooze(&self, task: &Task, at: i64, now: i64) -> Result<()> {
+        self.settle(task, now).await?;
+        self.remind(&task.task, at).await.map(drop)
     }
 
     /// A reminder at `at`, in milliseconds. Nothing starts when its time comes.

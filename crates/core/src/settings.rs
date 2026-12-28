@@ -42,6 +42,8 @@ impl Default for Custom {
 pub struct Trusted {
     pub name: String,
     pub number: String,
+    /// The user agreed before: after a reminder that nobody answered, Dost offers to call this person.
+    pub missed: bool,
 }
 
 /// Parts of the agent that the evaluation turns off one at a time, to see which ones help: `dost-eval --without`.

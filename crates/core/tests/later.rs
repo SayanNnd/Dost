@@ -86,3 +86,17 @@ async fn understands_local_times_zones_and_a_day_without_a_time() {
         assert_eq!(add(same).await, at("2026-12-26T18:30"), "{same}");
     }
 }
+
+#[tokio::test]
+async fn a_daily_reminder_that_the_user_puts_off_comes_soon_and_also_tomorrow() {
+    let later = make();
+    let task = later.add_reminder("BP ki dawai", "2026-12-25T11:00", Some("daily"), now()).await.unwrap();
+    assert!(task.remind);
+    let time = at("2026-12-25T11:01");
+    later.snooze(&task, at("2026-12-25T11:11"), time).await.unwrap();
+    let all = later.list().await.unwrap();
+    assert_eq!(all.iter().map(|t| (t.at, t.remind, t.task.as_str())).collect::<Vec<_>>(), [
+        (at("2026-12-25T11:11"), true, "BP ki dawai"),
+        (at("2026-12-26T11:00"), true, "BP ki dawai")
+    ]);
+}

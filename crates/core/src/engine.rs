@@ -13,7 +13,7 @@ use crate::{
     LocalBoxFuture, Result, Signal,
     agent::{
         checklist::Checklist,
-        elder::{self, Again, wait_for_more},
+        elder::{self, Again, Nag, Reminded, wait_for_more},
         guide::Card,
         handoff::wait_for_user,
         later_tools::later_tools,
@@ -27,7 +27,7 @@ use crate::{
     },
     dictation::Dictated,
     languages::speech_language,
-    later::{Later, Task, day_before},
+    later::{Later, Repeat, Task, day_before},
     memory::Memory,
     rt,
     sarvam::{
@@ -64,6 +64,8 @@ pub(crate) const TAP_BYTES: usize = 32 * 500;
 pub(crate) const HOLD_LIMIT_BYTES: usize = 32 * 60_000;
 /// Elder mode: the user speaks again, so the words that Dost already has wait at least this long for the next ones.
 const NEXT_WORDS_MS: i64 = 4000;
+/// "Baad mein": the reminder of elder mode comes again after this time.
+const SNOOZE_MS: i64 = 600_000;
 /// Sarvam sends the last words well within this time.
 pub(crate) const LAST_WORDS_MS: i64 = 4000;
 
@@ -191,7 +193,7 @@ impl Ears {
 impl Engine {
     pub fn new(settings: Settings, hands: Hands, later: Rc<Later>, memory: Rc<Memory>, emit: Emit) -> Rc<Self> {
         let Hands { system, mut tools, place } = hands;
-        tools.extend(later_tools(&later));
+        tools.extend(later_tools(&later, settings.elder));
         tools.push(wait_for_user());
         tools.push(calculate());
         if settings.memory {
@@ -274,7 +276,11 @@ impl Engine {
                         continue;
                     }
                     engine.emit(Event::Due(task.task.clone()));
-                    let answered = Cell::new(false);
+                    if task.remind && engine.link.settings.elder {
+                        asked.insert((task.id.clone(), task.at));
+                        engine.remind_until_done(&task).await;
+                        continue;
+                    }
                     let settled = async {
                         // Dost closes: nobody has answered, so the task stays for the next start.
                         if !engine.closed.is_cancelled() {
@@ -303,6 +309,30 @@ impl Engine {
                 }
             }
         });
+    }
+
+    /// Elder mode: the reminder speaks again and again. One that nobody answered stays in the list, or comes at its next time.
+    async fn remind_until_done(&self, task: &Task) {
+        let missed = Cell::new(false);
+        let settled = async |how: Reminded| {
+            // Dost closes: nobody has answered, so the reminder stays for the next start.
+            if self.closed.is_cancelled() {
+                return;
+            }
+            let (later, now) = (&self.link.later, rt::now_ms());
+            missed.set(how == Reminded::Missed);
+            let _ = match how {
+                Reminded::Later => later.snooze(task, now + SNOOZE_MS, now).await,
+                Reminded::Missed if task.repeat == Repeat::None => Ok(()),
+                Reminded::Done | Reminded::Missed => later.settle(task, now).await,
+                Reminded::Gone => Ok(()),
+            };
+            self.link.show_later().await;
+        };
+        self.session.remind_until(&task.task, Nag::default(), self.link.later.gone(task), settled).await;
+        if missed.get() && self.link.settings.trusted.missed {
+            self.session.offer_family(&task.task, Nag::default()).await;
+        }
     }
 
     pub async fn close(&self) {

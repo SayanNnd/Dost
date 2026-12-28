@@ -114,6 +114,62 @@ pub fn asks_for_home(text: &str) -> bool {
     HOME.contains(&bare.join(" ").as_str())
 }
 
+/// The two buttons of a reminder in elder mode.
+pub const REMINDER: (&str, &str) = ("It is done", "Later");
+/// The buttons of the offer after a reminder that nobody answered.
+pub const OFFER: (&str, &str) = ("Call my family", "Close");
+
+/// How often a reminder of elder mode speaks, and how long it waits between.
+#[derive(Debug, Clone, Copy)]
+pub struct Nag {
+    pub every_ms: u64,
+    pub times: u32,
+    /// How long the offer to call somebody stays after that.
+    pub offer_ms: u64,
+}
+
+impl Default for Nag {
+    fn default() -> Self {
+        Self { every_ms: 180_000, times: 5, offer_ms: 1_800_000 }
+    }
+}
+
+/// The end of a reminder.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Reminded {
+    Done,
+    Later,
+    /// Nobody answered.
+    Missed,
+    /// The user answered on another device, or took it out of the list.
+    Gone,
+}
+
+/// "Ho gaya" is true and "baad mein" is false. None: a model must read it. When both are there, it is not done.
+pub fn is_done(text: &str) -> Option<bool> {
+    const DONE: &str = "ho gaya|ho gayi|ho gya|le li|le liya|kha li|kha liya|kar diya|kar liya|it is done|done|taken|finished|हो गया|हो गई|ले ली|ले लिया|खा ली|खा लिया|\
+        कर दिया|कर लिया|হয়ে গেছে|খেয়েছি|খেয়ে নিয়েছি|முடிஞ்சது|முடிந்தது|சாப்பிட்டேன்|சாப்பிட்டாச்சு|అయిపోయింది|వేసుకున్నాను|झालं|झाले|घेतली|घेतलं|\
+        થઈ ગયું|લઈ લીધી|ಆಯ್ತು|ಆಯಿತು|ತಗೊಂಡೆ|കഴിഞ്ഞു|കഴിച്ചു|ਹੋ ਗਿਆ|ਲੈ ਲਈ|ହୋଇଗଲା|ଖାଇଲି";
+    const LATER: &str = "baad mein|baad me|thodi der|der baad|later|not yet|not now|nahi|nahin|abhi khati|abhi khata|abhi leti|abhi leta|बाद में|थोड़ी देर|नहीं|পরে|না|\
+        அப்புறம்|பிறகு|இல்லை|இன்னும்|తర్వాత|లేదు|ఇంకా|नंतर|नाही|પછી|નથી|ನಂತರ|ಆಮೇಲೆ|ಇಲ್ಲ|പിന്നീട്|പിന്നെ|ഇല്ല|ਬਾਅਦ ਵਿੱਚ|ਨਹੀਂ|ପରେ|ନାହିଁ";
+    // "Kya ho gaya?" is a question, and "Ravi ko bolo ho gaya" is a task.
+    const OTHER: &str = "kya kab bolo bata batao likho bhejo call phone क्या कब बोलो बताओ लिखो भेजो what when tell call কী কি என்ன ఏమి काय શું ಏನು എന്ത് ਕੀ କଣ";
+    let all = words(text);
+    if all.is_empty() || all.len() > 7 || text.contains(['?', '？']) || all.iter().any(|w| has(OTHER, w)) {
+        return None;
+    }
+    let all = format!(" {} ", all.join(" "));
+    let any = |list: &str| list.split('|').any(|one| all.contains(&format!(" {one} ")));
+    if any(LATER) { Some(false) } else { any(DONE).then_some(true) }
+}
+
+/// A reminder for a medicine gets a warning: Dost is no medical device.
+pub fn about_medicine(text: &str) -> bool {
+    const MEDICINE: &str = "dawa dava medicine tablet goli insulin injection syrup capsule bp sugar दवा दवाई गोली इंसुलिन टैबलेट ওষুধ ঔষধ மருந்து மாத்திரை మందు మాత్ర औषध गोळी દવા ಔಷಧ ಮಾತ್ರೆ \
+        മരുന്ന് ഗുളിക ਦਵਾਈ ਗੋਲੀ ଔଷଧ";
+    words(text).iter().any(|w| !w.starts_with("dawat") && MEDICINE.split_whitespace().any(|start| w.starts_with(start))) // "Dawat" is a feast.
+}
+
 /// The tool that opens the dialler with the number of the trusted person. It is there only when the user chose one.
 pub const CALL_FAMILY: &str = "call_family";
 

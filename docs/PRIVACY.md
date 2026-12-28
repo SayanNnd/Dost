@@ -110,6 +110,7 @@ When you describe how your own Dost talks, these words go to Sarvam 105B with ea
 - As the assistant of the phone, Dost gets no text and no picture from Android. It reads the app in front only for a task, as always. When another app asks Dost for speech recognition, Dost gives that to the recognizer of the phone.
 - The trained reader of your yes or no runs on the phone and sends nothing.
 - "Is this a fraud?" (elder mode): Dost reads the app in front one time, and only after you ask. Fixed rules look at it on the phone. If they find no clear sign, the last messages of that screen go to Sarvam Prism. Text fields stay out. Dost does not watch your messages.
+- Reminders (elder mode): Dost says the words of a reminder aloud, also when the phone is locked, and other people in the room can hear them. Nobody gets a message about a reminder that you missed. The words go to Sarvam for the translation and the voice.
 - The person whom you trust (elder mode): the name and the number stay in the settings on the phone. They do not go to Sarvam, to your other devices or in a report. Dost never calls or writes to this person by itself, and never tells them what you do. The button opens the dialler, and you call. You can remove this person at any time. When a task reads the screen of the dialler or of your contacts, the text there goes to Sarvam as for every app.
 
 **Refuses**

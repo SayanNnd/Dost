@@ -548,6 +548,15 @@ Each decision has a number that never changes. To add one, copy the template at 
 - **Limit:** when the user lets Dost read the screen of the dialler or of the contacts, the text of that screen goes to Sarvam as always, and the number can be in it. The offer is only a button: Dost does not say it, because then a "haan" could mean two things.
 - **Proof:** `the_user_can_ask_the_trusted_person_and_the_question_waits` in `crates/android/tests/phone.rs`, and `who_wants_to_ask_somebody_first_says_no_yes` in `crates/core/tests/elder.rs`
 
+## D-65: A reminder of elder mode speaks until somebody answers, and it is no medical device
+
+- **Decision:** in elder mode the model saves "yaad dilana" as a reminder (`remind`), and not as a task. At its time Dost says it, and again every three minutes, five times at most. The panel has the buttons "It is done" and "Later". Fixed phrases read "ho gaya" and "baad mein" in ten languages. A no, a stop and all unclear words count as "later", never as "done". "Later" brings the same words again after ten minutes. Without an answer, a daily reminder comes again the next day, and one for one time stays in the list. Only if the user agreed before in the settings, Dost then offers to call the trusted person. For a medicine Dost says that it is only a reminder and not a medical device, and the settings say it too.
+- **Other choice:** the alarm clock of the phone, or a message to the family after a missed reminder.
+- **Price:** one more permission of Android, to stay awake for at most 20 minutes while a reminder waits.
+- **Gain:** a person who was in the kitchen hears it the second time. Nobody learns about a missed reminder in secret.
+- **Limit:** Android can delay the first alarm by some minutes. A phone that is off says nothing. On a locked phone Dost speaks and shows a notification, but the large panel comes only after the phone is open. Nobody has tested it on a real phone over a day.
+- **Proof:** `a_reminder_of_elder_mode_speaks_again_and_only_a_clear_answer_is_done` in `crates/core/tests/session.rs`, `a_reminder_is_done_only_when_the_user_says_so` in `crates/core/tests/elder.rs`, `a_daily_reminder_that_the_user_puts_off_comes_soon_and_also_tomorrow` in `crates/core/tests/later.rs`, and `a_reminder_for_a_medicine_waits_for_ho_gaya_and_says_what_it_is_not` in `crates/android/tests/phone.rs`
+
 ## Template
 
 ```

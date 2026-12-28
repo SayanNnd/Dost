@@ -680,7 +680,12 @@ async fn without_its_file_the_trained_reader_is_off_and_prism_goes_on() {
 async fn elder(more: Value) -> Test {
     let (mock, folder) = (Mock::start().await, tempfile::tempdir().unwrap());
     let mut fixed = json!({ "apiKey": "test-key", "language": "hi-IN", "apiBase": mock.url, "habits": { "verify": false }, "planning": false, "elder": true });
-    fixed.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+    let fields = fixed.as_object_mut().unwrap();
+    fields.extend(more.as_object().unwrap().clone());
+    // The tasks that wait already.
+    if let Some(later) = fields.remove("later") {
+        std::fs::write(folder.path().join("later.json"), later.to_string()).unwrap();
+    }
     Test::open(mock, folder, &fixed)
 }
 
@@ -848,4 +853,28 @@ async fn the_user_can_ask_the_trusted_person_and_the_question_waits() {
     gone.tell("submit", "ghar walon ko phone lagao");
     gone.see("dost", "Theek hai").await;
     assert!(!gone.mock.state().bodies.iter().any(|body| body.contains("call_family")));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_reminder_for_a_medicine_waits_for_ho_gaya_and_says_what_it_is_not() {
+    let test = elder(json!({ "later": [{ "id": "pill", "task": "BP ki dawai", "at": 1000, "repeat": "daily", "remind": true }] })).await;
+    test.see("buttons", "It is done").await;
+    test.see("ask", "It is time: BP ki dawai").await;
+    test.tell("submit", "thodi der baad");
+    // Tomorrow as before, and one more time soon.
+    let soon = async || {
+        let phone = test.phone.lock().unwrap();
+        let last = phone.shown.iter().rev().find(|e| e["type"] == "later").map(|e| e["payload"].clone()).unwrap_or_default();
+        let once = last.as_array().is_some_and(|all| all.len() == 2 && all.iter().any(|t| t["repeat"] == "none" && t["remind"] == true));
+        Ok(once.then_some(()))
+    };
+    wait_for("the reminder in ten minutes", 10_000, soon).await;
+    assert!(!test.mock.state().requests.iter().any(|r| r.starts_with("sarvam-105b")));
+    // The model saves a new one, and learns what it must say.
+    let pill = json!({ "task": "Insulin", "at": "2099-01-01T09:00", "repeat": "daily", "remind": true });
+    test.mock.plan([step(|_| Say::Tool("do_later", pill)), step(|_| words("Yaad dila dunga."))]);
+    test.tell("submit", "roz subah insulin yaad dilana");
+    test.see("later", "Insulin").await;
+    test.see("dost", "Yaad dila dunga").await;
+    assert!(test.mock.state().bodies.iter().any(|body| body.contains("not a medical device")));
 }

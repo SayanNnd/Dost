@@ -9,6 +9,7 @@ use std::{
 use dost_core::{
     Error, LocalBoxFuture, Result,
     agent::{
+        elder::{Nag, Reminded},
         follow::{Follow, asks_for_language, clear_follow},
         handoff::wait_for_user,
         run::Chat,
@@ -366,6 +367,56 @@ async fn an_answer_on_another_device_closes_the_question_and_starts_nothing() {
         );
         assert_eq!((world.sent.get(), world.requests.borrow().len(), world.settled.get()), (0, 0, 1));
         assert!(world.asked.borrow().last().unwrap().is_none() && !session.busy());
+    }
+}
+
+#[tokio::test]
+async fn a_reminder_of_elder_mode_speaks_again_and_only_a_clear_answer_is_done() {
+    let nag = Nag { every_ms: 80, times: 3, offer_ms: 80 };
+    // Prism says "change" to everything here. The user's last words begin a request, and the reminder comes later.
+    for (words, ended, spoken, requests) in [
+        ("haan ho gaya", Reminded::Done, 1, 0),
+        ("thodi der baad", Reminded::Later, 1, 0),
+        ("abhi nahi li", Reminded::Later, 1, 0),
+        ("ruko", Reminded::Later, 1, 0),
+        ("Asha ko phone karo", Reminded::Later, 1, 1),
+        ("", Reminded::Missed, 3, 0),
+    ] {
+        let (session, world) = setup([now(say("Theek hai."))], "change", 0.0, Voice::Quick);
+        let how = Cell::new(None);
+        join!(session.remind_until("BP ki dawai", nag, pending(), async |end| how.set(Some(end))), async {
+            tick().await;
+            assert!(world.asked.borrow()[0].as_ref().unwrap().contains("It is time: BP ki dawai"));
+            if !words.is_empty() {
+                session.submit(words).await;
+            }
+        });
+        assert_eq!(how.get(), Some(ended), "{words}");
+        let count = world.spoken.borrow().iter().filter(|(text, _)| text.contains("It is time: BP ki dawai")).count();
+        assert_eq!((count, world.requests.borrow().len(), world.sent.get()), (spoken, requests, 0), "{words}");
+        assert!(!session.busy() && !session.asks());
+    }
+}
+
+#[tokio::test]
+async fn a_stop_or_another_device_ends_a_reminder_of_elder_mode_and_nobody_takes_it_for_done() {
+    let nag = Nag { every_ms: 5000, times: 3, offer_ms: 5000 };
+    for (stop, ended) in [(true, Reminded::Later), (false, Reminded::Gone)] {
+        let (session, world) = setup([], "yes", 0.0, Voice::Quick);
+        let (how, answered) = (Cell::new(None), Notify::new());
+        join!(session.remind_until("BP ki dawai", nag, answered.notified(), async |end| how.set(Some(end))), async {
+            tick().await;
+            if stop {
+                session.stop().await;
+            } else {
+                answered.notify_one();
+            }
+        });
+        assert_eq!((how.get(), world.requests.borrow().len()), (Some(ended), 0));
+        // Without a trusted person there is no offer to call.
+        let before = world.asked.borrow().len();
+        session.offer_family("BP ki dawai", nag).await;
+        assert_eq!(world.asked.borrow().len(), before);
     }
 }
 

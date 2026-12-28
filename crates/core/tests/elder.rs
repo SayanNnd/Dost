@@ -1,5 +1,5 @@
 //! Elder mode: the fixed rules, and a conversation with them. No network.
-use dost_core::agent::elder::{Again, asks_again, asks_for_home, wait_for_more, wants_to_ask};
+use dost_core::agent::elder::{Again, about_medicine, asks_again, asks_for_home, is_done, wait_for_more, wants_to_ask};
 
 #[test]
 fn a_sentence_with_an_open_end_gets_more_time_and_a_plain_answer_gets_none() {
@@ -60,4 +60,29 @@ fn who_wants_to_ask_somebody_first_says_no_yes() {
     for other in ["haan", "haan bhej do", "mujhse mat poocho", "kya pooch rahe ho", "dobara poocho", "don't ask me", "ask me again", "ಕೇಳಿಸ್ತಿಲ್ಲ", "கேட்கல", "beti ko bhejo"] {
         assert!(!wants_to_ask(other), "{other}");
     }
+}
+
+#[test]
+fn a_reminder_is_done_only_when_the_user_says_so() {
+    let labels = include_str!("../../../mobile/page/words.js");
+    let labels: serde_json::Value = serde_json::from_str(&labels[labels.find('{').unwrap()..=labels.rfind('}').unwrap()]).unwrap();
+    for language in ["hi", "bn", "ta", "te", "mr", "gu", "kn", "ml", "pa", "or"] {
+        for (label, done) in [("It is done", true), ("Later", false)] {
+            let words = labels[language][label].as_str().unwrap();
+            assert_eq!(is_done(words), Some(done), "{words}");
+        }
+    }
+    for done in ["ho gaya", "Haan, le li", "dawai kha li beta", "हाँ हो गया", "Done."] {
+        assert_eq!(is_done(done), Some(true), "{done}");
+    }
+    for later in ["baad mein", "abhi nahi li", "ho gaya nahi", "thodi der baad", "not yet", "नहीं ली"] {
+        assert_eq!(is_done(later), Some(false), "{later}");
+    }
+    for other in ["kya ho gaya", "ho gaya kya?", "Ravi ko bolo ho gaya", "haan", "kaun si dawai", ""] {
+        assert_eq!(is_done(other), None, "{other}");
+    }
+    for medicine in ["BP ki dawai", "Insulin lena hai", "दवाई", "மாத்திரை சாப்பிடணும்"] {
+        assert!(about_medicine(medicine), "{medicine}");
+    }
+    assert!(!about_medicine("Shaadi ki dawat") && !about_medicine("Asha ka janamdin"));
 }
