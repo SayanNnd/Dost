@@ -659,6 +659,24 @@ Each decision has a number that never changes. To add one, copy the template at 
 - **Limit:** a made-up voice and a small number of sentences. Real people pause longer.
 - **Proof:** `stt_url` in `crates/core/src/sarvam/stt.rs`
 
+## D-76: The voice of a family member says nice words only
+
+- **Decision:** the user can let Dost talk in the voice of someone in the family, with the voice library of Sarvam (desktop app, off by default). The person reads a sentence aloud inside Dost. That sentence is their permission, and its last three words are new each time. Saaras must hear all three words and 70% of the others, or Dost makes no voice. There is no way to give a file. A new voice is off until the user turns it on.
+- **Who says what:** the voice can only say answers, reminders and lessons. A question, a word about money, a private value or a fraud, a task that got stuck and every other sentence have the voice of Dost. `may_be_family` decides this at one place, and a sentence that nobody named there gets the voice of Dost. After an error of the clone, Bulbul says the same sentence, and Dost does not try the clone for one minute.
+- **Not that person:** while the voice is on, the floating window and the settings say "AI voice", and the prompt says that Dost is an AI and never that person.
+- **The end:** "Take this voice away" stops the voice in the middle of the word and forgets it at once. Then Dost deletes it at Sarvam and says so only after 204 or 404. Without that answer the voice stays on a list, and Dost tries again at each start, with the key that made it. The name is on the disk before the request, so a crash leaves no voice that Dost does not know.
+- **Other choice:** the clip with each sentence (`ref_audio`), without a saved voice. Then the recording stays on the disk of the user and goes to Sarvam with every answer.
+- **Price:** the first sound comes about 0.3 s later. ₹2 for 1,000 letters, the same as Bulbul.
+- **Measured** (28 Dec, only with a voice of Bulbul as the "person", 5 sentences in each language, the middle one):
+
+| First sound | Hindi | English |
+|---|---|---|
+| Voice of the library | 413 ms | 399 ms |
+| Bulbul v4 Flash | 115 ms | 123 ms |
+
+- **Limit:** everybody in the same Sarvam workspace can see and use the voice, and the page says so before the recording. After the 204, Sarvam still spoke with the voice for up to 45 s; after 60 s it was gone, two times of two. The list of words about money is not complete in every language. A good imitation of a person who reads the sentence would pass, so this is a permission and no proof of who somebody is.
+- **Proof:** `crates/core/src/agent/voice.rs`, `crates/core/src/sarvam/voices.rs`, `crates/desktop/src/family.rs`, `crates/core/tests/voices.rs`, `crates/desktop/tests/family.rs`
+
 ## Template
 
 ```

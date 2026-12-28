@@ -183,6 +183,14 @@ The chat page keeps its text in the local storage of the window, and pictures an
   4. The page asks for the notes. When they do not work, the transcript stays and the user can try again.
   5. A question in the chat takes the transcript with it, with the names that the user gave to the voices.
 
+## The voice of a family member
+
+Only the desktop app offers it. `crates/desktop/src/family.rs` keeps the id of the voice and the list of voices that must go away, and `crates/core/src/sarvam/voices.rs` is the client. The id is in `Settings::family` while the voice is on, and no file gets it from there.
+
+1. The page asks for a sentence, records it from the microphone and gives the sound to the app (`family_sound`). Saaras must hear the sentence before Sarvam gets the request for a voice.
+2. Each sentence that Dost says has a kind (`Talk`). `may_be_family` in `crates/core/src/agent/voice.rs` is the one place that decides from the kind and the words who says it. `Engine` opens the voice of the library, and Bulbul after an error.
+3. D-76 says why, and what happens at the end of a voice.
+
 ## LinkedIn drafts
 
 `crates/desktop/src/posts.rs` keeps one draft on the disk, with its versions, and `linkedin.rs` is the client. The Work page and the tools of the agent change the same draft.

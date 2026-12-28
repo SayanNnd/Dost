@@ -7,6 +7,7 @@
 - A picture of the screen, only in the desktop app and only during a task. When a large part of the window in front is a picture, such as a game, a photo, a video or a map, Dost sends a picture of that part each time it reads the window, without asking first. Nothing is sent when the window is a terminal or has a private field, or when the picture is the same as before. The setting for pictures turns this off.
 - On Android (preview), a picture of the screen only when a task needs to see something that has no text. Dost then shows "Looking at a picture of the screen".
 - The sentences that Dost says.
+- With a family voice (desktop app, starts off): the recording of the sentence that the person reads aloud, one time. Sarvam checks the words and makes the voice from it, under a name that says nothing about the person. Everybody who uses the same Sarvam workspace can see this voice there and use it. "Take this voice away" deletes it at Sarvam, and Dost says so only when Sarvam confirms it. After that it can take a minute until the voice is gone everywhere there.
 - Your name, if you gave one in the welcome tour or in the settings, with each request. You can leave it empty.
 - If you choose GLM 5.3 Flash as the chat model in the settings (it starts as Sarvam 105B): your tasks go to that model in place of Sarvam 105B. It also runs on Sarvam. The words that you dictate still go to Sarvam 105B.
 - With "Multi-agent planning" on, for a long task: your request a second time, to a planner: also Sarvam 105B, without tools. When the work stalls, it also gets the last steps and the text of the window. This setting starts off.
@@ -59,6 +60,7 @@ The words of your chats, your reminders, and the words and the state of your tas
 
 - Your API key. On Windows, the desktop app lets the system encrypt it for your user account. **On Linux it is not encrypted**: it is in a file in `~/.config/Dost` that only your user can read. The extension keeps it in Chrome's storage for this extension, and Chrome does not encrypt that.
 - The connection to GitHub, in `%APPDATA%\Dost\connections.json`: the repository, the name of the account and the token. Windows encrypts the token for your user account. On Linux it is in `~/.config/Dost`, not encrypted, and only your user can read it.
+- With a family voice: the id of the voice, if it is on, and which voices Sarvam still has to delete, in `%APPDATA%\Dost\family.json`. The recording is never on the disk. None of this goes to your other devices or in the problem report.
 - Your settings, your name, your choice of microphone and speaker, and your saved tasks, as plain files in `%APPDATA%\Dost`, or in the same Chrome storage.
 - The connection to LinkedIn, in the same file, in the same way. The draft and its picture or video are in `%APPDATA%\Dost\post`.
 - The list of the last 20 research jobs in `%APPDATA%\Dost\jobs.json`, and their PDFs in your Documents, in the folder Dost.
