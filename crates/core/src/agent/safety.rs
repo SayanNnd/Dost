@@ -113,7 +113,7 @@ fn is_move_priced(action: &str) -> bool {
 
 /// What stands after the number of an item: `[5] textbox "To" value="asha@example.in"`. Only an item starts like this. A text of the page that
 /// looks like one comes without the brackets: see `as_text` in the rules of the driver.
-fn item(line: &str) -> Option<&str> {
+pub(super) fn item(line: &str) -> Option<&str> {
     let (number, item) = line.strip_prefix('[')?.split_once("] ")?;
     (!number.is_empty() && number.bytes().all(|b| b.is_ascii_digit())).then_some(item)
 }
@@ -164,7 +164,8 @@ async fn judge(decide: &dyn Decide, request: &str, facts: &Facts, view: &str) ->
     } });
     // Most links only open a page, also when their name has a word such as "delete" in it. This question tells the two apart: with 54 links in English
     // and Hindi, the one above was wrong for 6, and this one for 3.
-    let link = facts.action.contains(" the link \"");
+    // Only what is clicked counts, and never the same words in a text that Dost types.
+    let link = facts.action.split('"').next().is_some_and(|start| start.ends_with(" the link "));
     if link {
         questions["commits"] = json!({
             "type": "noul",
@@ -432,9 +433,12 @@ pub struct SafetyGate<'a> {
 }
 
 /// The same place and the same thing? A title can count the new mails, so numbers do not matter.
+/// A user who types the yes takes the keyboard away from the program for a moment. Then the view names no item for a key.
 fn same_target(before: &Facts, now: &Facts) -> bool {
+    static AT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r#"^(press [^"]*?) (?:on|in) the [a-z ]+ "[^"]*""#).unwrap());
     let plain = |text: &str| text.chars().filter(|c| c.is_alphabetic()).collect::<String>();
-    before.action == now.action && before.app == now.app && plain(&before.place) == plain(&now.place)
+    let action = before.action == now.action || AT.replace(&before.action, "$1") == now.action;
+    action && before.app == now.app && plain(&before.place) == plain(&now.place)
 }
 
 impl<'a> SafetyGate<'a> {
@@ -603,5 +607,19 @@ impl Gate for SafetyGate<'_> {
 
     fn lesson(&self) -> bool {
         self.user.lesson()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_typed_yes_does_not_change_the_target_of_a_key() {
+        let key = |action: &str| Facts { action: action.into(), app: "mail".into(), place: "Inbox (3)".into() };
+        let before = key("press space on the button \"Send\"");
+        assert!(same_target(&before, &key("press space")) && same_target(&before, &Facts { place: "Inbox (4)".into(), ..before.clone() }));
+        assert!(!same_target(&before, &key("press space on the button \"Delete\"")) && !same_target(&before, &key("press enter")));
+        assert!(!same_target(&key("click the button \"Send\""), &key("click the button \"Pay\"")));
     }
 }

@@ -553,6 +553,12 @@ pub fn names<'a>(text: &str, waiting: impl IntoIterator<Item = &'a str>) -> Opti
     })
 }
 
+/// A question about what is or was, and no wish such as "can you send it?".
+pub fn asks_fact(text: &str) -> bool {
+    const WISH: &str = "can could will would shall may please kya क्या";
+    asks_about(text) || is_question(text) && !words(text).first().is_some_and(|w| has(WISH, w))
+}
+
 /// The same, or it only sounds like a question.
 pub fn is_question(text: &str) -> bool {
     asks_about(text) || text.trim_end().ends_with(['?', '？'])

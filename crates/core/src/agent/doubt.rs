@@ -86,14 +86,21 @@ pub(super) fn admits(answer: &str) -> bool {
 
 /// Does the answer say that Dost did something that others or the user will count on? Such as "I sent it", "Order kar diya" or a plain "Done".
 /// Code compares this with what the tools did. As above, the words are from some languages only, and in the others nothing is checked.
-pub(super) fn claims_act(answer: &str) -> bool {
-    static LATIN: LazyLock<Regex> = LazyLock::new(|| {
+/// `asks_fact`: the user only asked something. Then "The match was cancelled" is an answer and tells nothing about Dost.
+pub(super) fn claims_act(answer: &str, asks_fact: bool) -> bool {
+    static OWN: LazyLock<Regex> = LazyLock::new(|| {
         Regex::new(concat!(
             r"^\s*(done|sent|saved|deleted|posted|ordered|booked|paid|submitted|ho gaya|ho gayi|kar diya|bhej diya)\b",
             r"|\b(i|we|i've|i’ve|we've|we’ve) (have |just |already |successfully )*(sent|mailed|emailed|posted|published|ordered|booked|paid|saved|submitted|deleted|removed|cancelled",
             r"|canceled|added|scheduled|forwarded|shared|replied|uploaded|placed)\b",
-            r"|\b(has|have|is|was|were) (been |now |now been )?(sent|mailed|emailed|posted|published|booked|paid|submitted|deleted|cancelled|canceled|placed)\b",
             r"|\b(bhej|order kar|save kar|book kar|post kar|submit kar|delete kar|cancel kar|payment kar|bill bhar|hata|mita|add kar) (diya|di|diye)\b",
+        ))
+        .unwrap()
+    });
+    static PASSIVE: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(concat!(
+            r"\b(has|have|is|was|were) (been |now |now been )?",
+            r"(sent|mailed|emailed|posted|published|booked|paid|saved|submitted|deleted|cancelled|canceled|placed)\b",
         ))
         .unwrap()
     });
@@ -103,9 +110,12 @@ pub(super) fn claims_act(answer: &str) -> bool {
         "পাঠিয়ে দিয়েছি", "পাঠিয়েছি", "মুছে দিয়েছি", "அனுப்பிவிட்டேன்", "அனுப்பினேன்", "நீக்கிவிட்டேன்", "పంపించాను", "పంపాను", "తొలగించాను", "ಕಳುಹಿಸಿದ್ದೇನೆ", "ಅಳಿಸಿದ್ದೇನೆ", "അയച്ചിട്ടുണ്ട്", "അയച്ചു",
         "મોકલી દીધ", "કાઢી નાખ્ય", "ਭੇਜ ਦਿੱਤ", "ਹਟਾ ਦਿੱਤ", "ପଠାଇ ଦେଇଛି", "ପଠାଇଦେଇଛି", "ବିଲୋପ କରିଛି",
     ];
-    let starts = answer.trim_start();
+    if admits(answer) || answer.trim_end().ends_with(['?', '？']) {
+        return false;
+    }
     let small = answer.to_lowercase();
-    !admits(answer) && !answer.trim_end().ends_with(['?', '？']) && (LATIN.is_match(&small) || OTHER.iter().any(|words| answer.contains(words)) || starts.starts_with("हो गया") || starts.starts_with("हो गई"))
+    let done = ["हो गया", "हो गई"].iter().any(|words| answer.trim_start().starts_with(words));
+    done || OTHER.iter().any(|words| answer.contains(words)) || OWN.is_match(&small) || !asks_fact && PASSIVE.is_match(&small)
 }
 
 /// A view without the sentence about the action above it.
@@ -301,6 +311,7 @@ mod tests {
             "I've just sent it.",
             "Done!",
             "Your order has been placed.",
+            "Your note has been saved.",
             "Asha ko mail bhej diya hai.",
             "Order kar diya, kal aayega.",
             "Ho gaya!",
@@ -308,8 +319,11 @@ mod tests {
             "हो गया।",
             "மின்னஞ்சலை அனுப்பிவிட்டேன்.",
         ] {
-            assert!(claims_act(claim), "{claim}");
+            assert!(claims_act(claim, false), "{claim}");
         }
+        // "When was the book published?" The answer is about the book. But "I sent it" is always about Dost.
+        assert!(!claims_act("The book was published in 1997.", true) && !claims_act("The match was cancelled because of rain.", true));
+        assert!(claims_act("I sent the mail to Asha.", true) && claims_act("Mail bhej diya hai.", true));
         for other in [
             "I did not send it.",
             "Mail nahi bheja.",
@@ -320,7 +334,7 @@ mod tests {
             "Main theek hoon, aap batao!",
             "I can send, save and order things for you.",
         ] {
-            assert!(!claims_act(other), "{other}");
+            assert!(!claims_act(other, false), "{other}");
         }
     }
 

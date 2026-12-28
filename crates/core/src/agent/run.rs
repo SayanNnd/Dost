@@ -19,6 +19,7 @@ use super::{
     computer_tools::{SAME_PICTURE, click_word},
     detour::{Detours, ROUND, ROUNDS, allowed_rounds},
     doubt::{Doubt, STARTED, Watch, admits, claims_act, view_of, window_of},
+    follow::asks_fact,
     planner::{PLAN, Planner, Planning, Trace},
     safety::{Decide, did_work},
     sums::{self, CALCULATE, NOT_TYPED},
@@ -211,7 +212,7 @@ pub(super) fn only_looks(name: &str) -> bool {
     ["note", CHECKLIST, CALCULATE].contains(&name) || ["read_", "look_", "list_"].iter().any(|start| name.starts_with(start))
 }
 
-/// A call that does more than look, in any request of this talk.
+/// A call that does more than look.
 fn did_something(message: &Message) -> bool {
     matches!(message, Message::Assistant { calls, .. } if calls.iter().any(|call| !only_looks(&call.function.name)))
 }
@@ -474,6 +475,9 @@ impl Agent<'_> {
         let (mut noted, mut used) = (false, false);
         // A tool did something that worked, and the model already heard that its "done" has nothing behind it.
         let (mut acted, mut claimed) = (false, false);
+        // In an earlier request of this talk. A step of this one that failed is no reason to believe a "done".
+        let earlier = messages.iter().any(did_something);
+        let asks_fact = self.check.is_some_and(|(_, request)| asks_fact(request));
         let mut here = self.check.is_some_and(|(_, request)| means_this_window(request));
         // A lesson has its own way to look.
         let mut first = self.tools.iter().find(|tool| self.freefall && !lesson && LOOKS.contains(&tool.name)).map(|tool| first_look(tool.name));
@@ -551,7 +555,7 @@ impl Agent<'_> {
                     continue;
                 }
                 // "Sent!", and nothing in this task did that.
-                if self.habits.verify && !(acted || refused || closing || lesson) && claims_act(text) {
+                if self.habits.verify && !(acted || refused || closing || lesson) && claims_act(text, asks_fact) {
                     if !claimed {
                         claimed = true;
                         messages.push(Message::Aside(
@@ -563,7 +567,7 @@ impl Agent<'_> {
                         continue;
                     }
                     // It says so again. In the first task of a talk there is no earlier action that it can mean, so only the screen can prove it.
-                    if !messages.iter().any(did_something) && self.shows_nothing_of(text).await? {
+                    if !earlier && self.shows_nothing_of(text).await? {
                         let mut trail = self.trail.borrow_mut();
                         (trail.ended, trail.stuck) = (true, true);
                         return Ok(answer(messages, NOT_DONE));

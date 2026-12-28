@@ -32,6 +32,7 @@ const PARTS: &[&str] = &[
 ];
 
 /// The first word of a part of an address, such as "/account/delete" or "/cart/remove-item".
+#[rustfmt::skip]
 const STEPS: [&str; 24] = [
     "delete", "remove", "erase", "destroy", "unsubscribe", "optout", "logout", "logoff", "signout", "signoff", "deactivate", "disable", "terminate", "cancel", "confirm", "approve",
     "accept", "reject", "decline", "revoke", "pay", "purchase", "withdraw", "uninstall",

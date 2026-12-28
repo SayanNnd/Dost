@@ -30,7 +30,8 @@
   ].join('|'));
   // A PIN alone is private. With one of the words below, it is the number of a post office.
   const PIN = new RegExp('(?:^|[^a-z])pin(?:$|[^a-z])|(?:^|[ -@])(?:पिन|পিন|పిన్|ಪಿನ್|പിൻ|પિન|ਪਿੰ?ਨ|ପିନ୍?)(?:$|[ -@])');
-  const POSTAL = new RegExp('pin ?code|postal|post office|zip|area|address|city|district|village|delivery|पिन ?कोड|डाक|পিন ?কোড|పిన్ ?కోడ్|ಪಿನ್ ?ಕೋಡ್|പിൻ ?കോഡ്|પિન ?કોડ|ਪਿੰ?ਨ ?ਕੋਡ|ପିନ୍? ?କୋଡ୍?');
+  const POSTAL = new RegExp('pin ?code|postal|zip|पिन ?कोड|পিন ?কোড|పిన్ ?కోడ్|ಪಿನ್ ?ಕೋಡ್|പിൻ ?കോഡ്|પિન ?કોડ|ਪਿੰ?ਨ ?ਕੋਡ|ପିନ୍? ?କୋଡ୍?');
+  const PLACE = new RegExp('(?:^|[^a-z])(?:post office|area|address|city|district|village|delivery)(?:$|[^a-z])|डाक');
   const refs = new Map();
   const numbers = new WeakMap(); // The other way round, so that a page with thousands of links stays fast.
   let next = 1;
@@ -95,7 +96,7 @@
     const auto = (el.getAttribute('autocomplete') || '').toLowerCase();
     if (el.type === 'password' || auto.includes('password') || auto === 'one-time-code' || auto.startsWith('cc-')) return true;
     const words = plain(`${nameOf(el)} ${el.name || ''} ${el.id || ''}`);
-    return PRIVATE_NAMES.test(words) || PIN.test(words) && !POSTAL.test(words) && !auto.includes('postal-code');
+    return PRIVATE_NAMES.test(words) || PIN.test(words) && !POSTAL.test(words) && !PLACE.test(plain(nameOf(el))) && !auto.includes('postal-code');
   }
 
   function refOf(el) {

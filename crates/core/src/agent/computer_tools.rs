@@ -7,6 +7,7 @@ use serde_json::{Value, json};
 
 use super::{
     links::link_acts,
+    safety::item,
     tool::{Args, Facts, Output, Tool, cut, same_item, text, yes},
 };
 use crate::{LocalBoxFuture, Result};
@@ -28,11 +29,12 @@ pub struct Item {
 
 /// The item that has the keyboard, from the text of a view, and never what is written in it.
 pub fn focus_of(view: &str) -> String {
-    let line = view.lines().find(|line| line.starts_with('[') && line.contains(" (cursor is here)"));
-    let item = line.and_then(|line| {
-        let (_, item) = line.split_once("] ")?;
-        let (end, _) = item.match_indices('"').nth(1)?;
-        Some(&item[..=end])
+    let item = view.lines().find_map(|line| {
+        let words = item(line)?;
+        // The mark stands after the name and the value. In a quote it is only a word of the page.
+        let (_, marks) = words.rsplit_once('"')?;
+        let (end, _) = words.match_indices('"').nth(1).filter(|_| marks.contains(" (cursor is here)"))?;
+        Some(&words[..=end])
     });
     item.unwrap_or_default().to_owned()
 }

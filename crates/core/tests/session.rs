@@ -331,7 +331,7 @@ async fn a_stop_while_the_question_is_open_keeps_the_task() {
                 match kind {
                     "offer" => session.offer("bijli ka bill", pending(), settled).await,
                     "remind" => session.remind("bijli ka bill", pending(), settled).await,
-                    _ => session.point_to("bijli ka bill", "Laptop", pending(), settled).await,
+                    _ => assert!(!session.point_to("bijli ka bill", "Laptop", pending(), settled).await),
                 }
             },
             async {
@@ -373,7 +373,8 @@ async fn an_answer_on_another_device_closes_the_question_and_starts_nothing() {
 async fn a_task_of_another_device_never_starts_here() {
     for (button, skipped) in [(Answer::Yes, 0), (Answer::No, 1)] {
         let (session, world) = setup([now(call()), now(say("ok"))], "yes", 0.0, Voice::Quick);
-        join!(session.point_to("bijli ka bill", "Laptop", pending(), async { world.settled.set(world.settled.get() + 1) }), async {
+        let skip = async { world.settled.set(world.settled.get() + 1) };
+        join!(async { assert!(session.point_to("bijli ka bill", "Laptop", pending(), skip).await) }, async {
             tick().await;
             assert!(world.asked.borrow()[0].as_ref().unwrap().contains("You can start it here: Laptop"));
             session.press(button);
@@ -837,7 +838,7 @@ async fn a_yes_counts_right_after_the_words_yes_or_no_and_a_longer_echo_does_not
     let (session, world) = setup([now(call()), now(say("ok"))], "yes", 0.9, Voice::Quick);
     join!(session.submit("mail bhejo"), async {
         tick().await;
-        let question = world.said.borrow().last().cloned().unwrap();
+        let question = world.spoken.borrow().last().unwrap().0.clone();
         session.heard(&question, None).await; // The microphone hears Dost.
         tick().await;
         assert_eq!(world.sent.get(), 0);

@@ -324,7 +324,9 @@ async fn i_sent_it_without_any_action_is_never_the_answer() {
 async fn here_means_the_window_in_front_and_not_a_program_with_the_same_name() {
     let paint = || screen("", "Test Paint", &["[1] button \"Brush\""]);
     let prism = Prism(0.95, Cell::new(0));
-    for (request, held) in [("Yahan paint mein ek ghar banao", true), ("यहाँ पेंट में घर बनाओ", true), ("Yahan Paint kholo", false), ("Paint mein ghar banao", false)] {
+    let requests =
+        [("Yahan paint mein ek ghar banao", true), ("यहाँ पेंट में घर बनाओ", true), ("Yahan Paint kholo", false), ("Paint mein ghar banao", false)];
+    for (request, held) in requests {
         let (open, opened) = app("open_app", &[paint()]);
         let (draw, _) = app("paint", &[paint()]);
         let (_, messages) = run_for(request, &[open, draw], vec![call("open_app", "Paint"), call("paint", ""), say("The house is there.")], Some(&prism)).await;

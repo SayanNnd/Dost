@@ -288,8 +288,9 @@ impl Engine {
                     } else if task.on.is_empty() {
                         engine.session.offer(&task.task, gone, settled).await;
                     } else {
-                        engine.session.point_to(&task.task, &task.on, gone, settled).await;
-                        answered.set(true);
+                        // "OK" does not settle it, because the other device still starts it. But this one is quiet about it.
+                        let heard = engine.session.point_to(&task.task, &task.on, gone, settled).await;
+                        answered.set(heard);
                     }
                     // The user stopped the question and did not answer it. The task is still saved, and Dost asks again later.
                     quiet.insert(key, if answered.get() { i64::MAX } else { rt::now_ms() + ASK_AGAIN_MS });

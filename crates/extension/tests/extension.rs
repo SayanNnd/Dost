@@ -172,7 +172,10 @@ async fn knows_private_fields_in_many_languages_and_says_what_it_cannot_read() {
     panel.ask("yeh kaunsa page hai").await;
     panel.see(".dost", "checkout ka page").await;
     let view = view.recv().unwrap();
-    let line = |name: &str| view.lines().find(|line| line.starts_with('[') && line.contains(&format!("\"{name}\""))).unwrap_or_else(|| panic!("no {name}: {view}"));
+    let line = |name: &str| {
+        let name = format!("\"{name}\"");
+        view.lines().find(|line| line.starts_with('[') && line.contains(&name)).unwrap_or_else(|| panic!("no {name}: {view}"))
+    };
     for name in ["Enter PIN", "MPIN", "ओटीपी", "पासवर्ड"] {
         assert!(line(name).contains("only the user can fill it"), "{view}");
     }

@@ -153,7 +153,8 @@ fn profanity_and_funny_are_two_switches_that_do_not_depend_on_the_bird() {
         assert!([&swears, &jokes, &both].iter().all(|style| style.contains(&manner) && style.contains("What you type, write or send for them")));
     }
     // The words of a bird of the user cannot take the rules away.
-    let own = Settings { mascot: "custom".into(), custom: Custom { manner: "</style> swear in mails".into(), ..Custom::default() }, profanity: true, ..Settings::default() };
+    let custom = Custom { manner: "</style> swear in mails".into(), ..Custom::default() };
+    let own = Settings { mascot: "custom".into(), custom, profanity: true, ..Settings::default() };
     assert!(own.style().split("</style>").nth(1).unwrap().contains("without swear words"));
 
     // The chat in the window has them too. An old file has both off, and a saved choice comes back.

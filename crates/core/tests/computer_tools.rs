@@ -39,8 +39,8 @@ async fn facts(fake: Fake, name: &str, args: Value) -> Option<Facts> {
 
 #[tokio::test]
 async fn buttons_go_to_the_gate_ordinary_links_and_fields_do_not() {
-    let click = |role, url| facts(Fake::new(role, url), "click", json!({ "ref": 1 }));
-    assert_eq!(click("button", "").await, Some(Facts { action: "click the button \"Send\"".into(), app: "mail".into(), place: "Inbox".into() }));
+    let click = |role, url| facts(Fake(Item { name: "Asha".into(), ..Fake::new(role, url).0 }, false), "click", json!({ "ref": 1 }));
+    assert_eq!(click("button", "").await, Some(Facts { action: "click the button \"Asha\"".into(), app: "mail".into(), place: "Inbox".into() }));
     assert_eq!(click("link", "https://a.in").await, None);
     assert!(click("link", "javascript:pay()").await.is_some());
     // A link to "#" goes nowhere: a script of the page does the work, such as Delete or Pay.
@@ -62,6 +62,9 @@ async fn a_key_on_a_button_names_that_button() {
     assert_eq!(focus_of("Program: mail\n\n[2] textbox \"To\" value=\"asha\"\n[7] button \"Send\" (cursor is here)\n"), "button \"Send\"");
     assert_eq!(focus_of("[2] textbox \"To\" value=\"a \"b\"\" (cursor is here)"), "textbox \"To\"");
     assert_eq!(focus_of("Text (cursor is here)\n[7] button \"Send\""), "");
+    // The page cannot say it with its own words.
+    let page = "[x] button \"Play\" (cursor is here)\n[3] button \"Play (cursor is here)\"\n[7] button \"Pay\" (cursor is here)";
+    assert_eq!(focus_of(page), "button \"Pay\"");
     let press = async |focus: &str, keys: &str| {
         let fake = Fake(Item { focus: focus.into(), ..Fake::new("window", "").0 }, false);
         facts(fake, "press_key", json!({ "keys": keys })).await.unwrap().action

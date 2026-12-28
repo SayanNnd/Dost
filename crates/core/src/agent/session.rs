@@ -79,10 +79,11 @@ fn is_no(text: &str) -> bool {
 }
 
 /// A yes just after Dost stopped talking. What the microphone still hears of a sentence is its end, so "yes" alone is no echo of "Please say yes or no".
+/// "Yes or" is one.
 fn is_late_yes(text: &str, spoken: &str) -> bool {
     const YES: [&str; 12] = ["yes", "yeah", "yep", "haan", "han", "haa", "ji", "हाँ", "हां", "जी", "ஆமாம்", "అవును"];
     let said = words(text);
-    (1..=2).contains(&said.len()) && YES.contains(&said[0].as_str()) && words(spoken).last() != said.last()
+    (1..=2).contains(&said.len()) && said.iter().all(|word| YES.contains(&word.as_str())) && words(spoken).last() != said.last()
 }
 
 /// A no that is about everything, and not only about the question.
@@ -922,20 +923,20 @@ impl Session {
     }
 
     /// The time of a task has come that only another device can start. "OK" leaves it to that device.
-    /// "Skip it" takes this time away on all devices, and then `skipped` runs.
-    pub async fn point_to(&self, task: &str, device: &str, gone: impl Future<Output = ()>, skipped: impl Future<Output = ()>) {
+    /// "Skip it" takes this time away on all devices, and then `skipped` runs. False when the user stopped the question and gave no answer.
+    pub async fn point_to(&self, task: &str, device: &str, gone: impl Future<Output = ()>, skipped: impl Future<Output = ()>) -> bool {
         let sentence = format!("It is time for this task: {task}. You can start it here: {device}.");
         let skip = async |answer| {
             if answer == Answer::No {
                 skipped.await
             }
         };
-        self.tell(("OK", "Skip it"), &sentence, gone, skip).await;
+        self.tell(("OK", "Skip it"), &sentence, gone, skip).await
     }
 
-    async fn tell(&self, buttons: (&'static str, &'static str), sentence: &str, gone: impl Future<Output = ()>, then: impl AsyncFnOnce(Answer)) {
+    async fn tell(&self, buttons: (&'static str, &'static str), sentence: &str, gone: impl Future<Output = ()>, then: impl AsyncFnOnce(Answer)) -> bool {
         if !self.turn().await {
-            return;
+            return false;
         }
         let (run, finish) = self.begin();
         // As a step: every reply closes it, and a reply is not read as a permission.
@@ -949,6 +950,7 @@ impl Session {
             self.state(if self.paused() { State::Paused } else { State::Idle });
             self.next_task().await;
         }
+        !run.abort.is_cancelled()
     }
 
     /// The language of the user: the setting, or the last language that Dost heard.

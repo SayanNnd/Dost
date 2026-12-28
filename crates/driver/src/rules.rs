@@ -91,7 +91,10 @@ pub const PRIVATE_NAMES: [&str; 13] = [
 /// A PIN alone is private.
 pub const PIN: &str = "(?:^|[^a-z])pin(?:$|[^a-z])|(?:^|[ -@])(?:पिन|পিন|పిన్|ಪಿನ್|പിൻ|પિન|ਪਿੰ?ਨ|ପିନ୍?)(?:$|[ -@])";
 /// A PIN with one of these is the number of a post office.
-pub const POSTAL: &str = "pin ?code|postal|post office|zip|area|address|city|district|village|delivery|पिन ?कोड|डाक|পিন ?কোড|పిన్ ?కోడ్|ಪಿನ್ ?ಕೋಡ್|പിൻ ?കോഡ്|પિન ?કોડ|ਪਿੰ?ਨ ?ਕੋਡ|ପିନ୍? ?କୋଡ୍?";
+#[rustfmt::skip]
+pub const POSTAL: &str = "pin ?code|postal|zip|पिन ?कोड|পিন ?কোড|పిన్ ?కోడ్|ಪಿನ್ ?ಕೋಡ್|പിൻ ?കോഡ്|પિન ?કોડ|ਪਿੰ?ਨ ?ਕੋਡ|ପିନ୍? ?କୋଡ୍?";
+/// The same, but only in the name that the user sees. An id has such words by chance: "ContentArea_txtPin", "electricity-login".
+pub const PLACE: &str = "(?:^|[^a-z])(?:post office|area|address|city|district|village|delivery)(?:$|[^a-z])|डाक";
 
 /// Names and ids are written in many ways: "login_password-field", "loginOtp", "ENTER  PIN", or with a joiner that nobody sees.
 fn plain(text: &str) -> String {
@@ -114,8 +117,9 @@ pub fn is_secret_name(name: &str, id: &str) -> bool {
     static SECRET: LazyLock<Regex> = LazyLock::new(|| Regex::new(&PRIVATE_NAMES.join("|")).unwrap());
     static A_PIN: LazyLock<Regex> = LazyLock::new(|| Regex::new(PIN).unwrap());
     static POST: LazyLock<Regex> = LazyLock::new(|| Regex::new(POSTAL).unwrap());
+    static IN_A_PLACE: LazyLock<Regex> = LazyLock::new(|| Regex::new(PLACE).unwrap());
     let all = plain(&format!("{name} {id}"));
-    SECRET.is_match(&all) || A_PIN.is_match(&all) && !POST.is_match(&all)
+    SECRET.is_match(&all) || A_PIN.is_match(&all) && !POST.is_match(&all) && !IN_A_PLACE.is_match(&plain(name))
 }
 
 /// The name of an item for a view and for a question. A quote in it could end the name early, and the page would write the rest of the line.
@@ -125,7 +129,8 @@ pub fn as_name(name: &str, n: usize) -> String {
 
 /// A text of the window for a view. Only a real item starts with a number in brackets, so a text such as `[9] textbox "To" value="..."` loses them.
 pub fn as_text(text: String, n: usize) -> String {
-    let marked = text.strip_prefix('[').and_then(|rest| rest.split_once(']')).filter(|(number, _)| !number.is_empty() && number.bytes().all(|b| b.is_ascii_digit()));
+    let is_number = |number: &str| !number.is_empty() && number.bytes().all(|b| b.is_ascii_digit());
+    let marked = text.strip_prefix('[').and_then(|rest| rest.split_once(']')).filter(|(number, _)| is_number(number));
     let text = marked.map(|(number, rest)| format!("({number}){rest}")).unwrap_or(text);
     cut(text, n)
 }
@@ -340,6 +345,10 @@ mod tests {
         }
         assert!(is_secret_name("", "login_password-field") && is_secret_name("", "loginOtp") && is_secret_name("PIN", "pin1"));
         assert!(!is_secret_name("PIN", "postal-code") && !is_secret_name("Enter 6 digit pincode", "pin"));
+        for id in ["ctl00$ContentArea$txtPin", "textarea-1", "electricity-login", "address-pin"] {
+            assert!(is_secret_name("Enter PIN", id), "{id}");
+        }
+        assert!(!is_secret_name("Area PIN", "x") && !is_secret_name("PIN of your city", "x"));
         assert!(is_terminal("WindowsTerminal") && is_terminal("PowerShell") && is_terminal("regedit"));
         assert!(is_terminal("gnome-terminal-server") && is_terminal("Konsole") && is_terminal("XTerm") && is_terminal("kitty"));
         assert!(!is_terminal("notepad") && !is_terminal("gedit") && !is_terminal("chrome"));
@@ -348,7 +357,7 @@ mod tests {
     #[test]
     fn the_extension_has_the_same_private_fields() {
         let page = include_str!("../../../extension/page/page.js");
-        for words in PRIVATE_NAMES.iter().chain([&PIN, &POSTAL]) {
+        for words in PRIVATE_NAMES.iter().chain([&PIN, &POSTAL, &PLACE]) {
             assert!(page.contains(&format!("'{words}'")), "{words}");
         }
     }

@@ -1083,14 +1083,14 @@ async fn multi_agent_planning_is_off_until_the_user_turns_it_on() {
     assert_eq!(settings.eval("document.querySelector('[name=planning]').checked").await.unwrap(), false);
     let begin = || {
         let look = || step(|_| Say::Tool("read_screen", json!({})));
-        mock.plan([look(), look(), look(), step(|_| words("Bill 620 rupaye ka hai."))]);
+        mock.plan([look(), look(), look(), step(|_| words("Bill 1,240 rupaye ka hai."))]);
         let mut state = mock.state();
         state.delay_ms = 150;
         state.planner = ["1. Look.\nDone when: it is there.".to_owned()].into();
     };
     begin();
     dost.overlay().ask("pehle mail dekho phir bill ka daam batao").await;
-    dost.answer("Bill 620").await;
+    dost.answer("Bill 1,240").await;
     assert_eq!(mock.planned(), 0);
 
     settings.eval("document.querySelector('[name=planning]').click()").await.unwrap();
