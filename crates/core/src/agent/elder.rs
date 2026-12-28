@@ -89,6 +89,31 @@ pub fn asks_again(text: &str) -> Option<Again> {
     }
 }
 
+/// "Ghar wapas": stop, and show the first screen of the phone. The button has these words in each language. "Ghar jaana hai" is a wish for a
+/// taxi or a map, so it is not here.
+pub fn asks_for_home(text: &str) -> bool {
+    const HOME: [&str; 15] = [
+        "ghar wapas",
+        "ghar vapas",
+        "wapas ghar",
+        "home screen",
+        "होम स्क्रीन",
+        "घर वापस",
+        "শুরুতে ফিরুন",
+        "முதல் திரைக்கு",
+        "మొదటికి వెళ్ళండి",
+        "सुरुवातीला परत",
+        "શરૂઆતમાં પાછા",
+        "ಮೊದಲಿಗೆ ಹೋಗಿ",
+        "തുടക്കത്തിലേക്ക്",
+        "ਘਰ ਵਾਪਸ",
+        "ଆରମ୍ଭକୁ ଫେରନ୍ତୁ",
+    ];
+    const MOVE: &str = "chalo jao jaao le par pe चलो जाओ ले पर go to the";
+    let bare: Vec<_> = words(text).into_iter().filter(|w| !has(MOVE, w) && (!has(SMALL, w) || has(REPEAT, w))).collect();
+    HOME.contains(&bare.join(" ").as_str())
+}
+
 /// The end of the prompt in elder mode. It is about the words only, and gives no permission.
 pub const MANNER: &str = "\n\nWho you talk to\n\
     - The user is an older person who may not see or hear well, and who may not know the words of a phone. \

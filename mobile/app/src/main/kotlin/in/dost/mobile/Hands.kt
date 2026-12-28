@@ -49,6 +49,9 @@ object Hands {
         return start(context, Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", clean, null)))
     }
 
+    /** The first screen of the phone, also while Dost cannot use other apps. */
+    fun home(context: Context): String = HandsService.now?.key("home") ?: start(context, Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME))
+
     private fun start(context: Context, intent: Intent): String {
         // Android lets the accessibility service open an app from the background.
         (HandsService.now ?: context).startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))

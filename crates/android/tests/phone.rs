@@ -33,6 +33,7 @@ struct Practice {
     websites: Vec<String>,
     /// The messages of the app "chat".
     chat: Vec<&'static str>,
+    keys: Vec<Value>,
 }
 
 /// In place of the keystore of a phone.
@@ -119,6 +120,11 @@ impl Practice {
             "url" => {
                 self.opened.push(args["url"].as_str().unwrap().into());
                 self.app = "browser";
+                Ok("Done.".into())
+            }
+            "key" => {
+                self.keys.push(args["key"].clone());
+                self.app = "home";
                 Ok("Done.".into())
             }
             "circle" => {
@@ -774,4 +780,40 @@ async fn without_elder_mode_the_question_goes_to_the_model_as_before() {
     test.tell("submit", "Yeh sach hai kya?");
     test.see("dost", "dekh leta").await;
     assert!(!test.mock.state().bodies.iter().any(|body| body.contains("check_fraud")));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn ghar_wapas_stops_everything_and_says_only_what_the_list_proves() {
+    let test = elder(json!({})).await;
+    // The question is open, so nothing went out.
+    test.mock.plan(mail_plan());
+    test.tell("submit", "asha@example.in ko mail karo");
+    test.see("ask", "Send").await;
+    test.tell("submit", "Ghar wapas");
+    test.see("dost", "Nothing was sent").await;
+    assert!(test.sent().is_empty());
+    assert_eq!(test.phone.lock().unwrap().keys, [json!("home")]);
+    // The mail is out, and the task still runs. Then Dost must not say that nothing was sent.
+    test.phone.lock().unwrap().app = "mail";
+    let mut plan = mail_plan();
+    plan.pop();
+    plan.push(step(|_| Say::Tool("wait_for_user", json!({ "need": "Look at the mail." }))));
+    test.mock.plan(plan);
+    test.tell("submit", "asha@example.in ko ek aur mail karo");
+    let asked = async |count| wait_for("the question", 10_000, async || Ok((times_with(&test, "ask", "Send") == count).then_some(()))).await;
+    asked(2).await;
+    test.tell("press", "yes");
+    test.see("ask", "Look at the mail").await;
+    test.tell("home", "");
+    let said = test.see("dost", "I already did this").await;
+    assert!(said.contains("Send") && !said.contains("Nothing was sent"), "{said}");
+    assert_eq!(test.sent().len(), 1);
+    assert_eq!(test.phone.lock().unwrap().keys.len(), 1, "the app itself goes home after its button");
+    // Without a task there is nothing to say about one.
+    test.tell("submit", "home screen");
+    test.see("dost", "I stopped everything.\"").await;
+}
+
+fn times_with(t: &Test, kind: &str, words: &str) -> usize {
+    t.phone.lock().unwrap().shown.iter().filter(|e| e["type"] == kind && e["payload"].to_string().contains(words)).count()
 }

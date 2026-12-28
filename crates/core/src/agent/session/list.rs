@@ -34,6 +34,11 @@ impl Queued {
         let begun = lesson || !done.borrow().is_empty();
         Self { rest: begun.then(|| Rest { steps: Vec::new(), done, lesson }), ..Self::new(id, task) }
     }
+
+    /// It did something already that is hard to undo.
+    pub(super) fn did(&self) -> bool {
+        self.rest.as_ref().is_some_and(|rest| !rest.done.borrow().is_empty())
+    }
 }
 
 /// What stays of a task that waits in the middle. A permission is not a part of it.

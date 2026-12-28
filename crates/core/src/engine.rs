@@ -317,6 +317,13 @@ impl Engine {
         self.session.stop().await;
     }
 
+    /// "Ghar wapas", the button of elder mode: the same, and one sentence about what Dost did. The app shows the home screen itself, at once.
+    pub async fn home(&self) {
+        self.parts.take();
+        self.stop_listening();
+        self.session.home(true).await;
+    }
+
     // ---------------------------------------------------------------- ears
 
     pub fn listening(&self) -> bool {

@@ -123,12 +123,17 @@ fn empty_fields(view: &str) -> Vec<&str> {
     view.lines().filter(|l| item(l).is_some_and(|item| item.starts_with("textbox \"")) && l.contains(" (empty)")).take(10).collect()
 }
 
+/// The words of this action say that it sends something.
+pub(super) fn sends(action: &str) -> bool {
+    const SENDS: [&str; 14] = ["send", "bhej", "post", "submit", "reply", "publish", "share", "forward", "भेज", "सेंड", "पोस्ट", "सबमिट", "जवाब", "शेयर"];
+    let action = action.to_lowercase();
+    SENDS.iter().any(|word| action.contains(word))
+}
+
 /// To whom and what: the words in the fields on the screen, as they are, for the question before they go out. "Send?" alone does not show the
 /// user that a mail has the wrong amount in it. The view never has the words of a private field.
 fn written(action: &str, view: &str) -> String {
-    const SENDS: [&str; 14] = ["send", "bhej", "post", "submit", "reply", "publish", "share", "forward", "भेज", "सेंड", "पोस्ट", "सबमिट", "जवाब", "शेयर"];
-    let action = action.to_lowercase();
-    if !SENDS.iter().any(|word| action.contains(word)) {
+    if !sends(action) {
         return String::new();
     }
     const NOT: [&str; 6] = ["search", "url", "filter", "find", "khoj", "खोज"];
@@ -537,7 +542,11 @@ impl Gate for SafetyGate<'_> {
             self.allowed.take();
             let mut shown = String::new();
             let reply = if tool.always_ask {
-                self.user.confirm_exact(format!("I am about to {} {}. Should I go ahead?", tool.asks, facts.place), facts.action.clone()).await?
+                let reply = self.user.confirm_exact(format!("I am about to {} {}. Should I go ahead?", tool.asks, facts.place), facts.action.clone()).await?;
+                if reply.answer == Answer::Yes {
+                    self.allowed.replace(Some((facts.action.clone(), facts.place.clone())));
+                }
+                reply
             } else {
                 let request = self.user.request();
                 let view = if self.told.get() { String::new() } else { self.user.view() };

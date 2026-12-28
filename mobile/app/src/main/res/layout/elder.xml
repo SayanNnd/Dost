@@ -19,6 +19,9 @@
         <Button android:id="@+id/elder_family" style="@style/Large" android:layout_marginTop="12dp" android:drawableStart="@drawable/call" android:drawablePadding="12dp" />
         <Button android:id="@+id/elder_police" style="@style/Large" android:layout_marginTop="12dp" android:drawableStart="@drawable/call" android:drawablePadding="12dp" />
         <Button android:id="@+id/elder_fraud" style="@style/Large" android:layout_marginTop="12dp" />
-        <Button android:id="@+id/elder_end" style="@style/Large.Square" android:layout_marginTop="12dp" />
+        <LinearLayout android:id="@+id/elder_last" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:baselineAligned="false">
+            <Button android:id="@+id/elder_home" style="@style/Large.Square" android:paddingHorizontal="12dp" android:layout_width="0dp" android:layout_height="match_parent" android:layout_marginEnd="12dp" android:layout_weight="1" />
+            <Button android:id="@+id/elder_end" style="@style/Large.Square" android:paddingHorizontal="12dp" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" />
+        </LinearLayout>
     </LinearLayout>
 </merge>

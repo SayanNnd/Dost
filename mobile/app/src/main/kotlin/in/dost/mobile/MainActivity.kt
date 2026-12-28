@@ -204,5 +204,11 @@ object Talk {
         context.stopService(Intent(context, TalkService::class.java))
     }
 
+    /** "Ghar wapas" of elder mode: Dost stops everything, the phone shows its first screen, and the panel stays for the last words. */
+    fun home(context: Context) {
+        Dost.goHome()
+        context.stopService(Intent(context, TalkService::class.java))
+    }
+
     private fun open(context: Context, intent: Intent) = context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
 }

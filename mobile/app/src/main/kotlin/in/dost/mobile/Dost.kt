@@ -293,6 +293,18 @@ object Dost {
         leave.run()
     }
 
+    /** "Ghar wapas": the first screen of the phone at once. Then the engine stops everything and says what it did, and the panel stays for these words. */
+    fun goHome() {
+        speaker.stop()
+        muted = false
+        writing = false
+        help = false
+        stopListening()
+        reveal()
+        tell("home")
+        hands.execute { runCatching { Hands.home(context) } }
+    }
+
     // ------------------------------------------------------------ from the engine
 
     private fun read(from: Long) {

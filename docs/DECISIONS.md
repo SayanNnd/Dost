@@ -530,6 +530,15 @@ Each decision has a number that never changes. To add one, copy the template at 
 - **Limit:** measured on 28 December 2026 with the 40 messages of `crates/core/tests/fraud.json`, which we wrote after real cases, and with 24 more that the limit did not see. Rules and Prism together found 20 of 20 and 12 of 12 frauds. The rules alone found 17 of 20 and 9 of 12: a false relative, a false job, a son in prison, a false parcel, a tax refund and a false officer need Prism. One real message of 32 was a false alarm: the delivery code of a shop (Prism 0.97). A recharge message came close (0.91). A screen with six real messages gave up to 0.91. Nobody has tested it with real messages of real people, and no person who speaks the languages at home has checked the sentences.
 - **Proof:** `crates/core/tests/fraud.rs`, and `is_this_a_fraud_has_two_answers_and_no_model_writes_them` in `crates/android/tests/phone.rs`
 
+## D-63: "Ghar wapas" goes to the home screen, and the done list says what Dost did
+
+- **Decision:** the panel of elder mode has a button "Go home". The app shows the home screen at once. The engine stops the voice, the microphone, the task and its question. Then Dost says one sentence. "Nothing was sent" comes only when a task was open, no action ended in the middle, the gate let no risky action begin, and no step has a word such as "send" or an Enter. If a risky action began, Dost names it. In all other cases Dost says only that it stopped. By voice, only "ghar wapas" and "home screen" do the same. "Ghar jaana hai" is a wish for a taxi.
+- **Other choice:** the model says what it did.
+- **Price:** Dost sometimes says "the last step may have worked" when nothing went out.
+- **Gain:** the sentence cannot be a guess of a model. It comes at once, also when Sarvam 105B does not answer.
+- **Limit:** the list has only the risky actions that Prism found. If Prism takes a "Send" for harmless and the button has another name, the list does not know it. What the user sent with their own hand is not in it.
+- **Proof:** `ghar_wapas_stops_everything_and_says_only_what_the_list_proves` in `crates/android/tests/phone.rs`, and `ghar_wapas_is_the_button_and_not_a_wish_for_a_taxi` in `crates/core/tests/elder.rs`
+
 ## Template
 
 ```

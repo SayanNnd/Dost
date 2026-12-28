@@ -76,6 +76,7 @@ One switch in Settings, "Bird and voice". It is off by default, and without it n
 - **The labels** are in Hindi, Bengali, Tamil, Telugu, Marathi, Gujarati, Kannada, Malayalam, Punjabi and Odia. The panel and the page read one table, `mobile/page/words.js`. In other languages they are in English. An error of Dost is still in English too.
 - **"Phir se bolo" and "dheere bolo"**, or the buttons "Say it again" and "Slower", repeat the open question or the last answer at once, without a model. "Thoda tez bolo" brings the normal pace back.
 - **"Is this a fraud?"** A button under the panel, or "yeh sach hai kya?". Dost reads the app in front one time and says one of two fixed sentences: it looks like fraud, or Dost cannot be sure. It never says that something is safe. The rules and the sentences are in `crates/core/src/agent/fraud.rs`, and D-62 has the numbers. After the answer there are two buttons: call the trusted person, and call 1930. They only open the dialler.
+- **"Go home"**, or "ghar wapas" by voice, stops everything and shows the home screen. Then Dost says what it did. It says "nothing was sent" only when the list of its actions proves that (`Inner::left` in `crates/core/src/agent/session.rs`, D-63). The button next to it is "Stop" while Dost works, and "Close" after that.
 - **The trusted person** has a name and a number in the settings, under the switch. `Dost.trusted` gives both to the panel. No request to Sarvam has them.
 - **The first page** has one large button and a link to the settings, for the family.
 

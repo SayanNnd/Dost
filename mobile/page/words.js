@@ -23,7 +23,6 @@ window.DOST_WORDS = {
     "Reading the paper": "काग़ज़ पढ़ा जा रहा है",
     "Say it again": "फिर से बोलिए",
     "Slower": "धीरे बोलिए",
-    "Stop everything": "सब बंद करें",
     "Stop the lesson": "सीखना बंद करें",
     "Only this": "सिर्फ़ यह",
     "Both": "दोनों",
@@ -33,7 +32,8 @@ window.DOST_WORDS = {
     "Is this a fraud?": "क्या यह धोखा है?",
     "Call my family": "घर वालों को फ़ोन",
     "Call {name}": "{name} को फ़ोन",
-    "Call 1930": "1930 पर फ़ोन (साइबर पुलिस)"
+    "Call 1930": "1930 पर फ़ोन (साइबर पुलिस)",
+    "Go home": "घर वापस"
   },
   "bn": {
     "Tap and talk": "টিপুন আর বলুন",
@@ -55,7 +55,6 @@ window.DOST_WORDS = {
     "Reading the paper": "কাগজ পড়ছি",
     "Say it again": "আবার বলুন",
     "Slower": "আস্তে বলুন",
-    "Stop everything": "সব বন্ধ করুন",
     "Stop the lesson": "শেখা বন্ধ করুন",
     "Only this": "শুধু এটা",
     "Both": "দুটোই",
@@ -65,7 +64,8 @@ window.DOST_WORDS = {
     "Is this a fraud?": "এটা কি প্রতারণা?",
     "Call my family": "বাড়ির লোককে ফোন",
     "Call {name}": "{name}-কে ফোন",
-    "Call 1930": "1930-এ ফোন (সাইবার পুলিশ)"
+    "Call 1930": "1930-এ ফোন (সাইবার পুলিশ)",
+    "Go home": "শুরুতে ফিরুন"
   },
   "ta": {
     "Tap and talk": "அழுத்திப் பேசுங்க",
@@ -87,7 +87,6 @@ window.DOST_WORDS = {
     "Reading the paper": "காகிதத்தைப் படிக்கிறேன்",
     "Say it again": "திரும்பச் சொல்லுங்க",
     "Slower": "மெதுவா சொல்லுங்க",
-    "Stop everything": "எல்லாம் நிறுத்துங்க",
     "Stop the lesson": "பாடத்தை நிறுத்துங்க",
     "Only this": "இது மட்டும்",
     "Both": "இரண்டும்",
@@ -97,7 +96,8 @@ window.DOST_WORDS = {
     "Is this a fraud?": "இது மோசடியா?",
     "Call my family": "குடும்பத்துக்கு போன்",
     "Call {name}": "{name}-க்கு போன்",
-    "Call 1930": "1930-க்கு போன் (சைபர் போலீஸ்)"
+    "Call 1930": "1930-க்கு போன் (சைபர் போலீஸ்)",
+    "Go home": "முதல் திரைக்கு"
   },
   "te": {
     "Tap and talk": "నొక్కి మాట్లాడండి",
@@ -119,7 +119,6 @@ window.DOST_WORDS = {
     "Reading the paper": "కాగితం చదువుతున్నాను",
     "Say it again": "మళ్ళీ చెప్పండి",
     "Slower": "నెమ్మదిగా చెప్పండి",
-    "Stop everything": "అన్నీ ఆపండి",
     "Stop the lesson": "నేర్చుకోవడం ఆపండి",
     "Only this": "ఇది మాత్రమే",
     "Both": "రెండూ",
@@ -129,7 +128,8 @@ window.DOST_WORDS = {
     "Is this a fraud?": "ఇది మోసమా?",
     "Call my family": "కుటుంబానికి ఫోన్",
     "Call {name}": "{name}కి ఫోన్",
-    "Call 1930": "1930కి ఫోన్ (సైబర్ పోలీసు)"
+    "Call 1930": "1930కి ఫోన్ (సైబర్ పోలీసు)",
+    "Go home": "మొదటికి వెళ్ళండి"
   },
   "mr": {
     "Tap and talk": "दाबा आणि बोला",
@@ -151,7 +151,6 @@ window.DOST_WORDS = {
     "Reading the paper": "कागद वाचला जात आहे",
     "Say it again": "पुन्हा सांगा",
     "Slower": "हळू बोला",
-    "Stop everything": "सगळे थांबवा",
     "Stop the lesson": "शिकणे थांबवा",
     "Only this": "फक्त हे",
     "Both": "दोन्ही",
@@ -161,7 +160,8 @@ window.DOST_WORDS = {
     "Is this a fraud?": "ही फसवणूक आहे का?",
     "Call my family": "घरच्यांना फोन",
     "Call {name}": "{name} ला फोन",
-    "Call 1930": "1930 वर फोन (सायबर पोलीस)"
+    "Call 1930": "1930 वर फोन (सायबर पोलीस)",
+    "Go home": "सुरुवातीला परत"
   },
   "gu": {
     "Tap and talk": "દબાવો અને બોલો",
@@ -183,7 +183,6 @@ window.DOST_WORDS = {
     "Reading the paper": "કાગળ વાંચું છું",
     "Say it again": "ફરીથી બોલો",
     "Slower": "ધીમે બોલો",
-    "Stop everything": "બધું બંધ કરો",
     "Stop the lesson": "શીખવાનું બંધ કરો",
     "Only this": "ફક્ત આ",
     "Both": "બંને",
@@ -193,7 +192,8 @@ window.DOST_WORDS = {
     "Is this a fraud?": "શું આ છેતરપિંડી છે?",
     "Call my family": "ઘરનાને ફોન",
     "Call {name}": "{name} ને ફોન",
-    "Call 1930": "1930 પર ફોન (સાયબર પોલીસ)"
+    "Call 1930": "1930 પર ફોન (સાયબર પોલીસ)",
+    "Go home": "શરૂઆતમાં પાછા"
   },
   "kn": {
     "Tap and talk": "ಒತ್ತಿ ಮಾತಾಡಿ",
@@ -215,7 +215,6 @@ window.DOST_WORDS = {
     "Reading the paper": "ಕಾಗದ ಓದುತ್ತಿದ್ದೇನೆ",
     "Say it again": "ಮತ್ತೆ ಹೇಳಿ",
     "Slower": "ನಿಧಾನವಾಗಿ ಹೇಳಿ",
-    "Stop everything": "ಎಲ್ಲ ನಿಲ್ಲಿಸಿ",
     "Stop the lesson": "ಕಲಿಕೆ ನಿಲ್ಲಿಸಿ",
     "Only this": "ಇದು ಮಾತ್ರ",
     "Both": "ಎರಡೂ",
@@ -225,7 +224,8 @@ window.DOST_WORDS = {
     "Is this a fraud?": "ಇದು ಮೋಸವೇ?",
     "Call my family": "ಮನೆಯವರಿಗೆ ಫೋನ್",
     "Call {name}": "{name} ಗೆ ಫೋನ್",
-    "Call 1930": "1930 ಗೆ ಫೋನ್ (ಸೈಬರ್ ಪೊಲೀಸ್)"
+    "Call 1930": "1930 ಗೆ ಫೋನ್ (ಸೈಬರ್ ಪೊಲೀಸ್)",
+    "Go home": "ಮೊದಲಿಗೆ ಹೋಗಿ"
   },
   "ml": {
     "Tap and talk": "അമർത്തി സംസാരിക്കൂ",
@@ -247,7 +247,6 @@ window.DOST_WORDS = {
     "Reading the paper": "കടലാസ് വായിക്കുന്നു",
     "Say it again": "വീണ്ടും പറയൂ",
     "Slower": "പതുക്കെ പറയൂ",
-    "Stop everything": "എല്ലാം നിർത്തൂ",
     "Stop the lesson": "പഠനം നിർത്തൂ",
     "Only this": "ഇത് മാത്രം",
     "Both": "രണ്ടും",
@@ -257,7 +256,8 @@ window.DOST_WORDS = {
     "Is this a fraud?": "ഇത് തട്ടിപ്പാണോ?",
     "Call my family": "വീട്ടുകാരെ വിളിക്കൂ",
     "Call {name}": "{name}-നെ വിളിക്കൂ",
-    "Call 1930": "1930-ലേക്ക് വിളിക്കൂ (സൈബർ പോലീസ്)"
+    "Call 1930": "1930-ലേക്ക് വിളിക്കൂ (സൈബർ പോലീസ്)",
+    "Go home": "തുടക്കത്തിലേക്ക്"
   },
   "pa": {
     "Tap and talk": "ਦਬਾਓ ਤੇ ਬੋਲੋ",
@@ -279,7 +279,6 @@ window.DOST_WORDS = {
     "Reading the paper": "ਕਾਗਜ਼ ਪੜ੍ਹਿਆ ਜਾ ਰਿਹਾ ਹੈ",
     "Say it again": "ਫਿਰ ਬੋਲੋ",
     "Slower": "ਹੌਲੀ ਬੋਲੋ",
-    "Stop everything": "ਸਭ ਬੰਦ ਕਰੋ",
     "Stop the lesson": "ਸਿੱਖਣਾ ਬੰਦ ਕਰੋ",
     "Only this": "ਸਿਰਫ਼ ਇਹ",
     "Both": "ਦੋਵੇਂ",
@@ -289,7 +288,8 @@ window.DOST_WORDS = {
     "Is this a fraud?": "ਕੀ ਇਹ ਠੱਗੀ ਹੈ?",
     "Call my family": "ਘਰ ਦਿਆਂ ਨੂੰ ਫ਼ੋਨ",
     "Call {name}": "{name} ਨੂੰ ਫ਼ੋਨ",
-    "Call 1930": "1930 'ਤੇ ਫ਼ੋਨ (ਸਾਈਬਰ ਪੁਲਿਸ)"
+    "Call 1930": "1930 'ਤੇ ਫ਼ੋਨ (ਸਾਈਬਰ ਪੁਲਿਸ)",
+    "Go home": "ਘਰ ਵਾਪਸ"
   },
   "or": {
     "Tap and talk": "ଦବାନ୍ତୁ ଏବଂ କୁହନ୍ତୁ",
@@ -311,7 +311,6 @@ window.DOST_WORDS = {
     "Reading the paper": "କାଗଜ ପଢ଼ୁଛି",
     "Say it again": "ପୁଣି କୁହନ୍ତୁ",
     "Slower": "ଧୀରେ କୁହନ୍ତୁ",
-    "Stop everything": "ସବୁ ବନ୍ଦ କରନ୍ତୁ",
     "Stop the lesson": "ଶିଖିବା ବନ୍ଦ କରନ୍ତୁ",
     "Only this": "କେବଳ ଏହା",
     "Both": "ଦୁଇଟିଯାକ",
@@ -321,6 +320,7 @@ window.DOST_WORDS = {
     "Is this a fraud?": "ଏହା ଠକେଇ କି?",
     "Call my family": "ଘର ଲୋକଙ୍କୁ ଫୋନ୍",
     "Call {name}": "{name}ଙ୍କୁ ଫୋନ୍",
-    "Call 1930": "1930କୁ ଫୋନ୍ (ସାଇବର ପୋଲିସ)"
+    "Call 1930": "1930କୁ ଫୋନ୍ (ସାଇବର ପୋଲିସ)",
+    "Go home": "ଆରମ୍ଭକୁ ଫେରନ୍ତୁ"
   }
 };

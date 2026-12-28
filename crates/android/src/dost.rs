@@ -233,7 +233,7 @@ impl Dost {
 
     /// What is only for the work of this moment. Without an engine there is none.
     fn at_once(self: &Rc<Self>, what: &str, text: String) {
-        if what == "stop" {
+        if what == "stop" || what == "home" {
             self.stops.set(self.stops.get() + 1);
         }
         let engine = self.engine.borrow().clone();
@@ -241,6 +241,9 @@ impl Dost {
             ("press", Some(engine)) => engine.press(Answer::parse(&text)),
             ("stop", Some(engine)) => {
                 spawn_local(async move { engine.stop().await });
+            }
+            ("home", Some(engine)) => {
+                spawn_local(async move { engine.home().await });
             }
             ("stop_listening", engine) => {
                 self.listened.take();

@@ -1,5 +1,5 @@
 //! Elder mode: the fixed rules, and a conversation with them. No network.
-use dost_core::agent::elder::{Again, asks_again, wait_for_more};
+use dost_core::agent::elder::{Again, asks_again, asks_for_home, wait_for_more};
 
 #[test]
 fn a_sentence_with_an_open_end_gets_more_time_and_a_plain_answer_gets_none() {
@@ -27,5 +27,21 @@ fn again_and_slower_are_the_whole_sentence_and_nothing_else() {
     // These are requests about something else.
     for other in ["Ravi ko phir se call karo", "phir se bhejo", "Ravi ko bolo dheere chale", "gaana dheere bajao", "bolo", "haan bolo", "phir", "phir kya hua", "Asha ko phir bolo ki main aa raha hoon", "kya"] {
         assert_eq!(asks_again(other), None, "{other}");
+    }
+}
+
+#[test]
+fn ghar_wapas_is_the_button_and_not_a_wish_for_a_taxi() {
+    let labels = include_str!("../../../mobile/page/words.js");
+    let labels: serde_json::Value = serde_json::from_str(&labels[labels.find('{').unwrap()..=labels.rfind('}').unwrap()]).unwrap();
+    for language in ["hi", "bn", "ta", "te", "mr", "gu", "kn", "ml", "pa", "or"] {
+        let label = labels[language]["Go home"].as_str().unwrap();
+        assert!(asks_for_home(label), "{label}");
+    }
+    for home in ["Ghar wapas", "ghar wapas chalo", "Home screen par jao", "Go to the home screen"] {
+        assert!(asks_for_home(home), "{home}");
+    }
+    for other in ["ghar wapas jaana hai", "ghar jaana hai", "Asha ko bolo ghar wapas aa jao", "go home", "ghar ka rasta dikhao", "wapas"] {
+        assert!(!asks_for_home(other), "{other}");
     }
 }

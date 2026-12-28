@@ -20,7 +20,7 @@ pub use list::{Change, Waits};
 use list::Queued;
 
 use super::{
-    elder::{Again, asks_again},
+    elder::{Again, asks_again, asks_for_home},
     follow::{
         Follow, When, Wish, asks_about, asks_for_language, asks_to_queue, clear_follow, ends_all, guess_follow, is_question, language_name, opening,
         read_follow, writes,
@@ -29,10 +29,10 @@ use super::{
     guide::{Card, GUIDE, Lesson, Screen, Taught, Voice, asks_to_do, asks_to_learn, teach},
     planner::{PLAN, Planner},
     prompt::user_message,
-    run::{Agent, Chat, Message, Step, StepState, Trail, close_open_calls, for_model, trim},
-    safety::{Answer, Confirm, Decide, Done, Reply, SafetyGate, did_work, read_reply, read_step_reply},
+    run::{Agent, Chat, Message, Step, StepState, Trail, close_open_calls, for_model, only_looks, trim},
+    safety::{Answer, Confirm, Decide, Done, Reply, SafetyGate, did_work, read_reply, read_step_reply, sends},
     seen::Seen,
-    tool::{Args, Output, Tool},
+    tool::{Args, Output, Tool, cut},
 };
 use crate::{
     Error, LocalBoxFuture, Result, Signal,
@@ -299,7 +299,47 @@ struct Inner {
     asked_at: f64,
 }
 
+/// What Dost can say about a task that ended in the middle.
+enum Left {
+    /// No task was open, or the user did the steps of it.
+    Unknown,
+    /// The list of what the task did proves that nothing went out.
+    Clean,
+    /// An action ended in the middle, or one of the steps can have sent something.
+    Maybe,
+    Did(String),
+}
+
+impl Left {
+    /// In English. Dost translates it.
+    fn words(&self) -> String {
+        match self {
+            Self::Unknown => "I stopped everything.".into(),
+            Self::Clean => "I stopped everything. Nothing was sent.".into(),
+            Self::Maybe => "I stopped everything. The last step may have worked already, so please look at it.".into(),
+            Self::Did(what) => format!("I stopped everything. Before that I already did this: {what}."),
+        }
+    }
+}
+
 impl Inner {
+    /// `running`: a stop ended an action in the middle.
+    fn left(&self, running: bool) -> Left {
+        // In a lesson the user does the steps, and Dost cannot know what they sent. A task in the list can have sent something before.
+        if self.request.is_empty() || self.lesson || self.list.iter().any(Queued::did) {
+            return Left::Unknown;
+        }
+        if running {
+            return Left::Maybe;
+        }
+        let done = self.done.borrow();
+        if !done.is_empty() {
+            let done: Vec<_> = done.iter().take(2).map(|(action, place)| cut(&format!("{action} in {place}"), 120)).collect();
+            return Left::Did(done.join(", "));
+        }
+        if self.steps.iter().any(|step| sends(step) || step.ends_with("press Enter")) { Left::Maybe } else { Left::Clean }
+    }
+
     /// Permission never goes from one task to the next.
     fn end_task(&mut self) {
         self.request.clear();
@@ -481,6 +521,9 @@ impl Session {
         }
         if asks_if_fraud(text) && self.check_fraud(text).await {
             return;
+        }
+        if self.deps.elder() && asks_for_home(text) {
+            return self.home(false).await;
         }
         let wish = asks_for_language(text).filter(|wish| wish.sure || !self.can_mean_a_text());
         let goal = match &wish {
@@ -1081,8 +1124,26 @@ impl Session {
         self.settle(None, answer.into());
     }
 
+    /// "Ghar wapas": everything stops, and the phone shows its first screen. What Dost says about the task comes only from the list of what it did.
+    /// `there`: the phone shows that screen already.
+    pub async fn home(&self, there: bool) {
+        let left = self.halt().await.words();
+        let press = async {
+            if let Some(tool) = self.tools.iter().find(|tool| tool.name == "press_key" && !there) {
+                let _ = tool.run(Args::from_iter([("key".to_owned(), Value::from("home"))])).await;
+            }
+        };
+        let ((), words) = tokio::join!(press, self.translate(&left));
+        self.announce(&words).await;
+    }
+
     /// Everything ends, and nothing starts by itself after it: not the words that Dost still sorts, and not the list.
     pub async fn stop(&self) {
+        self.halt().await;
+    }
+
+    async fn halt(&self) -> Left {
+        let running = self.s.borrow().running.as_ref().is_some_and(|name| !only_looks(name));
         self.stops.set(self.stops.get() + 1);
         self.deps.hush();
         self.hold_list();
@@ -1090,13 +1151,16 @@ impl Session {
             run.abort.cancel();
         }
         self.stop_run().await;
-        {
+        let left = {
             let mut s = self.s.borrow_mut();
+            let left = s.left(running);
             s.end_task();
             s.fresh = Fresh::default();
             s.paused = false;
-        }
+            left
+        };
         self.state(State::Idle);
+        left
     }
 
     fn begin(&self) -> (Run, impl Drop + '_) {

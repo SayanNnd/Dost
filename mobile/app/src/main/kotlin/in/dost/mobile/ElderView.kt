@@ -25,9 +25,7 @@ class ElderView(context: Context) : ScrollView(context) {
             share = .34
             isNestedScrollingEnabled = true // It scrolls inside this one.
         }
-        // Large letters need the whole width for each button.
-        val narrow = resources.configuration.run { fontScale > 1.2f || screenWidthDp < 340 }
-        if (narrow) find<LinearLayout>(R.id.elder_row).apply {
+        if (narrow) for (row in listOf(R.id.elder_row, R.id.elder_last)) find<LinearLayout>(row).apply {
             orientation = LinearLayout.VERTICAL
             for (i in 0 until childCount) getChildAt(i).layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { if (i > 0) topMargin = dp(12) }
         }
@@ -39,8 +37,12 @@ class ElderView(context: Context) : ScrollView(context) {
         press(R.id.elder_fraud) { Dost.submit(Words.of("Is this a fraud?")) }
         press(R.id.elder_family) { runCatching { Hands.dial(context, Dost.trusted.second) } } // A tablet has no dialler.
         press(R.id.elder_police) { runCatching { Hands.dial(context, "1930") } }
+        press(R.id.elder_home) { Talk.home(context) }
         press(R.id.elder_end) { Talk.end(context) }
     }
+
+    /** Large letters need the whole width for each button. */
+    private val narrow get() = resources.configuration.run { fontScale > 1.2f || screenWidthDp < 340 }
 
     /** At the largest letters of Android the buttons need more room than a small phone has. Then this scrolls, and the app in front stays in view a little. */
     override fun onMeasure(width: Int, height: Int) {
@@ -61,7 +63,8 @@ class ElderView(context: Context) : ScrollView(context) {
     /** One long word can be wider than the phone at the largest letters. It gets smaller and never breaks in the middle. */
     private fun TextView.fit(sp: Float, sides: Int) {
         setTextSize(TypedValue.COMPLEX_UNIT_SP, sp)
-        val room = resources.displayMetrics.widthPixels - dp(sides)
+        val wide = resources.displayMetrics.widthPixels
+        val room = if (this in halves && !narrow) (wide - dp(44)) / 2 - dp(26) else wide - dp(sides)
         val long = text.split(' ').maxOf { paint.measureText(it) }
         if (long > room) setTextSize(TypedValue.COMPLEX_UNIT_PX, textSize * room / long)
     }
@@ -136,8 +139,13 @@ class ElderView(context: Context) : ScrollView(context) {
         button(R.id.elder_police, Words.of("Call 1930").takeIf { Dost.help }, raised, cream)
         // Dost looks only after this button or the same question by voice, and only at the app that is under the panel.
         button(R.id.elder_fraud, Words.of("Is this a fraud?").takeIf { !asks && !Dost.help && Dost.state == "idle" && !MainActivity.visible }, raised, cream)
-        button(R.id.elder_end, Words.of("Stop everything").takeIf { Dost.question == null }, letters = cream)
+        // While a question is open, its No stops the step. These two stay out of its way.
+        button(R.id.elder_home, Words.of("Go home").takeIf { Dost.question == null && !MainActivity.visible }, letters = cream)
+        button(R.id.elder_end, Words.of(if (Dost.busy) "Stop" else "Close").takeIf { Dost.question == null }, letters = cream)
+        find<View>(R.id.elder_last).visibility = if (Dost.question == null) VISIBLE else GONE
     }
+
+    private val halves by lazy { listOf(R.id.elder_again, R.id.elder_slower, R.id.elder_home, R.id.elder_end).map { find<TextView>(it) } }
 
     private companion object { const val GREEN = 0xFF2F9560.toInt() }
 }
