@@ -521,24 +521,14 @@ Each decision has a number that never changes. To add one, copy the template at 
 - **Limit:** no person who speaks these languages at home has checked the table. Nobody has seen the panel on a real phone yet. Errors stay in English.
 - **Proof:** `again_and_slower_are_the_whole_sentence_and_nothing_else` in `crates/core/tests/elder.rs`, `elder_mode_says_the_last_words_again_without_a_model` in `crates/android/tests/phone.rs`, and pictures of the page at 100, 130 and 200 percent of the letter size
 
-## D-67: A lesson helps a little less each time
+## D-62: "Is this a fraud?" has two answers, and no model writes them
 
-- **Decision:** Dost counts how often the user did a lesson to its end. The first time, the sentence and the circle come at once. The second time the circle waits about 8 seconds. After that the sentence waits 8 seconds and the circle 17, and Dost says "You know this. Try the step yourself". After the third time Dost says that the user can do it alone now.
-- **Other choice:** the model decides how much to help, or the same help for ever.
-- **Price:** the count is in the memory of Dost, so it works only while "Memory" is on. Another way to say the same request can count as another lesson.
-- **Gain:** the aim is that the user does not need Dost for this any more.
-- **Limit:** not yet tried with older people.
-- **Proof:** `Help` in `crates/core/src/agent/guide.rs`, `after_three_lessons_the_user_can_do_it_alone`, `help_comes_when_the_user_waits`
-
-## D-68: "Show a paper" reads bills, visits, letters and medicine, and says no dose
-
-- **Decision:** one request to Sarvam Document AI for all papers. Code decides what the paper is from the values that it found, and not the model. Of a medicine Dost says the name and the expiry date, and always "please ask your doctor or your chemist". In elder mode Dost asks "Should I remind you one day before?" with the values in the question, and only a yes saves it.
-- **Other choice:** Gemma looks at the photo and explains it. Then a wrong amount or a dose could come from the model.
-- **Price:** four to eight seconds, and one page of Document AI for each photo.
-- **Gain:** a person who cannot read the letter hears what it says, in their language.
-- **Measured** (28 Dec, the real Document AI with five made-up papers in Hindi and English): the kind, the dates, the time and the amounts were right on all five. The fee on a hospital card did not make it a bill, and a prescription gave only the next visit.
-- **Limit:** made-up papers from a computer, no photos of real paper, and no handwriting.
-- **Proof:** `crates/core/src/sarvam/documents.rs`, `crates/core/tests/bill.rs`, `elder_mode_reads_a_paper_aloud_and_saves_a_reminder_only_after_a_yes`
+- **Decision:** in elder mode, "yeh sach hai kya?" or the button under the panel starts one check of the screen. First come fixed rules for eight clear signs (a digital arrest, a code to tell, a PIN to get money, an app that shows the screen, an `.apk` file, a strange link, a threat with a private number, a fee for a prize or a loan). Without a sign, Sarvam Prism reads the last five messages one by one and the whole screen. At 0.92 or more Dost says "This looks like fraud". Below it, or without Prism, Dost says "I cannot be sure. Ask someone you trust". Both sentences are fixed texts in 11 languages. When the user asks in other words, the model can call the check, and the fixed sentence still takes the place of its answer. Then the panel has buttons for the trusted person and for 1930. They open the dialler, and the user calls.
+- **Other choice:** the chat model reads the message and answers, or Dost watches all messages and warns by itself.
+- **Price:** word lists that somebody must check for each language. "I cannot be sure" is also the answer for the message of a son.
+- **Gain:** a wrong answer can never be "this is safe". The clear cases need no connection and no credits.
+- **Limit:** measured on 28 December 2026 with the 40 messages of `crates/core/tests/fraud.json`, which we wrote after real cases, and with 24 more that the limit did not see. Rules and Prism together found 20 of 20 and 12 of 12 frauds. The rules alone found 17 of 20 and 9 of 12: a false relative, a false job, a son in prison, a false parcel, a tax refund and a false officer need Prism. One real message of 32 was a false alarm: the delivery code of a shop (Prism 0.97). A recharge message came close (0.91). A screen with six real messages gave up to 0.91. Nobody has tested it with real messages of real people, and no person who speaks the languages at home has checked the sentences.
+- **Proof:** `crates/core/tests/fraud.rs`, and `is_this_a_fraud_has_two_answers_and_no_model_writes_them` in `crates/android/tests/phone.rs`
 
 ## Template
 

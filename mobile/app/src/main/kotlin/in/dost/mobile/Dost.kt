@@ -45,6 +45,8 @@ object Dost {
     var buttons = YES_NO; private set
     var lesson: JSONObject? = null; private set
     var paused: String? = null; private set
+    /** Dost just said if something looks like a fraud. The panel of elder mode has buttons to call somebody, until the next request. */
+    var help = false; private set
     var source: Source? = null; private set
     var later = JSONArray(); private set
     /** The user types to Dost over another app, for example in a call. */
@@ -69,6 +71,8 @@ object Dost {
     var choice = JSONObject(); private set
     /** The settings say that an older person uses this phone: see ElderView. */
     val elder get() = choice.optBoolean("elder")
+    /** The name and the number of the person whom the user trusts, or empty texts. They stay on this phone. */
+    val trusted get() = choice.optJSONObject("trusted").let { it?.optString("name").orEmpty() to it?.optString("number").orEmpty() }
 
     /** Called after every change. */
     val watchers = mutableSetOf<() -> Unit>()
@@ -148,6 +152,7 @@ object Dost {
         live = ""
         question = null
         lesson = null
+        help = false
         val size = context.resources.displayMetrics
         val config = JSONObject().put("folder", context.filesDir.path).put("display", "${size.widthPixels}x${size.heightPixels} at ${size.densityDpi} dpi")
         // Only the debug build can talk to another server than Sarvam, for the tests.
@@ -282,6 +287,7 @@ object Dost {
         stopListening()
         tell("stop")
         writing = false
+        help = false
         closed = true
         main.removeCallbacks(leave)
         leave.run()
@@ -363,7 +369,9 @@ object Dost {
                 ears()
             }
             "live" -> live = event.getString("payload")
+            "help" -> help = true
             "user" -> {
+                help = false
                 if (tapped) untap.run() // One sentence is enough in a call. Everywhere else the microphone stays open.
                 if (question == null) { // A spoken yes or no is not a new request.
                     lines.clear()
@@ -443,6 +451,7 @@ object Dost {
         "press_key" -> "Pressing ${args.optString("key").replace('_', ' ')}"
         "scroll" -> "Scrolling ${args.optString("direction")}"
         "look_at_screen" -> "Looking at a picture of the screen"
+        "check_fraud" -> "Looking for signs of a fraud"
         "draw" -> "Showing it on your screen"
         "media" -> "Sound: ${args.optString("action").replace('_', ' ')}"
         "wait_for_user" -> "Continuing"

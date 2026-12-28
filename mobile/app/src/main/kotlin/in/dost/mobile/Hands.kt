@@ -43,6 +43,12 @@ object Hands {
         else -> throw Refused("The phone has no command $name.")
     }
 
+    /** Opens the dialler with a number, or an empty one. Only the user can start the call. */
+    fun dial(context: Context, number: String): String {
+        val clean = number.mapNotNull { if (it == '+') "+" else it.digitToIntOrNull()?.toString() }.joinToString("")
+        return start(context, Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", clean, null)))
+    }
+
     private fun start(context: Context, intent: Intent): String {
         // Android lets the accessibility service open an app from the background.
         (HandsService.now ?: context).startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))

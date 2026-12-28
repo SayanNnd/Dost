@@ -5,6 +5,7 @@ mod doubt;
 pub mod elder;
 pub mod follow;
 pub mod fractions;
+pub mod fraud;
 pub mod guide;
 pub mod handoff;
 pub mod later_tools;

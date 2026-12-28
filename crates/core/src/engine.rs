@@ -74,6 +74,8 @@ pub enum Event {
     State(&'static str),
     User(String),
     Dost(String),
+    /// Buttons to call somebody, after the question "Is this a fraud?".
+    Help,
     Step(Step),
     /// The names of the two buttons under the next question.
     Buttons((&'static str, &'static str)),
@@ -901,6 +903,7 @@ impl Deps for Link {
             Show::State(state) => Event::State(state.name()),
             Show::User(text) => Event::User(text),
             Show::Dost(text) => Event::Dost(text),
+            Show::Help => Event::Help,
             Show::Buttons(yes, no) => Event::Buttons((yes, no)),
             Show::Ask(question) => Event::Ask(question),
             Show::Guide(card) => Event::Guide(card),

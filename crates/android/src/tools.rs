@@ -8,15 +8,17 @@ use std::{
 use dost_core::{
     Error, LocalBoxFuture, Result,
     agent::{
+        fraud::{self, CHECK_FRAUD},
         guide::{self, guide_tool},
         links::link_acts,
         prompt::PHONE,
+        safety::Decide,
         tool::{Args, Facts, Output, Tool, cut, same_item, text, web_address, yes},
         web::{Url, Web, web_tools},
     },
     engine::Hands,
     rt::{ms, sleep},
-    sarvam::look::look,
+    sarvam::{decide::decide, look::look},
     settings::{Model, Settings},
 };
 use dost_desktop::{computer::still, web::LOOK};
@@ -177,6 +179,22 @@ impl Hand {
         let picture = sentence(self.phone.call("picture", json!({})).await?);
         Ok(Output::text(look(&self.settings, &picture, &question).await?))
     }
+
+    /// "Is this a fraud?" It only looks, at the screen or at what the user `told` about a call.
+    async fn check_fraud(&self, told: String) -> Result<Output> {
+        let texts = if told.trim().is_empty() { self.screen("screen", json!({})).await?.texts() } else { vec![told] };
+        let prism = Prism(&self.settings);
+        let decide = self.settings.allows(Model::Prism).then_some(&prism as &dyn Decide);
+        Ok(Output::text(fraud::check(decide, &texts).await.to_text()))
+    }
+}
+
+struct Prism<'a>(&'a Settings);
+
+impl Decide for Prism<'_> {
+    fn decide(&self, state: Value, questions: Value) -> LocalBoxFuture<'_, Result<Value>> {
+        Box::pin(decide(self.0, state, questions))
+    }
 }
 
 impl Web for Hand {
@@ -215,12 +233,15 @@ fn facts(screen: &Screen, action: String) -> Option<Facts> {
 
 /// What the engine needs to work with this phone.
 pub fn hands(phone: Rc<dyn Phone>, settings: Settings) -> Hands {
-    let lookup = settings.background_lookup;
+    let (lookup, elder) = (settings.background_lookup, settings.elder);
     let hand = Rc::new(Hand { phone, settings, last: RefCell::default(), typed: RefCell::default(), pages: Cell::default() });
     let mut tools = tools(&hand);
     tools.push(guide_tool(hand.clone()));
     if lookup {
         tools.extend(web_tools(&hand));
+    }
+    if elder {
+        tools.push(fraud_tool(hand.clone()));
     }
     Hands {
         system: PHONE,
@@ -232,6 +253,20 @@ pub fn hands(phone: Rc<dyn Phone>, settings: Settings) -> Hands {
             Box::pin(async move { Ok(hand.screen("screen", json!({})).await?.app) })
         }),
     }
+}
+
+/// `session` runs it itself after "Is this a fraud?". The model calls it when the user asks the same in other words.
+fn fraud_tool(hand: Rc<Hand>) -> Tool {
+    Tool::new(
+        CHECK_FRAUD,
+        "Find out if a message, a page or a call wants to cheat the user. Call it only when the user asks if something is real, true, safe or a fraud, and with that message on the screen. Never judge that yourself, and never say that something is safe.",
+        json!({ "told": { "type": "string", "description": "Only for something that is not on the screen, such as a call: what the user says about it, in their words." } }),
+        &[],
+        move |args| {
+            let hand = hand.clone();
+            async move { hand.check_fraud(text(&args, "told")).await }
+        },
+    )
 }
 
 fn tools(hand: &Rc<Hand>) -> Vec<Tool> {

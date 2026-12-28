@@ -219,6 +219,9 @@ dialog h2 { font: 400 25px/1.15 var(--title); }
 /* ---------------------------------------------------------------- elder mode: letters from 22sp and buttons from 72dp. The page has a zoom of 1.12. */
 
 #elder-home { display: none; }
+#trusted h3 { margin: 16px 0 4px; font-size: 16px; }
+#trusted p { font-size: 14px; }
+.pair { display: flex; flex-wrap: wrap; gap: 10px; margin: 14px 0; }
 [data-elder] #home :is(.top, .body > :not(#elder-home, #perch, #hands-off)) { display: none; }
 [data-elder][data-page="home"] #rail { display: none; }
 [data-elder] #home .body { min-height: 100%; box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; gap: 16px; padding: 20px 16px; }

@@ -143,6 +143,19 @@ impl Screen {
         self.name_with(&self.owners(), item)
     }
 
+    /// Everything that is written there, for the question "Is this a fraud?". Never what is in a text field.
+    pub fn texts(&self) -> Vec<String> {
+        let owners = self.owners();
+        let mut texts: Vec<String> = Vec::new();
+        for (node, owner) in self.items.iter().zip(owners) {
+            let words = if owner.is_some_and(|o| self.items[o].editable) { String::new() } else { node.own_words() };
+            if !words.is_empty() && !texts.contains(&words) {
+                texts.push(words);
+            }
+        }
+        texts
+    }
+
     pub fn to_text(&self) -> String {
         let mut out = format!("Program: {}\nWindow: {}\n\n", self.app, if self.title.is_empty() { &self.app } else { &self.title });
         let start = out.len();
@@ -258,12 +271,17 @@ mod tests {
     }
 
     #[test]
-    fn says_which_fields_are_empty() {
+    fn the_check_for_a_fraud_reads_whole_messages_and_no_field() {
+        let long = "Your parcel waits. ".repeat(40);
         let s = screen(json!([
-            { "ref": 1, "editable": true, "hint": "To", "text": "asha@example.in" },
-            { "ref": 2, "editable": true, "hint": "Message body", "text": " " },
+            { "ref": 1, "text": long },
+            { "ref": 2, "clickable": true },
+            { "ref": 3, "parent": 1, "text": "Asha" },
+            { "ref": 4, "text": "Asha" },
+            { "ref": 5, "editable": true, "text": "my own words", "hint": "Message" },
+            { "ref": 6, "parent": 4, "text": "my own words" },
         ]));
-        assert!(s.to_text().ends_with("\n[1] textbox \"To\" value=\"asha@example.in\"\n[2] textbox \"Message body\" (empty)\n"), "{}", s.to_text());
+        assert_eq!(s.texts(), [long.trim(), "Asha"]);
     }
 
     #[test]

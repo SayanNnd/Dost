@@ -372,12 +372,12 @@ impl Dost {
     }
 
     /// The panel has the bird that the user chose, and Kotlin must know if there is a key. In elder mode it has another panel, with labels in
-    /// the language of the user.
+    /// the language of the user, and a button for the trusted person. Their name and number go only to the panel.
     fn show_choices(&self) {
         let settings = self.settings.borrow();
         let look = json!({
             "hasKey": self.has_key(), "voice": settings.allows(Model::Bulbul), "id": settings.mascot, "custom": settings.custom,
-            "elder": settings.elder, "language": settings.language,
+            "elder": settings.elder, "language": settings.language, "trusted": settings.trusted,
         });
         self.screen.show(&json!({ "type": "choices", "payload": look }));
     }

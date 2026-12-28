@@ -36,6 +36,9 @@ class ElderView(context: Context) : ScrollView(context) {
         press(R.id.elder_talk) { Talk.toggle(context) }
         press(R.id.elder_again) { Dost.again() }
         press(R.id.elder_slower) { Dost.again(slow = true) }
+        press(R.id.elder_fraud) { Dost.submit(Words.of("Is this a fraud?")) }
+        press(R.id.elder_family) { runCatching { Hands.dial(context, Dost.trusted.second) } } // A tablet has no dialler.
+        press(R.id.elder_police) { runCatching { Hands.dial(context, "1930") } }
         press(R.id.elder_end) { Talk.end(context) }
     }
 
@@ -70,7 +73,7 @@ class ElderView(context: Context) : ScrollView(context) {
         if (face != null) backgroundTintList = ColorStateList.valueOf(face)
         setTextColor(letters)
         compoundDrawableTintList = ColorStateList.valueOf(letters)
-        fit(if (id == R.id.elder_talk) 26f else 22f, 88)
+        fit(if (id == R.id.elder_talk) 26f else 22f, if (compoundDrawablesRelative[0] == null) 88 else 128) // The handset takes room too.
     }
 
     private fun write(id: Int, words: String, color: Int) = find<TextView>(id).apply {
@@ -126,6 +129,13 @@ class ElderView(context: Context) : ScrollView(context) {
         button(R.id.elder_again, Words.of("Say it again").takeIf { repeats }, raised, cream)
         button(R.id.elder_slower, Words.of("Slower").takeIf { repeats }, raised, cream)
         find<View>(R.id.elder_row).visibility = if (repeats) VISIBLE else GONE
+        // These two open the dialler, and the user calls. Dost calls nobody.
+        val (name, number) = Dost.trusted
+        val family = if (name.isEmpty() || number.isEmpty()) Words.of("Call my family") else Words.of("Call {name}", name)
+        button(R.id.elder_family, family.takeIf { Dost.help }, raised, cream)
+        button(R.id.elder_police, Words.of("Call 1930").takeIf { Dost.help }, raised, cream)
+        // Dost looks only after this button or the same question by voice, and only at the app that is under the panel.
+        button(R.id.elder_fraud, Words.of("Is this a fraud?").takeIf { !asks && !Dost.help && Dost.state == "idle" && !MainActivity.visible }, raised, cream)
         button(R.id.elder_end, Words.of("Stop everything").takeIf { Dost.question == null }, letters = cream)
     }
 

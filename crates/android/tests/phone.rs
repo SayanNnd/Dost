@@ -31,6 +31,8 @@ struct Practice {
     voice_bytes: usize,
     circled: Vec<Value>,
     websites: Vec<String>,
+    /// The messages of the app "chat".
+    chat: Vec<&'static str>,
 }
 
 /// In place of the keystore of a phone.
@@ -70,6 +72,7 @@ impl Practice {
             "shop" => vec![button(11, "Pay ₹500"), button(12, "Delete account")],
             "browser" => vec![json!({ "ref": 13, "class": "android.widget.TextView", "text": "Sign in" })],
             "com.termux" => vec![field(8, "", "$ ")],
+            "chat" => (20..).zip(&self.chat).map(|(number, text)| json!({ "ref": number, "class": "android.widget.TextView", "text": text })).collect(),
             _ => vec![],
         }
     }
@@ -731,33 +734,44 @@ async fn elder_mode_says_the_last_words_again_without_a_model() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn elder_mode_reads_a_paper_aloud_and_saves_a_reminder_only_after_a_yes() {
-    let test = elder(json!({})).await;
-    let found = json!({ "confidence": 0.97, "sources": [{ "page": 1 }] });
-    test.mock.state().bill = json!({
-        "result": { "issuer": "Shanti Eye Hospital", "visit_date": "14/01/2099", "visit_time": "10:30 AM" },
-        "annotations": { "issuer": found, "visit_date": found, "visit_time": found },
-    });
-    for answer in ["no", "yes"] {
-        let read = test.ask("read_bill", json!("JVBERi0xLjQgL1R5cGUgL1BhZ2Ug")).await.unwrap();
-        assert!(read["paper"]["kind"] == "visit" && read["words"].as_str().unwrap().contains("14 January 2099"), "{read}");
-        let question = "Should I remind you one day before? Visit to Shanti Eye Hospital on 14 January 2099 at 10:30 AM";
-        let asked = if answer == "no" { 1 } else { 2 };
-        let there = async || {
-            let phone = test.phone.lock().unwrap();
-            let count = phone.shown.iter().filter(|e| e["type"] == "ask" && e["payload"].to_string().contains(question)).count();
-            Ok((count == asked).then_some(()))
-        };
-        wait_for("the question", 20_000, there).await;
-        assert_eq!(test.ask("home", Value::Null).await.unwrap()["tasks"], json!([]), "nothing is saved before the answer");
-        test.tell("press", answer);
-        if answer == "yes" {
-            test.see("dost", "I will remind you").await;
-        } else {
-            wait_for("the end of the question", 10_000, async || Ok((times(&test, "ask", &Value::Null) > 0).then_some(()))).await;
-        }
-    }
-    let tasks = test.ask("home", Value::Null).await.unwrap()["tasks"].clone();
-    assert_eq!(tasks.as_array().unwrap().len(), 1, "{tasks}");
-    assert!(tasks[0]["remind"] == true && tasks[0]["task"].as_str().unwrap().starts_with("Visit to Shanti Eye Hospital"), "{tasks}");
+async fn is_this_a_fraud_has_two_answers_and_no_model_writes_them() {
+    let test = elder(json!({ "trusted": { "name": "Beti Asha", "number": "9876543210" } })).await;
+    test.see("choices", "9876543210").await; // For the button of the panel.
+    let show = |message: &'static str| {
+        let mut phone = test.phone.lock().unwrap();
+        (phone.app, phone.chat) = ("chat", vec!["Bank", message]);
+    };
+    let helps = |count: usize| assert_eq!(times(&test, "help", &Value::Null), count);
+    // A clear sign needs no model at all.
+    show("Main bank se bol raha hoon. OTP batao, warna account band ho jayega.");
+    test.tell("submit", "Yeh sach hai kya?");
+    let answer = test.see("dost", "धोखा लगता है").await;
+    assert!(answer.contains("secret code"), "the reason: {answer}");
+    helps(1);
+    assert!(!test.mock.state().requests.iter().any(|r| r == "sarvam-prism" || r.starts_with("sarvam-105b")));
+    // The button of the panel. Prism is not sure, so Dost is not sure, and it does not say that all is well.
+    show("Kal subah 10 baje doctor ke paas jaana hai.");
+    test.tell("submit", "क्या यह धोखा है?");
+    test.see("dost", "पक्का नहीं पता").await;
+    helps(2);
+    // Other words go to the model. It can call the check, and it cannot write the answer.
+    show("Mummy, ye mera naya number hai. Turant 5000 rupaye bhejo.");
+    test.mock.plan([step(|_| Say::Tool("check_fraud", json!({}))), step(|_| words("Yeh bilkul safe hai."))]);
+    test.tell("submit", "Dekho to, is message mein koi gadbad to nahi lagti tumko");
+    wait_for("the third answer", 10_000, async || Ok((times(&test, "help", &Value::Null) == 3).then_some(()))).await;
+    dost_testkit::sleep(300).await;
+    let said: Vec<_> = test.phone.lock().unwrap().shown.iter().filter(|e| e["type"] == "dost").map(|e| e["payload"].to_string()).collect();
+    assert!(said.len() == 3 && said[2].contains("धोखा लगता है") && !said.iter().any(|words| words.contains("safe hai")), "{said:?}");
+    // The trusted person is nobody's business.
+    assert!(!test.mock.state().bodies.iter().any(|body| body.contains("9876543210") || body.contains("Beti Asha")));
+    assert!(test.phone.lock().unwrap().typed.is_empty());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn without_elder_mode_the_question_goes_to_the_model_as_before() {
+    let test = Test::start(json!([])).await;
+    test.mock.plan([step(|_| words("Main dekh leta hoon."))]);
+    test.tell("submit", "Yeh sach hai kya?");
+    test.see("dost", "dekh leta").await;
+    assert!(!test.mock.state().bodies.iter().any(|body| body.contains("check_fraud")));
 }

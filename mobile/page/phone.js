@@ -122,7 +122,30 @@
 
   $('speech').after(make(`<section id="elder" data-group="you"><h2>Elder mode</h2><div class="rows">
     <label class="check"><input name="elder" type="checkbox"> <span>A simple Dost with large buttons<small>For a parent or a grandparent. One large button to talk, large letters, labels in the language that you chose above, and more time to finish a sentence. "Phir se bolo" and "dheere bolo" repeat the last answer at once.</small></span></label>
+    <div id="trusted" hidden><h3>Someone you trust</h3><p>One person, such as a daughter or a neighbour. Dost shows a button to call them after "Is this a fraud?" and before a risky step. You start the call. Dost never calls or writes to them by itself, and never tells them what you do. The name and the number stay on this phone.</p>
+    <label>Name <input id="trusted-name" class="field" maxlength="40" autocomplete="off"></label>
+    <label>Phone number <input id="trusted-number" class="field" type="tel" maxlength="20" autocomplete="off"></label>
+    <div class="pair"><button id="trusted-save" class="key go" type="button">Save this person</button><button id="trusted-remove" class="key" type="button">Remove</button></div>
+    <p id="trusted-state" role="status"></p></div>
     </div></section>`));
+  const person = { name: $('trusted-name'), number: $('trusted-number') };
+  const trust = async (name, number, done) => {
+    try {
+      await window.__TAURI__.core.invoke('save_settings', { value: { trusted: { name, number } } });
+      [person.name.value, person.number.value] = [name, number];
+      $('trusted-state').textContent = done;
+    } catch (error) {
+      $('trusted-state').textContent = error?.message ?? String(error);
+    }
+  };
+  // Only the button saves this person. The other fields of the page save themselves.
+  for (const field of Object.values(person)) field.addEventListener('change', (event) => event.stopPropagation());
+  $('trusted-save').onclick = () => {
+    const [name, number] = [person.name.value.trim(), person.number.value.trim()];
+    if (!name || number.replace(/\D/g, '').length < 3) $('trusted-state').textContent = 'Write the name and the phone number first.';
+    else trust(name, number, `Saved. The button says "${label('Call {name}').replace('{name}', name)}".`);
+  };
+  $('trusted-remove').onclick = () => trust('', '', 'Removed. Dost offers nobody now.');
   document.querySelector('#home .body').prepend(make(`<section id="elder-home">
     <button id="elder-talk" class="wide" type="button"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="7.5" y="2.5" width="5" height="9" rx="2.5"/><path d="M4.5 9.5a5.5 5.5 0 0 0 11 0M10 15v3"/></svg><span data-label="Tap and talk"></span></button>
     <button id="elder-paper" class="wide" type="button"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 7.5h3l1.4-2.2h5.2L14 7.5h3v8.7H3zM10 9a2.6 2.6 0 1 1 0 5.2A2.6 2.6 0 0 1 10 9z"/></svg><span data-label="Show a paper"></span></button>
@@ -152,6 +175,7 @@
   };
   const showElder = (on, language, listening) => {
     speaks = language;
+    $('trusted').hidden = !on;
     document.body.toggleAttribute('data-elder', Boolean(on));
     $('elder-talk').lastElementChild.dataset.label = listening ? 'Listening' : 'Tap and talk';
     $('elder-talk').classList.toggle('hears', Boolean(listening));
@@ -167,6 +191,7 @@
   };
   addEventListener('resize', fitWords);
   addEventListener('hashchange', () => requestAnimationFrame(fitWords));
+  window.__TAURI__.core.invoke('settings', { value: null }).then(({ trusted }) => { [person.name.value, person.number.value] = [trusted?.name ?? '', trusted?.number ?? '']; }, nothing);
   // The preview has no Kotlin that tells this.
   const chosen = $('form').elements;
   if (!native) {

@@ -29,7 +29,11 @@ window.DOST_WORDS = {
     "Both": "दोनों",
     "Skip it": "इस बार रहने दें",
     "Type here": "यहाँ लिखिए",
-    "Settings, for the family": "सेटिंग, घर वालों के लिए"
+    "Settings, for the family": "सेटिंग, घर वालों के लिए",
+    "Is this a fraud?": "क्या यह धोखा है?",
+    "Call my family": "घर वालों को फ़ोन",
+    "Call {name}": "{name} को फ़ोन",
+    "Call 1930": "1930 पर फ़ोन (साइबर पुलिस)"
   },
   "bn": {
     "Tap and talk": "টিপুন আর বলুন",
@@ -57,7 +61,11 @@ window.DOST_WORDS = {
     "Both": "দুটোই",
     "Skip it": "এবার থাক",
     "Type here": "এখানে লিখুন",
-    "Settings, for the family": "সেটিং, বাড়ির লোকের জন্য"
+    "Settings, for the family": "সেটিং, বাড়ির লোকের জন্য",
+    "Is this a fraud?": "এটা কি প্রতারণা?",
+    "Call my family": "বাড়ির লোককে ফোন",
+    "Call {name}": "{name}-কে ফোন",
+    "Call 1930": "1930-এ ফোন (সাইবার পুলিশ)"
   },
   "ta": {
     "Tap and talk": "அழுத்திப் பேசுங்க",
@@ -85,7 +93,11 @@ window.DOST_WORDS = {
     "Both": "இரண்டும்",
     "Skip it": "இந்த முறை வேண்டாம்",
     "Type here": "இங்கே எழுதுங்க",
-    "Settings, for the family": "செட்டிங், குடும்பத்தினருக்கு"
+    "Settings, for the family": "செட்டிங், குடும்பத்தினருக்கு",
+    "Is this a fraud?": "இது மோசடியா?",
+    "Call my family": "குடும்பத்துக்கு போன்",
+    "Call {name}": "{name}-க்கு போன்",
+    "Call 1930": "1930-க்கு போன் (சைபர் போலீஸ்)"
   },
   "te": {
     "Tap and talk": "నొక్కి మాట్లాడండి",
@@ -113,7 +125,11 @@ window.DOST_WORDS = {
     "Both": "రెండూ",
     "Skip it": "ఈసారి వదిలేయండి",
     "Type here": "ఇక్కడ రాయండి",
-    "Settings, for the family": "సెట్టింగులు, కుటుంబం కోసం"
+    "Settings, for the family": "సెట్టింగులు, కుటుంబం కోసం",
+    "Is this a fraud?": "ఇది మోసమా?",
+    "Call my family": "కుటుంబానికి ఫోన్",
+    "Call {name}": "{name}కి ఫోన్",
+    "Call 1930": "1930కి ఫోన్ (సైబర్ పోలీసు)"
   },
   "mr": {
     "Tap and talk": "दाबा आणि बोला",
@@ -141,7 +157,11 @@ window.DOST_WORDS = {
     "Both": "दोन्ही",
     "Skip it": "यावेळी राहू द्या",
     "Type here": "इथे लिहा",
-    "Settings, for the family": "सेटिंग, घरच्यांसाठी"
+    "Settings, for the family": "सेटिंग, घरच्यांसाठी",
+    "Is this a fraud?": "ही फसवणूक आहे का?",
+    "Call my family": "घरच्यांना फोन",
+    "Call {name}": "{name} ला फोन",
+    "Call 1930": "1930 वर फोन (सायबर पोलीस)"
   },
   "gu": {
     "Tap and talk": "દબાવો અને બોલો",
@@ -169,7 +189,11 @@ window.DOST_WORDS = {
     "Both": "બંને",
     "Skip it": "આ વખતે રહેવા દો",
     "Type here": "અહીં લખો",
-    "Settings, for the family": "સેટિંગ, ઘરના માટે"
+    "Settings, for the family": "સેટિંગ, ઘરના માટે",
+    "Is this a fraud?": "શું આ છેતરપિંડી છે?",
+    "Call my family": "ઘરનાને ફોન",
+    "Call {name}": "{name} ને ફોન",
+    "Call 1930": "1930 પર ફોન (સાયબર પોલીસ)"
   },
   "kn": {
     "Tap and talk": "ಒತ್ತಿ ಮಾತಾಡಿ",
@@ -197,7 +221,11 @@ window.DOST_WORDS = {
     "Both": "ಎರಡೂ",
     "Skip it": "ಈ ಸಲ ಬಿಡಿ",
     "Type here": "ಇಲ್ಲಿ ಬರೆಯಿರಿ",
-    "Settings, for the family": "ಸೆಟ್ಟಿಂಗ್, ಮನೆಯವರಿಗೆ"
+    "Settings, for the family": "ಸೆಟ್ಟಿಂಗ್, ಮನೆಯವರಿಗೆ",
+    "Is this a fraud?": "ಇದು ಮೋಸವೇ?",
+    "Call my family": "ಮನೆಯವರಿಗೆ ಫೋನ್",
+    "Call {name}": "{name} ಗೆ ಫೋನ್",
+    "Call 1930": "1930 ಗೆ ಫೋನ್ (ಸೈಬರ್ ಪೊಲೀಸ್)"
   },
   "ml": {
     "Tap and talk": "അമർത്തി സംസാരിക്കൂ",
@@ -225,7 +253,11 @@ window.DOST_WORDS = {
     "Both": "രണ്ടും",
     "Skip it": "ഇത്തവണ വേണ്ട",
     "Type here": "ഇവിടെ എഴുതൂ",
-    "Settings, for the family": "സെറ്റിംഗ്സ്, വീട്ടുകാർക്ക്"
+    "Settings, for the family": "സെറ്റിംഗ്സ്, വീട്ടുകാർക്ക്",
+    "Is this a fraud?": "ഇത് തട്ടിപ്പാണോ?",
+    "Call my family": "വീട്ടുകാരെ വിളിക്കൂ",
+    "Call {name}": "{name}-നെ വിളിക്കൂ",
+    "Call 1930": "1930-ലേക്ക് വിളിക്കൂ (സൈബർ പോലീസ്)"
   },
   "pa": {
     "Tap and talk": "ਦਬਾਓ ਤੇ ਬੋਲੋ",
@@ -253,7 +285,11 @@ window.DOST_WORDS = {
     "Both": "ਦੋਵੇਂ",
     "Skip it": "ਇਸ ਵਾਰ ਰਹਿਣ ਦਿਓ",
     "Type here": "ਇੱਥੇ ਲਿਖੋ",
-    "Settings, for the family": "ਸੈਟਿੰਗ, ਘਰ ਦਿਆਂ ਲਈ"
+    "Settings, for the family": "ਸੈਟਿੰਗ, ਘਰ ਦਿਆਂ ਲਈ",
+    "Is this a fraud?": "ਕੀ ਇਹ ਠੱਗੀ ਹੈ?",
+    "Call my family": "ਘਰ ਦਿਆਂ ਨੂੰ ਫ਼ੋਨ",
+    "Call {name}": "{name} ਨੂੰ ਫ਼ੋਨ",
+    "Call 1930": "1930 'ਤੇ ਫ਼ੋਨ (ਸਾਈਬਰ ਪੁਲਿਸ)"
   },
   "or": {
     "Tap and talk": "ଦବାନ୍ତୁ ଏବଂ କୁହନ୍ତୁ",
@@ -281,6 +317,10 @@ window.DOST_WORDS = {
     "Both": "ଦୁଇଟିଯାକ",
     "Skip it": "ଏଥର ଛାଡ଼ନ୍ତୁ",
     "Type here": "ଏଠାରେ ଲେଖନ୍ତୁ",
-    "Settings, for the family": "ସେଟିଂ, ଘର ଲୋକଙ୍କ ପାଇଁ"
+    "Settings, for the family": "ସେଟିଂ, ଘର ଲୋକଙ୍କ ପାଇଁ",
+    "Is this a fraud?": "ଏହା ଠକେଇ କି?",
+    "Call my family": "ଘର ଲୋକଙ୍କୁ ଫୋନ୍",
+    "Call {name}": "{name}ଙ୍କୁ ଫୋନ୍",
+    "Call 1930": "1930କୁ ଫୋନ୍ (ସାଇବର ପୋଲିସ)"
   }
 };

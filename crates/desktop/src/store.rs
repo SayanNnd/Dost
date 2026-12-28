@@ -84,7 +84,7 @@ pub(crate) fn put(file: &Path, value: &impl serde::Serialize) -> io::Result<()> 
 }
 
 /// What the settings window can change. Everything else stays as it is in the file.
-const CHANGES: [&str; 32] = [
+const CHANGES: [&str; 33] = [
     "chatModel",
     "mcpGate",
     "freefall",
@@ -119,6 +119,7 @@ const CHANGES: [&str; 32] = [
     "jobWorker",
     "jobLimit",
     "elder",
+    "trusted",
 ];
 
 pub struct SettingsStore {

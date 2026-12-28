@@ -36,6 +36,14 @@ impl Default for Custom {
     }
 }
 
+/// The person whom the user trusts. The name and the number stay on the phone: no model, no report and no other device gets them.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Trusted {
+    pub name: String,
+    pub number: String,
+}
+
 /// Parts of the agent that the evaluation turns off one at a time, to see which ones help: `dost-eval --without`.
 /// They do not depend on each other or on the planner. The settings window does not show them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -123,6 +131,8 @@ pub struct Settings {
     pub job_limit: f64,
     /// Elder mode on a phone: more time to speak, a large panel, and repeats. See `agent::elder`.
     pub elder: bool,
+    /// Whom the panel of elder mode offers to call. The user chooses and removes this person.
+    pub trusted: Trusted,
     /// The user asked for a slower voice a moment ago. No file has it.
     #[serde(skip)]
     pub slow: bool,
@@ -169,6 +179,7 @@ impl Default for Settings {
             job_worker: "dost".into(),
             job_limit: 10.0,
             elder: false,
+            trusted: Trusted::default(),
             slow: false,
         }
     }

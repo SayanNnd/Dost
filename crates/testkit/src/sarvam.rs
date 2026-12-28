@@ -266,6 +266,10 @@ fn answer(request: &Request, state: &mut State) -> Response {
             let risky = RISKY.is_match(body["state"]["next_action"].as_str().unwrap_or_default());
             reply(200, &json!({ "answers": { "commits": { "type": "noul", "noul": if risky { 0.97 } else { 0.04 } } } }))
         }
+        "/v2/systemone" if body["questions"]["fraud"].is_object() => {
+            let bad = body["state"]["messages"].as_str().unwrap_or_default().contains("naya number");
+            reply(200, &json!({ "answers": { "fraud": { "type": "noul", "noul": if bad { 0.97 } else { 0.12 } } } }))
+        }
         "/v2/systemone" if body["questions"]["multistep"].is_object() => {
             reply(200, &json!({ "answers": { "multistep": { "type": "noul", "noul": if state.planner.is_empty() { 0.03 } else { 0.98 } } } }))
         }

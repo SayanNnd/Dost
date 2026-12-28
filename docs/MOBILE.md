@@ -75,6 +75,8 @@ One switch in Settings, "Bird and voice". It is off by default, and without it n
 - **The panel** (`ElderView.kt`): one large button to talk, words from 22sp and buttons from 72dp. Yes is round, green and above. No has corners and a frame, and is below. The words of the answer stay for a minute, also when Dost speaks. Yes and No can never leave the screen: long words scroll, and at the largest letters of Android the whole panel scrolls.
 - **The labels** are in Hindi, Bengali, Tamil, Telugu, Marathi, Gujarati, Kannada, Malayalam, Punjabi and Odia. The panel and the page read one table, `mobile/page/words.js`. In other languages they are in English. An error of Dost is still in English too.
 - **"Phir se bolo" and "dheere bolo"**, or the buttons "Say it again" and "Slower", repeat the open question or the last answer at once, without a model. "Thoda tez bolo" brings the normal pace back.
+- **"Is this a fraud?"** A button under the panel, or "yeh sach hai kya?". Dost reads the app in front one time and says one of two fixed sentences: it looks like fraud, or Dost cannot be sure. It never says that something is safe. The rules and the sentences are in `crates/core/src/agent/fraud.rs`, and D-62 has the numbers. After the answer there are two buttons: call the trusted person, and call 1930. They only open the dialler.
+- **The trusted person** has a name and a number in the settings, under the switch. `Dost.trusted` gives both to the panel. No request to Sarvam has them.
 - **The first page** has one large button and a link to the settings, for the family.
 
 ## Dost as the assistant of the phone

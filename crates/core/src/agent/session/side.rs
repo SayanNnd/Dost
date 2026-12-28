@@ -49,7 +49,7 @@ impl Session {
         }
     }
 
-    async fn beside(&self, work: impl AsyncFnOnce(&Signal) -> Result<String>) {
+    pub(super) async fn beside(&self, work: impl AsyncFnOnce(&Signal) -> Result<String>) {
         let (run, _finish) = self.slot().await;
         match crate::until(&run.abort, work(&run.abort)).await {
             Ok(words) => {

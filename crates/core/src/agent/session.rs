@@ -25,7 +25,8 @@ use super::{
         Follow, When, Wish, asks_about, asks_for_language, asks_to_queue, clear_follow, ends_all, guess_follow, is_question, language_name, opening,
         read_follow, writes,
     },
-    guide::{Card, GUIDE, Help, KNOWS, Lesson, Screen, Taught, Voice, asks_to_do, asks_to_learn, teach},
+    fraud::{CHECK_FRAUD, Found, asks_if_fraud},
+    guide::{Card, GUIDE, Lesson, Screen, Taught, Voice, asks_to_do, asks_to_learn, teach},
     planner::{PLAN, Planner},
     prompt::user_message,
     run::{Agent, Chat, Message, Step, StepState, Trail, close_open_calls, for_model, trim},
@@ -123,6 +124,8 @@ pub enum Show {
     State(State),
     User(String),
     Dost(String),
+    /// Dost said if something looks like a fraud. The panel has buttons to call somebody.
+    Help,
     Step(Step),
     /// The names of the two buttons under the next question.
     Buttons(&'static str, &'static str),
@@ -277,6 +280,8 @@ struct Inner {
     talk: Vec<Message>,
     /// The last answer of a task, for "say that in Hindi".
     answer: String,
+    /// What the check for a fraud found in this task. Its fixed words take the place of the answer.
+    verdict: Option<Found>,
     /// The language that the user asked for in words. It stays until they ask for another one.
     wanted: Option<&'static str>,
     paused: bool,
@@ -385,6 +390,7 @@ impl Session {
                 seen: Seen::default(),
                 talk: Vec::new(),
                 answer: String::new(),
+                verdict: None,
                 wanted: None,
                 paused: false,
                 no_step: false,
@@ -471,6 +477,9 @@ impl Session {
         if let Some(how) = asks_again(text)
             && self.again(how).await
         {
+            return;
+        }
+        if asks_if_fraud(text) && self.check_fraud(text).await {
             return;
         }
         let wish = asks_for_language(text).filter(|wish| wish.sure || !self.can_mean_a_text());
@@ -593,6 +602,60 @@ impl Session {
             }
         }
         true
+    }
+
+    /// "Is this a fraud?": Dost itself looks at the screen and answers. Beside a task too, and then an open question stays open.
+    /// False when Dost cannot look here.
+    async fn check_fraud(&self, text: &str) -> bool {
+        let Some(tool) = self.tools.iter().find(|tool| tool.name == CHECK_FRAUD) else { return false };
+        // The task does not leave the screen that the user asks about.
+        let hold = self.hold();
+        let (open, alone) = {
+            let s = self.s.borrow();
+            (s.waiting.as_ref().map(|w| w.id), s.waiting.is_none() && s.run.is_none() && !s.paused)
+        };
+        if alone {
+            self.state(State::Thinking);
+        }
+        self.beside(async |_| {
+            let found = Found::read(&tool.run(Args::new()).await?.text).unwrap_or_default();
+            let words = self.fraud_words(&found).await;
+            {
+                let mut s = self.s.borrow_mut();
+                s.talk.extend([Message::User(text.to_owned()), Message::Assistant { content: words.clone(), calls: Vec::new() }]);
+                if s.request.is_empty() {
+                    s.answer.clone_from(&words);
+                }
+            }
+            self.deps.show(Show::Help);
+            if alone {
+                self.state(State::Speaking);
+            }
+            Ok(words)
+        })
+        .await;
+        drop(hold);
+        if open.is_some_and(|id| self.is_waiting(id)) {
+            self.ask_again().await;
+        }
+        true
+    }
+
+    /// One of the two fixed sentences, and at most two reasons. No model writes them.
+    async fn fraud_words(&self, found: &Found) -> String {
+        let language = self.language();
+        let mut words = match found.sentence(&language) {
+            Some(sentence) => sentence.to_owned(),
+            None => self.translate(found.sentence("en").unwrap_or_default()).await,
+        };
+        for sign in found.signs.iter().take(2) {
+            // The sentence itself says what to do, so a reason without a translation stays away.
+            if let Ok(why) = self.deps.translate(sign.why(), &language).await {
+                words.push(' ');
+                words.push_str(&why);
+            }
+        }
+        words
     }
 
     /// The open question again, in the language that the user wants now, or after something in between. It stays open.
@@ -1159,13 +1222,30 @@ impl Session {
             s.steps.clone_from(&trail.borrow().steps);
         }
         self.moved.notify_waiters();
-        let answer = match answer {
-            // The user asked for another language. The work is done, so only the words change.
-            Ok(answer) => {
-                let late = speaker.told.get() != self.s.borrow().wanted;
-                crate::until(signal, async { Ok(self.retold(&answer, late).await) }).await
+        let verdict = self.s.borrow_mut().verdict.take();
+        let answer = match (answer, verdict) {
+            // A model could say "this is safe". So its words stay away.
+            (Ok(_), Some(found)) => {
+                crate::until(signal, async {
+                    let words = self.fraud_words(&found).await;
+                    self.side_over().await;
+                    self.deps.show(Show::Help);
+                    Ok(words)
+                })
+                .await
             }
-            error => error,
+            // The user asked for another language. The work is done, so only the words change.
+            (Ok(answer), None) => {
+                // Not inside the call: the user can speak while Sarvam writes, and then the state must be free.
+                let changed = speaker.told.get() != self.s.borrow().wanted;
+                crate::until(signal, async {
+                    let answer = self.retold(&answer, changed).await;
+                    self.side_over().await; // One answer after the other.
+                    Ok(answer)
+                })
+                .await
+            }
+            (error, _) => error,
         };
 
         match answer {
@@ -1566,7 +1646,11 @@ impl Confirm for User<'_> {
     }
 
     fn read(&self, tool: &str, output: &Output) {
-        self.session.s.borrow_mut().seen.add(tool, output);
+        let mut s = self.session.s.borrow_mut();
+        s.seen.add(tool, output);
+        if tool == CHECK_FRAUD {
+            s.verdict = Found::read(&output.text);
+        }
     }
 
     fn confirm_exact(&self, sentence: String, exact: String) -> LocalBoxFuture<'_, Result<Reply>> {
