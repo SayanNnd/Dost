@@ -380,6 +380,7 @@ async fn a_reminder_of_elder_mode_speaks_again_and_only_a_clear_answer_is_done()
         ("abhi nahi li", Reminded::Later, 1, 0),
         ("ruko", Reminded::Later, 1, 0),
         ("Asha ko phone karo", Reminded::Later, 1, 1),
+        ("I have not taken it", Reminded::Later, 1, 0),
         ("", Reminded::Missed, 3, 0),
     ] {
         let (session, world) = setup([now(say("Theek hai."))], "change", 0.0, Voice::Quick);
@@ -396,6 +397,48 @@ async fn a_reminder_of_elder_mode_speaks_again_and_only_a_clear_answer_is_done()
         assert_eq!((count, world.requests.borrow().len(), world.sent.get()), (spoken, requests, 0), "{words}");
         assert!(!session.busy() && !session.asks());
     }
+}
+
+/// "Theek hai" can also mean "I will take it". And a stop that comes before the reminder can speak must not lose it.
+#[tokio::test]
+async fn an_okay_is_no_medicine_taken_and_a_stop_before_the_reminder_keeps_it() {
+    let nag = Nag { every_ms: 5000, times: 3, offer_ms: 5000 };
+    let (session, world) = setup([], "yes", 0.0, Voice::Quick);
+    let how = Cell::new(None);
+    join!(session.remind_until("BP ki dawai", nag, pending(), async |end| how.set(Some(end))), async {
+        tick().await;
+        for okay in ["theek hai", "haan", "dawai khatam ho gayi"] {
+            session.submit(okay).await;
+            assert!(how.get().is_none() && session.reminds(), "{okay}");
+            assert!(world.spoken.borrow().last().unwrap().0.contains("Say when it is done"));
+        }
+        session.submit("Haan, le li").await;
+    });
+    assert_eq!(how.take(), Some(Reminded::Done));
+
+    let release = Rc::new(Notify::new());
+    let (session, _world) = setup([held(&release, say("ok"))], "yes", 0.0, Voice::Quick);
+    join!(session.submit("x"), session.remind_until("BP ki dawai", nag, pending(), async |end| how.set(Some(end))), async {
+        tick().await;
+        session.stop().await;
+    });
+    assert_eq!(how.get(), Some(Reminded::Later));
+}
+
+/// Dost asks in the moment in which the user says "haan" to something else. In elder mode the words arrive some seconds after they began.
+#[tokio::test]
+async fn a_yes_that_began_before_the_question_allows_nothing() {
+    let (session, world) = setup([now(call()), now(say("ok"))], "yes", 1.0, Voice::Quick);
+    let before = session.begins();
+    join!(session.submit("x"), async {
+        tick().await;
+        assert!(session.asks());
+        session.heard_since("haan", None, before).await;
+        tick().await;
+        assert!(session.asks() && world.sent.get() == 0, "the question stays open");
+        session.heard("haan", None).await;
+    });
+    assert_eq!(world.sent.get(), 1);
 }
 
 #[tokio::test]
@@ -415,7 +458,7 @@ async fn a_stop_or_another_device_ends_a_reminder_of_elder_mode_and_nobody_takes
         assert_eq!((how.get(), world.requests.borrow().len()), (Some(ended), 0));
         // Without a trusted person there is no offer to call.
         let before = world.asked.borrow().len();
-        session.offer_family("BP ki dawai", nag).await;
+        session.offer_family("BP ki dawai", nag, pending()).await;
         assert_eq!(world.asked.borrow().len(), before);
     }
 }

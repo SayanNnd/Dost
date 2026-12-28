@@ -125,7 +125,13 @@ fn empty_fields(view: &str) -> Vec<&str> {
 
 /// The words of this action say that it sends something.
 pub(super) fn sends(action: &str) -> bool {
-    const SENDS: [&str; 14] = ["send", "bhej", "post", "submit", "reply", "publish", "share", "forward", "भेज", "सेंड", "पोस्ट", "सबमिट", "जवाब", "शेयर"];
+    // The beginning of each word: "send" and "share" in the languages of Dost, as Android and WhatsApp write them on a button.
+    #[rustfmt::skip]
+    const SENDS: [&str; 33] = [
+        "send", "bhej", "post", "submit", "reply", "publish", "share", "forward", "भेज", "सेंड", "पोस्ट", "सबमिट", "जवाब", "शेयर",
+        "পাঠা", "শেয়ার", "அனுப்ப", "பகிர", "పంప", "షేర్", "पाठव", "મોકલ", "શેર", "ಕಳುಹಿಸ", "ಕಳಿಸ", "ಹಂಚ", "അയയ്ക്ക", "അയക്ക", "പങ്കിട", "ਭੇਜ", "ਸਾਂਝਾ", "ପଠା",
+        "ସେୟାର",
+    ];
     let action = action.to_lowercase();
     SENDS.iter().any(|word| action.contains(word))
 }
@@ -138,7 +144,10 @@ fn written(action: &str, view: &str, letters: usize) -> String {
     }
     const NOT: [&str; 6] = ["search", "url", "filter", "find", "khoj", "खोज"];
     // Many fields stay empty on purpose, but a mail without its text is a mistake.
-    const TEXT: [&str; 5] = ["message", "body", "संदेश", "मैसेज", "मेसेज"];
+    #[rustfmt::skip]
+    const TEXT: [&str; 15] = [
+        "message", "body", "संदेश", "मैसेज", "मेसेज", "বার্তা", "মেসেজ", "செய்தி", "సందేశ", "મેસેજ", "સંદેશ", "ಸಂದೇಶ", "സന്ദേശ", "ਸੁਨੇਹਾ", "ବାର୍ତ୍ତା",
+    ];
     let field = |line: &str| {
         let rest = item(line)?.strip_prefix("textbox \"")?;
         if let Some((name, _)) = rest.split_once("\" (empty)") {
@@ -347,6 +356,25 @@ pub fn agree(prism: Answer, here: Answer) -> Answer {
 pub async fn read_step_reply(decide: &dyn Decide, question: &str, reply: &str) -> Result<Answer> {
     let ask = "The assistant waits until the user has done a step. What does the reply mean? The reply can be in any Indian language or in English.";
     read(decide, question, reply, ask, "The step is done, or the assistant can continue.").await
+}
+
+static REMINDER_REPLY: LazyLock<Value> = LazyLock::new(|| {
+    json!({ "answer": {
+        "type": "choice",
+        "instructions": "The assistant reminded the user of something. What does the reply mean? The reply can be in any Indian language or in English.",
+        "criteria": {
+            "yes": "They say that they did it already, or agree.",
+            "no": "Later, not now, not yet, or a refusal.",
+            "change": "They want the assistant to do something for them: open or play something, call or write to somebody, search, buy, or help with a problem.",
+            "unclear": "Only noise, a greeting, a question about the reminder, or talk to another person in the room.",
+        },
+    } })
+});
+
+/// The same for a reminder. The user can also ask for something else then, and that is a request.
+pub async fn read_reminder_reply(decide: &dyn Decide, question: &str, reply: &str) -> Result<Answer> {
+    let answers = decide.decide(json!({ "question": question, "reply": reply }), REMINDER_REPLY.clone());
+    Ok(Answer::parse(answers.await?["answer"]["choice"].as_str().ok_or_else(|| Error::new("Prism sent no choice."))?))
 }
 
 async fn read(decide: &dyn Decide, question: &str, reply: &str, ask: &str, yes: &str) -> Result<Answer> {

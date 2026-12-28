@@ -914,12 +914,14 @@ async fn a_message_in_another_language_is_read_back_before_it_goes_out() {
     const ENGLISH: &str = "I will come on Sunday at 5 PM. Give 2,500 rupees to Priya.";
     const HINDI: &str = "मैं रविवार शाम 5 बजे आऊँगी। प्रिया को 2,500 रुपये दे देना।";
     const WRONG: &str = "मैं रविवार शाम 5 बजे आऊँगी। प्रिया को 3,500 रुपये दे देना।";
+    // The amount comes from the user. Dost types no amount that is on no page.
+    const ASKED: &str = "asha@example.in ko mail karo ki main Sunday 5 baje aaungi, Priya ko 2500 de dena";
     let spoken = |test: &Test| test.mock.state().spoken.iter().map(|body| body["text"].to_string()).collect::<String>();
     // The request counts as permission here. But these words are not the ones of the user, so Dost asks.
     let test = elder(json!({ "trustRequests": true })).await;
     test.mock.state().translations.push((ENGLISH, HINDI));
     test.mock.plan(english_mail(ENGLISH));
-    test.tell("submit", "asha@example.in ko mail karo ki main Sunday 5 baje aaungi, Priya ko 2500 de dena");
+    test.tell("submit", ASKED);
     let question = test.see("ask", "This is the message").await;
     assert!(question.contains(HINDI) && question.contains(ENGLISH), "both are on the screen: {question}");
     wait_for("the voice", 10_000, async || Ok(spoken(&test).contains("प्रिया").then_some(()))).await;
@@ -933,7 +935,7 @@ async fn a_message_in_another_language_is_read_back_before_it_goes_out() {
     test.mock.state().translations.push((ENGLISH, WRONG));
     test.mock.state().planner.push_back(HINDI.into());
     test.mock.plan(english_mail(ENGLISH));
-    test.tell("submit", "asha@example.in ko mail karo");
+    test.tell("submit", ASKED);
     let question = test.see("ask", "This is the message").await;
     assert!(question.contains(HINDI) && !question.contains("3,500"), "{question}");
     test.tell("press", "no");
@@ -947,7 +949,7 @@ async fn a_message_in_another_language_is_read_back_before_it_goes_out() {
     plan.truncate(3);
     plan.push(step(|v| Say::Tool("type", json!({ "ref": v.item("Message body"), "text": ASKS, "submit": true }))));
     test.mock.plan(plan);
-    test.tell("submit", "asha@example.in ko mail karo");
+    test.tell("submit", ASKED);
     let question = test.see("ask", "This is the message").await;
     assert!(question.contains("press Enter") && question.contains(HINDI_ASKS), "{question}");
     test.tell("press", "no");
@@ -957,7 +959,7 @@ async fn a_message_in_another_language_is_read_back_before_it_goes_out() {
     test.mock.state().translations.push((ENGLISH, WRONG));
     test.mock.state().planner.push_back(WRONG.into());
     test.mock.plan(english_mail(ENGLISH));
-    test.tell("submit", "asha@example.in ko mail karo");
+    test.tell("submit", ASKED);
     let question = test.see("ask", "without a mistake").await;
     assert!(question.contains(ENGLISH) && !question.contains("3,500"), "{question}");
     test.tell("press", "no");

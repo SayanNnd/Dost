@@ -147,10 +147,16 @@ pub enum Reminded {
 
 /// "Ho gaya" is true and "baad mein" is false. None: a model must read it. When both are there, it is not done.
 pub fn is_done(text: &str) -> Option<bool> {
-    const DONE: &str = "ho gaya|ho gayi|ho gya|le li|le liya|kha li|kha liya|kar diya|kar liya|it is done|done|taken|finished|हो गया|हो गई|ले ली|ले लिया|खा ली|खा लिया|\
-        कर दिया|कर लिया|হয়ে গেছে|খেয়েছি|খেয়ে নিয়েছি|முடிஞ்சது|முடிந்தது|சாப்பிட்டேன்|சாப்பிட்டாச்சு|అయిపోయింది|వేసుకున్నాను|झालं|झाले|घेतली|घेतलं|\
-        થઈ ગયું|લઈ લીધી|ಆಯ್ತು|ಆಯಿತು|ತಗೊಂಡೆ|കഴിഞ്ഞു|കഴിച്ചു|ਹੋ ਗਿਆ|ਲੈ ਲਈ|ହୋଇଗଲା|ଖାଇଲି";
-    const LATER: &str = "baad mein|baad me|thodi der|der baad|later|not yet|not now|nahi|nahin|abhi khati|abhi khata|abhi leti|abhi leta|बाद में|थोड़ी देर|नहीं|পরে|না|\
+    // The user says what they did.
+    const DID: &str = "le li|le liya|kha li|kha liya|kha chuka|kha chuki|le chuka|le chuki|laga li|laga liya|kar diya|kar liya|taken|i took|\
+        ले ली|ले लिया|खा ली|खा लिया|खा चुका|खा चुकी|ले चुका|ले चुकी|लगा ली|लगा लिया|कर दिया|कर लिया|খেয়েছি|খেয়ে নিয়েছি|சாப்பிட்டேன்|சாப்பிட்டாச்சு|\
+        వేసుకున్నాను|घेतली|घेतलं|લઈ લીધી|ತಗೊಂಡೆ|കഴിച്ചു|ਲੈ ਲਈ|ଖାଇଲି";
+    // "It is done". The same words can also say that the medicine ran out, is lost, or that it got late. So nothing else may stand beside them.
+    const OVER: &str = "ho gaya|ho gayi|ho gya|it is done|its done|it s done|all done|done|finished|हो गया|हो गई|হয়ে গেছে|முடிஞ்சது|முடிந்தது|అయిపోయింది|झालं|झाले|થઈ ગયું|\
+        ಆಯ್ತು|ಆಯಿತು|കഴിഞ്ഞു|ਹੋ ਗਿਆ|ହୋଇଗଲା";
+    const BESIDE: &str = "haan han haa ha ji yes yeah ok okay ab abhi sab kaam dawai dawa dava goli medicine beta beti bas toh to theek hai it is all already i am m हाँ हां जी अब अभी सब \
+        काम दवाई दवा गोली बेटा बेटी बस तो ठीक है হ্যাঁ ஆமா ஆமாம் అవును हो હા ಹೌದು അതെ ਹਾਂ ਜੀ ହଁ";
+    const LATER: &str = "not|never|haven|hasn|didn|don|half|forgot|aadha|aadhi|bhool|bhul|आधा|आधी|भूल|baad mein|baad me|thodi der|der baad|later|not yet|not now|nahi|nahin|abhi khati|abhi khata|abhi leti|abhi leta|बाद में|थोड़ी देर|नहीं|পরে|না|\
         அப்புறம்|பிறகு|இல்லை|இன்னும்|తర్వాత|లేదు|ఇంకా|नंतर|नाही|પછી|નથી|ನಂತರ|ಆಮೇಲೆ|ಇಲ್ಲ|പിന്നീട്|പിന്നെ|ഇല്ല|ਬਾਅਦ ਵਿੱਚ|ਨਹੀਂ|ପରେ|ନାହିଁ";
     // "Kya ho gaya?" is a question, and "Ravi ko bolo ho gaya" is a task.
     const OTHER: &str = "kya kab bolo bata batao likho bhejo call phone क्या कब बोलो बताओ लिखो भेजो what when tell call কী কি என்ன ఏమి काय શું ಏನು എന്ത് ਕੀ କଣ";
@@ -160,7 +166,15 @@ pub fn is_done(text: &str) -> Option<bool> {
     }
     let all = format!(" {} ", all.join(" "));
     let any = |list: &str| list.split('|').any(|one| all.contains(&format!(" {one} ")));
-    if any(LATER) { Some(false) } else { any(DONE).then_some(true) }
+    if any(LATER) {
+        return Some(false);
+    }
+    // The words that are left when one of the phrases is gone.
+    let over = OVER.split('|').filter_map(|one| all.split_once(&format!(" {one} "))).any(|(before, after)| {
+        let mut rest = before.split_whitespace().chain(after.split_whitespace());
+        rest.all(|word| has(BESIDE, word))
+    });
+    (over || any(DID)).then_some(true)
 }
 
 /// A reminder for a medicine gets a warning: Dost is no medical device.

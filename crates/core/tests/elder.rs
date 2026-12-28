@@ -72,13 +72,15 @@ fn a_reminder_is_done_only_when_the_user_says_so() {
             assert_eq!(is_done(words), Some(done), "{words}");
         }
     }
-    for done in ["ho gaya", "Haan, le li", "dawai kha li beta", "हाँ हो गया", "Done."] {
+    for done in ["ho gaya", "Haan, le li", "dawai kha li beta", "हाँ हो गया", "Done.", "I'm done", "Dawai ho gayi", "I have taken it"] {
         assert_eq!(is_done(done), Some(true), "{done}");
     }
-    for later in ["baad mein", "abhi nahi li", "ho gaya nahi", "thodi der baad", "not yet", "नहीं ली"] {
+    for later in ["baad mein", "abhi nahi li", "ho gaya nahi", "thodi der baad", "not yet", "नहीं ली", "not done", "I haven't taken it", "never taken", "half done"] {
         assert_eq!(is_done(later), Some(false), "{later}");
     }
-    for other in ["kya ho gaya", "ho gaya kya?", "Ravi ko bolo ho gaya", "haan", "kaun si dawai", ""] {
+    // The medicine ran out, it got late, and it is lost.
+    let gone = ["dawai khatam ho gayi", "der ho gayi", "dawai gum ho gayi", "దవా మందు అయిపోయింది"];
+    for other in ["kya ho gaya", "ho gaya kya?", "Ravi ko bolo ho gaya", "haan", "kaun si dawai", ""].into_iter().chain(gone) {
         assert_eq!(is_done(other), None, "{other}");
     }
     for medicine in ["BP ki dawai", "Insulin lena hai", "दवाई", "மாத்திரை சாப்பிடணும்"] {

@@ -325,6 +325,8 @@ pub(super) fn still_starts(view: &str) -> Option<&str> {
 pub struct Trail {
     /// The steps that changed something. Never what Dost typed.
     pub steps: Vec<String>,
+    /// A click, a key or a text went out, and no line of `steps` has it: the call gave no name, or the screen stayed the same.
+    pub unseen: bool,
     /// The last view of the screen.
     pub view: String,
     /// The model gave its answer by itself, and the user stopped nothing.
@@ -349,7 +351,11 @@ fn way(call: &ToolCall) -> Option<String> {
         "choose" => "choose the option".into(),
         "open_app" => format!("open_app {}", word("name")),
         "open_website" | "open_url" => format!("{} {}", call.function.name, url::Url::parse(&text(&args, "url")).ok()?.host_str()?),
-        "press_key" => format!("press {}", word("keys")),
+        // The tool of the phone has one key, and names it "enter".
+        "press_key" => match Some(word("keys")).filter(|keys| !keys.is_empty()).unwrap_or_else(|| word("key")) {
+            key if key.eq_ignore_ascii_case("enter") => "press Enter".into(),
+            keys => format!("press {keys}"),
+        },
         "click_picture" => format!("click in the picture: {}", word("target")),
         "draw" => "draw on the screen (a view never shows this)".into(),
         "paint" => "paint the shapes".into(),
@@ -761,6 +767,10 @@ impl Agent<'_> {
                     if let Some(step) = way(&call).filter(|step| trail.steps.last() != Some(step)) {
                         trail.steps.push(step);
                     }
+                }
+                let goes_out = ["click", "type", "press_key"].contains(&call.function.name.as_str());
+                if goes_out && !repeated && !never_ran(&output.text) && !output.text.starts_with("Not done.") && (failed || way(&call).is_none()) {
+                    self.trail.borrow_mut().unseen = true;
                 }
                 if !repeated {
                     moved = output.view && !unchanged && view_of(&before) != view_of(&output.text);

@@ -31,7 +31,7 @@ use super::{
     prompt::user_message,
     read_back::{foreign, kept},
     run::{Agent, Chat, Message, Step, StepState, Trail, close_open_calls, for_model, only_looks, trim},
-    safety::{Answer, Confirm, Decide, Done, FIELD_LETTERS, Reply, SafetyGate, did_work, read_reply, read_step_reply, sends},
+    safety::{Answer, Confirm, Decide, Done, FIELD_LETTERS, Reply, SafetyGate, did_work, read_reminder_reply, read_reply, read_step_reply, sends},
     seen::Seen,
     tool::{Args, Output, Tool, cut},
 };
@@ -62,6 +62,14 @@ const NEW_WORDS: &str = "(A note by Dost: the task before was not finished. Go o
 pub(super) fn words(text: &str) -> Vec<String> {
     let is_word = |c: char| matches!(c.general_category_group(), Group::Letter | Group::Mark | Group::Number);
     text.to_lowercase().split(|c| !is_word(c)).filter(|w| !w.is_empty()).map(str::to_owned).collect()
+}
+
+/// When the user began to say something. The words come later, and in elder mode some seconds later.
+#[derive(Debug, Clone, Copy)]
+pub struct Began {
+    /// The question that was open then.
+    question: Option<u64>,
+    at: f64,
 }
 
 /// True when the microphone heard Dost's own voice and not the user.
@@ -262,6 +270,8 @@ struct Inner {
     style: String,
     run: Option<Run>,
     waiting: Option<Waiting>,
+    /// This question opened while the user was already talking. So a "haan" in those words was about something else, and is no yes to it.
+    unasked: Option<u64>,
     saying: Option<(u64, Rc<str>)>,
     said_at: f64,
     last_said: Rc<str>,
@@ -280,6 +290,8 @@ struct Inner {
     working: bool,
     /// What this task did so far, also before a correction or a break.
     steps: Vec<String>,
+    /// The same as in `Trail`.
+    unseen: bool,
     /// The risky actions among them.
     done: Done,
     /// The words of the task changed while it ran, so its way teaches nothing.
@@ -352,13 +364,16 @@ impl Inner {
             let done: Vec<_> = done.iter().take(2).map(|(action, place)| cut(&format!("{action} in {place}"), 120)).collect();
             return Left::Did(done.join(", "));
         }
-        if self.steps.iter().any(|step| sends(step) || step.ends_with("press Enter")) { Left::Maybe } else { Left::Clean }
+        // "Ctrl+Enter" sends a mail too.
+        let sent = |step: &String| sends(step) || step.to_lowercase().ends_with("enter");
+        if self.unseen || self.steps.iter().any(sent) { Left::Maybe } else { Left::Clean }
     }
 
     /// Permission never goes from one task to the next.
     fn end_task(&mut self) {
         self.request.clear();
         self.steps.clear();
+        self.unseen = false;
         self.done = Done::default();
         self.corrected = false;
         self.queued = false;
@@ -426,6 +441,7 @@ impl Session {
                 style: String::new(),
                 run: None,
                 waiting: None,
+                unasked: None,
                 saying: None,
                 said_at: f64::NEG_INFINITY,
                 last_said: "".into(),
@@ -437,6 +453,7 @@ impl Session {
                 running: None,
                 working: false,
                 steps: Vec::new(),
+                unseen: false,
                 done: Done::default(),
                 corrected: false,
                 queued: false,
@@ -468,6 +485,11 @@ impl Session {
         self.s.borrow().waiting.is_some()
     }
 
+    /// Dost only waits for the answer to a reminder, or to the offer after it. Nothing else runs.
+    pub fn reminds(&self) -> bool {
+        self.s.borrow().waiting.as_ref().is_some_and(|w| [REMINDER, OFFER].contains(&w.buttons))
+    }
+
     /// Dost teaches now. Without the tool for it, such as in the extension, there are no lessons.
     fn lesson(&self) -> bool {
         self.s.borrow().lesson && self.tools.iter().any(|tool| tool.name == GUIDE)
@@ -495,20 +517,38 @@ impl Session {
         }
     }
 
+    /// The user begins to talk now.
+    pub fn begins(&self) -> Began {
+        Began { question: self.s.borrow().waiting.as_ref().map(|w| w.id), at: self.deps.clock() }
+    }
+
+    /// The microphone heard Dost and not the user.
+    pub fn is_own_voice(&self, text: &str, began: Began) -> bool {
+        let s = self.s.borrow();
+        let own = match &s.saying {
+            Some((_, saying)) => is_echo(text, saying),
+            // The echo of the last sentence begins while Dost still talks. How long Sarvam then waits for the end of it does not matter.
+            None => (self.deps.clock() - s.said_at < ECHO_TAIL_MS || began.at < s.said_at) && is_echo(text, &s.last_said),
+        };
+        // A plain no to an open question always counts, also when Dost just said "yes or no". A yes gives a permission, so it counts only when it
+        // cannot be the voice of Dost.
+        let clear = is_no(text) || s.saying.is_none() && is_late_yes(text, &s.last_said);
+        own && !(s.waiting.is_some() && clear)
+    }
+
     /// A complete sentence from the microphone.
     pub async fn heard(&self, text: &str, language: Option<&str>) {
+        self.heard_since(text, language, self.begins()).await;
+    }
+
+    /// The same, when it is known when the user began.
+    pub async fn heard_since(&self, text: &str, language: Option<&str>, began: Began) {
+        if self.is_own_voice(text, began) {
+            return;
+        }
         {
             let mut s = self.s.borrow_mut();
-            let own = match &s.saying {
-                Some((_, saying)) => is_echo(text, saying),
-                None => self.deps.clock() - s.said_at < ECHO_TAIL_MS && is_echo(text, &s.last_said),
-            };
-            // A plain no to an open question always counts, also when Dost just said "yes or no". A yes gives a permission, so it counts only when it
-            // cannot be the voice of Dost.
-            let clear = is_no(text) || s.saying.is_none() && is_late_yes(text, &s.last_said);
-            if own && !(s.waiting.is_some() && clear) {
-                return;
-            }
+            s.unasked = s.waiting.as_ref().map(|w| w.id).filter(|id| began.question != Some(*id));
             if let Some(language) = language.filter(|_| s.wanted.is_none()) {
                 s.language = language.to_owned();
             }
@@ -1072,7 +1112,13 @@ impl Session {
 
     /// The time of a reminder has come. Dost says it and waits until the user has seen it. No answer starts anything. After a stop it stays saved.
     pub async fn remind(&self, what: &str, gone: impl Future<Output = ()>, settled: impl Future<Output = ()>) {
-        self.tell(("OK", "Close"), &format!("Reminder: {what}."), gone, async |_| settled.await).await;
+        let seen = async |reply: Option<Reply>| {
+            if reply.is_some() {
+                settled.await;
+            }
+            None
+        };
+        self.tell(("OK", "Close"), &format!("Reminder: {what}."), gone, seen).await;
     }
 
     /// The time of a task has come that only another device can start. "OK" leaves it to that device.
@@ -1081,8 +1127,9 @@ impl Session {
         let sentence = format!("It is time for this task: {task}. You can start it here: {device}.");
         let skip = async |reply: Option<Reply>| {
             if reply.is_some_and(|reply| reply.answer == Answer::No) {
-                skipped.await
+                skipped.await;
             }
+            None
         };
         self.tell(("OK", "Skip it"), &sentence, gone, skip).await
     }
@@ -1090,7 +1137,6 @@ impl Session {
     /// Elder mode: says the reminder again and again until the user says "ho gaya" or "baad mein", but not for ever. `then` learns how it ended.
     pub async fn remind_until(&self, what: &str, nag: Nag, gone: impl Future<Output = ()>, then: impl AsyncFnOnce(Reminded)) {
         let ended = Cell::new(None);
-        let wish = RefCell::new(None);
         let ends = async {
             let again = async {
                 for _ in 1..nag.times {
@@ -1105,52 +1151,69 @@ impl Session {
             }
         };
         let over = async |reply: Option<Reply>| {
-            let how = ended.take().unwrap_or(match reply {
-                Some(Reply { answer: Answer::Yes, .. }) => Reminded::Done,
-                Some(Reply { answer: Answer::Change, text }) => {
-                    wish.replace(Some(text));
-                    Reminded::Later
-                }
+            let (how, wish) = match (ended.take(), reply) {
+                (Some(how), _) => (how, None),
+                (None, Some(Reply { answer: Answer::Yes, .. })) => (Reminded::Done, None),
+                // The user wants something else in this moment.
+                (None, Some(Reply { answer: Answer::Change, text })) => (Reminded::Later, Some(text)),
                 // Also a stop. The reminder comes again, and nobody takes it for done.
-                _ => Reminded::Later,
-            });
-            then(how).await
+                _ => (Reminded::Later, None),
+            };
+            then(how).await;
+            wish
         };
         self.tell(REMINDER, &format!("It is time: {what}. Say when it is done, or say later."), ends, over).await;
-        // The user wanted something else in that moment.
-        if let Some(text) = wish.take() {
-            self.start(&text, &text, None, false).await;
-        }
     }
 
-    /// After a reminder that nobody answered: the offer to call the trusted person. Dost calls nobody, and the offer ends by itself.
-    pub async fn offer_family(&self, what: &str, nag: Nag) {
+    /// After a reminder that nobody answered: the offer to call the trusted person. Dost calls nobody, and the offer ends by itself, or with `gone`.
+    pub async fn offer_family(&self, what: &str, nag: Nag, gone: impl Future<Output = ()>) {
         let Some(tool) = self.tools.iter().find(|tool| tool.name == CALL_FAMILY) else { return };
-        let call = async |reply: Option<Reply>| {
-            if reply.is_some_and(|reply| reply.answer == Answer::Yes) {
+        let call = async |reply: Option<Reply>| match reply {
+            Some(Reply { answer: Answer::Yes, .. }) => {
                 let _ = tool.run(Args::new()).await;
+                None
             }
+            Some(Reply { answer: Answer::Change, text }) => Some(text),
+            _ => None,
         };
         let sentence = format!("Nobody answered this reminder: {what}. Do you want to call someone you trust?");
-        self.tell(OFFER, &sentence, sleep(ms(nag.offer_ms)), call).await;
+        let ends = async {
+            tokio::select! {
+                () = gone => {}
+                () = sleep(ms(nag.offer_ms)) => {}
+            }
+        };
+        self.tell(OFFER, &sentence, ends, call).await;
     }
 
-    /// `then` gets the reply, or None when a stop came first.
-    async fn tell(&self, buttons: (&'static str, &'static str), sentence: &str, gone: impl Future<Output = ()>, then: impl AsyncFnOnce(Option<Reply>)) {
+    /// `then` gets the reply, or None when a stop came first. When it returns words, the user wants that now, and it comes before the list.
+    async fn tell(
+        &self,
+        buttons: (&'static str, &'static str),
+        sentence: &str,
+        gone: impl Future<Output = ()>,
+        then: impl AsyncFnOnce(Option<Reply>) -> Option<String>,
+    ) -> bool {
         if !self.turn().await {
+            then(None).await;
             return false;
         }
         let (run, finish) = self.begin();
         // As a step: every reply closes it, and a reply is not read as a permission.
         let ask = Question { buttons, sentence, exact: "", message: false, step: true, task: false };
         let reply = self.confirm_until(ask, &run.abort, gone).await;
-        then(reply.ok()).await;
+        let wish = then(reply.ok().filter(|_| !run.abort.is_cancelled())).await;
         drop(finish);
-        if !run.abort.is_cancelled() {
-            self.state(if self.paused() { State::Paused } else { State::Idle });
-            self.next_task().await;
+        if run.abort.is_cancelled() {
+            return false;
         }
-        !run.abort.is_cancelled()
+        if let Some(wish) = wish {
+            self.start(&wish, &wish, None, false).await;
+            return true;
+        }
+        self.state(if self.paused() { State::Paused } else { State::Idle });
+        self.next_task().await;
+        true
     }
 
     /// The language of the user: the setting, or the last language that Dost heard.
@@ -1358,7 +1421,7 @@ impl Session {
         let gate = SafetyGate::of_task(decide, &user, done);
         let planner = self.deps.plans().then(|| Planner { chat, decide, tools: &self.tools, signal, request: request.clone(), place, memory: remembered });
         // After a correction or a break, what the task did before still counts.
-        let trail = RefCell::new(Trail { steps, ..Trail::default() });
+        let trail = RefCell::new(Trail { steps, unseen: self.s.borrow().unseen, ..Trail::default() });
         let agent = Agent {
             tools: &self.tools,
             chat: &speaker,
@@ -1378,6 +1441,7 @@ impl Session {
             close_open_calls(&mut messages, s.running.take().is_some());
             s.messages = messages;
             s.steps.clone_from(&trail.borrow().steps);
+            s.unseen = trail.borrow().unseen;
         }
         self.moved.notify_waiters();
         let verdict = self.s.borrow_mut().verdict.take();
@@ -1617,6 +1681,7 @@ impl Session {
 
     async fn reply(&self, text: &str) {
         let Some((id, waits, step, task)) = self.s.borrow().waiting.as_ref().map(|w| (w.id, w.asked.clone(), w.step, w.task)) else { return };
+        let unasked = self.s.borrow_mut().unasked.take() == Some(id);
         // "Pehle beti se pooch loon" is no yes and no no. The dialler opens, and the question waits.
         if self.deps.elder() && !step && wants_to_ask(text) && self.call_family().await {
             return;
@@ -1629,11 +1694,20 @@ impl Session {
         let later = asks_to_queue(rest).filter(|(_, other)| says.is_some() && !other.is_empty());
         // "Rukiye" is a stop, and an open question has no yes after it.
         let plain = is_no(text) || ends_all(text);
-        let reminder = self.s.borrow().waiting.as_ref().is_some_and(|w| w.buttons == REMINDER);
+        let buttons = self.s.borrow().waiting.as_ref().map(|w| w.buttons);
+        let (reminder, offer) = (buttons == Some(REMINDER), buttons == Some(OFFER));
         let answer = if plain || says == Some(false) && later.is_some() {
             Answer::No
         } else if let Some(done) = is_done(text).filter(|_| reminder) {
             if done { Answer::Yes } else { Answer::No }
+        } else if offer && says == Some(true) {
+            Answer::Yes // It only opens the dialler.
+        } else if reminder || offer {
+            // "Theek hai" can also mean "I will take it". So only the fixed words above and the button say that it is done.
+            match read_reminder_reply(decide, &asked, text).await {
+                Ok(Answer::Yes) if reminder => Answer::Unclear,
+                other => other.unwrap_or(Answer::Unclear),
+            }
         } else if step {
             // Nothing is allowed here, so words that Prism cannot read go to the model.
             read_step_reply(decide, &asked, text).await.unwrap_or(Answer::Change)
@@ -1642,7 +1716,7 @@ impl Session {
         };
         // "Haan, kitna tha?" is a question and allows nothing.
         let asks = is_question(text);
-        let answer = if asks && answer == Answer::Yes { Answer::Unclear } else { answer };
+        let answer = if (asks || unasked) && answer == Answer::Yes { Answer::Unclear } else { answer };
         if !self.is_waiting(id) {
             return;
         }

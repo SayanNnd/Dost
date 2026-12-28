@@ -22,7 +22,7 @@ use crate::{
         read_back::kept,
         run::{Chat, Step, StepState},
         safety::{Answer, Decide},
-        session::{Change, Deps, Session, Show, Waits},
+        session::{Began, Change, Deps, Session, Show, Waits},
         sums::calculate,
         tool::{Tool, note},
     },
@@ -66,6 +66,8 @@ pub(crate) const TAP_BYTES: usize = 32 * 500;
 pub(crate) const HOLD_LIMIT_BYTES: usize = 32 * 60_000;
 /// Elder mode: the user speaks again, so the words that Dost already has wait at least this long for the next ones.
 const NEXT_WORDS_MS: i64 = 4000;
+/// How long the parts of one request can wait for each other, all together.
+const LONGEST_WAIT_MS: i64 = 20_000;
 /// "Baad mein": the reminder of elder mode comes again after this time.
 const SNOOZE_MS: i64 = 600_000;
 /// Sarvam sends the last words well within this time.
@@ -128,6 +130,8 @@ pub struct Engine {
     session: Session,
     ears: RefCell<Ears>,
     ear: Cell<u64>,
+    /// When the user began the sentence that Dost hears now.
+    began: Cell<Option<Began>>,
     last_active: Cell<i64>,
     always_on: Cell<bool>,
     failures: Cell<u32>,
@@ -141,13 +145,19 @@ pub struct Engine {
 struct Parts {
     words: Vec<String>,
     language: Option<String>,
+    /// When the user began with the first part.
+    began: Option<Began>,
     /// When the sentence is over, on the clock of `now_ms`.
     until: i64,
+    /// Not later than this. A television in the room never stops talking.
+    latest: i64,
 }
 
 /// One sentence of push-to-talk, from the press of the key to the last word.
 struct Hold {
     id: u64,
+    /// The key went down now, so a "haan" is no yes to a question that comes later.
+    began: Began,
     /// Dost was working when the key went down.
     busy: bool,
     bytes: usize,
@@ -229,6 +239,7 @@ impl Engine {
             link,
             ears: RefCell::new(Ears::Closed),
             ear: Cell::new(0),
+            began: Cell::default(),
             last_active: Cell::new(0),
             always_on: Cell::new(false),
             failures: Cell::new(0),
@@ -279,8 +290,8 @@ impl Engine {
                     }
                     engine.emit(Event::Due(task.task.clone()));
                     if task.remind && engine.link.settings.elder {
-                        asked.insert((task.id.clone(), task.at));
-                        engine.remind_until_done(&task).await;
+                        quiet.insert(key, i64::MAX); // It asks again by itself, and a "later" gives it a new time.
+                        engine.remind_until_done(&task, &quiet).await;
                         continue;
                     }
                     let settled = async {
@@ -314,7 +325,8 @@ impl Engine {
     }
 
     /// Elder mode: the reminder speaks again and again. One that nobody answered stays in the list, or comes at its next time.
-    async fn remind_until_done(&self, task: &Task) {
+    /// `quiet`: the tasks that Dost says nothing about now.
+    async fn remind_until_done(&self, task: &Task, quiet: &HashMap<(String, i64), i64>) {
         let missed = Cell::new(false);
         let settled = async |how: Reminded| {
             // Dost closes: nobody has answered, so the reminder stays for the next start.
@@ -333,7 +345,17 @@ impl Engine {
         };
         self.session.remind_until(&task.task, Nag::default(), self.link.later.gone(task), settled).await;
         if missed.get() && self.link.settings.trusted.missed {
-            self.session.offer_family(&task.task, Nag::default()).await;
+            // The next medicine does not wait for the end of the offer.
+            let next = async {
+                loop {
+                    rt::sleep(rt::ms(DUE_CHECK_MS)).await;
+                    let (now, due) = (rt::now_ms(), self.link.later.due(rt::now_ms()).await.unwrap_or_default());
+                    if due.iter().any(|other| quiet.get(&(other.id.clone(), other.at)).is_none_or(|until| *until <= now)) {
+                        break;
+                    }
+                }
+            };
+            self.session.offer_family(&task.task, Nag::default(), next).await;
         }
     }
 
@@ -453,6 +475,7 @@ impl Engine {
         let Some(heard) = self.keep(id, heard) else { return };
         match heard {
             Heard::SpeechStart => {
+                self.began.set(Some(self.session.begins()));
                 self.active();
                 self.still_speaks();
             }
@@ -470,8 +493,9 @@ impl Engine {
             Heard::Final { text, language } => {
                 self.active();
                 self.emit(Event::Live(String::new()));
+                let began = self.began.take().unwrap_or_else(|| self.session.begins());
                 let engine = self.clone();
-                rt::spawn(async move { engine.session.heard(&text, language.as_deref()).await });
+                rt::spawn(async move { engine.session.heard_since(&text, language.as_deref(), began).await });
             }
             Heard::Error(message) => self.emit(Event::Error(message)),
             Heard::Closed if self.always_on.get() => self.rest(),
@@ -482,20 +506,28 @@ impl Engine {
     /// The next part is on its way, so the words before it wait for it.
     fn still_speaks(&self) {
         if let Some(parts) = &mut *self.parts.borrow_mut() {
-            parts.until = parts.until.max(rt::now_ms() + NEXT_WORDS_MS);
+            parts.until = parts.until.max(rt::now_ms() + NEXT_WORDS_MS).min(parts.latest);
         }
     }
 
     /// Elder mode: "Ravi ko" and, after some seconds, "call karo" are one request. Dost begins when no next part comes.
     fn join(self: &Rc<Self>, text: String, language: Option<String>) {
+        let began = self.began.take().unwrap_or_else(|| self.session.begins());
+        // The last sentence of Dost comes back here only after some seconds. It must not become a part of what the user says.
+        if self.session.is_own_voice(&text, began) {
+            return self.emit(Event::Live(self.parts.borrow().as_ref().map(|parts| parts.words.join(" ")).unwrap_or_default()));
+        }
         let (first, so_far) = {
             let mut parts = self.parts.borrow_mut();
             let first = parts.is_none();
             let parts = parts.get_or_insert_default();
+            if first {
+                (parts.began, parts.latest) = (Some(began), rt::now_ms() + LONGEST_WAIT_MS);
+            }
             parts.words.push(text);
             parts.language = language.or(parts.language.take());
             let so_far = parts.words.join(" ");
-            parts.until = rt::now_ms() + wait_for_more(&so_far, self.session.asks()) as i64;
+            parts.until = (rt::now_ms() + wait_for_more(&so_far, self.session.asks()) as i64).min(parts.latest);
             (first, so_far)
         };
         self.emit(Event::Live(so_far)); // The user sees that Dost heard them and waits.
@@ -514,7 +546,8 @@ impl Engine {
             }
             let Some(parts) = engine.parts.take() else { return };
             engine.emit(Event::Live(String::new()));
-            engine.session.heard(&parts.words.join(" "), parts.language.as_deref()).await;
+            let began = parts.began.unwrap_or_else(|| engine.session.begins());
+            engine.session.heard_since(&parts.words.join(" "), parts.language.as_deref(), began).await;
         });
     }
 
@@ -553,7 +586,8 @@ impl Engine {
         self.session.hush();
         let id = self.ear.get() + 1; // The number that `listen` takes next.
         let busy = self.session.busy();
-        *self.hold.borrow_mut() = Some(Hold { id, busy, bytes: 0, released: false, done: false, words: Vec::new(), partial: String::new(), language: None });
+        let began = self.session.begins();
+        *self.hold.borrow_mut() = Some(Hold { id, began, busy, bytes: 0, released: false, done: false, words: Vec::new(), partial: String::new(), language: None });
         self.listen().await;
         if self.ears.borrow().id().is_none() {
             self.hold.borrow_mut().take_if(|h| h.id == id); // It could not start.
@@ -601,7 +635,7 @@ impl Engine {
         let text = hold.text();
         if !text.is_empty() {
             let engine = self.clone();
-            rt::spawn(async move { engine.session.heard(&text, hold.language.as_deref()).await });
+            rt::spawn(async move { engine.session.heard_since(&text, hold.language.as_deref(), hold.began).await });
         }
     }
 
@@ -645,7 +679,8 @@ impl Engine {
             return;
         }
         // An open microphone uses credits, so it closes after a quiet time.
-        if self.session.busy() {
+        // A reminder can wait for many minutes, and the microphone does not wait with it.
+        if self.session.busy() && !self.session.reminds() {
             self.active();
         } else if self.always_on.get() && rt::now_ms() - self.last_active.get() > REST_AFTER_MS {
             self.rest();
