@@ -1,10 +1,11 @@
 //! The tasks that wait for their turn: "after this, open Calendar", "do this next", "do this now, then go on with that".
-//! One task works on the computer at a time. A stop holds everything in the list until the user starts it again.
+//! One task works on the computer at a time, and the next one starts only when the one before worked. A stop takes everything out of the list.
+//! After an error the list stays and waits for the user.
 use std::{iter, mem};
 
 use serde::Serialize;
 
-use super::{Finally, Fresh, NEW_TASK, Session, Show, State};
+use super::{Finally, Fresh, Left, NEW_TASK, Session, Show, State, only_looks};
 use crate::agent::{
     follow::{When, asks_to_queue, cancels, names, opening},
     safety::Done,
@@ -17,8 +18,10 @@ const URGENT: &str = "(A note by Dost: the user wants this now. The task before 
 /// A task in the list.
 pub(super) struct Queued {
     id: u64,
+    /// When the user asked for it. A task that goes back to the list keeps this number.
+    born: u64,
     task: String,
-    /// The user stopped Dost after this came into the list, so it does not start by itself.
+    /// The task before it did not work, or it is from an older session. It does not start by itself.
     held: bool,
     /// The task began already, and an urgent one took its place.
     rest: Option<Rest>,
@@ -26,13 +29,13 @@ pub(super) struct Queued {
 
 impl Queued {
     pub(super) fn new(id: u64, task: String) -> Self {
-        Self { id, task, held: false, rest: None }
+        Self { id, born: id, task, held: false, rest: None }
     }
 
     /// A task that goes back to the list before its first step. One that waited in the middle before keeps what is done.
-    pub(super) fn back(id: u64, task: String, done: Done, lesson: bool) -> Self {
+    pub(super) fn back(id: u64, born: u64, task: String, done: Done, lesson: bool) -> Self {
         let begun = lesson || !done.borrow().is_empty();
-        Self { rest: begun.then(|| Rest { steps: Vec::new(), done, lesson }), ..Self::new(id, task) }
+        Self { born, rest: begun.then(|| Rest { steps: Vec::new(), done, lesson }), ..Self::new(id, task) }
     }
 
     /// It did something already that is hard to undo.
@@ -67,7 +70,7 @@ pub enum Change {
     Next(u64),
     /// At once. A task that runs waits until it is over.
     Now(u64),
-    /// Starts what a stop held back.
+    /// Starts what waits for the user.
     Start,
 }
 
@@ -90,7 +93,19 @@ impl Session {
         }
     }
 
-    /// A stop comes before everything: nothing in the list starts by itself after it.
+    /// A task is there that starts by itself when the open one worked.
+    pub(super) fn waits(&self) -> bool {
+        self.s.borrow().list.iter().any(|q| !q.held)
+    }
+
+    /// After a stop nothing is left that could start.
+    pub(super) fn clear_list(&self) {
+        if !mem::take(&mut self.s.borrow_mut().list).is_empty() {
+            self.show_list();
+        }
+    }
+
+    /// Nothing in the list starts by itself after this.
     pub(super) fn hold_list(&self) {
         let any = {
             let mut s = self.s.borrow_mut();
@@ -247,8 +262,8 @@ impl Session {
             let task = mem::take(&mut s.request);
             s.end_task();
             s.paused = false;
-            let at = s.list.len().min(1);
-            s.list.insert(at, Queued { id, task, held: false, rest: Some(rest) });
+            let (at, born) = (s.list.len().min(1), s.born);
+            s.list.insert(at, Queued { id, born, task, held: false, rest: Some(rest) });
         }
         self.show_list();
     }
@@ -275,6 +290,7 @@ impl Session {
             // Without a task before it, there is nothing to say about one.
             let urgent = s.list.first().is_some_and(|q| q.rest.is_some() && !q.held);
             s.end_task();
+            s.born = next.born;
             s.queued = true;
             s.paused = false;
             s.no_step = false;
@@ -302,21 +318,45 @@ impl Session {
         Some(text)
     }
 
+    /// "Don't do the last thing anymore": the newest wish that is not done goes away, and the others stay.
+    pub(super) async fn cancel_last(&self) {
+        let open = self.open();
+        let (born, last) = {
+            let s = self.s.borrow();
+            (s.born, s.list.iter().max_by_key(|q| q.born).map(|q| (q.born, q.id, q.task.clone())))
+        };
+        match last {
+            Some((asked, id, task)) if !open || asked > born => {
+                self.change_list(Change::Remove(id)).await;
+                self.mention(&format!("Okay, I took this off the list: {task}.")).await;
+                self.ask_again().await;
+            }
+            _ if open => self.forget().await,
+            _ => self.mention("There is nothing to cancel. Nothing runs and nothing waits. What is done stays done.").await,
+        }
+    }
+
     /// "Forget it": this task is over. What waits in the list goes on.
     pub(super) async fn forget(&self) {
+        const LEFT: &str = "Okay, I left it.";
+        let running = self.s.borrow().running.as_ref().is_some_and(|name| !only_looks(name));
         self.deps.hush();
         self.stop_run().await;
-        let waits = {
+        let (left, waits) = {
             let mut s = self.s.borrow_mut();
+            let left = s.left(running, false);
             s.end_task();
             s.fresh = Fresh::default();
             s.paused = false;
-            s.list.iter().any(|q| !q.held)
+            (left, s.list.iter().any(|q| !q.held))
         };
-        if waits {
-            return self.next_task().await;
-        }
         self.state(State::Idle);
-        self.mention("Okay, I left it.").await;
+        // What went out before stays out, and Dost says so.
+        match left {
+            Left::Did(_) | Left::Maybe => self.mention(&left.words(LEFT)).await,
+            _ if !waits => self.mention(LEFT).await,
+            _ => {}
+        }
+        self.next_task().await;
     }
 }

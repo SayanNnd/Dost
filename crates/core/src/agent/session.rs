@@ -23,8 +23,8 @@ use super::{
     echo::sounds_like,
     elder::{Again, CALL_FAMILY, Nag, OFFER, REMINDER, Reminded, asks_again, asks_for_home, cannot_hear, is_done, wants_to_ask},
     follow::{
-        Follow, When, Wish, asks_about, asks_for_language, asks_to_queue, clear_follow, ends_all, guess_follow, is_question, language_name, opening,
-        read_follow, writes,
+        Follow, When, Wish, asks_for_language, asks_to_queue, can_mean_close, clear_follow, ends_all, guess_follow, is_question, language_name, opening,
+        read_follow, takes_back, writes,
     },
     fraud::{CHECK_FRAUD, Found, asks_if_fraud},
     guide::{Card, GUIDE, Lesson, Screen, Taught, Voice, asks_to_do, asks_to_learn, teach},
@@ -126,12 +126,6 @@ fn is_late_yes(text: &str, spoken: &str) -> bool {
     const YES: [&str; 12] = ["yes", "yeah", "yep", "haan", "han", "haa", "ji", "हाँ", "हां", "जी", "ஆமாம்", "అవును"];
     let said = words(text);
     (1..=2).contains(&said.len()) && said.iter().all(|word| YES.contains(&word.as_str())) && words(spoken).last() != said.last()
-}
-
-/// A no that is about everything, and not only about the question.
-fn is_stop(text: &str) -> bool {
-    const STOP: [&str; 7] = ["stop", "cancel", "ruko", "band", "रुको", "रुकिए", "बंद"];
-    is_no(text) && words(text).first().is_some_and(|word| STOP.contains(&word.as_str()))
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -329,6 +323,8 @@ struct Inner {
     last_said: Rc<str>,
     /// What the user wants now: the planner, the gate and the check of the result all get this. It ends with the task.
     request: String,
+    /// When the user asked for it: the number of the wish. The highest one is the last wish.
+    born: u64,
     fresh: Fresh,
     /// Dost finds out what the newest words mean. Words after them end this, and take them with them.
     sort: Option<Run>,
@@ -392,21 +388,21 @@ enum Left {
 
 impl Left {
     /// In English. Dost translates it.
-    fn words(&self) -> String {
+    fn words(&self, lead: &str) -> String {
         match self {
-            Self::Unknown => "I stopped everything.".into(),
-            Self::Clean => "I stopped everything. Nothing was sent.".into(),
-            Self::Maybe => "I stopped everything. The last step may have worked already, so please look at it.".into(),
-            Self::Did(what) => format!("I stopped everything. Before that I already did this: {what}."),
+            Self::Unknown => lead.into(),
+            Self::Clean => format!("{lead} Nothing was sent."),
+            Self::Maybe => format!("{lead} The last step may have worked already, so please look at it."),
+            Self::Did(what) => format!("{lead} Before that I already did this: {what}."),
         }
     }
 }
 
 impl Inner {
-    /// `running`: a stop ended an action in the middle.
-    fn left(&self, running: bool) -> Left {
-        // In a lesson the user does the steps, and Dost cannot know what they sent. A task in the list can have sent something before.
-        if self.request.is_empty() || self.lesson || self.list.iter().any(Queued::did) {
+    /// `running`: a stop ended an action in the middle. `others`: a task in the list did something before, and it is over too.
+    fn left(&self, running: bool, others: bool) -> Left {
+        // In a lesson the user does the steps, and Dost cannot know what they sent.
+        if self.request.is_empty() || self.lesson || others {
             return Left::Unknown;
         }
         if running {
@@ -436,21 +432,27 @@ impl Inner {
     }
 }
 
-/// Keeps the way of a task that worked, and counts when a known way did not. It never disturbs the user.
-async fn learn(memory: &Memory, decide: &dyn Decide, request: &str, known: &[Memo], trail: &Trail, answer: &str) {
-    // An answer without an action teaches nothing, and after a no from the user nobody knows.
-    if trail.steps.is_empty() && !(trail.stuck && known.iter().any(|m| m.kind == Kind::Workflow)) {
-        return;
-    }
-    let worked = if trail.stuck {
+/// If a task worked. None when nobody knows, such as after a no from the user, or when it was only an answer.
+async fn result(decide: &dyn Decide, request: &str, trail: &Trail, answer: &str) -> Option<bool> {
+    if trail.stuck {
         Some(false)
+    } else if trail.steps.is_empty() {
+        None
     } else if let Some(worked) = trail.worked {
         worked
     } else if trail.ended {
         did_work(decide, request, &trail.steps, answer, &trail.view).await
     } else {
         None
-    };
+    }
+}
+
+/// Keeps the way of a task that worked, and counts when a known way did not. It never disturbs the user.
+async fn learn(memory: &Memory, request: &str, known: &[Memo], trail: &Trail, worked: Option<bool>) {
+    // An answer without an action teaches nothing.
+    if trail.steps.is_empty() && !(trail.stuck && known.iter().any(|m| m.kind == Kind::Workflow)) {
+        return;
+    }
     let _ = memory.learn(request, known, &trail.steps, worked, crate::rt::now_ms()).await;
 }
 
@@ -500,6 +502,7 @@ impl Session {
                 quiet_at: f64::NEG_INFINITY,
                 last_said: "".into(),
                 request: String::new(),
+                born: 0,
                 fresh: Fresh::default(),
                 sort: None,
                 side: None,
@@ -640,6 +643,10 @@ impl Session {
 
     async fn take(&self, text: &str) {
         self.deps.show(Show::User(text.to_owned()));
+        // A stop comes before everything else that the words can mean.
+        if ends_all(text) && self.ends(text).await {
+            return;
+        }
         if let Some(how) = asks_again(text)
             && self.again(how).await
         {
@@ -665,13 +672,8 @@ impl Session {
             }
             None => text,
         };
-        let asked = self.s.borrow().waiting.is_some();
-        if ends_all(goal) {
-            if asked {
-                self.hold_list(); // The question gets its no below, and nothing else starts after that.
-            } else if self.busy() || self.open() || self.list().iter().any(|task| !task.held) {
-                return self.stop().await;
-            }
+        if ends_all(goal) && self.ends(goal).await || self.takes_last(goal).await {
+            return;
         }
         if self.about_list(goal).await {
             return;
@@ -685,6 +687,48 @@ impl Session {
             return self.change_list(Change::Start).await;
         }
         self.start(text, goal, None, false).await;
+    }
+
+    /// "Stop", "chhod do": at once, without a model and without a question back. False when the words are about something else.
+    async fn ends(&self, text: &str) -> bool {
+        let (own, idle) = {
+            let s = self.s.borrow();
+            let quiet = s.saying.is_none() && s.sort.is_none() && s.side.is_none();
+            (s.waiting.as_ref().is_some_and(|w| !w.task), quiet && s.run.is_none() && !s.paused && s.list.is_empty())
+        };
+        if own {
+            // A reminder or an offer gets a no, and learns from it. The work before it ends too.
+            self.clear_list();
+            {
+                let mut s = self.s.borrow_mut();
+                s.end_task();
+                s.fresh = Fresh::default();
+                s.paused = false;
+            }
+            self.reply(text).await;
+            return true;
+        }
+        // When Dost does nothing, "band karo" is about a window or the music.
+        if idle && can_mean_close(text) {
+            return false;
+        }
+        self.stop().await;
+        true
+    }
+
+    /// "Don't do the last thing anymore". False when the words are about something else.
+    async fn takes_last(&self, text: &str) -> bool {
+        let Some(last) = takes_back(text) else { return false };
+        let asked = self.s.borrow().waiting.as_ref().map(|w| w.task);
+        match asked {
+            // "Don't do it" is the answer to the question.
+            Some(_) if !last => return false,
+            Some(false) => self.press(Answer::No),
+            // "Cancel it" can be about a window when Dost does nothing.
+            None if !(last || self.open() || !self.list().is_empty()) => return false,
+            _ => self.cancel_last().await,
+        }
+        true
     }
 
     /// "Hindi mein" can be the answer to a question of Dost, or about the mail that it writes.
@@ -952,9 +996,10 @@ impl Session {
     /// Starts with new words. `known` says what they mean, when that is clear. `careful`: Dost asks before every risky action, whatever the words say.
     async fn start(&self, text: &str, goal: &str, known: Option<Follow>, careful: bool) {
         let paused = self.paused();
-        // "Stop" or "ruko" also ends a lesson, and starts nothing.
+        // A no to a paused task or to a lesson ends it, and starts nothing. What waits stays in the list.
         if is_no(text) && (paused || self.busy() && self.lesson()) {
-            return self.stop().await;
+            self.halt(true).await;
+            return;
         }
         let started = self.deps.clock();
         // The task that runs begins nothing new while Dost thinks about the new words. What it does now comes to its end.
@@ -974,8 +1019,7 @@ impl Session {
             _ if task.is_empty() => None,
             Some(follow) => Some(follow),
             None => match self.meaning(&task, &goal, &sort.abort).await {
-                Ok(Some(follow)) => Some(follow),
-                Ok(None) => return self.stop().await,
+                Ok(follow) => Some(follow),
                 Err(_) => return, // Newer words came, or a stop.
             },
         };
@@ -996,9 +1040,11 @@ impl Session {
                 drop(hold);
                 return self.show_state();
             }
-            Some(Follow::Drop) => {
+            Some(Follow::Stop) => return self.stop().await,
+            Some(Follow::Drop | Follow::Last) => {
+                self.s.borrow_mut().fresh = Fresh::default();
                 drop(hold);
-                return self.forget().await;
+                return if follow == Some(Follow::Drop) { self.forget().await } else { self.cancel_last().await };
             }
             // The model must know how far it came. So this waits for the end of the present action, and not for the end of the task.
             Some(Follow::Change) => self.at_rest().await,
@@ -1051,7 +1097,7 @@ impl Session {
                 // A task from the list that did nothing yet goes back there. The user can speak without knowing that it began.
                 if s.queued && s.steps.is_empty() && follow == Some(Follow::New) && clear_follow(&goal) != Some(Follow::New) {
                     let (task, done) = (mem::take(&mut s.request), mem::take(&mut s.done));
-                    let task = Queued::back(self.id(), task, done, s.lesson);
+                    let task = Queued::back(self.id(), s.born, task, done, s.lesson);
                     s.list.insert(0, task);
                     back = true;
                 }
@@ -1076,6 +1122,9 @@ impl Session {
                 add(&mut s.request, &goal);
             }
         }
+        if matches!(follow, None | Some(Follow::Unclear | Follow::New)) {
+            s.born = self.id();
+        }
         if asks_to_learn(&text) {
             s.lesson = true;
         } else if asks_to_do(&text) {
@@ -1094,41 +1143,19 @@ impl Session {
         }
     }
 
-    /// How new words belong to the open task. None when the user wants to stop.
-    async fn meaning(&self, task: &str, words: &str, signal: &Signal) -> Result<Option<Follow>> {
+    /// How new words belong to the open task. Dost never asks that. When nobody can say it for sure, the model goes on from what was said,
+    /// and no permission from before counts.
+    async fn meaning(&self, task: &str, words: &str, signal: &Signal) -> Result<Follow> {
         if is_no(words) {
             self.s.borrow_mut().no_trust = true;
-            return Ok(Some(Follow::Change));
+            return Ok(Follow::Change);
         }
         if let Some(follow) = clear_follow(words) {
-            return Ok(Some(follow));
+            return Ok(follow);
         }
         let decide: &dyn Decide = &*self.deps;
         let read = crate::until(signal, async { Ok(read_follow(decide, task, "", words).await) }).await?;
-        match read {
-            Ok(Some(follow)) => return Ok(Some(follow)),
-            Err(_) => return Ok(Some(guess_follow(words))),
-            Ok(None) if asks_about(words) => return Ok(Some(Follow::Ask)), // An answer beside the task spoils nothing.
-            Ok(None) => {}
-        }
-        // A wrong guess could do something that nobody wants any more.
-        let sentence = "Should I leave the task before and do only this?";
-        let ask = Question { buttons: ("Only this", "Both"), sentence, exact: words, message: false, step: false, task: false };
-        let reply = self.confirm_with(ask, signal).await?;
-        Ok(match reply.answer {
-            Answer::Yes => {
-                self.s.borrow_mut().queued = false; // They know this task, and leave it.
-                Some(Follow::New)
-            }
-            Answer::No if is_stop(&reply.text) || ends_all(&reply.text) => None,
-            Answer::No => Some(Follow::Change),
-            Answer::Change | Answer::Unclear => {
-                let mut s = self.s.borrow_mut();
-                add(&mut s.fresh.text, &reply.text);
-                add(&mut s.fresh.goal, &reply.text);
-                Some(Follow::Unclear)
-            }
-        })
+        Ok(read.ok().flatten().unwrap_or_else(|| guess_follow(words)))
     }
 
     /// The user took the mouse or went to another window. The task stops at once and keeps its place.
@@ -1379,7 +1406,7 @@ impl Session {
     /// "Ghar wapas": everything stops, and the phone shows its first screen. What Dost says about the task comes only from the list of what it did.
     /// `there`: the phone shows that screen already.
     pub async fn home(&self, there: bool) {
-        let left = self.halt().await.words();
+        let left = self.halt(false).await.words("I stopped everything.");
         let press = async {
             if let Some(tool) = self.tools.iter().find(|tool| tool.name == "press_key" && !there) {
                 let _ = tool.run(Args::from_iter([("key".to_owned(), Value::from("home"))])).await;
@@ -1389,23 +1416,36 @@ impl Session {
         self.announce(&words).await;
     }
 
-    /// Everything ends, and nothing starts by itself after it: not the words that Dost still sorts, and not the list.
+    /// Everything ends: the task, its question, the words that Dost still sorts, and the list. Nothing of it comes back by itself.
     pub async fn stop(&self) {
-        self.halt().await;
+        self.halt(false).await;
     }
 
-    async fn halt(&self) -> Left {
-        let running = self.s.borrow().running.as_ref().is_some_and(|name| !only_looks(name));
+    /// The same for the end of this session. The list stays, for the next session.
+    pub async fn close(&self) {
+        self.halt(true).await;
+    }
+
+    /// `keep`: the list stays, but nothing in it starts until the user says so.
+    async fn halt(&self, keep: bool) -> Left {
+        let (running, others) = {
+            let s = self.s.borrow();
+            (s.running.as_ref().is_some_and(|name| !only_looks(name)), s.list.iter().any(Queued::did))
+        };
         self.stops.set(self.stops.get() + 1);
         self.deps.hush();
-        self.hold_list();
+        if keep {
+            self.hold_list();
+        } else {
+            self.clear_list();
+        }
         for run in [self.s.borrow().sort.clone(), self.s.borrow().side.clone()].into_iter().flatten() {
             run.abort.cancel();
         }
         self.stop_run().await;
         let left = {
             let mut s = self.s.borrow_mut();
-            let left = s.left(running);
+            let left = s.left(running, others);
             s.end_task();
             s.fresh = Fresh::default();
             s.paused = false;
@@ -1584,18 +1624,32 @@ impl Session {
                     corrected
                 };
                 self.deps.show(Show::Dost(answer.clone()));
-                let learn = async {
+                let judge = async {
+                    let trail = trail.take();
                     // A lesson has no way of Dost to remember, and a way with a correction in it is not one to repeat.
-                    if let Some(memory) = memory.as_ref().filter(|_| !(lesson || corrected)) {
-                        learn(memory, decide, &request, &known, &trail.take(), &answer).await;
+                    let memory = memory.as_ref().filter(|_| !(lesson || corrected));
+                    let worked = if memory.is_some() || self.waits() { result(decide, &request, &trail, &answer).await } else { None };
+                    if let Some(memory) = memory {
+                        learn(memory, &request, &known, &trail, worked).await;
                     }
+                    worked
                 };
                 let heard = || mark("first sound");
-                tokio::join!(self.say(talk, &answer, &heard), learn);
-                if !signal.is_cancelled() {
-                    self.state(State::Idle);
+                let ((), worked) = tokio::join!(self.say(talk, &answer, &heard), judge);
+                if signal.is_cancelled() {
+                    return false;
                 }
-                over && !signal.is_cancelled()
+                // The next task can need the result of this one.
+                if over && worked == Some(false) && self.waits() {
+                    self.hold_list();
+                    self.mention("That did not work, so I did not start the next task. Say continue when I should start it.").await;
+                    if !signal.is_cancelled() {
+                        self.state(State::Idle);
+                    }
+                    return false;
+                }
+                self.state(State::Idle);
+                over
             }
             Err(_) if signal.is_cancelled() => false,
             Err(error) => {
@@ -1791,8 +1845,8 @@ impl Session {
         // "Nahi, iske baad gaana chalao": an answer, and a task for later.
         let (says, rest) = opening(text);
         let later = asks_to_queue(rest).filter(|(_, other)| says.is_some() && !other.is_empty());
-        // "Rukiye" is a stop, and an open question has no yes after it.
-        let plain = is_no(text) || ends_all(text);
+        // "Rukiye" is a stop, and an open question has no yes after it. "Mat karo" and "cancel it" are about the question too.
+        let plain = is_no(text) || ends_all(text) || takes_back(text).is_some();
         let buttons = self.s.borrow().waiting.as_ref().map(|w| w.buttons);
         let (reminder, offer) = (buttons == Some(REMINDER), buttons == Some(OFFER));
         let done = is_done(text, &asked);
@@ -1868,6 +1922,8 @@ impl Session {
                     }
                     return self.queue(when, later.as_ref().map_or(text, |(_, other)| other.as_str())).await;
                 }
+                Some(Follow::Stop) => return self.stop().await,
+                Some(Follow::Last) => return self.cancel_last().await,
                 // "Rehne do": this action is off, and the task says how things stand.
                 Some(Follow::Drop) => return self.settle(Some(id), Answer::No.into()),
                 _ => {}

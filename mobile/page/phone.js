@@ -228,10 +228,12 @@
   new ResizeObserver(fit).observe(hello.parentElement);
   document.fonts.ready.then(fit);
   // The phone has no field of its own for a private value.
-  document.querySelector('#promises li:nth-child(2)').lastChild.data = 'No passwords, no OTPs and no card numbers. You type those yourself.';
+  const promise = (name) => document.querySelector(`#promises [data-promise=${name}]`);
+  promise('secret').lastChild.data = 'I type no passwords, OTPs or card numbers. You type those yourself.';
+  promise('see').lastChild.data = 'The app in front. Its text goes to Sarvam each time we talk, also when we only chat.';
+  promise('exact').remove(); // No terminal here.
   $('tour-skip').textContent = 'Skip';
-  const stop = document.querySelector('#promises li:last-child');
-  stop.lastChild.data = 'Tap the cross next to my bird, or Stop in the notification.';
+  promise('stop').lastChild.data = 'Tap the cross next to my bird, or say “chhod do”.';
   document.querySelector('[data-step=done] h1 + p').textContent = 'Tap the microphone and say one of these:';
   document.querySelector('#tour-ideas li:last-child').textContent = '“Yahan se photo kaise bhejun? Sikhao”';
 

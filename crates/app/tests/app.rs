@@ -243,6 +243,9 @@ async fn the_welcome_tour_asks_for_a_name_a_language_a_key_and_a_bird() {
     let kept = tour.eval("window.__TAURI__.core.invoke('settings')").await.unwrap();
     let kept = ["userName", "language", "mascot", "hasKey", "apiKey"].map(|name| kept[name].clone());
     assert_eq!(kept, [json!("Asha Rao"), json!("ta-IN"), json!("mithu"), json!(true), json!("")]);
+    // The tour changed nothing else.
+    let kept = tour.eval("window.__TAURI__.core.invoke('settings')").await.unwrap();
+    assert!(["trustRequests", "freefall", "planning", "screens", "useTerminals", "backgroundJobs", "memory"].iter().all(|name| kept[name] == true), "{kept}");
 
     // From now on, the model knows the name.
     mock.plan([step(|_| words("Vanakkam Asha."))]);
@@ -798,7 +801,7 @@ async fn a_private_value_goes_to_the_field_and_never_to_the_model() {
 }
 
 #[tokio::test]
-async fn a_guard_goes_off_only_after_the_warning() {
+async fn a_new_user_starts_with_everything_on_and_a_guard_needs_its_warning() {
     let mock = Mock::start().await;
     let dost = App::launch(env!("CARGO_BIN_EXE_dost"), json!({ "apiBase": mock.url }), "practice", json!([])).await;
     let settings = dost.settings();
@@ -806,8 +809,24 @@ async fn a_guard_goes_off_only_after_the_warning() {
     settings.see("#welcome h1", "!").await;
     settings.click("#tour-skip").await;
     settings.see("select[name=language]", "தமிழ்").await; // The page is ready.
+    // The table of issue 44: in the app that runs, and on its page.
+    let all = settings.eval("window.__TAURI__.core.invoke('settings')").await.unwrap();
+    let on = ["tasks", "planning", "translation", "freefall", "riskCheck", "trustRequests", "memory", "pictures", "screens", "backgroundLookup", "backgroundJobs", "runCommands", "useTerminals"];
+    for name in on {
+        assert_eq!(all[name], true, "{name}");
+        assert_eq!(settings.eval(&format!("document.querySelector('.field[name={name}], input[name={name}]').checked")).await.unwrap(), true, "{name}");
+    }
+    for (name, value) in [("chatModel", "sarvam-105b"), ("reasoning", "low"), ("replyReader", "sarvam-1-lora-v2"), ("jobWorker", "dost"), ("jobLimit", "10")] {
+        assert_eq!(all[name].as_f64().map_or_else(|| all[name].as_str().unwrap().to_owned(), |n| n.to_string()), value, "{name}");
+        assert_eq!(settings.eval(&format!("document.querySelector('[name={name}]').value")).await.unwrap(), value, "{name}");
+    }
+    assert_eq!(all["fillPrivate"], false);
     let saved = async || settings.eval("window.__TAURI__.core.invoke('settings').then((s) => s.trustRequests)").await.unwrap();
     settings.eval("location.hash = 'settings/safe'").await.unwrap();
+    // Off needs no warning.
+    settings.click("[name=trustRequests]").await;
+    settings.see("#guards-note", "Turned off").await;
+    assert_eq!(saved().await, false);
     settings.click("[name=trustRequests]").await;
     settings.see("dialog p", "may be impossible to undo").await;
     settings.eval("document.querySelector('dialog button').click()").await.unwrap();

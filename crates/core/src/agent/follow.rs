@@ -5,7 +5,7 @@ use serde_json::json;
 use super::{guide::asks_to_do, safety::Decide, session::words};
 use crate::{Error, Result};
 
-/// Prism must be this sure. Below that, Dost asks the user.
+/// Prism must be this sure. Below that, only the words themselves say what they mean: see `guess_follow`.
 const SURE: f64 = 0.7;
 /// The answers of Prism that mean another task, now or later.
 const ANOTHER: [&str; 3] = ["new", "after", "interrupt"];
@@ -57,8 +57,8 @@ const POINT: &str = "one first second third last next other this that it pehla p
      यह ये वो वह नीचे ऊपर প্রথমটা পরেরটা আগেরটা এটা ওটা দ্বিতীয়টা";
 const POINT_SMALL: &str = "the a no not nahi open show click press choose select take download play read kholo khol dikhao dikha karo kar do dabao chuno lo \
      chalao padho please खोलो खोल दिखाओ दिखा करो कर दो दबाओ चुनो लो चलाओ पढ़ो नहीं খোলো দেখাও করো দাও";
-/// They end the task before, when they are a part of the sentence of their own.
-const LEAVE: [&str; 21] = [
+/// They end the task before, when they are a part of the sentence of their own. Without the dot below a letter, as `bare_words` gives them.
+const LEAVE: [&str; 30] = [
     "forget it",
     "forget that",
     "forget this",
@@ -72,17 +72,26 @@ const LEAVE: [&str; 21] = [
     "something else",
     "chhodo",
     "chodo",
+    "chhod do",
+    "chod do",
+    "chor do",
+    "chhor do",
     "rehne do",
     "ise chhodo",
+    "ise chhod do",
     "usko chhodo",
+    "bas karo",
     "naya kaam",
-    "छोड़ो",
-    "इसे छोड़ो",
+    "छोडो",
+    "छोड दो",
+    "इसे छोडो",
+    "इसे छोड दो",
+    "बस करो",
     "रहने दो",
     "नया काम",
 ];
-/// The same, alone: the task is over and no other one comes with it.
-const DROP: [&str; 18] = [
+/// The same, alone: the task is over and no other one comes with it. What waits in the list goes on. "Chhodo" ends that too, see `ends_all`.
+const DROP: [&str; 13] = [
     "forget it",
     "forget that",
     "forget this",
@@ -93,13 +102,8 @@ const DROP: [&str; 18] = [
     "nevermind",
     "leave it",
     "leave that",
-    "chhodo",
-    "chodo",
     "rehne do",
-    "ise chhodo",
-    "usko chhodo",
-    "छोड़ो",
-    "इसे छोड़ो",
+    "jaane do",
     "रहने दो",
 ];
 const DROP_SMALL: &str = "please okay ok accha achha dost hey now ab yaar task one the अब अच्छा दोस्त";
@@ -377,7 +381,11 @@ pub enum Follow {
     Ask,
     /// "Forget it": the task is over.
     Drop,
-    /// Nobody can say. Only the new words count, and Dost asks before every risky action.
+    /// The newest wish goes away: this task, or one in the list.
+    Last,
+    /// Everything ends, also the list.
+    Stop,
+    /// Nobody can say, and Dost does not ask. The model goes on from what was said, and Dost asks before every risky action.
     Unclear,
 }
 
@@ -463,6 +471,11 @@ pub fn asks_to_queue(text: &str) -> Option<(When, String)> {
         let at = places(text);
         return text.get(at[0].2..at[all.len() - 1].1).map(|task| (When::Next, tidy(task)));
     }
+    // "Open Calculator next". "Open the next one" and "play it next" are about the open task.
+    if all.last().is_some_and(|w| w == "next") && has(VERB, &all[0]) {
+        let named = all.iter().any(|w| ![VERB, POINT, POINT_SMALL, POINT_DO].iter().any(|list| has(list, w)));
+        return without(text, ["next"]).filter(|_| named).map(|(goal, _)| (When::Next, goal));
+    }
     if let Some((goal, true)) = without(text, RIGHT_AFTER) {
         // "Next one" and "next page" are about the open task.
         let long = words(&goal).len() >= if all[0] == "next" { 2 } else { 1 } && !words(&goal).iter().all(|w| has(POINT, w) || has(POINT_SMALL, w));
@@ -532,13 +545,89 @@ pub fn opening(text: &str) -> (Option<bool>, &str) {
     (found, &text[at..])
 }
 
-/// "Stop", "ruko", "band karo": all of it ends. "Stop the music" is a wish.
+/// The words without the dot below a letter: छोड़ comes with it in two ways, and many people leave it out.
+fn bare_words(text: &str) -> Vec<String> {
+    let letter = |c: char| match c {
+        '\u{93c}' | '\u{9bc}' | '\u{a3c}' | '\u{abc}' | '\u{b3c}' => None,
+        '\u{95c}' => Some('ड'),
+        '\u{95d}' => Some('ढ'),
+        '\u{9dc}' => Some('ড'),
+        '\u{9dd}' => Some('ঢ'),
+        '\u{9df}' => Some('য'),
+        '\u{b5c}' => Some('ଡ'),
+        c => Some(c),
+    };
+    words(text).iter().map(|word| word.chars().filter_map(letter).collect()).collect()
+}
+
+/// Words for a text and not for Dost: the user typed them in quotes.
+fn is_quoted(text: &str) -> bool {
+    let text = text.trim();
+    text.chars().count() > 2 && text.starts_with(['"', '“', '\'', '‘', '«']) && text.trim_end_matches(['.', '!']).ends_with(['"', '”', '\'', '’', '»'])
+}
+
+/// "Stop", "chhod do", "bas karo": all of it ends, at once and without a question. "Stop the music" is a wish, and so is "bas kar do", just do it.
 pub fn ends_all(text: &str) -> bool {
-    const END: &str = "stop ruko rukiye ruk roko rokiye band रुको रुकिए रुकिये रुक रोको रोकिए बंद";
-    const SMALL: &str = "it this that now please dost hey ok okay no nahi bas everything all sab kuch ye yeh isko ise karo kar do dijiye ja jao jaao ab abhi \
-         जाओ जा करो कर दो सब कुछ ये यह इसे इसको बस नहीं अब अभी";
-    let all = words(text);
-    all.iter().any(|w| has(END, w)) && all.iter().all(|w| has(END, w) || has(SMALL, w))
+    const END: &str = "stop abort halt ruko rukiye ruk roko rokiye rokna band bandh रुको रुकिए रुकिये रुक रोको रोकिए बंद chhodo chodo chhoro choro chhodiye chodiye छोडो \
+         छोडिए छोडिये";
+    /// "Chor" alone is a thief.
+    const LEAVE: &str = "chhod chod chhor chor छोड";
+    const GIVE: &str = "do de dena dijiye dijie dijiyega दो दे देना दीजिए दीजिये";
+    const MAKE: &str = "karo kar kariye kijiye kijie karna करो कर करिए कीजिए कीजिये करना";
+    const ALL: &str = "everything all sab सब";
+    const SMALL: &str = "it this that now please dost hey ok okay no nahi bas everything all of doing sab kuch ye yeh isko ise usko use karo kar kara karna do dijiye dena de ja \
+         jao jaao ab abhi yaar kaam the task tasks work जाओ जा करो कर करा दो दे सब कुछ ये यह इसे इसको उसे उसको बस नहीं नही अब अभी यार काम";
+    /// The whole sentence, in the other languages of India and in their Latin letters.
+    const WHOLE: &[&str] = &[
+        "that s enough", "enough", "cut it out", "நிறுத்து", "நிறுத்துங்கள்", "நிறுத்துங்க", "எல்லாத்தையும் நிறுத்து", "எல்லாவற்றையும் நிறுத்து", "விடு", "விட்டுடு",
+        "விட்டுவிடு", "போதும்", "niruthu", "niruththu", "niruthunga", "podhum", "ఆపు", "ఆపండి", "ఆపెయ్", "ఆపేయ్", "అన్నీ ఆపు", "అన్నీ ఆపండి", "వదిలెయ్", "వదిలేయ్",
+        "వదిలేయండి", "చాలు", "aapu", "aapandi", "aapey", "vadiley", "থামো", "থামুন", "থামাও", "বন্ধ করো", "বন্ধ কর", "বন্ধ করুন", "সব বন্ধ করো", "সব থামাও", "ছেডে দাও",
+        "ছেডে দিন", "ছাডো", "বাদ দাও", "thamo", "thamun", "bondho koro", "chhere dao", "chere dao", "baad dao", "थांब", "थांबा", "थांबव", "थांबवा", "सोड", "सोडून दे", "सोडून द्या",
+        "पुरे", "thamb", "thamba", "sodun de", "રોકો", "થોભો", "બંધ કરો", "બંધ કર", "બધું બંધ કરો", "છોડો", "છોડી દો", "છોડી દે", "બસ કરો", "chhodi do", "ನಿಲ್ಲಿಸು", "ನಿಲ್ಲಿಸಿ", "ನಿಲ್ಲು",
+        "ಎಲ್ಲಾ ನಿಲ್ಲಿಸಿ", "ಬಿಡು", "ಬಿಟ್ಟುಬಿಡು", "ಸಾಕು", "nillisu", "nillisi", "നിർത്തൂ", "നിർത്തു", "നിർത്തുക", "എല്ലാം നിർത്തൂ", "വിടൂ", "മതി", "nirthu", "ਰੁਕੋ", "ਬੰਦ ਕਰੋ", "ਛੱਡੋ", "ਛੱਡ ਦਿਓ", "ବନ୍ଦ କର",
+        "ବନ୍ଦ କରନ୍ତୁ", "ଛାଡିଦିଅ", "چھوڑ دو", "بس کرو", "بند کرو", "رکو", "رک جاؤ",
+    ];
+    if is_quoted(text) {
+        return false;
+    }
+    let all = bare_words(text);
+    let some = |list: &str| all.iter().any(|w| has(list, w));
+    let small = |more: &str| all.iter().all(|w| has(END, w) || has(LEAVE, w) || has(SMALL, w) || has(more, w));
+    // "Bas karo" is enough, and "bas kar do" asks to do it.
+    let enough = all.windows(2).any(|two| (two[0] == "bas" || two[0] == "बस") && has(MAKE, &two[1])) && !some("do दो de दे dena देना dijiye दीजिए");
+    let ends = some(END) || some(LEAVE) && some(GIVE) || enough;
+    let whole = all.iter().filter(|w| *w != "please" && *w != "dost").map(String::as_str).collect::<Vec<_>>().join(" ");
+    ends && small("") || some("cancel leave drop end") && some(ALL) && small("cancel leave drop end") || WHOLE.contains(&whole.as_str())
+}
+
+/// "Band karo" is a stop, and it also closes a window or turns the music off.
+pub fn can_mean_close(text: &str) -> bool {
+    bare_words(text).iter().any(|w| has("band bandh bondho बंद বন্ধ બંધ ਬੰਦ ବନ୍ଦ بند", w))
+}
+
+/// "Don't do the last thing anymore", "pichhla wala mat karo", "cancel that": the newest wish that is not done yet goes away, and nothing else.
+/// True when the words name the last one. Without that, "cancel it" can also be about something on the screen.
+pub fn takes_back(text: &str) -> Option<bool> {
+    const LAST: &str = "last latest previous pichhla pichla pichhli pichli pichhle pichle aakhri akhri aakhiri akhiri पिछला पिछली पिछले आखिरी शेवटचं शेवटचे मागचं \
+         said told bola kaha बोला कहा";
+    const REFUSE: &str = "mat don dont cancel मत नको nako";
+    /// "Forget the last one". Without the "last", these words are about the open task or about something on the screen.
+    const LET_GO: &str = "forget drop skip leave chhod chod chhodo chodo rehne छोड छोडो रहने";
+    /// "Nahi, aakhri wala" is "no, the last one". Only with one of these is it a refusal.
+    const WANT: &str = "karna chahiye करना चाहिए";
+    const SMALL: &str = "do it this that the thing things one ones task request command kaam cheez wala wali wale t not no nahi nahin karo kar karna karo kariye kijiye dena \
+         do dijiye chahiye please any more anymore now ab abhi yaar dost hey ok okay accha i asked you want wanted what mujhe for to about ko isko ise usko use ye yeh wo woh jo tha thi hai h काम चीज वाला \
+         वाली वाले नहीं नही करो कर करना कीजिए दो देना चाहिए अब अभी यार दोस्त को मुझे इसको इसे उसको उसे ये यह वो वह जो था थी है करू";
+    if is_quoted(text) {
+        return None;
+    }
+    let all = bare_words(text);
+    let some = |list: &str| all.iter().any(|w| has(list, w));
+    let last = some(LAST);
+    let refuses = some(REFUSE) || last && some(LET_GO) || all.windows(2).any(|two| two[0] == "do" && two[1] == "not") || some("nahi nahin नहीं नही") && some(WANT);
+    // "Mat" and "don't" alone can be the start of a longer sentence.
+    let clear = last || some("cancel") || all.len() >= 2 && some("do karo karna kijiye want chahiye करो करना कीजिए चाहिए");
+    (refuses && clear && all.iter().all(|w| [REFUSE, LAST, SMALL, LET_GO].iter().any(|list| has(list, w)))).then_some(last)
 }
 
 /// Which task in the list do these words name? "Do the calendar next".
@@ -578,12 +667,13 @@ pub fn clear_follow(text: &str) -> Option<Follow> {
     if asks_to_do(text) || points {
         return Some(Follow::Change);
     }
+    let all = bare_words(text);
     let bare: Vec<_> = all.iter().map(String::as_str).filter(|w| !has(DROP_SMALL, w)).collect();
     if DROP.contains(&bare.join(" ").as_str()) {
         return Some(Follow::Drop);
     }
     let parts = parts(text);
-    let first = parts.first().map(|(from, to)| words(&text[*from..*to]).join(" "))?;
+    let first = parts.first().map(|(from, to)| bare_words(&text[*from..*to]).join(" "))?;
     (parts.len() > 1 && LEAVE.contains(&first.as_str())).then_some(Follow::New)
 }
 
@@ -613,10 +703,12 @@ pub async fn read_follow(decide: &dyn Decide, task: &str, question: &str, text: 
             "criteria": {
                 "change": "They keep open_task and correct it, add to it, give a detail or a hint for it, answer assistant_question, or point to something without its name, such as \"make it for Asha\", \"open the second one\" or \"dusra wala\".",
                 "question": "They ask for a fact about open_task and want no action: what it found, saw, wrote, sent or did, who it is for, or how far it is, such as \"what was the amount?\", \"kitna tha?\", \"have you sent it?\" or \"kahan tak hua?\".",
-                "after": "They ask for another, separate task, and their words say that it comes later, when open_task is done, such as \"when that is done, also open Calendar\" or \"iske baad gaana chala dena\".",
+                "after": "They ask for another, separate task that comes later or on top, when open_task is done, such as \"when that is done, also open Calendar\", \"also open Calculator\", \"aur haan, gaana bhi chala dena\" or \"iske baad gaana chala dena\". Not a detail that belongs in open_task, such as \"also add the date\".",
                 "interrupt": "They ask for another task first, and their words also say that open_task goes on after that, such as \"open Calculator, then come back to this\" or \"pehle volume kam karo, phir isko karte raho\". Not when they say nothing about going on.",
                 "new": "They ask for another, complete task or ask a question about something else, such as \"open Calculator\", \"gaana chalao\" or \"how is the weather?\", and the user does not wait for open_task any more. Also when they first drop open_task and then ask for the other thing, such as \"leave the mail, show me my photos instead\" or \"ye rehne do, uski jagah gaana chalao\".",
                 "continue": "They only say to go on, and add nothing.",
+                "cancel_last": "They only take back the last thing that they asked for, and want nothing in its place, such as \"don't do the last thing I said\", \"woh jo abhi bola tha woh mat karna\". Not when they say what to do instead, and not when they refuse only one step, such as sending.",
+                "stop": "They only want that all work ends now, and nothing in its place, such as \"please stop doing this\", \"bas ab kuch mat karo\" or \"I changed my mind, leave all of it\". Not when they say what to do instead, and not when they refuse only one step, such as \"don't send it\".",
             },
         } }),
     );
@@ -629,6 +721,8 @@ pub async fn read_follow(decide: &dyn Decide, task: &str, question: &str, text: 
         "interrupt" => Follow::Queue(When::Now),
         "continue" => Follow::Continue,
         "change" => Follow::Change,
+        "cancel_last" => Follow::Last,
+        "stop" => Follow::Stop,
         _ => return Ok(None),
     };
     let sure = |name: &str| answer["probabilities"][name].as_f64().unwrap_or_default();

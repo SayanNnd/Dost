@@ -47,7 +47,7 @@ All of these must be true:
 
 1. Its false yes rate on the test set is not higher than Prism's.
 2. An error or a slow answer falls back to Prism. If that also fails, Dost asks again.
-3. It is an option that is off by default.
+3. It is an option, and Prism reads alone when the model does not run.
 
 If one is not true, we publish the numbers and keep Prism. That is also a result.
 
@@ -122,8 +122,8 @@ Accuracy by language and script is in `compare.md`. Hindi and English have 184 a
 
 1. False yes rate on the test set not higher than Prism's: **not met**. The test set does not exist.
 2. Fall back to Prism on an error or a slow answer: **built, not tested** (`crates/core/src/sarvam/local.rs`).
-3. An option that is off by default: **built, not tested** ("Who reads your yes or no", with Prism as the default).
+3. An option: **built** ("Who reads your yes or no"). For a new user it is sarvam-1 with LoRA, version 2 (issue #44, D-81). The model needs `training/serve.py` on the same computer. Without that, Prism reads alone, and the settings say so.
 
-Thus Dost keeps Prism, and the three models are only for tests. The app does not contain them: `training/serve.py` runs them beside it. The licence of sarvam-1 also keeps its adapter out of the MIT-licensed app.
+A yes always needs Prism too, so a trained model can only take a yes away. The app does not contain them: `training/serve.py` runs them beside it. The licence of sarvam-1 also keeps its adapter out of the MIT-licensed app.
 
 Next: collect the test set as `training/README.md` tells, let speakers check the seeds, then run `baseline.py --set test`, `run.sh` and `compare.py`.

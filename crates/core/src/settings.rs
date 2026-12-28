@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value, json};
 
 use crate::{Error, Result};
 
@@ -94,9 +95,9 @@ pub struct Settings {
     /// How long Sarvam 105B thinks: none, low, medium or high. Everything else counts as low. The settings do not offer "none".
     pub reasoning: String,
     /// Who reads a spoken yes or no: prism, sarvam-1, sarvam-1-lora, muril, or version 2 of the last two with -v2.
-    /// Everything else counts as prism. See `sarvam::local`.
+    /// Everything else counts as prism, and so does a model that does not run on this computer. See `sarvam::local`.
     pub reply_reader: String,
-    /// "Multi-agent planning": a second request to Sarvam 105B plans beside the one that acts. Off, because it did not finish more tasks.
+    /// "Multi-agent planning": a second request to Sarvam 105B plans beside the one that acts.
     pub planning: bool,
     pub habits: Habits,
     /// Dost may remember preferences, corrections and ways that worked. The user can turn it off.
@@ -113,7 +114,7 @@ pub struct Settings {
     pub dictation: bool,
     /// Dost may run PowerShell commands out of sight. It asks before each one that does more than look.
     pub run_commands: bool,
-    /// The three below make Dost less careful. They are off until the user reads a warning and confirms.
+    /// The next four have a warning in the settings, and the welcome tour tells a new user about them. Only `fill_private` starts off.
     pub fill_private: bool,
     pub use_terminals: bool,
     pub trust_requests: bool,
@@ -125,7 +126,7 @@ pub struct Settings {
     pub mcp_gate: String,
     /// "Freefall": the screen goes with the first request, and Dost goes on as soon as a window is still.
     pub freefall: bool,
-    /// Long research that goes on while the user does something else. Off until the user turns it on. See `jobs`.
+    /// Long research that goes on while the user does something else. See `jobs`.
     pub background_jobs: bool,
     /// Who does such a job: dost, or managed for the agents that run at Sarvam. Everything else counts as dost.
     pub job_worker: String,
@@ -143,6 +144,7 @@ pub struct Settings {
     pub family: String,
 }
 
+/// The settings of a new user. Somebody who used Dost before gets `Settings::from_saved`.
 impl Default for Settings {
     fn default() -> Self {
         Self {
@@ -160,8 +162,8 @@ impl Default for Settings {
             api_base: "https://api.sarvam.ai".into(),
             chat_model: "glm5.3-flash".into(),
             reasoning: "low".into(),
-            reply_reader: "prism".into(),
-            planning: false,
+            reply_reader: "sarvam-1-lora-v2".into(),
+            planning: true,
             habits: Habits::default(),
             memory: true,
             speech_input: true,
@@ -174,13 +176,13 @@ impl Default for Settings {
             dictation: true,
             run_commands: true,
             fill_private: false,
-            use_terminals: false,
-            trust_requests: false,
-            screens: false,
+            use_terminals: true,
+            trust_requests: true,
+            screens: true,
             background_lookup: true,
             mcp_gate: "read".into(),
-            freefall: false,
-            background_jobs: false,
+            freefall: true,
+            background_jobs: true,
             job_worker: "dost".into(),
             job_limit: 10.0,
             elder: false,
@@ -203,6 +205,25 @@ pub enum Model {
 }
 
 impl Settings {
+    /// What these switches were before they became a part of the start of a new user (D-81).
+    pub fn earlier() -> Map<String, Value> {
+        let old = json!({
+            "replyReader": "prism", "planning": false, "freefall": false, "trustRequests": false, "useTerminals": false, "screens": false,
+            "backgroundJobs": false,
+        });
+        if let Value::Object(old) = old { old } else { Map::new() }
+    }
+
+    /// The settings of somebody who used Dost before. A switch that their file does not have yet stays as it was, so an update turns nothing on.
+    /// This also holds for a file that nobody can read any more.
+    pub fn from_saved(saved: Map<String, Value>) -> Self {
+        let mut all = Self::earlier();
+        all.extend(saved);
+        serde_json::from_value(Value::Object(all))
+            .or_else(|_| serde_json::from_value(Value::Object(Self::earlier())))
+            .unwrap_or_default()
+    }
+
     /// The chat model as the user knows it.
     pub fn model_name(&self) -> &str {
         match self.chat_model.as_str() {
@@ -268,6 +289,26 @@ impl Settings {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_new_user_starts_with_everything_on_and_an_update_turns_nothing_on() {
+        let new = Settings::default();
+        assert!(new.tasks && new.planning && new.translation && new.freefall && new.risk_check && new.trust_requests && new.memory);
+        assert!(new.pictures && new.screens && new.background_lookup && new.background_jobs && new.run_commands && new.use_terminals);
+        assert_eq!((new.chat_model.as_str(), new.reasoning.as_str(), new.reply_reader.as_str()), (SARVAM_105B, "low", "sarvam-1-lora-v2"));
+        assert_eq!((new.job_worker.as_str(), new.job_limit), ("dost", 10.0));
+        assert!(!new.fill_private, "nobody asked for this one");
+
+        let saved = |text: &str| Settings::from_saved(serde_json::from_str(text).unwrap());
+        for text in ["{}", r#"{ "planning": "a broken file" }"#] {
+            let old = saved(text);
+            assert!(!(old.planning || old.freefall || old.trust_requests || old.use_terminals || old.screens || old.background_jobs), "{text}");
+            assert!(old.reply_reader == "prism" && old.memory && old.run_commands, "{text}");
+        }
+        let chosen = saved(r#"{ "planning": true, "trustRequests": false, "jobLimit": 25, "replyReader": "muril-v2", "memory": false }"#);
+        assert!(chosen.planning && !chosen.trust_requests && !chosen.memory && !chosen.freefall);
+        assert_eq!((chosen.job_limit, chosen.reply_reader.as_str()), (25.0, "muril-v2"));
+    }
 
     #[test]
     fn the_name_of_the_user_is_only_a_short_name() {

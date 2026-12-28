@@ -130,7 +130,7 @@ A tool that can write never passes: rule 2 above does not depend on this setting
 
 ## Freefall
 
-A switch in the settings, off by default. It removes two waits and changes no check:
+A switch in the settings, on for a new user (D-81). It removes two waits and changes no check:
 
 1. **The first look.** In nearly every task the first request to Sarvam 105B only answers "read the screen". With Freefall, `Agent::run` does this step itself, so the first request already has the window. The history has the step like a call of the model.
 2. **The wait after an action.** Without Freefall, Dost waits 400 ms after each action and, when nothing changed, 900 ms more. `still` in `computer.rs` looks every 90 ms and goes on as soon as the window is new and stays the same. The old times are the limits, so it does not wait longer than before. A window that shows a picture keeps the old way.
@@ -299,7 +299,7 @@ The executor is the agent loop: it has the tools, the safety gate and the conver
 3. When two steps in a row change nothing, the planner looks one more time: at the newest view, at what worked and at what failed.
 4. When the task ends or the user stops it, the request of the planner is dropped.
 
-"Multi-agent planning" in the settings turns this on. It starts off (D-74), and it does not depend on the setting for reasoning.
+"Multi-agent planning" in the settings turns this on. It is on for a new user (D-81), and it does not depend on the setting for reasoning.
 
 For a request with two or more results, the model keeps a checklist (`checklist.rs`). A part counts as done only when the words that the model gives as proof were on the screen after the list began. An answer with an open part goes back to the model one time.
 
@@ -337,11 +337,11 @@ An answer that does not say that something failed goes back to the model one tim
    - *A task for later* ("after this, open Calendar"): it goes to the list (`session/list.rs`), and the present task goes on.
    - *An urgent task* ("open Calculator now, then go on with this"): the present task goes back to the front of the list at a safe place. When it comes again, Dost reads the screen first, has no old permission, and knows which risky actions are done.
    - *"Forget that"*: the present task ends, and the next one of the list begins.
+   - *"Don't do the last thing"* ("pichhla wala mat karo", "cancel that"): the newest wish that is not done goes away. When it waits in the list, it goes off the list. When it is the open task, that task ends. What is done stays done, and Dost says so.
    - *Go on:* the task stays as it is.
    - *A correction:* the task gets the new words and keeps what is done, such as a draft. An open question ends, and Dost asks again for the new version.
    - *A new task:* the old one is over, with its plan, its permissions and its refusals. The planner, the gate and the check of the result get only the new words. The conversation stays, for words that point back.
-   - *Prism is not sure:* Dost asks "Should I leave the task before and do only this?"
-   - *No answer from Prism:* only the new words count, and Dost asks before every risky action.
+   - *Prism is not sure, or does not answer:* Dost asks nothing. The model gets the new words with a note about the task before, only the new words count, and Dost asks before every risky action.
 
 After a yes, the gate looks at the screen again. When the button or its window is another one now, Dost does nothing and looks again.
 
@@ -349,7 +349,9 @@ The question before a send shows filled fields. Dost reads them again too, and o
 
 **An open question comes first.** A clear yes or no at the start of the words is the answer to it. "Nahi, iske baad Calendar kholo" is a no, and Calendar goes to the list. The next task of the list waits until no question is open and the user does not talk.
 
-"Stop", as the hotkey or as a word, ends everything and holds the list. Nothing starts by itself until the user presses "Start these" or says "continue".
+"Stop", as the hotkey or as words, ends everything: the task, its question, the voice, held keys and the list. Nothing of it comes back. `ends_all` knows the words in the languages of the app ("chhod do", "छोड़ दो", "bas karo", "நிறுத்து"). It needs no model, comes before all other rules, and Dost does not ask if the user is sure. The same words inside a longer sentence or in quotes are no stop.
+
+The next task of the list starts only when the one before worked. After an error, a stuck task or a clear "no" of the check, the list waits, and Dost says so. "Start these" or "continue" starts it.
 
 The language stays until the user asks for another one. Without such a wish, Dost follows the language that it hears.
 

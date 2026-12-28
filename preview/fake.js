@@ -53,7 +53,7 @@
     userName: '', language: 'auto', voice: 'simran_enhi_customer', mascot: 'bulbul', sounds: {},
     custom: { name: 'Mera Dost', bird: 'neeli', head: '#e0457b', wing: '#2a9d8f', chest: '#ffe08a', beak: '#ff7a1a', manner: '' }, profanity: false, funny: false,
     size: 'medium', tasks: true, speechInput: true, spokenReplies: true, pictures: true, translation: true,
-    riskCheck: true, startWithComputer: true, holdToTalk: false, dictation: true, chatModel: 'sarvam-105b', reasoning: 'low', replyReader: 'prism', planning: false, memory: true, fillPrivate: false, useTerminals: false, trustRequests: false, runCommands: true, screens: false, backgroundLookup: true, mcpGate: 'read', freefall: false, backgroundJobs: false, jobWorker: 'dost', jobLimit: 10,
+    riskCheck: true, startWithComputer: true, holdToTalk: false, dictation: true, chatModel: 'sarvam-105b', reasoning: 'low', replyReader: 'sarvam-1-lora-v2', planning: true, memory: true, fillPrivate: false, useTerminals: true, trustRequests: true, runCommands: true, screens: true, backgroundLookup: true, mcpGate: 'read', freefall: true, backgroundJobs: true, jobWorker: 'dost', jobLimit: 10,
   };
 
   // ---------------------------------------------------------------- the engine
@@ -315,7 +315,7 @@
         channel.onmessage({ type: 'mascot', payload: { id: new URLSearchParams(location.search).get('bird') ?? mascot, custom, family: new URLSearchParams(location.search).has('family') } });
         start((type, payload) => channel.onmessage({ type, payload }));
       },
-      settings: async () => ({ ...defaults, hasKey: false, hotkey: 'Control+Shift+Space', windows: true, ...saved(), ...(await tables()) }),
+      settings: async () => ({ ...defaults, hasKey: false, hotkey: 'Control+Shift+Space', system: 'windows', ...saved(), ...(await tables()) }),
       save_settings: ({ value }) => save(value),
       memory: ({ value }) => memory(value),
       connections: ({ value }) => connections(value),

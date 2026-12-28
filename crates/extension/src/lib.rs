@@ -89,7 +89,8 @@ impl Dost {
     /// `emit(type, payload)` shows things. `in_page(tab, name, args)` runs a function of page.js in a tab.
     #[wasm_bindgen(constructor)]
     pub fn new(settings: JsValue, emit: Function, in_page: Function) -> Self {
-        let settings: Settings = serde_wasm_bindgen::from_value(settings).unwrap_or_default();
+        // The settings page saves every value, so one that is missing is from an older version.
+        let settings = Settings::from_saved(serde_wasm_bindgen::from_value(settings).unwrap_or_default());
         // How a task goes here, for the other devices of the user. The panel gives it to the service worker.
         let tell = emit.clone();
         let tasks = Tasks::new(move |id, body| {
@@ -139,7 +140,7 @@ impl Dost {
 
     /// The user changed only the tone. The talk goes on, and the next answer has it.
     pub fn restyle(&self, settings: JsValue) {
-        let settings: Settings = serde_wasm_bindgen::from_value(settings).unwrap_or_default();
+        let settings = Settings::from_saved(serde_wasm_bindgen::from_value(settings).unwrap_or_default());
         self.0.restyle(&settings);
     }
 
@@ -194,7 +195,9 @@ impl Dost {
 /// What the settings page offers.
 #[wasm_bindgen]
 pub fn tables() -> JsValue {
-    to_js(&json!({ "defaults": Settings::default(), "languages": languages::LANGUAGES, "voices": languages::voices() }))
+    // What the settings page of the extension does not show stays off, and it offers only Prism and the test models of `training/`.
+    let new = Settings { reply_reader: "prism".into(), freefall: false, screens: false, use_terminals: false, background_jobs: false, ..Settings::default() };
+    to_js(&json!({ "defaults": new, "earlier": Settings::earlier(), "languages": languages::LANGUAGES, "voices": languages::voices() }))
 }
 
 /// Reads the list of what Dost remembers (null), or changes it.

@@ -151,7 +151,7 @@ fn a_step_after_a_problem_thinks_one_level_longer() {
 
 #[test]
 fn settings_without_the_new_switches_get_the_defaults_and_a_choice_stays() {
-    let read = |text: &str| serde_json::from_str::<Settings>(text).unwrap();
+    let read = |text: &str| Settings::from_saved(serde_json::from_str(text).unwrap());
     let old = read("{}");
     assert!(!old.planning && old.memory && old.reasoning == "low");
     assert!(!read(r#"{ "memory": false }"#).memory);

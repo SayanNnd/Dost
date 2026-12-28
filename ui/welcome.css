@@ -68,12 +68,13 @@ body[data-page="welcome"] #controls { color: var(--on-wash, var(--ink)); }
 
 #welcome #tour-keys { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 26px; font-size: 24px; max-width: none; }
 #welcome #tour-keys kbd { padding: 12px 20px 16px; border: 0; border-radius: 14px; background: var(--on-wash); color: var(--wash); box-shadow: inset 0 -5px color-mix(in oklab, var(--wash) 35%, transparent); font: 600 24px/1 var(--words); animation: press 2.8s infinite; }
+#welcome [data-step=boss] h1 { font-size: clamp(30px, 5.4cqi, 58px); max-width: none; }
 #promises, #tour-ideas { list-style: none; display: grid; gap: 10px; margin-top: 24px; }
-#promises { grid-template-columns: repeat(3, minmax(0, 1fr)); max-width: 680px; }
-#promises li { padding: 18px 18px 20px; border-radius: 28px; background: color-mix(in oklab, var(--on-wash) 12%, var(--wash)); font-size: 14px; }
-#promises li:first-child { border-radius: 60px 28px 28px 28px; padding-top: 34px; }
-#promises li:nth-child(2) { border-radius: 28px 28px 60px 28px; }
-#promises li:last-child { border-radius: 28px 60px 28px 28px; }
+#promises { grid-template-columns: repeat(6, minmax(0, 1fr)); max-width: 680px; margin-top: 18px; }
+#promises li { grid-column: span 2; padding: 14px 18px 16px; border-radius: 28px; background: color-mix(in oklab, var(--on-wash) 12%, var(--wash)); font-size: 14px; }
+#promises li:nth-child(-n + 2) { grid-column: span 3; }
+#promises li:first-child { border-radius: 48px 28px 28px 28px; padding-left: 26px; }
+#promises li:last-child { border-radius: 28px 28px 48px 28px; }
 #promises b { display: block; margin-bottom: 6px; font: 400 22px/1.1 var(--title); }
 #welcome .check { max-width: 560px; margin-top: 8px; padding: 9px 0; border-color: color-mix(in oklab, var(--on-wash) 25%, transparent); color: inherit; font-size: 15px; }
 #welcome .check small { color: inherit; }
@@ -93,7 +94,7 @@ body[data-page="welcome"] #controls { color: var(--on-wash, var(--ink)); }
 #tour-dots [data-is="past"] { background: var(--on-wash); }
 #tour-dots [data-is="now"] { width: 34px; background: var(--on-wash); }
 
-@container (max-width: 860px) { #promises { grid-template-columns: minmax(0, 1fr) !important; } #promises li { padding: 12px 18px !important; border-radius: 20px !important; } #tour-ideas { grid-template-columns: auto; } }
+@container (max-width: 860px) { #promises { grid-template-columns: minmax(0, 1fr) !important; } #promises li { grid-column: auto !important; padding: 12px 18px !important; border-radius: 20px !important; } #tour-ideas { grid-template-columns: auto; } }
 /* The smallest window, 800 x 600. */
 @container (max-height: 620px) {
   #welcome form { padding: 34px 24px 0 8px !important; }
@@ -111,8 +112,9 @@ body[data-page="welcome"] #controls { color: var(--on-wash, var(--ink)); }
   #tour-birds .shape { margin-bottom: 2px; }
   #welcome #tour-keys { margin-top: 14px !important; }
   #welcome #tour-keys kbd { padding: 8px 14px 11px; font-size: 19px; }
-  #promises { gap: 6px; margin-top: 12px; grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
-  #promises li { padding: 10px 12px !important; border-radius: 18px !important; font-size: 12px; }
+  #promises { gap: 6px; margin-top: 12px; grid-template-columns: repeat(6, minmax(0, 1fr)) !important; }
+  #promises li { grid-column: span 2 !important; padding: 10px 12px !important; border-radius: 18px !important; font-size: 12px; }
+  #promises li:nth-child(-n + 2) { grid-column: span 3 !important; }
   #promises b { font-size: 17px; }
   #welcome .check { margin-top: 2px; padding: 6px 0; font-size: 13.5px; }
   #welcome .check small { font-size: 12px; }

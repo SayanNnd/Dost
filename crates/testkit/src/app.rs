@@ -28,7 +28,8 @@ pub struct Window<'a> {
 
 impl App {
     /// `built` is the program that cargo made. DOST_APP is the path of an installed Dost, to test that one.
-    /// `driver` is "practice" or "windows".
+    /// `driver` is "practice" or "windows". Without a key in the settings, it is the first start of a new user. With one, somebody used Dost before,
+    /// so the switches that only a new user gets are off.
     pub async fn launch(built: &str, settings: Value, driver: &str, later: Value) -> Self {
         Self::launch_with_web(built, settings, driver, later, "").await
     }
@@ -37,6 +38,9 @@ impl App {
     pub async fn launch_with_web(built: &str, settings: Value, driver: &str, later: Value, web: &str) -> Self {
         let folder = tempfile::Builder::new().prefix("dost-app-").tempdir().unwrap();
         std::fs::write(folder.path().join("later.json"), later.to_string()).unwrap();
+        if settings["apiKey"].is_string() {
+            std::fs::write(folder.path().join("settings.json"), "{}").unwrap();
+        }
         let program = std::env::var_os("DOST_APP").map_or_else(|| PathBuf::from(built), PathBuf::from);
         let mut command = Command::new(&program);
         if !web.is_empty() {

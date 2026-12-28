@@ -171,7 +171,11 @@ impl Test {
     }
 
     fn open(mock: Mock, folder: TempDir, fixed: &Value) -> Self {
-        let config = json!({ "folder": folder.path(), "fixed": fixed, "display": "1080x2400" });
+        // Somebody used Dost before, so the switches that only a new user gets are off.
+        if !folder.path().join("settings.json").exists() {
+            std::fs::write(folder.path().join("settings.json"), "{}").unwrap();
+        }
+        let config = json!({ "folder": folder.path(), "fixed": fixed, "display": "1080x2400", "device": "Pixel 9" });
         let bridge = Arc::new(Bridge::open(config.to_string().as_bytes(), Some(Arc::new(Backwards))).unwrap());
         let phone = Arc::new(Mutex::new(Practice { app: "mail", ..Practice::default() }));
         let (engine, hands) = (bridge.clone(), phone.clone());

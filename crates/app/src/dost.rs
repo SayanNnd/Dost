@@ -719,6 +719,7 @@ impl Dost {
                     // One real answer is the only proof that it runs.
                     let chosen = Settings { reply_reader: model, ..self.settings.borrow().clone() };
                     self.open_reply_reader(&chosen).await;
+                    readers::wake();
                     let runs = readers::read_reply(&chosen, Some(&self.reader()), "Should I go ahead?", "haan").await.is_some();
                     reply.send(json!({ "runs": runs, "riskCheck": chosen.allows(Model::Prism), "file": self.folder.join(reply::FILE) }))
                 });

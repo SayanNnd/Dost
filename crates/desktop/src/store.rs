@@ -136,6 +136,8 @@ impl SettingsStore {
     pub async fn load(&self) -> Settings {
         let mut saved = match read(&self.file).await {
             Some(Value::Object(saved)) => saved,
+            // Without a file, this is a new user. A broken file belongs to somebody who made choices.
+            _ if tokio::fs::try_exists(&self.file).await.is_ok_and(|there| !there) => return Settings::default(),
             _ => Map::new(),
         };
         let key = saved.remove("key").and_then(|k| k.as_str().map(str::to_owned)).unwrap_or_default();
@@ -144,8 +146,7 @@ impl SettingsStore {
             Some(vault) => BASE64_STANDARD.decode(key).ok().and_then(|k| vault.open(&k)).unwrap_or_default(),
             None => key,
         };
-        let settings: Settings = serde_json::from_value(Value::Object(saved)).unwrap_or_default();
-        Settings { api_key, ..settings }
+        Settings { api_key, ..Settings::from_saved(saved) }
     }
 
     pub async fn save(&self, change: &Value) -> Result<Settings> {
@@ -425,6 +426,28 @@ mod tests {
         SettingsStore::new(folder, None).save(&json!({ "size": "large" })).await.unwrap();
         let new = SettingsStore::new(folder, None).load().await;
         assert_eq!((new.size.as_str(), new.language.as_str()), ("large", "ta-IN"));
+    }
+
+    /// The welcome tour saves one thing after the other, and all other switches keep what a new user gets.
+    #[tokio::test]
+    async fn a_new_user_keeps_the_new_defaults_and_an_old_profile_keeps_its_own() {
+        let place = tempfile::tempdir().unwrap();
+        let load = async || SettingsStore::new(place.path(), None).load().await;
+        assert_eq!(load().await, Settings::default());
+        SettingsStore::new(place.path(), None).save(&json!({ "userName": "Asha" })).await.unwrap();
+        assert_eq!(load().await, Settings { user_name: "Asha".into(), ..Settings::default() });
+
+        // From version 0.1, which did not have some of the switches. The next change saves them as they were.
+        let old = r#"{ "language": "ta-IN", "planning": true, "memory": false, "trustRequests": false }"#;
+        std::fs::write(place.path().join("settings.json"), old).unwrap();
+        for _ in 0..2 {
+            let kept = load().await;
+            assert!(kept.planning && !kept.memory && !kept.trust_requests && !kept.freefall && !kept.use_terminals && !kept.screens);
+            assert_eq!((kept.language.as_str(), kept.reply_reader.as_str()), ("ta-IN", "prism"));
+            SettingsStore::new(place.path(), None).save(&json!({ "size": "large" })).await.unwrap();
+        }
+        std::fs::write(place.path().join("settings.json"), "{ broken").unwrap();
+        assert!(!load().await.trust_requests);
     }
 
     #[tokio::test]

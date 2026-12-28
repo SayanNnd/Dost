@@ -10,7 +10,7 @@ use std::{
 use dost_core::{
     Error, LocalBoxFuture, Result,
     agent::{
-        follow::{Follow, When, asks_about, asks_to_queue, cancels, clear_follow, ends_all, opening, read_follow},
+        follow::{Follow, When, asks_about, asks_to_queue, can_mean_close, cancels, clear_follow, ends_all, opening, read_follow, takes_back},
         run::Chat,
         safety::{Answer, Decide},
         session::{Change, Deps, Session, Show},
@@ -81,6 +81,8 @@ struct World {
     trusts: Cell<bool>,
     /// How sure Prism is that the request itself allows an action.
     allowed: Cell<f64>,
+    /// How sure Prism is that a task worked.
+    worked: Cell<f64>,
     /// The mail window, as a new look shows it.
     page: Rc<RefCell<String>>,
     /// Dost talks until this comes, or until it must be quiet.
@@ -130,7 +132,7 @@ impl Decide for World {
         } else if questions.get("authorized").is_some() {
             json!({ "authorized": { "noul": self.allowed.get() } })
         } else if questions.get("worked").is_some() {
-            json!({ "worked": { "noul": 0.95 } })
+            json!({ "worked": { "noul": self.worked.get() } })
         } else {
             json!({ "answer": choice(self.reply.get()) })
         };
@@ -207,6 +209,7 @@ fn setup(answers: impl IntoIterator<Item = Next>, slow: Option<Rc<Notify>>) -> (
         front: Rc::new(RefCell::new("Mail".into())),
         trusts: Cell::default(),
         allowed: Cell::new(0.99),
+        worked: Cell::new(0.95),
         page: Rc::new(RefCell::new(DRAFT.into())),
         talks: RefCell::default(),
         translates: RefCell::default(),
@@ -462,24 +465,18 @@ async fn one_yes_is_for_one_time_also_when_the_request_is_a_permission() {
 }
 
 #[tokio::test]
-async fn two_questions_come_one_after_the_other() {
+async fn words_that_nobody_can_sort_end_the_old_action_and_dost_asks_nothing() {
     let slow = Rc::new(Notify::new());
     let (session, world) = setup([tool("send", to("Ravi")), tool("open", to("Bank")), say("The bank page is open.")], None);
     world.translates.replace(Some(slow.clone()));
     world.follow.set("not sure");
     join!(session.submit(MAIL), async {
         tick().await;
-        assert_eq!(world.open_questions(), 0, "Sarvam still translates the question of the task");
-        join!(session.submit("Open the bank page"), async {
-            tick().await;
-            slow.notify_one();
-            sleep(Duration::from_millis(120)).await;
-            let asked = world.questions.borrow().iter().flatten().cloned().collect::<Vec<_>>();
-            assert_eq!(asked, ["Should I leave the task before and do only this?\nOpen the bank page"]);
-            session.press(Answer::Yes);
-        });
+        session.submit("Open the bank page").await;
+        slow.notify_one(); // The question of the old task comes too late.
     });
-    assert_eq!(world.did(), ["open Bank"]);
+    assert_eq!((world.did(), world.open_questions()), (vec!["open Bank".to_owned()], 0));
+    assert!(world.read.borrow().contains("Go on with it only if these words correct it or add to it."));
 }
 
 #[tokio::test]
@@ -851,65 +848,109 @@ async fn a_mail_from_before_the_break_is_not_sent_again() {
 // ---------------------------------------------------------------- stop
 
 #[tokio::test]
-async fn stop_holds_the_list_until_the_user_starts_it_again() {
+async fn after_a_stop_nothing_waits_and_nothing_comes_back() {
     let release = Rc::new(Notify::new());
-    let steps = [held(&release, tool("send", to("Ravi"))), say("Hello."), tool("open", to("Calendar")), say("Calendar is open.")];
-    let (session, world) = setup(steps, None);
+    let (session, world) = setup([held(&release, tool("send", to("Ravi"))), say("Hello.")], None);
     join!(session.submit(MAIL), async {
         tick().await;
         session.submit("After this, open Calendar").await;
         session.stop().await;
-        release.notify_one();
+        release.notify_one(); // The model answers too late.
     });
     tick().await;
-    assert!(world.did().is_empty() && !session.busy());
-    assert_eq!(*world.list.borrow(), [("open Calendar".to_owned(), true, false)]);
-    // Another task does not wake it.
+    assert!(world.did().is_empty() && !session.busy() && session.list().is_empty() && world.waits().is_empty());
     session.submit("hi").await;
-    assert_eq!((world.did().len(), world.waits().len()), (0, 1));
-    session.submit("continue").await;
-    assert_eq!(world.did(), ["open Calendar"]);
-    assert!(world.waits().is_empty());
+    session.change_list(Change::Start).await;
+    assert_eq!((world.did().len(), world.said.borrow().last().unwrap().as_str()), (0, "Hello."));
+}
+
+/// The same as `Engine::close`, such as after a change in the settings: that is no stop of the user.
+#[tokio::test]
+async fn the_list_stays_when_the_session_ends() {
+    let (session, world) = setup([held(&Rc::default(), say(""))], None);
+    join!(session.submit(MAIL), async {
+        tick().await;
+        session.submit("After this, open Calendar").await;
+        session.close().await;
+    });
+    assert!(!session.busy());
+    assert_eq!(*world.list.borrow(), [("open Calendar".to_owned(), true, false)]);
 }
 
 #[tokio::test]
-async fn a_spoken_stop_ends_the_task_and_holds_the_list() {
-    for (words, asks) in
-        [("ruko", false), ("Nahi, ruko", false), ("Stop, stop!", false), ("Band karo", true), ("stop", true), ("Rukiye", true), ("Ab ruko", true)]
-    {
-        let first = if asks { tool("send", to("Ravi")) } else { held(&Rc::default(), say("")) };
-        let (session, world) = setup([first, say("Not sent.")], None);
-        join!(session.submit(MAIL), async {
-            tick().await;
-            session.submit("After this, open Calendar").await;
-            session.submit(words).await;
-        });
-        assert!(world.did().is_empty() && !session.busy(), "{words}");
-        assert_eq!(*world.list.borrow(), [("open Calendar".to_owned(), true, false)], "{words}");
+async fn a_stop_in_any_words_ends_the_task_its_question_and_the_list() {
+    for words in ["ruko", "Nahi, ruko", "Stop, stop!", "Band karo", "Ab ruko", "Chor do", "chhod do yaar", "छोड़ दो", "bas karo", "Stop everything", "நிறுத்து"] {
+        for (asks, spoken) in [(true, true), (true, false), (false, true), (false, false)] {
+            let first = if asks { tool("send", to("Ravi")) } else { held(&Rc::default(), say("")) };
+            let (session, world) = setup([first], None);
+            join!(session.submit(MAIL), async {
+                tick().await;
+                session.submit("After this, open Calendar").await;
+                if spoken { session.heard(words, Some("hi-IN")).await } else { session.submit(words).await }
+            });
+            assert!(world.did().is_empty() && !session.busy() && !session.asks(), "{words}");
+            assert!(world.waits().is_empty() && session.list().is_empty(), "{words}");
+            // No answer, no confirmation, no model: only the sentence about the list is there.
+            assert_eq!((world.said.borrow().len(), world.halts.get()), (1, 1), "{words}");
+        }
     }
 }
 
 #[tokio::test]
-async fn a_spoken_stop_at_the_question_about_two_tasks_ends_both() {
-    for words in ["ruko", "Rukiye", "Nahi, ruko"] {
-        let (session, world) = setup([held(&Rc::default(), say(""))], None);
-        world.follow.set("not sure");
+async fn a_stop_ends_a_paused_task_and_what_waits_behind_it() {
+    let (session, world) = setup([held(&Rc::default(), say(""))], None);
+    join!(session.submit(MAIL), async {
+        tick().await;
+        session.submit("After this, open Calendar").await;
+        session.pause("You have the mouse").await;
+    });
+    assert!(session.paused() && world.waits() == ["open Calendar"]);
+    session.submit("chhod do").await;
+    assert!(!session.paused() && world.waits().is_empty() && world.did().is_empty());
+}
+
+#[tokio::test]
+async fn a_stop_at_a_question_of_dost_itself_empties_the_list_too() {
+    let (session, world) = setup([], None);
+    session.keep(["open Calendar".to_owned()]);
+    let settled = Cell::new(false);
+    join!(session.offer("bijli ka bill", std::future::pending(), async { settled.set(true) }), async {
+        tick().await;
+        assert_eq!(world.open_questions(), 1);
+        session.submit("chhod do").await;
+    });
+    assert!(settled.get() && !session.busy() && world.did().is_empty() && world.waits().is_empty());
+}
+
+#[tokio::test]
+async fn a_stop_when_nothing_runs_needs_no_model_and_band_karo_is_about_the_window() {
+    let (session, world) = setup([tool("open", to("Close")), say("Closed.")], None);
+    session.submit("chhod do").await;
+    session.submit("stop").await;
+    assert!(world.said.borrow().is_empty() && world.did().is_empty());
+    session.submit("band karo").await;
+    assert_eq!(world.did(), ["open Close"]);
+}
+
+#[tokio::test]
+async fn what_prism_reads_as_a_stop_ends_everything() {
+    for asks in [false, true] {
+        let first = if asks { tool("send", to("Ravi")) } else { held(&Rc::default(), say("")) };
+        let (session, world) = setup([first], None);
+        world.reply.set("no");
+        world.follow.set("stop");
         join!(session.submit(MAIL), async {
             tick().await;
-            join!(session.submit("Open the bank page"), async {
-                tick().await;
-                assert_eq!(world.open_questions(), 1, "{words}");
-                session.submit(words).await;
-            });
+            session.submit("After this, open Calendar").await;
+            session.submit("I changed my mind, I want none of this now").await;
         });
-        assert!(world.did().is_empty() && !session.busy(), "{words}");
+        assert!(world.did().is_empty() && !session.busy() && world.waits().is_empty());
     }
 }
 
 #[tokio::test]
 async fn stop_during_an_urgent_task_brings_nothing_back() {
-    let steps = [tool("send", to("Ravi")), held(&Rc::default(), tool("open", to("Calculator"))), tool("send", to("Ravi")), say("Sent.")];
-    let (session, world) = setup(steps, None);
+    let (session, world) = setup([tool("send", to("Ravi")), held(&Rc::default(), tool("open", to("Calculator")))], None);
     join!(session.submit(MAIL), async {
         tick().await;
         join!(session.submit("Open Calculator now, then resume"), async {
@@ -919,14 +960,8 @@ async fn stop_during_an_urgent_task_brings_nothing_back() {
         });
     });
     assert!(world.did().is_empty() && !session.busy());
-    assert_eq!(*world.list.borrow(), [(MAIL.to_owned(), true, true)]);
-    // The user starts it again, and has to say yes again.
-    join!(session.change_list(Change::Start), async {
-        tick().await;
-        assert!(world.did().is_empty());
-        session.press(Answer::Yes);
-    });
-    assert_eq!(world.did(), ["send Ravi"]);
+    session.change_list(Change::Start).await;
+    assert!(world.waits().is_empty() && world.did().is_empty());
 }
 
 #[tokio::test]
@@ -941,6 +976,139 @@ async fn stop_ends_words_that_dost_still_sorts_and_an_answer_beside_the_task() {
     });
     assert!(world.did().is_empty() && !session.busy() && world.errors.borrow().is_empty());
     assert_eq!(world.states.borrow().last(), Some(&"idle"));
+}
+
+// ---------------------------------------------------------------- the last wish
+
+#[tokio::test]
+async fn the_last_wish_goes_off_the_list_and_the_open_question_stays() {
+    for words in ["Pichhla wala mat karo", "Don't do the last thing anymore", "पिछला वाला मत करो"] {
+        let (session, world) = setup([tool("send", to("Ravi")), say("Sent."), tool("open", to("Calendar")), say("Open.")], None);
+        join!(session.submit(MAIL), async {
+            tick().await;
+            session.submit("After this, open Calendar").await;
+            session.submit("After this, play music").await;
+            session.submit("Do the music next").await; // Its place in the list does not matter.
+            session.submit(words).await;
+            assert_eq!(world.waits(), ["open Calendar"], "{words}");
+            assert!(world.said.borrow().iter().any(|said| said == "Okay, I took this off the list: play music."));
+            assert!(world.did().is_empty() && session.asks(), "{words}: the question of the mail is still open");
+            session.press(Answer::Yes);
+        });
+        assert_eq!(world.did(), ["send Ravi", "open Calendar"], "{words}");
+    }
+}
+
+#[tokio::test]
+async fn the_last_wish_is_the_open_task_when_nothing_waits() {
+    for (words, asks) in [("Don't do the last thing anymore", true), ("aakhri wala mat karo", false), ("Cancel that", false), ("mat karo", false)] {
+        let first = if asks { tool("send", to("Ravi")) } else { held(&Rc::default(), say("")) };
+        let (session, world) = setup([first], None);
+        join!(session.submit(MAIL), async {
+            tick().await;
+            session.submit(words).await;
+        });
+        assert!(world.did().is_empty() && !session.busy() && !session.asks(), "{words}");
+        assert_eq!(*world.said.borrow(), ["Okay, I left it."], "{words}");
+    }
+}
+
+#[tokio::test]
+async fn an_urgent_task_that_is_taken_back_lets_the_one_before_go_on() {
+    let steps = [
+        held(&Rc::default(), say("")),
+        held(&Rc::default(), tool("open", to("Calculator"))),
+        tool("open", to("Mail")),
+        say("The mail is ready."),
+        tool("open", to("Calendar")),
+        say("Open."),
+    ];
+    let (session, world) = setup(steps, None);
+    join!(session.submit(MAIL), async {
+        tick().await;
+        session.submit("After this, open Calendar").await;
+        join!(session.submit("Open Calculator now, then resume"), async {
+            tick().await;
+            assert_eq!(world.waits(), [MAIL, "open Calendar"]);
+            session.submit("Pichhla wala cancel karo").await;
+        });
+    });
+    assert_eq!(world.did(), ["open Mail", "open Calendar"]);
+}
+
+#[tokio::test]
+async fn what_is_done_is_never_called_cancelled() {
+    let (session, world) = setup([tool("send", to("Ravi")), held(&Rc::default(), say(""))], None);
+    join!(session.submit(MAIL), async {
+        tick().await;
+        session.press(Answer::Yes);
+        tick().await;
+        session.submit("Cancel the last one").await;
+    });
+    assert_eq!(world.did(), ["send Ravi"]);
+    let said = world.said.borrow().last().cloned().unwrap();
+    assert!(said.starts_with("Okay, I left it. Before that I already did this: click") && said.contains("Ravi"), "{said}");
+    // Now nothing is open.
+    session.submit("Cancel the last one").await;
+    assert_eq!(world.said.borrow().last().unwrap(), "There is nothing to cancel. Nothing runs and nothing waits. What is done stays done.");
+}
+
+#[tokio::test]
+async fn a_no_to_the_question_is_about_this_action_only() {
+    for words in ["cancel it", "Don't do it", "mat karo"] {
+        let (session, world) = setup([tool("send", to("Ravi")), say("Not sent."), tool("open", to("Calendar")), say("Open.")], None);
+        join!(session.submit(MAIL), async {
+            tick().await;
+            session.submit("After this, open Calendar").await;
+            session.submit(words).await;
+        });
+        assert_eq!((world.did(), world.open_questions()), (vec!["open Calendar".to_owned()], 2), "{words}"); // The question came again after the list.
+        assert!(world.said.borrow().iter().any(|said| said == "Not sent."), "{words}");
+    }
+}
+
+// ---------------------------------------------------------------- the next task
+
+#[tokio::test]
+async fn the_next_task_waits_for_the_user_when_the_one_before_did_not_work() {
+    let release = Rc::new(Notify::new());
+    let steps = [
+        held(&release, tool("open", to("Inbox"))),
+        say("The bill is open."),
+        say("I could not open the bill."),
+        tool("open", to("Calculator")),
+        say("Calculator is open."),
+    ];
+    let (session, world) = setup(steps, None);
+    world.worked.set(0.05);
+    join!(session.submit("Open the bill"), async {
+        tick().await;
+        session.submit("Open Calculator next").await;
+        release.notify_one();
+    });
+    assert_eq!(world.did(), ["open Inbox"]);
+    assert_eq!(*world.list.borrow(), [("Open Calculator".to_owned(), true, false)]);
+    assert!(world.said.borrow().last().unwrap().starts_with("That did not work, so I did not start the next task."));
+    world.worked.set(0.95);
+    session.submit("continue").await;
+    assert_eq!(world.did(), ["open Inbox", "open Calculator"]);
+}
+
+#[tokio::test]
+async fn words_for_the_list_are_no_yes_to_an_open_question() {
+    for words in ["Open Calculator next", "After this, open Calculator", "Okay, next, open Calculator"] {
+        let (session, world) = setup([tool("send", to("Ravi")), say("Not sent."), tool("open", to("Calculator")), say("Open.")], None);
+        world.follow.set("after");
+        world.reply.set("unclear");
+        join!(session.submit(MAIL), async {
+            tick().await;
+            session.submit(words).await;
+            assert!(world.did().is_empty() && session.asks(), "{words}");
+            assert_eq!(world.waits().len(), 1, "{words}");
+            session.press(Answer::No);
+        });
+        assert_eq!(world.did(), ["open Calculator"], "{words}");
+    }
 }
 
 #[tokio::test]
@@ -1002,6 +1170,8 @@ fn words_for_the_list_are_found_without_a_model() {
         ("Do this next", When::Next, ""),
         ("Do the calendar next.", When::Next, "the calendar"),
         ("Next, open Calendar", When::Next, "open Calendar"),
+        ("Open Calculator next", When::Next, "Open Calculator"),
+        ("Play some music next.", When::Next, "Play some music"),
         ("Do this now, then resume", When::Now, ""),
         ("Pause this and open Calculator, then resume", When::Now, "open Calculator"),
         ("Pehle calculator kholo, phir wapas isko karo", When::Now, "calculator kholo"),
@@ -1013,6 +1183,8 @@ fn words_for_the_list_are_found_without_a_model() {
     for text in [
         "What happens after this?",
         "Open the next one",
+        "Play it next",
+        "Open that one next",
         "Click next",
         "next page",
         "Open Gmail and after that write to Ravi",
@@ -1027,7 +1199,7 @@ fn words_for_the_list_are_found_without_a_model() {
     ] {
         assert_eq!(asks_to_queue(text), None, "{text}");
     }
-    for text in ["Forget it", "forget that please", "chhodo", "rehne do", "इसे छोड़ो"] {
+    for text in ["Forget it", "forget that please", "never mind", "rehne do", "रहने दो"] {
         assert_eq!(clear_follow(text), Some(Follow::Drop), "{text}");
     }
     for text in ["What was the amount?", "kitna tha?", "Is it sent?", "बिल कितना था", "எவ்வளவு?"] {
@@ -1043,15 +1215,85 @@ fn words_for_the_list_are_found_without_a_model() {
     for text in ["Cancel it", "Cancel my order", "open music", "cancel open"] {
         assert_eq!(cancels(text, list, false), None, "{text}");
     }
-    for text in ["stop", "Ruko, ruko!", "band karo", "stop it now please", "रुको"] {
-        assert!(ends_all(text), "{text}");
-    }
-    for text in ["stop the music", "no", "Stop this now and go back", "browser band karo", ""] {
-        assert!(!ends_all(text), "{text}");
-    }
+    assert!(can_mean_close("ise band karo") && !can_mean_close("chhod do"));
     assert_eq!(opening("Nahi, iske baad gaana chalao"), (Some(false), "iske baad gaana chalao"));
     assert_eq!(opening("Haan ji. Bhej do"), (Some(true), "Bhej do"));
     assert_eq!((opening("haan nahi bhejo").0, opening("bhej do").0), (Some(false), None));
+}
+
+#[test]
+fn a_stop_is_known_in_many_languages_and_a_wish_is_none() {
+    for text in [
+        "stop",
+        "Ruko, ruko!",
+        "band karo",
+        "stop it now please",
+        "रुको",
+        "chor do",
+        "Chhod do.",
+        "Dost, chhodo yaar",
+        "ise chhod do",
+        "छोड़ दो",
+        "छो\u{95c} दो", // The same letter, written as one sign.
+        "इसे छोड़ो",
+        "bas karo",
+        "बस करो",
+        "Stop everything",
+        "Cancel everything",
+        "sab band karo",
+        "நிறுத்து",
+        "ఆపండి",
+        "ছেড়ে দাও",
+        "थांबा",
+        "બંધ કરો",
+        "ನಿಲ್ಲಿಸಿ",
+        "നിർത്തൂ",
+        "ਛੱਡ ਦਿਓ",
+        "ବନ୍ଦ କର",
+    ] {
+        assert!(ends_all(text), "{text}");
+    }
+    for text in [
+        "stop the music",
+        "no",
+        "Stop this now and go back",
+        "browser band karo",
+        "",
+        "don't stop",
+        "bas kar do", // "Just do it."
+        "chor",       // A thief.
+        "rehne do",
+        "Ruko, kal nahi, parson",
+        "Don't send it, just save the draft",
+        "chhodo, Calculator kholo",
+        "Write \"chhod do\" in the mail",
+        "\"stop\"",
+        "“छोड़ दो”",
+    ] {
+        assert!(!ends_all(text), "{text}");
+    }
+}
+
+#[test]
+fn the_last_wish_is_named_in_many_ways() {
+    for text in [
+        "Don't do the last thing anymore",
+        "Pichhla wala mat karo",
+        "aakhri wala mat karna",
+        "पिछला वाला छोड़ दो",
+        "Cancel the last one",
+        "forget the last one",
+        "jo abhi bola wo mat karo",
+        "Don't do what I said",
+    ] {
+        assert_eq!(takes_back(text), Some(true), "{text}");
+    }
+    for text in ["cancel", "Cancel it", "mat karo", "Don't do that", "ye nahi chahiye"] {
+        assert_eq!(takes_back(text), Some(false), "{text}");
+    }
+    for text in ["Cancel the last order", "No, the last one", "mat bhejo", "undo the last thing", "delete the last one", "no", "don't", "\"cancel it\"", "rehne do"] {
+        assert_eq!(takes_back(text), None, "{text}");
+    }
 }
 
 #[tokio::test]

@@ -145,7 +145,7 @@ async fn start(mock: &Mock) -> Phone {
     phone.adb(&["logcat", "-c"]);
     let port = mock.url.rsplit(':').next().unwrap();
     phone.adb(&["reverse", &format!("tcp:{port}"), &format!("tcp:{port}")]);
-    phone.dost("setup", &json!({ "apiBase": mock.url, "planning": false, "habits": { "verify": false } }).to_string()).unwrap();
+    phone.dost("setup", &json!({ "apiBase": mock.url, "planning": false, "trustRequests": false, "habits": { "verify": false } }).to_string()).unwrap();
     wait_for("the hands of Dost", 40_000, async || {
         let state = phone.dost("state", "")?;
         if state["hands"] == true && state["key"] == true {

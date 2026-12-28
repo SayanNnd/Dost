@@ -1,5 +1,5 @@
-// The switches that make Dost less careful. Each one starts off, shows its warning when the user turns it on,
-// and is saved only after the user confirms. The words are the same as in docs/PRIVACY.md.
+// The switches that make Dost less careful. Each one shows its warning when the user turns it on, and is saved only after the user confirms.
+// The welcome tour tells a new user about the ones that are on from the start. The words are the same as in docs/PRIVACY.md.
 const WARNING = {
   fillPrivate: 'A fake form or the wrong field can expose your credentials or payment details. Check the site or app and the field before you approve.',
   useTerminals: 'Commands and changes of the system can expose files, cause data loss or make the computer unusable. Check the exact command or change and its destination.',

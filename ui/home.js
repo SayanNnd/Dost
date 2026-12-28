@@ -9,6 +9,7 @@ import { waiting } from './waiting.js';
 const $ = (id) => document.getElementById(id);
 const MODELS = {
   chat: ['Sarvam 105B', 'thinks and chats'],
+  glm: ['GLM 5.3 Flash', 'thinks and chats'],
   gemma: ['Gemma 4', 'looks at pictures and writes notes'],
   prism: ['Sarvam Prism', 'checks the risk'],
   saaras: ['Saaras v4', 'hears you'],
@@ -122,7 +123,7 @@ export function home() {
 
     const held = line.every((task) => task.held);
     $('waiting').hidden = !line.length;
-    $('waiting').querySelector('h3').textContent = held ? 'Stopped. They wait for you.' : 'After what Dost does now';
+    $('waiting').querySelector('h3').textContent = held ? 'They wait for you' : 'After what Dost does now';
     $('waiting').querySelector('ul').replaceChildren(...line.map((task, i) => waiting(task, i, change)));
     $('waiting-start').hidden = !held;
     $('tasks').replaceChildren(...(tasks.length ? tasks.sort((a, b) => a.at - b.at).map((task) => {

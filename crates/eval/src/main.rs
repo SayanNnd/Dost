@@ -26,7 +26,7 @@ use dost_core::{
     agent::safety::Answer,
     engine::{Emit, Engine, Event},
     later::{Later, Store, Task as Saved},
-    settings::Settings,
+    settings::{GLM, Settings},
     timing::PARTS as STEP_PARTS,
 };
 use dost_desktop::{Desktop, Driver, World, draw::Drawing};
@@ -114,7 +114,7 @@ fn without(settings: &Settings, part: &str) -> Settings {
         "planning" => settings.planning = true,
         "freefall" => settings.freefall = true,
         // Not a part: the same task with the other model.
-        "glm" => settings.chat_model = "sarvam-105b".into(),
+        "glm" => settings.chat_model = GLM.into(),
         other => stop(&format!("Dost has no part {other}. Use {}.", PARTS.join(", "))),
     }
     settings
@@ -460,7 +460,8 @@ fn main() {
     if !extension && !cfg!(windows) {
         stop("The desktop app needs Windows. Try: cargo run -p dost-eval -- --extension");
     }
-    let mut settings = Settings { api_key, ..Settings::default() };
+    // Not the start of a new user (D-81): there the request itself is a permission, and all numbers until now are with a question before each send.
+    let mut settings = Settings { api_key, ..Settings::from_saved(Default::default()) };
     if let Ok(base) = std::env::var("DOST_API_BASE") {
         settings.api_base = base;
     }

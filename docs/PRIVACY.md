@@ -10,7 +10,7 @@
 - With a family voice (desktop app, starts off): the recording of the sentence that the person reads aloud, one time. Sarvam checks the words and makes the voice from it, under a name that says nothing about the person. Everybody who uses the same Sarvam workspace can see this voice there and use it. "Take this voice away" deletes it at Sarvam, and Dost says so only when Sarvam confirms it. After that it can take a minute until the voice is gone everywhere there.
 - Your name, if you gave one in the welcome tour or in the settings, with each request. You can leave it empty.
 - If you choose GLM 5.3 Flash as the chat model in the settings (it starts as Sarvam 105B): your tasks go to that model in place of Sarvam 105B. It also runs on Sarvam. The words that you dictate still go to Sarvam 105B.
-- With "Multi-agent planning" on, for a long task: your request a second time, to a planner: also Sarvam 105B, without tools. When the work stalls, it also gets the last steps and the text of the window. This setting starts off.
+- With "Multi-agent planning" on, for a long task: your request a second time, to a planner: also Sarvam 105B, without tools. When the work stalls, it also gets the last steps and the text of the window. This setting is on for a new user.
 - Your reply when Dost asks for permission, with the question: Sarvam Prism reads it. If you choose a test model under "Who reads your yes or no", they go to that model on your computer, and to Prism only when the model does not answer.
 - What you say while a task is open, with your request: Sarvam Prism decides if it is a correction, a question, a task for later or a new task. For a question in between, the text that the tools showed in this conversation goes to Sarvam 105B again, without tools. An answer that you want in another language goes to Sarvam for the translation.
 - What you write in the chat of the app window, with the earlier messages of the same chat. The chat does not see your screen.
@@ -22,7 +22,7 @@
 - With "Compare two bills": both files, to Sarvam Document AI, as with "Read a paper". The finished text goes to Mayura when you use another language.
 - What a command wrote, after Dost ran it (desktop): at most about 7,000 letters, with the folder and the command. Dost takes out what looks like a key or a password, but it cannot find everything. Turn off "Run commands" in the settings to stop this.
 - The issues and comments that Dost read on GitHub for your question, if you connected GitHub. Dost takes out what looks like a key or a password, but it cannot find everything.
-- With "Freefall" on (it starts off): the text of the window in front with every request, also when you only want to talk.
+- With "Freefall" on (it is on for a new user): the text of the window in front with every request, also when you only want to talk.
 
 Use Dost only on windows that you are comfortable to share in this way. Sarvam's own terms apply to the data that it receives.
 
@@ -50,7 +50,7 @@ The "MCP gate" in the settings decides about these requests: let them through, a
 
 A draft stays on this computer, and its words go to Sarvam when Dost writes or changes it. LinkedIn gets the words and the picture or video only after your yes to the whole post. Dost reads your name and the number of your account from LinkedIn, and nothing else. "Disconnect LinkedIn" deletes the token from this computer.
 
-**Research jobs** (desktop, off until you turn them on)
+**Research jobs** (desktop, only when you ask for one)
 
 A job sends its words, what you added, and the text of public websites to Sarvam. It gets nothing from your screen, your chats, your memory or your accounts. With "An agent at Sarvam", Sarvam also reads the websites itself and keeps the conversation until the job is over. Then Dost deletes the agent and the conversation there. The documents of Sarvam do not say if a copy stays for some time.
 
@@ -128,7 +128,9 @@ When you describe how your own Dost talks, these words go to Sarvam 105B with ea
 
 **Settings for these refusals**
 
-Each setting starts off. When you turn one on, Dost shows the warning below, and it takes effect only after you confirm. You can turn each setting off independently.
+The settings for terminals, prompts and monitors are on for a new user, and the welcome tour says what they do before the first task. The tour also has the switch "Ask me every time". Private fields start off. An update never turns one of these on for somebody who used Dost before.
+
+When you turn a setting on, Dost shows the warning below, and it takes effect only after you confirm. You can turn each setting off independently.
 
 - **Fill private fields** (desktop and Chrome). You type the value in Dost's own window, which names the field, the site or program, and the window. Your click on "Fill this field" is the approval, and it is for that field one time. The value goes straight to the driver or the page. It is not in Sarvam requests, logs, saved files or the conversation, and later views show it as "•••". While such a field shows its value on the desktop, Dost takes no picture of the screen. Warning — A fake form or the wrong field can expose your credentials or payment details. Check the site or app and the field before you approve.
 - **Type in open terminals and Registry Editor** (desktop). Dost may enter one command or one registry value at a time. It asks each time and shows the exact text and the window. Other keys in these programs stay refused. Warning — Commands and registry changes can expose files, cause data loss or make Windows unusable. Check the exact command or change and its destination.

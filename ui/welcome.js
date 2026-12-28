@@ -75,6 +75,7 @@ export function welcome(settings) {
     $('tour-name').value = settings.userName ?? '';
     $('tour-start').checked = settings.startWithComputer;
     $('tour-memory').checked = settings.memory;
+    $('tour-ask').checked = !settings.trustRequests;
     page.querySelector(`[name=tour-hold][value="${settings.holdToTalk ? 'yes' : ''}"]`).checked = true;
     if (BIRDS[settings.mascot]) wear(settings.mascot);
     // The hello goes through the languages of India.
@@ -154,7 +155,7 @@ export function welcome(settings) {
     },
     bird: () => save({ mascot: wish.mascot }),
     talk: () => save({ holdToTalk: Boolean(page.querySelector('[name=tour-hold]:checked').value) }),
-    boss: () => save({ startWithComputer: $('tour-start').checked, memory: $('tour-memory').checked }),
+    boss: () => save({ startWithComputer: $('tour-start').checked, memory: $('tour-memory').checked, trustRequests: !$('tour-ask').checked }),
     done() { end('home'); return false; },
   };
   /** The other pages read the settings when they load, so they load again. */

@@ -85,10 +85,13 @@
     <form data-step="boss" hidden>
       <h1 tabindex="-1">You stay the boss</h1>
       <ul id="promises">
-        <li><b>I ask first</b>Before I send, buy, delete or submit something, I wait for your yes.</li>
-        <li><b>I never type secrets</b>No passwords, no OTPs and no card numbers, unless you turn that on yourself.</li>
-        <li><b>You can stop me</b>Press the keys again. When you click with your own mouse, I wait.</li>
+        <li data-promise="ask"><b>I do what you say</b>Say “send it to Asha”, and I send it without a second question. If you did not say what and to whom, I ask first.</li>
+        <li data-promise="see"><b>What I look at</b>The window in front, also on another screen. Its text goes to Sarvam each time we talk, also when we only chat.</li>
+        <li data-promise="secret"><b>No secrets</b>I type no passwords, OTPs or card numbers, unless you turn that on.</li>
+        <li data-promise="exact"><b>Commands</b>In a terminal<span data-windows> or Registry Editor</span>, you see the exact text first, each time.</li>
+        <li data-promise="stop"><b>Stop me</b>Press the keys again, or say “chhod do”. When you use your mouse, I wait.</li>
       </ul>
+      <label class="check"><input id="tour-ask" type="checkbox"> <span>Ask me every time<small>Before I send, buy, delete or submit something.</small></span></label>
       <label class="check"><input id="tour-start" type="checkbox"> <span>Start with the computer<small>Then I can remind you of things.</small></span></label>
       <label class="check"><input id="tour-memory" type="checkbox"> <span>Remember what I tell you<small>On this computer. You can read and delete it in the settings.</small></span></label>
       <div class="go-row"><button class="big" type="submit">Sounds good</button></div>
@@ -348,7 +351,7 @@
         <h2>Asking you</h2>
         <div class="rows">
         <label class="check"><input name="riskCheck" type="checkbox"> <span>Risk check<small>Sarvam Prism. Without it, Dost asks before every click that could matter, and only the Yes button gives permission.</small></span></label>
-        <label class="check guard"><input name="trustRequests" type="checkbox"> <span><b>Skip per-action prompts for authorized actions</b><small>Dost may send, buy, delete or submit without a second question when your request names the action and its target.</small></span></label>
+        <label class="check guard"><input name="trustRequests" type="checkbox"> <span><b>Skip per-action prompts for authorized actions</b><small>Dost may send, buy, delete or submit without a second question when your request names the action and its target. Off: Dost asks each time.</small></span></label>
         <p id="guards-note" class="guards-note" role="status"></p>
         </div>
       </section>

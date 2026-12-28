@@ -16,12 +16,14 @@ const values = () => ({
 });
 
 await init();
-const { defaults, languages, voices } = tables();
+const { defaults, earlier, languages, voices } = tables();
 form.elements.language.replaceChildren(...languages.map(([code, name]) => new Option(name, code)));
 
 // Settings live in chrome.storage.local on this computer. They are never synced or sent anywhere
 // except the API key, which goes only to Sarvam.
-const settings = { ...defaults, ...(await chrome.storage.local.get(['apiKey', ...Object.keys(defaults)])) };
+const stored = await chrome.storage.local.get(['apiKey', ...Object.keys(defaults)]);
+// Who has a key used Dost before. A switch that is new for them stays off.
+const settings = { ...defaults, ...(stored.apiKey ? earlier : {}), ...stored };
 for (const [key, value] of Object.entries(settings)) {
   const field = form.elements[key];
   if (field?.type === 'checkbox') field.checked = value;
@@ -83,6 +85,6 @@ showHear();
 
 form.onsubmit = async (event) => {
   event.preventDefault();
-  await chrome.storage.local.set({ ...values(), ...picker.choice() });
+  await chrome.storage.local.set({ ...Object.fromEntries(Object.keys(defaults).map((key) => [key, settings[key]])), ...values(), ...picker.choice() });
   say('saved', 'Saved. Click the Dost icon in the toolbar, or press Ctrl+Shift+9.');
 };

@@ -383,7 +383,9 @@ impl Engine {
 
     pub async fn close(&self) {
         self.closed.cancel();
-        self.stop().await;
+        self.parts.take();
+        self.stop_listening();
+        self.session.close().await;
     }
 
     /// Everything at once: the voice, the microphone, the task and its question.
@@ -1030,8 +1032,9 @@ impl Deps for Link {
         self.settings.allows(model)
     }
 
+    /// Elder mode reads every message to the user before it goes out, so there it always asks.
     fn trusts_requests(&self) -> bool {
-        self.settings.trust_requests
+        self.settings.trust_requests && !self.settings.elder
     }
 
     fn plans(&self) -> bool {

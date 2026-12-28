@@ -635,6 +635,8 @@ Each decision has a number that never changes. To add one, copy the template at 
 
 ## D-74: Planning starts off
 
+Replaced by D-81.
+
 - **Decision:** "Multi-agent planning" is off for a new user. The switch stays. A user who has saved settings keeps the old choice.
 - **Other choice:** on, as before, because hard tasks could need it. The rule from #34 was: planning stays on only with a gain that repeats on hard tasks.
 - **Price:** when the work stalls, no second request looks for another way. Dost still thinks harder after a failure.
@@ -726,6 +728,23 @@ Each decision has a number that never changes. To add one, copy the template at 
 - **Price:** two libraries for one lock. A test compares them, because a difference would close the letters for the other side.
 - **Limit:** no chats in the extension, and the keys lie in its storage without encryption, like the API key.
 - **Proof:** `the_browser_and_the_computer_lock_in_the_same_way`, `a_linked_computer_shares_reminders_and_sees_how_a_task_goes`
+
+## D-81: A new user starts with everything on
+
+- **Decision** (issue #44): a new user has multi-agent planning, Freefall, tasks across monitors, research jobs, terminals and "Skip per-action prompts" on, and sarvam-1 with LoRA, version 2, as the second reader of a yes or a no. "Fill private fields" stays off.
+- **Other choice:** each of them off until the user finds it, as before (D-31, D-74). Most users never open the settings, so they never saw what Dost can do.
+- **Price:** the text of the window goes to Sarvam with every request, a request that names the action and its target needs no second question, and planning costs one or two requests more for a long task (D-74 has the numbers).
+- **What stays:** Prism compares the words of the user with the action. A saved task, words from a page, a changed recipient and a request without a target still ask. A command, a terminal and Registry Editor still show the exact text each time. Elder mode always asks.
+- **Nobody is surprised:** the welcome tour says this before the first task and has the switch "Ask me every time". Somebody who used Dost before keeps every choice, and a switch that is new for them stays off (`Settings::from_saved`).
+- **Proof:** `a_new_user_starts_with_everything_on_and_an_update_turns_nothing_on` in `crates/core/src/settings.rs`, `a_new_user_keeps_the_new_defaults_and_an_old_profile_keeps_its_own` in `crates/desktop/src/store.rs`
+
+## D-82: Dost never asks if a task should go on
+
+- **Decision** (issue #44): the question "Should I leave the task before and do only this?" is gone. When Prism is not sure what new words belong to, the model gets them with a note about the task before, and no permission from before counts.
+- **Decision:** stop words come before every other rule, need no model and clear the list of tasks too. "The last one" is the newest wish that is not done.
+- **Other choice:** a stop that holds the list, as before. Then old tasks could come back with one wrong "continue".
+- **Price:** a task that waited is lost after a stop. The user says it again.
+- **Proof:** `a_stop_in_any_words_ends_the_task_its_question_and_the_list`, `the_last_wish_goes_off_the_list_and_the_open_question_stays` in `crates/core/tests/controls.rs`
 
 ## Template
 

@@ -1029,27 +1029,18 @@ async fn a_language_and_a_task_in_one_sentence() {
 }
 
 #[tokio::test]
-async fn asks_when_nobody_can_say_what_the_words_belong_to() {
-    for (reply, goal) in [(Some(Answer::Yes), "Open the bank page"), (Some(Answer::No), "Find my electricity bill.\nOpen the bank page"), (None, "")] {
-        let release = Rc::new(Notify::new());
-        let (session, world) = setup([held(&release, call()), now(open()), now(say("ok"))], "yes", 0.0, Voice::Quick);
-        world.follow.set(("new", 0.5));
-        join!(session.submit("Find my electricity bill."), async {
-            tick().await;
-            join!(session.submit("Open the bank page"), async {
-                release.notify_one();
-                tick().await;
-                assert!(world.asked.borrow()[0].as_ref().unwrap().contains("only this?\nOpen the bank page"));
-                match reply {
-                    Some(answer) => session.press(answer),
-                    None => session.submit("stop").await,
-                }
-            });
-        });
-        assert_eq!(world.sent.get(), 0);
-        assert_eq!(world.goals.borrow().last().map_or("", String::as_str), goal);
-        assert_eq!((world.said.borrow().len(), session.busy()), (usize::from(reply.is_some()), false));
-    }
+async fn words_that_can_mean_two_things_go_on_alone_and_dost_asks_nothing() {
+    let release = Rc::new(Notify::new());
+    let (session, world) = setup([held(&release, call()), now(open()), now(say("ok"))], "yes", 0.0, Voice::Quick);
+    world.follow.set(("new", 0.5));
+    join!(session.submit("Find my electricity bill."), async {
+        tick().await;
+        join!(session.submit("Open the bank page"), async { release.notify_one() });
+    });
+    assert_eq!(world.sent.get(), 0);
+    assert_eq!(world.goals.borrow().last().unwrap(), "Open the bank page");
+    assert!(world.asked.borrow().is_empty() && !session.busy());
+    assert_eq!(*world.said.borrow(), ["ok"]);
 }
 
 #[tokio::test]
