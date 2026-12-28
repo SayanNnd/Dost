@@ -27,8 +27,8 @@ guards(settings, (change) => ask('save_settings', change));
 memory(settings, (change) => ask('save_settings', change), (change) => ask('memory', change));
 connections((change) => ask('connections', change));
 for (const id of ['terminals', 'commands', 'screens']) document.getElementById(id).hidden = !['windows', 'linux'].includes(settings.system);
-// Words that are true only on Windows.
-for (const words of document.querySelectorAll('[data-windows]')) words.hidden = settings.system !== 'windows';
+// Windows and Android lock the key for this user. The other systems do not.
+for (const words of document.querySelectorAll('[data-windows]')) words.hidden = !['windows', 'android'].includes(settings.system);
 
 // The switches with a warning save themselves.
 const switches = [...form.querySelectorAll('input[type=checkbox][name]')].filter((box) => !isGuard(box.name));

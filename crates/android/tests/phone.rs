@@ -502,7 +502,10 @@ async fn a_page_saves_the_settings_and_never_gets_the_key_back() {
     let t = Test::open(mock, folder, &fixed);
     let new = t.ask("settings", Value::Null).await.unwrap();
     assert!(
-        new["hasKey"] == false && new["windows"] == false && new["languages"].as_array().unwrap().len() > 10 && !new["voices"].as_array().unwrap().is_empty()
+        new["hasKey"] == false
+            && new["system"] == "android"
+            && new["languages"].as_array().unwrap().len() > 10
+            && !new["voices"].as_array().unwrap().is_empty()
     );
     t.ask("save_settings", json!({ "apiKey": "test-key", "userName": "Asha", "mascot": "gyani", "language": "ta-IN", "planning": false })).await.unwrap();
     let saved = t.ask("settings", Value::Null).await.unwrap();
