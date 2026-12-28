@@ -31,6 +31,7 @@ use dost_core::{
         posts::write_post,
         recording::{self, write_note},
         tts::open_speech,
+        voices::open_family,
     },
     settings::{Model, Settings},
     sync::{
@@ -44,6 +45,7 @@ use dost_desktop::{
     Desktop, Driver, World,
     draw::Drawing,
     eyes::{self, Shot},
+    family::Family,
     github::{GITHUB, Github, Repo, check_token, github_tools},
     jobs::{Jobs, News, Office, Practice, job_tool},
     linkedin::{Account, LINKEDIN, LinkedIn, check_token as check_linkedin},
@@ -136,6 +138,10 @@ pub enum Ask {
     Connections(Value, oneshot::Sender<Result<Value, String>>),
     Voice(Value, oneshot::Sender<Value>),
     Sample(Value, oneshot::Sender<Result<Vec<u8>, String>>),
+    /// The voice of a family member: the sentence to read, on, off, or away.
+    Family(Value, oneshot::Sender<Result<Value, String>>),
+    /// The person read the sentence. This is the sound of the microphone.
+    FamilySound(Vec<u8>, oneshot::Sender<Result<Value, String>>),
     /// The report about problems, for the user to copy.
     Report(oneshot::Sender<String>),
     /// Tries a model for a yes or a no.
@@ -217,6 +223,8 @@ struct Dost {
     connections: ConnectionStore,
     mcp_gate: Rc<McpGate>,
     settings: RefCell<Settings>,
+    /// The voice of a family member. It is not in the settings file, so nothing takes it to another device.
+    family: Family,
     driver: Rc<Driver>,
     usage: Rc<UsageStore>,
     /// One for the engine and the settings, so their changes cannot mix.
@@ -372,6 +380,7 @@ async fn run(app: AppHandle, mut inbox: mpsc::UnboundedReceiver<Ask>, test: Opti
             meetings: open_meetings(dost.clone(), &folder, meeting_watch.clone()),
             meeting_watch,
             memory: Rc::new(Memory::new(MemoStore::new(&folder))),
+            family: Family::open(&folder),
             folder,
             fixed,
             testing,
@@ -406,6 +415,13 @@ async fn run(app: AppHandle, mut inbox: mpsc::UnboundedReceiver<Ask>, test: Opti
     });
 
     dost.open_linkedin().await;
+    dost.use_family();
+    let family = dost.clone();
+    spawn_local(async move {
+        // What Sarvam did not delete the last time.
+        let settings = family.settings.borrow().clone();
+        family.family.clean(&settings).await;
+    });
     dost.take_later(meet).await;
     let devices = dost.devices.clone();
     spawn_local(async move { devices.run().await });
@@ -681,6 +697,19 @@ impl Dost {
             }
             (Ask::Sample(wanted, reply), _) => {
                 spawn_local(async move { reply.send(self.sample(&wanted).await.map_err(|e| e.to_string())) });
+            }
+            (Ask::Family(change, reply), engine) => {
+                if let Some(engine) = engine.filter(|_| change["do"] == "ask") {
+                    engine.quiet(); // Dost does not take the sentence for a request, and its own voice is not in the recording.
+                }
+                spawn_local(async move { reply.send(self.change_family(&change).await.map_err(|e| e.to_string())) });
+            }
+            (Ask::FamilySound(sound, reply), _) => {
+                spawn_local(async move {
+                    let settings = self.settings.borrow().clone();
+                    let made = self.family.enrol(&settings, &sound).await;
+                    reply.send(made.map(|()| self.family.state(&settings)).map_err(|e| e.to_string()))
+                });
             }
             (Ask::Report(reply), _) => {
                 let _ = reply.send(self.report.borrow().text(&screen::displays(&self.app), &self.settings.borrow()));
@@ -1080,6 +1109,7 @@ impl Dost {
         let saved = self.store.save(change).await?;
         let start_with_computer = saved.start_with_computer;
         let old = self.settings.replace(fix(saved, &self.fixed));
+        self.use_family();
         let engine = self.engine.borrow().clone().filter(|_| old.only_tone_changed(&self.settings.borrow()));
         if let Some(engine) = engine {
             engine.restyle(&self.settings.borrow());
@@ -1149,6 +1179,33 @@ impl Dost {
         Ok(Value::Null)
     }
 
+    /// Which voice says the answers now. True when that changed.
+    fn use_family(&self) -> bool {
+        let family = self.family.in_use(&self.settings.borrow());
+        let old = std::mem::replace(&mut self.settings.borrow_mut().family, family.clone());
+        old != family
+    }
+
+    async fn change_family(self: &Rc<Self>, change: &Value) -> Result<Value> {
+        let what = text(change, "do");
+        let done = match what.as_str() {
+            "ask" => return Ok(json!({ "sentence": self.family.ask(&text(change, "language"))? })),
+            "on" | "off" => self.family.turn(what == "on"),
+            "away" => self.family.take_away(),
+            _ => Ok(()),
+        };
+        if self.use_family() {
+            self.show_mascot();
+            self.start_engine().await; // The old engine ends its voice in the middle of the word.
+        }
+        let settings = self.settings.borrow().clone();
+        if what == "away" {
+            self.family.clean(&settings).await;
+        }
+        done?;
+        Ok(self.family.state(&settings))
+    }
+
     /// The settings with choices that the user has not saved yet.
     fn with(&self, wanted: &Value) -> Settings {
         let mut choices = json!({});
@@ -1161,7 +1218,8 @@ impl Dost {
     }
 
     fn show_mascot(&self) {
-        let look = json!({ "id": self.settings.borrow().mascot, "custom": self.settings.borrow().custom });
+        let settings = self.settings.borrow();
+        let look = json!({ "id": settings.mascot, "custom": settings.custom, "family": !settings.family.is_empty() });
         self.tell_overlay(&json!({ "type": "mascot", "payload": look }));
     }
 
@@ -1173,7 +1231,12 @@ impl Dost {
             settings.api_key = key;
         }
         let (words, hint) = sample(&settings.language).ok_or_else(|| Error::new("Sarvam has no voice for this language yet."))?;
-        let mut speech = open_speech(&settings, words, hint).await?;
+        let mut speech = if wanted["family"] == true {
+            settings.family = self.family.voice(&settings).ok_or_else(|| Error::new("There is no such voice."))?;
+            open_family(&settings, words, hint).await?
+        } else {
+            open_speech(&settings, words, hint).await?
+        };
         let mut pcm = Vec::new();
         while let Some(block) = speech.next().await? {
             pcm.extend(block);

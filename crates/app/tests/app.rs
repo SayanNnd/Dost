@@ -502,6 +502,57 @@ async fn a_meeting_is_recorded_until_the_user_stops_it_and_then_it_answers_quest
 }
 
 #[tokio::test]
+async fn a_family_voice_says_only_the_answers_and_goes_away_when_the_user_wants() {
+    let mock = Mock::start().await;
+    let dost = start(&mock, json!([])).await;
+    dost.overlay().eval(APP).await.unwrap();
+    let settings = dost.settings();
+    settings.see("#tiles", "Privacy").await;
+    settings.eval("location.hash = 'settings/you'").await.unwrap();
+    settings.see("#relative", "Everybody in the same Sarvam workspace can see this voice").await;
+    settings.click("#relative-ask").await;
+    let sentence = settings.see("#relative blockquote", "यह मेरी अपनी आवाज़ है").await;
+    assert!(mock.state().uploads.is_empty());
+    mock.state().heard = sentence;
+    settings.click("#relative-record").await;
+    settings.see("#relative-note", "Dost listens").await;
+    sleep(6500).await;
+    settings.click("#relative-record").await;
+    settings.see("#relative-note", "The voice is ready, and it is off").await;
+    assert_eq!(mock.state().voices.len(), 1);
+    dost.overlay().gone("#made").await;
+    settings.click("#relative-on").await;
+    settings.see("#relative mark", "AI voice").await;
+    dost.overlay().see("#made", "AI voice").await;
+
+    // The question before the mail has the standard voice, and the answer has the other one.
+    mock.plan(mail_plan());
+    dost.overlay().ask("asha@example.in ko mail karo ki kal 5 baje milte hain").await;
+    dost.overlay().see("#ask p", "Send").await;
+    dost.overlay().click("#yes").await;
+    dost.answer("आशा को मेल भेज दिया").await;
+    wait_for("the family voice", 5_000, async || Ok((!mock.state().cloned.is_empty()).then_some(()))).await;
+    assert_eq!(mock.state().cloned, ["आशा को मेल भेज दिया।"]);
+    let bulbul = |mock: &Mock| mock.state().spoken.iter().map(|said| said["text"].to_string()).collect::<String>();
+    assert!(bulbul(&mock).contains("Send") && !bulbul(&mock).contains("भेज दिया"));
+
+    // The clone gives an error: Bulbul says the same words.
+    mock.state().clone_fails = true;
+    mock.plan([step(|_| words("Aaj mausam accha hai."))]);
+    dost.overlay().ask("mausam kaisa hai").await;
+    dost.answer("Aaj mausam accha hai").await;
+    wait_for("the standard voice", 5_000, async || Ok(bulbul(&mock).contains("Aaj mausam accha hai").then_some(()))).await;
+
+    settings.click("#relative-away").await;
+    settings.see("#relative-note", "Sarvam confirmed that this voice is deleted").await;
+    assert!(mock.state().voices.is_empty());
+    dost.overlay().gone("#made").await;
+    let kept = settings.eval("window.__TAURI__.core.invoke('settings').then((s) => JSON.stringify(s))").await.unwrap().to_string();
+    assert!(!kept.contains("svc-"), "the settings page knows no id");
+    dost.close().await;
+}
+
+#[tokio::test]
 async fn the_app_window_has_its_own_title_bar() {
     let mock = Mock::start().await;
     let dost = start(&mock, json!([])).await;

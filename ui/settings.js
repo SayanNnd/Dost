@@ -7,6 +7,7 @@ import { connections } from './connections.js';
 import { guards, isGuard } from './guards.js';
 import { mascots } from './mascots.js';
 import { memory } from './memory.js';
+import { relative } from './relative.js';
 import { cookie } from './shape.js';
 
 const $ = (id) => document.getElementById(id);
@@ -190,6 +191,8 @@ async function hear(choice) {
     say(plain(error));
   }
 }
+
+if (settings.system !== 'android') relative(settings.language, { hear, hush: () => speaker.stop() });
 
 /** After the first key, each change is saved at once. */
 let soon = 0;

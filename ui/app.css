@@ -469,6 +469,9 @@ option { background: Canvas; color: CanvasText; }
 .key:disabled { opacity: .45; cursor: default; }
 .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 11px 0; }
 #sound .row { border-bottom: 1px solid var(--line-soft); }
+#relative blockquote { margin: 6px 0; padding: 16px 20px; border-radius: 20px; background: var(--panel); font-size: 17px; line-height: 1.6; user-select: text; }
+#relative mark { margin-left: 6px; padding: 1px 9px; border-radius: 999px; background: var(--accent); color: var(--on-accent); font-size: 12px; }
+#relative > .rows > p:empty { display: none; }
 #tone { margin-top: 11px; }
 #sound p:not(:empty), .guards-note:not(:empty), #memory-note:not(:empty), #github-note:not(:empty) { margin-top: 10px; }
 meter { width: 150px; }

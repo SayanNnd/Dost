@@ -3,7 +3,7 @@
   "description": "What the app window may ask of the app. It draws its own title bar, so it moves and closes itself.",
   "windows": ["app"],
   "permissions": [
-    "allow-settings", "allow-save-settings", "allow-memory", "allow-connections", "allow-voice", "allow-sample", "allow-home", "allow-report", "allow-reply-reader", "allow-chat", "allow-chat-stop", "allow-do-task",
+    "allow-settings", "allow-save-settings", "allow-memory", "allow-connections", "allow-voice", "allow-sample", "allow-family", "allow-family-sound", "allow-home", "allow-report", "allow-reply-reader", "allow-chat", "allow-chat-stop", "allow-do-task",
     "allow-meeting", "allow-meeting-file", "allow-meeting-watch", "allow-meeting-notes",
     "allow-post", "allow-post-file", "allow-post-media", "allow-post-watch", "allow-job", "allow-job-watch", "allow-sync", "allow-sync-watch",
     "allow-remove-later", "allow-change-list", "allow-read-bill", "allow-bill-values", "allow-compare-bills", "allow-read-recording", "allow-save-reminder", "allow-test-result",

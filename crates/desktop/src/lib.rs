@@ -4,6 +4,7 @@ pub mod draw;
 pub mod driver;
 #[cfg(feature = "eyes")]
 pub mod eyes;
+pub mod family;
 pub mod github;
 pub mod glide;
 mod guarded;

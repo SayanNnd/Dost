@@ -305,11 +305,14 @@
     }));
   }
 
+  /** The voice of a family member. */
+  const relative = { there: false, on: false, otherKey: false, leaving: 0 };
+
   if (desktop) {
     const calls = {
       connect: ({ channel }) => {
         const { mascot, custom } = { ...defaults, ...saved() };
-        channel.onmessage({ type: 'mascot', payload: { id: new URLSearchParams(location.search).get('bird') ?? mascot, custom } });
+        channel.onmessage({ type: 'mascot', payload: { id: new URLSearchParams(location.search).get('bird') ?? mascot, custom, family: new URLSearchParams(location.search).has('family') } });
         start((type, payload) => channel.onmessage({ type, payload }));
       },
       settings: async () => ({ ...defaults, hasKey: false, hotkey: 'Control+Shift+Space', windows: true, ...saved(), ...(await tables()) }),
@@ -320,6 +323,22 @@
       report: async () => 'Dost, in the preview\n12:00:00 a request',
       voice: ({ value }) => voice(value),
       sample: () => tone().buffer,
+      // The real sentence and its three new words are in crates/core/src/sarvam/voices.rs. Here every recording is good.
+      family: async ({ value }) => {
+        if (value.do === 'ask') return { sentence: value.language === 'hi-IN' ? 'यह मेरी अपनी आवाज़ है। दोस्त इस कंप्यूटर पर मेरी आवाज़ में बोल सकता है, यह मेरी इजाज़त है। यह इजाज़त कभी भी वापस ली जा सकती है। आज के मेरे तीन शब्द हैं: आम, नदी, चाँद।' : 'This is my own voice. Dost may speak in my voice on this computer, and I give my permission for that. I can take it back at any time. My three words for today are: mango, river, moon.' };
+        if (value.do === 'away') {
+          await new Promise((done) => { setTimeout(done, 900); });
+          // "?kept" in the address: Sarvam does not answer.
+          Object.assign(relative, { there: false, on: false, leaving: relative.leaving + new URLSearchParams(location.search).has('kept') });
+        }
+        if (value.do) relative.on = value.do === 'on';
+        return { ...relative };
+      },
+      family_sound: async (sound) => {
+        await new Promise((done) => { setTimeout(done, 1500); });
+        if (sound.length < 5 * 32000) throw 'The recording is too short. Read the whole sentence, slowly.';
+        return { ...Object.assign(relative, { there: true, on: false }) };
+      },
       home: () => ({ today: new Date().toISOString().slice(0, 10), days: usage(), tasks: TASKS, waiting: line, pricesFrom: '25 December 2026' }),
       chat: async ({ value, channel }) => {
         const sees = value.some((line) => line.image);

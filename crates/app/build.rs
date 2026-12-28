@@ -26,6 +26,8 @@ const COMMANDS: &[&str] = &[
     "connections",
     "voice",
     "sample",
+    "family",
+    "family_sound",
     "home",
     "report",
     "reply_reader",

@@ -41,6 +41,8 @@ pub fn handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
         connections,
         voice,
         sample,
+        family,
+        family_sound,
         home,
         report,
         reply_reader,
@@ -223,6 +225,20 @@ async fn voice(mail: State<'_, Mail>, value: Value) -> Result<Value, String> {
 #[tauri::command]
 async fn sample(mail: State<'_, Mail>, value: Value) -> Result<Response, String> {
     answer(mail, |reply| Ask::Sample(value, reply)).await?.map(Response::new)
+}
+
+/// The voice of a family member.
+#[tauri::command]
+async fn family(mail: State<'_, Mail>, value: Value) -> Result<Value, String> {
+    answer(mail, |reply| Ask::Family(value, reply)).await?
+}
+
+/// The recording of the sentence, straight from the microphone.
+#[tauri::command]
+async fn family_sound(mail: State<'_, Mail>, request: Request<'_>) -> Result<Value, String> {
+    let InvokeBody::Raw(sound) = request.body() else { return Err("Dost did not get the recording.".into()) };
+    let sound = sound.clone();
+    answer(mail, |reply| Ask::FamilySound(sound, reply)).await?
 }
 
 /// The numbers and the saved tasks for the first page of the app window.

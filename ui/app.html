@@ -255,6 +255,28 @@
         <div id="voice"></div>
         </div>
       </section>
+      <section id="relative" data-group="you" hidden>
+        <h2>Family voice</h2>
+        <div class="rows">
+        <p>Dost can say its answers, reminders and lessons in the voice of someone in your family. AI makes this voice, and Dost never says that it is that person. Questions for your permission, money, private details, warnings and errors keep the voice of Dost.</p>
+        <div id="relative-make">
+          <p><b>First tell the person this.</b> They read one sentence aloud here, and with it they give their permission. The recording goes to Sarvam, which makes the voice from it. Everybody in the same Sarvam workspace can see this voice there and use it. Dost keeps no recording, and Sarvam gets no name.</p>
+          <label>The sentence is in <select class="field"><option value="hi-IN">Hindi</option><option value="en-IN">English</option></select></label>
+          <div class="row"><button id="relative-ask" class="key" type="button">Show the sentence</button></div>
+          <div id="relative-read" hidden>
+            <p>Only the person themselves reads this, slowly:</p>
+            <blockquote></blockquote>
+            <div class="row"><button id="relative-record" class="key go" type="button">Record</button> <button id="relative-cancel" class="key" type="button">Cancel</button> <meter min="0" max="1" value="0" aria-label="Microphone level" hidden></meter></div>
+          </div>
+        </div>
+        <div id="relative-have" hidden>
+          <label class="check"><input id="relative-on" type="checkbox"> <span>Use the family voice <mark hidden>AI voice</mark><small>When it gives an error, the voice of Dost says the same sentence.</small></span></label>
+          <div class="row"><button id="relative-hear" class="key" type="button">Listen to it</button> <button id="relative-away" class="key" type="button">Take this voice away</button></div>
+        </div>
+        <p id="relative-note" role="status"></p>
+        <p id="relative-left" hidden></p>
+        </div>
+      </section>
       <section id="tone" data-group="you">
         <h2>Tone</h2>
         <div class="rows">
