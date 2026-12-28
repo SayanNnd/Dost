@@ -87,6 +87,16 @@
   $('tour-keys').hidden = true;
   $('tour-keys').nextElementSibling.textContent = 'Tap the microphone in this app and say what you need. Then I open your apps and do it, and my bird stays at the bottom of the screen.';
   talk.after(make(`<form data-step="hands" hidden><h1 tabindex="-1">Lend me your hands</h1>${HANDS}<p class="hands-state" role="status"></p>${RESTRICTED}<div class="go-row"><button class="big" type="submit">Next</button><button class="soft open-hands" type="button">Open the settings</button></div></form>`));
+  // A greeting is one word in many scripts, and some are wider than a phone.
+  const hello = document.querySelector('[data-step=hello] h1');
+  const fit = () => {
+    hello.style.fontSize = '';
+    const [room, wide] = [hello.clientWidth, hello.scrollWidth];
+    if (wide > room && room) hello.style.fontSize = `${Math.floor((parseFloat(getComputedStyle(hello).fontSize) * room) / wide) - 1}px`;
+  };
+  new MutationObserver(fit).observe(hello, { childList: true, characterData: true, subtree: true });
+  new ResizeObserver(fit).observe(hello.parentElement);
+  document.fonts.ready.then(fit);
   // The phone has no field of its own for a private value.
   document.querySelector('#promises li:nth-child(2)').lastChild.data = 'No passwords, no OTPs and no card numbers. You type those yourself.';
   $('tour-skip').textContent = 'Skip';

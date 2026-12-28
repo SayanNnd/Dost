@@ -37,6 +37,15 @@ class MainActivity : Activity() {
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
+        // Android 15 and newer always draw an app under the bars. Before that, the bars are black without this.
+        if (Build.VERSION.SDK_INT < 35) {
+            window.setDecorFitsSystemWindows(false)
+            @Suppress("DEPRECATION")
+            window.statusBarColor = Color.TRANSPARENT
+            @Suppress("DEPRECATION")
+            window.navigationBarColor = Color.TRANSPARENT
+        }
+        window.isNavigationBarContrastEnforced = false
         pages = Pages(this)
         panel = PanelView(ContextThemeWrapper(this, R.style.Panel), inApp = true).apply { visibility = View.GONE }
         top = View(this)
