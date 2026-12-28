@@ -729,3 +729,35 @@ async fn elder_mode_says_the_last_words_again_without_a_model() {
     test.see("dost", "भेज").await;
     assert_eq!(test.sent().len(), 1);
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn elder_mode_reads_a_paper_aloud_and_saves_a_reminder_only_after_a_yes() {
+    let test = elder(json!({})).await;
+    let found = json!({ "confidence": 0.97, "sources": [{ "page": 1 }] });
+    test.mock.state().bill = json!({
+        "result": { "issuer": "Shanti Eye Hospital", "visit_date": "14/01/2099", "visit_time": "10:30 AM" },
+        "annotations": { "issuer": found, "visit_date": found, "visit_time": found },
+    });
+    for answer in ["no", "yes"] {
+        let read = test.ask("read_bill", json!("JVBERi0xLjQgL1R5cGUgL1BhZ2Ug")).await.unwrap();
+        assert!(read["paper"]["kind"] == "visit" && read["words"].as_str().unwrap().contains("14 January 2099"), "{read}");
+        let question = "Should I remind you one day before? Visit to Shanti Eye Hospital on 14 January 2099 at 10:30 AM";
+        let asked = if answer == "no" { 1 } else { 2 };
+        let there = async || {
+            let phone = test.phone.lock().unwrap();
+            let count = phone.shown.iter().filter(|e| e["type"] == "ask" && e["payload"].to_string().contains(question)).count();
+            Ok((count == asked).then_some(()))
+        };
+        wait_for("the question", 20_000, there).await;
+        assert_eq!(test.ask("home", Value::Null).await.unwrap()["tasks"], json!([]), "nothing is saved before the answer");
+        test.tell("press", answer);
+        if answer == "yes" {
+            test.see("dost", "I will remind you").await;
+        } else {
+            wait_for("the end of the question", 10_000, async || Ok((times(&test, "ask", &Value::Null) > 0).then_some(()))).await;
+        }
+    }
+    let tasks = test.ask("home", Value::Null).await.unwrap()["tasks"].clone();
+    assert_eq!(tasks.as_array().unwrap().len(), 1, "{tasks}");
+    assert!(tasks[0]["remind"] == true && tasks[0]["task"].as_str().unwrap().starts_with("Visit to Shanti Eye Hospital"), "{tasks}");
+}

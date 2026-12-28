@@ -9,12 +9,13 @@ use std::{
 use dost_core::{
     LocalBoxFuture, Result,
     agent::{
-        guide::{Card, Goal, Pace, Screen, Until, asks_to_learn, guide_tool},
+        guide::{Card, Goal, Help, Pace, Screen, Until, asks_to_learn, guide_tool},
         run::Chat,
         safety::Decide,
         session::{Deps, Session, Show},
         tool::{Output, Tool},
     },
+    memory::{Kind, Memo, Memory},
     sarvam::chat::{ChatReply, ChatRequest},
 };
 use serde_json::{Value, json};
@@ -67,6 +68,7 @@ struct World {
     asked: Cell<u32>,
     /// How often Dost checked the result of its own work.
     checked: Cell<u32>,
+    memory: RefCell<Option<Rc<Memory>>>,
 }
 
 impl Chat for World {
@@ -97,6 +99,10 @@ impl Deps for World {
     }
 
     fn hush(&self) {}
+
+    fn memory(&self) -> Option<Rc<Memory>> {
+        self.memory.borrow().clone()
+    }
 
     fn place(&self) -> LocalBoxFuture<'_, String> {
         Box::pin(async { "Mail".into() })
@@ -276,4 +282,52 @@ async fn helps_again_after_some_time_and_ends_after_a_long_one() {
     // One time at the start and three reminders.
     assert_eq!(lesson.world.spoken.borrow().iter().filter(|s| *s == SENTENCE).count(), 4);
     assert!(lesson.world.read.borrow().contains("did not do this step"));
+}
+
+#[test]
+fn each_lesson_to_the_end_takes_a_little_help_away() {
+    let [first, second, third, tenth] = [0, 1, 2, 9].map(Help::after);
+    assert_eq!(first, Help { say_after: 0, circle_after: 0 });
+    assert!(second.say_after == 0 && second.circle_after > 0);
+    assert!(third.say_after > 0 && third.circle_after > third.say_after);
+    assert_eq!(third, tenth);
+}
+
+#[tokio::test]
+async fn after_three_lessons_the_user_can_do_it_alone() {
+    let memory = Rc::new(Memory::new(RefCell::<Vec<Memo>>::default()));
+    for (times, words) in ["mujhe sikhao mail", "mail kaise karte hain sikhao", "mail sikhao", "mail sikhao"].into_iter().enumerate() {
+        let lesson = setup([guide("Send"), say("Aapne kar liya.")], 100_000);
+        lesson.world.memory.replace(Some(memory.clone()));
+        let circled = Cell::new(0);
+        join!(lesson.session.submit(words), async {
+            sleep(Duration::from_millis(5)).await;
+            circled.set(lesson.screen.circled.get());
+            lesson.screen.view.replace(OPENED.into());
+        });
+        let read = lesson.world.read.borrow();
+        assert_eq!(read.contains("they can do it alone now"), times >= 2, "lesson {times}: {read}");
+        assert_eq!(circled.get() > 0, times == 0, "the first lesson circles at once: {times}");
+        let heard = lesson.world.spoken.borrow().iter().any(|s| s.starts_with("You know this."));
+        assert_eq!(heard, times >= 2);
+    }
+    let all = memory.list().await.unwrap();
+    assert_eq!((all.len(), all[0].kind, all[0].times), (1, Kind::Lesson, 4));
+    assert!(memory.recall("mail sikhao").await.unwrap().is_empty(), "the model does not get it");
+}
+
+#[tokio::test]
+async fn help_comes_when_the_user_waits() {
+    let memory = Rc::new(Memory::new(RefCell::<Vec<Memo>>::default()));
+    for _ in 0..2 {
+        memory.taught("mail sikhao", 1).await.unwrap();
+    }
+    let lesson = setup([guide("Send"), say("Phir kabhi.")], 30);
+    lesson.world.memory.replace(Some(memory.clone()));
+    lesson.session.submit("mail sikhao").await;
+    assert!(lesson.world.spoken.borrow().iter().any(|s| s == SENTENCE) && lesson.screen.circled.get() > 0);
+    let cards = lesson.world.cards.borrow();
+    let said: Vec<_> = cards.iter().flatten().map(|card| card.say.as_str()).collect();
+    assert!(said[0].starts_with("You know this.") && said[1] == SENTENCE, "{said:?}");
+    assert_eq!(memory.lessons("mail sikhao").await, 2, "a lesson without its end does not count");
 }

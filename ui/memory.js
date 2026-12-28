@@ -1,7 +1,7 @@
 // What Dost remembers: a switch, and a list that the user can read, change and delete. The list stays on this computer.
 import { confirm } from './guards.js';
 
-const KIND = { preference: 'Preference', correction: 'Correction', workflow: 'A way that worked' };
+const KIND = { preference: 'Preference', correction: 'Correction', workflow: 'A way that worked', lesson: 'A lesson' };
 
 /** `change(null)` gives the list, and `change({ edit | remove | clear })` changes it. `save({ memory: on })` must save at once. */
 export async function memory(settings, save, change) {
@@ -23,7 +23,7 @@ export async function memory(settings, save, change) {
     const text = document.createElement('textarea');
     const remove = document.createElement('button');
     line.className = 'memo';
-    about.textContent = [KIND[memo.kind], memo.scope && `for: ${memo.scope}`, memo.source && `you said: “${memo.source}”`, memo.fails >= 2 && 'stopped working, so Dost does not use it']
+    about.textContent = [KIND[memo.kind], memo.scope && `for: ${memo.scope}`, memo.times && `done ${memo.times === 1 ? 'one time' : `${memo.times} times`}`, memo.source && `you said: “${memo.source}”`, memo.fails >= 2 && 'stopped working, so Dost does not use it']
       .filter(Boolean).join(' · ');
     text.className = 'field';
     text.rows = 2;

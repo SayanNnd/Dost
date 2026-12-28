@@ -490,6 +490,10 @@ impl<'a> SafetyGate<'a> {
                 lesson.steps,
                 if lesson.step == lesson.steps { "That was the last step, so tell them in one short sentence that they did it. " } else { "" },
             )),
+            Taught::Knows => Verdict::Answered(
+                "The user did the last step, and they did this lesson three times or more now. Tell them in one short sentence that they can do it alone now, in their language, such as \"Ab aap khud kar sakte hain\". This is the screen now."
+                    .into(),
+            ),
             Taught::Already => Verdict::Look(
                 "Failed: nothing was shown, because what you gave as the goal is true already. It cannot show that the user did the step. Name something that is not on the screen yet."
                     .into(),

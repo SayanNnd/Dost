@@ -115,7 +115,7 @@ fn dictation_done(mail: State<Mail>) {
     mail.send(Ask::DictationDone);
 }
 
-/// A bill that the user chose. It comes as bytes, goes to Sarvam and is not kept.
+/// A bill or another paper that the user chose. It comes as bytes, goes to Sarvam and is not kept.
 #[tauri::command]
 async fn read_bill(mail: State<'_, Mail>, request: Request<'_>) -> Result<Value, String> {
     let InvokeBody::Raw(file) = request.body() else { return Err("Dost did not get the file.".into()) };

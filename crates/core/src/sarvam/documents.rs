@@ -1,9 +1,10 @@
-//! Sarvam Document AI: reads a bill that the user chose. Only the four values of the bill leave this file.
+//! Sarvam Document AI: reads a paper that the user chose: a bill, a card for a visit, a letter or a box of medicine.
+//! Only the values below leave this file. Of a medicine that is the name and the expiry date, and never a dose.
 //! The answer of Sarvam also has signed links to the file. Nothing here logs the answer or keeps it.
 use std::time::Duration;
 
-use chrono::{Datelike, NaiveDate};
-use serde::Serialize;
+use chrono::{Datelike, Months, NaiveDate};
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use super::http::{get, post_as};
@@ -33,7 +34,7 @@ impl Default for Pace {
     }
 }
 
-/// One value of a bill, as printed. It is empty when Dost did not find it on the page.
+/// One value of a paper, as printed. It is empty when Dost did not find it on the page.
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
 pub struct Field {
     pub value: String,
@@ -41,16 +42,37 @@ pub struct Field {
     pub sure: bool,
 }
 
+/// Code decides this from the values that are on the paper, not the model.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Kind {
+    #[default]
+    Bill,
+    /// Somebody must come somewhere: a hospital, a school, an office.
+    Visit,
+    Medicine,
+    Letter,
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct Bill {
+pub struct Paper {
+    pub kind: Kind,
     pub issuer: Field,
     /// To pay by the last date.
     pub amount: Field,
     pub amount_after: Field,
+    /// The last date to pay, the day of a visit, or the day that a letter is about.
     pub due_date: Field,
-    /// The last date as 2027-01-05, or None when the printed words do not name one day for sure.
+    /// The same day as 2027-01-05, or None when the printed words do not name one day for sure.
     pub date: Option<String>,
+    /// The time of a visit.
+    pub time: Field,
+    /// What a letter is about, and its most important sentence.
+    pub subject: Field,
+    pub point: Field,
+    pub medicine: Field,
+    pub expiry: Field,
     /// Sarvam read only a part of the file.
     pub partial: bool,
 }
@@ -61,11 +83,11 @@ fn kind(file: &[u8]) -> Result<(&'static str, &'static str)> {
         return Err(Error::new("The file is larger than 10 MB. Choose a smaller one."));
     }
     if file.starts_with(b"%PDF-") {
-        Ok(("bill.pdf", "application/pdf"))
+        Ok(("paper.pdf", "application/pdf"))
     } else if file.starts_with(&[0xFF, 0xD8, 0xFF]) {
-        Ok(("bill.jpg", "image/jpeg"))
+        Ok(("paper.jpg", "image/jpeg"))
     } else if file.starts_with(b"\x89PNG\r\n\x1a\n") {
-        Ok(("bill.png", "image/png"))
+        Ok(("paper.png", "image/png"))
     } else {
         Err(Error::new("Choose a PDF, JPEG or PNG file."))
     }
@@ -76,10 +98,20 @@ fn schema() -> String {
     json!({
         "type": "object",
         "properties": {
-            "issuer": text("Who sent the bill"),
-            "amount_payable": text("The amount to pay by the due date"),
-            "amount_after_due_date": text("The amount to pay after the due date"),
-            "due_date": text("The last date to pay without a late fee"),
+            "issuer": text("Who sent the bill, letter or card"),
+            "amount_payable": text("Only on a bill: the amount to pay by the due date"),
+            "amount_after_due_date": text("Only on a bill: the amount to pay after the due date"),
+            "due_date": text("Only on a bill: the last date to pay without a late fee"),
+            "visit_date": text("Only when a person must come somewhere, such as a next visit to a doctor: the date of that visit. Never the date on which the paper was written"),
+            "visit_time": text("The time of that visit"),
+            "medicine_name": text("Only on the box or strip of a medicine: its name"),
+            "expiry_date": text("Only on the box or strip of a medicine: the expiry date"),
+            "subject": text("Only on a letter or notice: what it is about"),
+            "event_date": text("Only on a letter or notice: the date on which something happens or by which something must be done. Never the date of the letter"),
+            "main_point": {
+                "type": "string",
+                "description": "Only on a letter or notice: its most important sentence for the reader, with the place and the time, copied as printed. null on every other paper",
+            },
         },
     })
     .to_string()
@@ -97,7 +129,7 @@ fn form(boundary: &str, name: &str, mime: &str, file: &[u8], schema: &str, langu
 }
 
 /// Sends the file to Sarvam and waits for the values. `language` is the language of the user.
-pub async fn read_bill(settings: &Settings, file: &[u8], language: &str, pace: Pace) -> Result<Bill> {
+pub async fn read_paper(settings: &Settings, file: &[u8], language: &str, pace: Pace) -> Result<Paper> {
     let (name, mime) = kind(file)?;
     // "hi-IN" reads English too.
     let code = match to_text_code(language) {
@@ -133,7 +165,7 @@ async fn finish(settings: &Settings, job: &str, every: Duration) -> Result<(Valu
                 let answer = get(settings, &format!("/doc-ai/v1/job/{job}/results")).await?.json().await?;
                 return Ok((status, answer));
             }
-            "failed" | "rejected" => return Err(Error::new("Sarvam could not read this file. Try a clearer picture or the PDF of the bill.")),
+            "failed" | "rejected" => return Err(Error::new("Sarvam could not read this file. Try a clearer picture, or the PDF of it.")),
             _ => {}
         }
     }
@@ -156,16 +188,20 @@ fn count(status: &Value, answer: &Value, file: &[u8], mime: &str) {
     usage::count(usage::DOCUMENTS, Count { requests: 1, pages: pages.max(1), unknown: u64::from(pages == 0), ..Count::default() });
 }
 
-/// One line of at most 80 letters. The words come from a file that anybody can have made.
-fn clean(text: &str) -> String {
+/// One line of at most `most` letters. The words come from a file that anybody can have made.
+fn clean(text: &str, most: usize) -> String {
     let line = text.split_whitespace().collect::<Vec<_>>().join(" ");
-    line.chars().filter(|c| !c.is_control()).take(80).collect()
+    line.chars().filter(|c| !c.is_control()).take(most).collect()
 }
 
-fn field(answer: &Value, name: &str) -> Field {
+const LINE: usize = 80;
+/// The main sentence of a letter can be long.
+const SENTENCE: usize = 300;
+
+fn field(answer: &Value, name: &str, most: usize) -> Field {
     let note = &answer["annotations"][name];
     let found = note["sources"].as_array().is_some_and(|sources| !sources.is_empty());
-    let value = answer["result"][name].as_str().map(clean).unwrap_or_default();
+    let value = answer["result"][name].as_str().map(|text| clean(text, most)).unwrap_or_default();
     // A value that is nowhere on the page is a guess, so it is not filled in. Its confidence says nothing.
     if value.is_empty() || value.eq_ignore_ascii_case("null") || !found {
         return Field::default();
@@ -174,16 +210,32 @@ fn field(answer: &Value, name: &str) -> Field {
 }
 
 /// The values in the results of a job. The signed links in the same answer stay where they are.
-pub fn read_result(answer: &Value, partial: bool) -> Bill {
-    let due_date = field(answer, "due_date");
-    Bill {
-        issuer: field(answer, "issuer"),
-        amount: field(answer, "amount_payable"),
-        amount_after: field(answer, "amount_after_due_date"),
-        date: read_date(&due_date.value).map(|date| date.format("%Y-%m-%d").to_string()),
-        due_date,
-        partial,
+pub fn read_result(answer: &Value, partial: bool) -> Paper {
+    let line = |name: &str| field(answer, name, LINE);
+    let is = |field: &Field| !field.value.is_empty();
+    let (amount, last, visit, medicine) = (line("amount_payable"), line("due_date"), line("visit_date"), line("medicine_name"));
+    // The card of a hospital can have a fee on it, and the bill of a chemist has medicines on it.
+    let kind = if is(&last) || is(&amount) && !is(&visit) {
+        Kind::Bill
+    } else if is(&medicine) {
+        Kind::Medicine
+    } else if is(&visit) {
+        Kind::Visit
+    } else {
+        Kind::Letter
+    };
+    let mut paper = Paper { kind, issuer: line("issuer"), partial, ..Paper::default() };
+    match kind {
+        Kind::Bill => (paper.amount, paper.amount_after, paper.due_date) = (amount, line("amount_after_due_date"), last),
+        Kind::Visit => (paper.due_date, paper.time) = (visit, line("visit_time")),
+        // Nothing else of a medicine counts, so nobody can take it for advice.
+        Kind::Medicine => (paper.issuer, paper.medicine, paper.expiry) = (Field::default(), medicine, line("expiry_date")),
+        Kind::Letter => {
+            (paper.due_date, paper.subject, paper.point) = (line("event_date"), line("subject"), field(answer, "main_point", SENTENCE));
+        }
     }
+    paper.date = read_date(&paper.due_date.value).map(|date| date.format("%Y-%m-%d").to_string());
+    paper
 }
 
 /// The digits of Indian scripts are at the same place in each block of 128 characters.
@@ -220,55 +272,138 @@ pub fn read_date(printed: &str) -> Option<NaiveDate> {
     NaiveDate::from_ymd_opt(i32::try_from(year).ok()?, month, day).filter(|date| (2000..2100).contains(&date.year()))
 }
 
+/// The first day after the month of an expiry date: "02/2027", "FEB 2027", "02/27". A full date counts as its own month.
+fn end_of_month(printed: &str) -> Option<NaiveDate> {
+    let day = read_date(printed).or_else(|| read_date(&format!("1 {printed}")))?;
+    day.with_day(1)?.checked_add_months(Months::new(1))
+}
+
 /// "5 January 2027"
 pub fn long_date(date: NaiveDate) -> String {
     format!("{} {} {}", date.day(), date.format("%B"), date.year())
 }
 
-impl Bill {
-    /// What Dost says about the bill, in English. A value that is not sure is never said as a fact.
+impl Paper {
+    /// The day that counts, when it was read for sure and is not over.
+    pub fn day(&self, today: NaiveDate) -> Option<NaiveDate> {
+        self.known().filter(|day| self.due_date.sure && *day >= today)
+    }
+
+    fn known(&self) -> Option<NaiveDate> {
+        self.date.as_deref().and_then(|date| NaiveDate::parse_from_str(date, "%Y-%m-%d").ok())
+    }
+
+    /// Does the user see fields that they can correct, and a button for a reminder?
+    pub fn has_form(&self) -> bool {
+        self.kind != Kind::Medicine && !self.is_empty()
+    }
+
+    fn is_empty(&self) -> bool {
+        [&self.issuer, &self.amount, &self.due_date, &self.subject, &self.point, &self.medicine].iter().all(|field| field.value.is_empty())
+    }
+
+    /// What Dost says about the paper, in English. A value that is not sure is never said as a fact.
     pub fn sentence(&self, today: NaiveDate) -> String {
+        if self.is_empty() {
+            return "I could not read this paper. Take the picture again in good light, with the whole paper in it.".to_owned();
+        }
         let mut said = Vec::new();
         if self.partial {
             said.push("Sarvam read only a part of the file.".to_owned());
         }
+        let what = match self.kind {
+            Kind::Bill => "bill",
+            Kind::Visit | Kind::Medicine => "paper",
+            Kind::Letter => "letter",
+        };
         if self.issuer.sure {
-            said.push(format!("This bill is from {}.", self.issuer.value));
+            said.push(format!("This {what} is from {}.", self.issuer.value));
         }
-        said.push(if self.amount.sure {
-            format!("You have to pay {}.", self.amount.value)
-        } else {
-            "I could not read the amount for sure. Please check it on the bill.".to_owned()
-        });
-        let date = self.date.as_deref().and_then(|date| NaiveDate::parse_from_str(date, "%Y-%m-%d").ok());
-        match date {
-            Some(date) if self.due_date.sure => {
-                said.push(format!("The last date is {}.", long_date(date)));
-                if date < today {
+        match self.kind {
+            Kind::Bill => {
+                said.push(if self.amount.sure {
+                    format!("You have to pay {}.", self.amount.value)
+                } else {
+                    "I could not read the amount for sure. Please check it on the bill.".to_owned()
+                });
+                self.say_day(&mut said, "The last date is", "the last date", today);
+                if self.amount_after.sure {
+                    said.push(format!("After the last date it is {}.", self.amount_after.value));
+                }
+            }
+            Kind::Visit => {
+                self.say_day(&mut said, "The visit is on", "the date of the visit", today);
+                if self.time.sure {
+                    said.push(format!("The time is {}.", self.time.value));
+                }
+            }
+            Kind::Medicine => {
+                said.push(if self.medicine.sure {
+                    format!("The name of this medicine is {}.", self.medicine.value)
+                } else {
+                    "I could not read the name of this medicine for sure.".to_owned()
+                });
+                said.push(if self.expiry.sure {
+                    format!("The expiry date on it is {}.", self.expiry.value)
+                } else {
+                    "I could not read the expiry date for sure. Please check it.".to_owned()
+                });
+                if self.expiry.sure && end_of_month(&self.expiry.value).is_some_and(|end| end <= today) {
                     said.push("That date is over.".to_owned());
+                }
+                said.push("I do not say how to take it. Please ask your doctor or your chemist.".to_owned());
+            }
+            Kind::Letter if self.due_date.value.is_empty() => {}
+            Kind::Letter => self.say_day(&mut said, "The day in it is", "the day in it", today),
+        }
+        said.join(" ")
+    }
+
+    fn say_day(&self, said: &mut Vec<String>, is: &str, what: &str, today: NaiveDate) {
+        match self.known() {
+            Some(day) if self.due_date.sure => {
+                said.push(format!("{is} {}.", long_date(day)));
+                match (day - today).num_days() {
+                    ..0 => said.push("That date is over.".to_owned()),
+                    0 => said.push("That is today.".to_owned()),
+                    1 => said.push("That is tomorrow.".to_owned()),
+                    _ => {}
                 }
             }
             None if !self.due_date.value.is_empty() => {
-                said.push(format!("The bill says \"{}\" as the last date. Which date is that? Please choose it.", self.due_date.value));
+                said.push(format!("The paper says \"{}\" as {what}. Which date is that? Please choose it.", self.due_date.value));
             }
-            _ => said.push("I am not sure of the last date. Please check it.".to_owned()),
+            _ => said.push(format!("I am not sure of {what}. Please check it.")),
         }
-        if self.amount_after.sure {
-            said.push(format!("After the last date it is {}.", self.amount_after.value));
-        }
-        said.push("Check the values, then you can save a reminder.".to_owned());
-        said.join(" ")
+    }
+
+    /// The words of a reminder for this paper.
+    pub fn reminder(&self, date: NaiveDate) -> String {
+        let detail = match self.kind {
+            Kind::Bill => &self.amount,
+            Kind::Visit => &self.time,
+            Kind::Medicine | Kind::Letter => &self.subject,
+        };
+        reminder(self.kind, &self.issuer.value, &detail.value, date)
     }
 }
 
-/// The words of a reminder, from the values that the user saw and could correct.
-pub fn reminder(issuer: &str, amount: &str, date: NaiveDate) -> String {
-    let (issuer, amount) = (clean(issuer), clean(amount));
-    let what = match (amount.is_empty(), issuer.is_empty()) {
-        (false, false) => format!("{amount} to {issuer}"),
-        (false, true) => amount,
-        (true, false) => format!("the bill from {issuer}"),
-        (true, true) => "the bill".to_owned(),
-    };
-    format!("Pay {what} by {}", long_date(date))
+/// The words of a reminder, from the values that the user saw and could correct. `detail` is the amount of a bill, the time of a visit
+/// or the subject of a letter.
+pub fn reminder(kind: Kind, issuer: &str, detail: &str, date: NaiveDate) -> String {
+    let (issuer, detail, day) = (clean(issuer, LINE), clean(detail, LINE), long_date(date));
+    let with = |before: &str, words: &str| if words.is_empty() { String::new() } else { format!("{before}{words}") };
+    match kind {
+        Kind::Bill => {
+            let what = match (detail.is_empty(), issuer.is_empty()) {
+                (false, false) => format!("{detail} to {issuer}"),
+                (false, true) => detail,
+                (true, false) => format!("the bill from {issuer}"),
+                (true, true) => "the bill".to_owned(),
+            };
+            format!("Pay {what} by {day}")
+        }
+        Kind::Visit => format!("Visit{} on {day}{}", with(" to ", &issuer), with(" at ", &detail)),
+        Kind::Medicine | Kind::Letter => format!("Letter{}{}: {day}", with(" from ", &issuer), with(" about ", &detail)),
+    }
 }

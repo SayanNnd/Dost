@@ -25,7 +25,7 @@ use super::{
         Follow, When, Wish, asks_about, asks_for_language, asks_to_queue, clear_follow, ends_all, guess_follow, is_question, language_name, opening,
         read_follow, writes,
     },
-    guide::{Card, GUIDE, Lesson, Screen, Taught, Voice, asks_to_do, asks_to_learn, teach},
+    guide::{Card, GUIDE, Help, KNOWS, Lesson, Screen, Taught, Voice, asks_to_do, asks_to_learn, teach},
     planner::{PLAN, Planner},
     prompt::user_message,
     run::{Agent, Chat, Message, Step, StepState, Trail, close_open_calls, for_model, trim},
@@ -961,6 +961,41 @@ impl Session {
         self.translate(sentence).await
     }
 
+    /// Words from somewhere else, such as a letter, in the language of the user.
+    pub async fn in_their_language(&self, words: &str) -> String {
+        let language = self.language();
+        if matches!(language.as_str(), "" | "auto") || can_be_in(words, &language) {
+            return words.to_owned();
+        }
+        self.retell(words, &language).await
+    }
+
+    /// Asks the user something that no task asked for. Only a yes runs `yes`. While a task runs, the question waits.
+    pub async fn ask(&self, sentence: &str, yes: impl Future<Output = ()>) {
+        if !self.turn().await {
+            return;
+        }
+        let (run, finish) = self.begin();
+        let ask = Question { buttons: YES_NO, sentence, exact: "", step: false, task: false };
+        let reply = self.confirm_with(ask, &run.abort).await;
+        if matches!(reply, Ok(Reply { answer: Answer::Yes, .. })) {
+            yes.await;
+        }
+        drop(finish);
+        if run.abort.is_cancelled() {
+            return;
+        }
+        if let Ok(Reply { answer: Answer::Change, text }) = reply {
+            // The user said more than yes or no.
+            return self.saved(&format!("Dost asked: \"{sentence}\" and saved nothing. My answer: {text}")).await;
+        }
+        if !self.paused() {
+            self.s.borrow_mut().no_trust = false;
+        }
+        self.state(if self.paused() { State::Paused } else { State::Idle });
+        self.next_task().await;
+    }
+
     /// Says something that no task asked for. While a task runs, Dost stays quiet.
     pub async fn announce(&self, words: &str) {
         if self.busy() {
@@ -1079,7 +1114,11 @@ impl Session {
             messages.push(Message::Aside(LESSON.into()));
         }
 
-        let user = User { session: self, signal };
+        let lessons = match memory.as_ref().filter(|_| lesson) {
+            Some(memory) => memory.lessons(&request).await,
+            None => 0,
+        };
+        let user = User { session: self, signal, lessons };
         let on_step = |step: Step| {
             if step.name != PLAN {
                 if step.state == StepState::Running {
@@ -1296,18 +1335,35 @@ impl Session {
     }
 
     /// Shows and says one step of a lesson, and waits until the user has done it. A stop ends it at once.
-    async fn guide(&self, lesson: &Lesson, screen: &dyn Screen, signal: &Signal) -> Result<Taught> {
+    /// `lessons`: how often the user did this lesson to its end before.
+    async fn guide(&self, lesson: &Lesson, screen: &dyn Screen, signal: &Signal, lessons: u32) -> Result<Taught> {
         if signal.is_cancelled() {
             return Err(Error::Aborted);
         }
         self.state(State::Guiding);
-        self.deps.show(Show::Guide(Some(lesson.card())));
+        let help = Help::after(lessons);
+        let mut card = lesson.card();
+        if help.say_after > 0 {
+            card.say = self.translated("You know this. Try the step yourself. I will help you if you wait.").await;
+        }
+        self.deps.show(Show::Guide(Some(card.clone())));
         let _over = Finally(|| {
             self.deps.hush();
             self.deps.show(Show::Guide(None));
         });
-        let voice = Teacher(self);
-        crate::until(signal, teach(lesson, screen, &voice)).await
+        // One time in a lesson is enough. The words stay on the card.
+        let cheer = if lesson.step == 1 { card.say } else { String::new() };
+        let voice = Teacher { session: self, cheer, card: (help.say_after > 0).then(|| lesson.card()) };
+        let taught = crate::until(signal, teach(lesson, screen, &voice, help)).await?;
+        if taught != Taught::Done || lesson.step != lesson.steps {
+            return Ok(taught);
+        }
+        let request = self.s.borrow().request.clone();
+        let times = match self.deps.memory() {
+            Some(memory) => memory.taught(&request, crate::rt::now_ms()).await.unwrap_or_default(),
+            None => 0,
+        };
+        Ok(if times >= KNOWS { Taught::Knows } else { taught })
     }
 
     async fn reply(&self, text: &str) {
@@ -1462,13 +1518,30 @@ impl Decide for Stoppable<'_> {
 }
 
 /// The voice of a lesson.
-struct Teacher<'a>(&'a Session);
+struct Teacher<'a> {
+    session: &'a Session,
+    cheer: String,
+    /// The sentence of the step comes on the card only with the voice, when the user should try without it first.
+    card: Option<Card>,
+}
 
 impl Voice for Teacher<'_> {
     fn say<'a>(&'a self, text: &'a str) -> LocalBoxFuture<'a, ()> {
         Box::pin(async move {
-            self.0.say(text, &|| {}).await;
-            self.0.state(State::Guiding);
+            if self.card.is_some() {
+                self.session.deps.show(Show::Guide(self.card.clone()));
+            }
+            self.session.say(text, &|| {}).await;
+            self.session.state(State::Guiding);
+        })
+    }
+
+    fn cheer(&self) -> LocalBoxFuture<'_, ()> {
+        Box::pin(async {
+            if !self.cheer.is_empty() {
+                self.session.say(&self.cheer, &|| {}).await;
+                self.session.state(State::Guiding);
+            }
         })
     }
 }
@@ -1477,6 +1550,8 @@ impl Voice for Teacher<'_> {
 struct User<'a> {
     session: &'a Session,
     signal: &'a Signal,
+    /// How often the user did the present lesson to its end before.
+    lessons: u32,
 }
 
 impl Confirm for User<'_> {
@@ -1543,6 +1618,6 @@ impl Confirm for User<'_> {
     }
 
     fn guide<'a>(&'a self, lesson: &'a Lesson, screen: &'a dyn Screen) -> LocalBoxFuture<'a, Result<Taught>> {
-        Box::pin(self.session.guide(lesson, screen, self.signal))
+        Box::pin(self.session.guide(lesson, screen, self.signal, self.lessons))
     }
 }

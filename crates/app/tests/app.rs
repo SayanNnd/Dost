@@ -1267,7 +1267,7 @@ async fn a_bill_goes_to_sarvam_as_a_form_and_a_failed_or_slow_job_says_so() {
     use std::time::Duration;
 
     use dost_core::{
-        sarvam::documents::{Pace, read_bill},
+        sarvam::documents::{Pace, read_paper},
         settings::Settings,
     };
 
@@ -1276,27 +1276,27 @@ async fn a_bill_goes_to_sarvam_as_a_form_and_a_failed_or_slow_job_says_so() {
     let pace = |most: u64| Pace { every: Duration::from_millis(10), most: Duration::from_millis(most) };
     let pdf = b"%PDF-1.4 /Type /Pages /Type /Page ";
 
-    let other = read_bill(&settings, b"hello", "hi-IN", pace(10_000)).await.unwrap_err();
+    let other = read_paper(&settings, b"hello", "hi-IN", pace(10_000)).await.unwrap_err();
     assert!(other.to_string().contains("PDF, JPEG or PNG"), "{other}");
     assert!(mock.state().uploads.is_empty(), "another file does not leave the computer");
 
     mock.state().bill = found_bill();
     mock.state().job_waits = 2;
-    let bill = read_bill(&settings, pdf, "auto", pace(10_000)).await.unwrap();
+    let bill = read_paper(&settings, pdf, "auto", pace(10_000)).await.unwrap();
     assert_eq!((bill.amount.value.as_str(), bill.amount_after.value.as_str()), ("₹1,550.00", "₹1,595.00"));
     assert_eq!(bill.date.as_deref(), Some("2099-01-05"));
     let (kind, body) = mock.state().uploads[0].clone();
     let body = String::from_utf8_lossy(&body).into_owned();
     assert!(kind.starts_with("multipart/form-data; boundary=dost-"), "{kind}");
-    assert!(body.contains("name=\"file\"; filename=\"bill.pdf\"") && body.contains("name=\"schema\""), "{body}");
+    assert!(body.contains("name=\"file\"; filename=\"paper.pdf\"") && body.contains("name=\"schema\""), "{body}");
     assert!(body.contains("name=\"language\"\r\n\r\nhi-IN\r\n"), "{body}");
 
     mock.state().job_status = "failed".into();
-    let failed = read_bill(&settings, pdf, "hi-IN", pace(10_000)).await.unwrap_err();
+    let failed = read_paper(&settings, pdf, "hi-IN", pace(10_000)).await.unwrap_err();
     assert!(failed.to_string().contains("could not read"), "{failed}");
 
     mock.state().job_status = "running".into();
-    let slow = read_bill(&settings, pdf, "hi-IN", pace(300)).await.unwrap_err();
+    let slow = read_paper(&settings, pdf, "hi-IN", pace(300)).await.unwrap_err();
     assert!(slow.to_string().contains("too long"), "{slow}");
 }
 

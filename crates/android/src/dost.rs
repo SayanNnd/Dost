@@ -330,14 +330,27 @@ impl Dost {
             }
             "read_bill" => {
                 let file = BASE64_STANDARD.decode(value.as_str().unwrap_or_default()).map_err(|_| Error::new("Dost did not get the file."))?;
-                let engine = engine()?;
-                let (bill, words) = engine.read_bill(&file).await?;
-                let answer = json!({ "bill": bill, "words": words });
-                // The page shows the values at once, and does not wait for the voice.
-                spawn_local(async move { engine.announce(&words).await });
+                let (engine, elder) = (engine()?, self.settings.borrow().elder);
+                let (paper, words) = match engine.read_paper(&file).await {
+                    Ok(read) => read,
+                    Err(error) => {
+                        // In elder mode the page has no line for it.
+                        let why = error.to_string();
+                        if elder {
+                            spawn_local(async move { engine.say_to_user(&why).await });
+                        }
+                        return Err(error);
+                    }
+                };
+                let answer = json!({ "paper": paper, "form": paper.has_form(), "words": words });
+                // The page shows the values at once, and does not wait for the voice. Elder mode has no form, so there Dost asks.
+                spawn_local(async move { if elder { engine.tell_paper(&paper, &words).await } else { engine.announce(&words).await } });
                 answer
             }
-            "save_reminder" => json!(engine()?.remind_bill(&text(&value, "issuer"), &text(&value, "amount"), &text(&value, "date")).await?),
+            "save_reminder" => {
+                let kind = serde_json::from_value(value["kind"].clone()).unwrap_or_default();
+                json!(engine()?.remind_paper(kind, &text(&value, "issuer"), &text(&value, "detail"), &text(&value, "date")).await?)
+            }
             _ => return Err(Error::new(format!("The app has no command {name}."))),
         })
     }

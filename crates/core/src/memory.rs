@@ -25,6 +25,8 @@ pub enum Kind {
     Correction,
     /// The steps of a task that worked.
     Workflow,
+    /// A lesson that the user did to its end.
+    Lesson,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -45,12 +47,19 @@ pub struct Memo {
     pub used: Option<i64>,
     #[serde(default)]
     pub fails: u32,
+    /// Only for a lesson: how often the user did it to its end.
+    #[serde(default)]
+    pub times: u32,
 }
 
 impl Memo {
     /// The way stopped working. The settings still show it, and an edit makes it new.
     pub fn retired(&self) -> bool {
         self.fails >= FAILS
+    }
+
+    fn is_fact(&self) -> bool {
+        matches!(self.kind, Kind::Preference | Kind::Correction)
     }
 }
 
@@ -181,7 +190,7 @@ impl Memory {
         let mut id = uuid::Uuid::new_v4().simple().to_string();
         id.truncate(8);
         let source = cut(self.request.borrow().trim(), 200);
-        Memo { id, kind, text, scope: scope.trim().to_owned(), source: if is_secret(&source) { String::new() } else { source }, at: now, used: None, fails: 0 }
+        Memo { id, kind, text, scope: scope.trim().to_owned(), source: if is_secret(&source) { String::new() } else { source }, at: now, used: None, fails: 0, times: 0 }
     }
 
     /// Saves a preference or a correction. With the id of an older one, it takes its place.
@@ -190,7 +199,7 @@ impl Memory {
         let new = self.memo(kind, checked(text)?, &scope, now);
         self.with(|all| {
             all.retain(|m| m.id != replaces && !(m.kind == kind && m.text == new.text && m.scope == new.scope));
-            if all.iter().filter(|m| m.kind != Kind::Workflow).count() >= FACTS {
+            if all.iter().filter(|m| m.is_fact()).count() >= FACTS {
                 return Err(Error::new("The memory is full. The user can remove something in the settings."));
             }
             all.push(new.clone());
@@ -232,10 +241,40 @@ impl Memory {
     /// What can help with this request: every preference and correction, and at most one way that did something like it.
     pub async fn recall(&self, request: &str) -> Result<Vec<Memo>> {
         self.request.replace(request.to_owned());
-        let (ways, mut found): (Vec<_>, Vec<_>) = self.list().await?.into_iter().partition(|m| m.kind == Kind::Workflow);
+        let (mut found, ways): (Vec<_>, Vec<_>) = self.list().await?.into_iter().filter(|m| m.kind != Kind::Lesson).partition(Memo::is_fact);
         let best = ways.into_iter().filter(|m| !m.retired()).map(|m| (alike(&m.scope, request), m)).filter(|(much, _)| *much >= ALIKE);
         found.extend(best.max_by(|a, b| a.0.total_cmp(&b.0)).map(|(_, m)| m));
         Ok(found)
+    }
+
+    /// How often the user did a lesson about this to its end.
+    pub async fn lessons(&self, request: &str) -> u32 {
+        let all = self.list().await.unwrap_or_default();
+        lesson_like(&all, request).map_or(0, |at| all[at].times)
+    }
+
+    /// The user did the last step of a lesson. Returns how often that is now.
+    pub async fn taught(&self, request: &str, now: i64) -> Result<u32> {
+        let request = cut(request.trim(), 200);
+        if is_secret(&request) || subject(&request).is_empty() {
+            return Ok(1); // Nothing to tell this lesson from another one.
+        }
+        let new = Memo { source: String::new(), times: 1, ..self.memo(Kind::Lesson, "You did this lesson to its end.".into(), &request, now) };
+        self.with(|all| {
+            if let Some(at) = lesson_like(all, &request) {
+                all[at].times += 1;
+                all[at].used = Some(now);
+                return Ok(all[at].times);
+            }
+            all.push(new);
+            if all.iter().filter(|m| m.kind == Kind::Lesson).count() > WAYS
+                && let Some((at, _)) = all.iter().enumerate().filter(|(_, m)| m.kind == Kind::Lesson).min_by_key(|(_, m)| m.used.unwrap_or(m.at))
+            {
+                all.remove(at);
+            }
+            Ok(1)
+        })
+        .await
     }
 
     /// The task is over. `worked` is None when nobody knows. A way that did not work two times in a row is not used again.
@@ -270,6 +309,25 @@ impl Memory {
         })
         .await
     }
+}
+
+/// The words of a request that say what the lesson is about. The rest only asks to learn.
+fn subject(request: &str) -> String {
+    const ASKS: [&str; 40] = [
+        "mujhe", "mujhko", "sikhao", "sikhado", "sikha", "do", "de", "dena", "dijiye", "sikhaiye", "sikhaye", "kaise", "karte", "karna", "hai", "hain", "ka", "ki",
+        "ke", "ko", "se", "please", "show", "me", "how", "to", "i", "a", "the", "on", "in", "मुझे", "सिखाओ", "सिखा", "दो", "सिखाइए", "दीजिए", "कैसे", "है", "हैं",
+    ];
+    let mut words: Vec<_> = words(request).into_iter().filter(|word| !ASKS.contains(&word.as_str())).collect();
+    words.sort();
+    words.join(" ")
+}
+
+/// The place of a lesson about the same thing.
+fn lesson_like(all: &[Memo], request: &str) -> Option<usize> {
+    let about = subject(request);
+    let like = |memo: &Memo| if memo.kind == Kind::Lesson { alike(&subject(&memo.scope), &about) } else { 0.0 };
+    let best = all.iter().enumerate().map(|(at, memo)| (at, like(memo))).filter(|(_, much)| *much >= ALIKE);
+    best.max_by(|a, b| a.1.total_cmp(&b.1)).map(|(at, _)| at)
 }
 
 /// The words for the model. They say that the present request comes first.

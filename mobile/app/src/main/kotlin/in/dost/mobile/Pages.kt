@@ -49,6 +49,7 @@ class Pages(private val activity: MainActivity) : WebView(activity) {
         Dost.onReply = { run("window.dostReply?.($it)") }
         Dost.watchers += watch
         now = this
+        Photos.file(activity).delete()
     }
 
     fun open(page: String) = loadUrl("$HOME/ui/app.html$page")
@@ -200,8 +201,13 @@ class Pages(private val activity: MainActivity) : WebView(activity) {
         override fun onShowFileChooser(view: WebView, chosen: ValueCallback<Array<Uri>>, how: FileChooserParams): Boolean {
             files?.onReceiveValue(null)
             files = chosen
-            val choose = Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("application/pdf", "image/jpeg", "image/png"))
-            if (runCatching { activity.startActivityForResult(choose, MainActivity.FILE) }.isFailure) {
+            val pictures = how.acceptTypes.any { it.startsWith("image/") }
+            val camera = if (pictures) Photos.camera(activity) else null
+            // Elder mode asks for the camera itself. The other pages let the user choose: a file or a new photo.
+            if (camera != null && how.isCaptureEnabled && runCatching { activity.startActivityForResult(camera, MainActivity.FILE) }.isSuccess) return true
+            val choose = Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").putExtra(Intent.EXTRA_MIME_TYPES, (how.acceptTypes.filter { '/' in it }.ifEmpty { listOf("application/pdf", "image/jpeg", "image/png") }).toTypedArray())
+            val both = if (camera == null) choose else Intent.createChooser(choose, null).putExtra(Intent.EXTRA_INITIAL_INTENTS, arrayOf(camera))
+            if (runCatching { activity.startActivityForResult(both, MainActivity.FILE) }.isFailure) {
                 files = null
                 return false
             }
@@ -209,9 +215,22 @@ class Pages(private val activity: MainActivity) : WebView(activity) {
         }
     }
 
+    private val forgetPhoto = Runnable { Photos.file(activity).delete() }
+
     fun chose(result: Int, data: Intent?) {
-        files?.onReceiveValue(data?.data?.takeIf { result == Activity.RESULT_OK }?.let { arrayOf(it) })
+        val waiting = files ?: return
         files = null
+        val file = data?.data
+        if (result != Activity.RESULT_OK || file != null) return waiting.onReceiveValue(file?.takeIf { result == Activity.RESULT_OK }?.let { arrayOf(it) })
+        // A camera gives no address back: the photo is where Photos.kt keeps it.
+        removeCallbacks(forgetPhoto)
+        thread(name = "dost-photo") {
+            val photo = Photos.taken(activity)
+            post {
+                waiting.onReceiveValue(photo?.let { arrayOf(it) })
+                postDelayed(forgetPhoto, 60_000)
+            }
+        }
     }
 
     fun allowMicrophone(allowed: Boolean) {

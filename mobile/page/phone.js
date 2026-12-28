@@ -125,9 +125,23 @@
     </div></section>`));
   document.querySelector('#home .body').prepend(make(`<section id="elder-home">
     <button id="elder-talk" class="wide" type="button"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="7.5" y="2.5" width="5" height="9" rx="2.5"/><path d="M4.5 9.5a5.5 5.5 0 0 0 11 0M10 15v3"/></svg><span data-label="Tap and talk"></span></button>
+    <button id="elder-paper" class="wide" type="button"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 7.5h3l1.4-2.2h5.2L14 7.5h3v8.7H3zM10 9a2.6 2.6 0 1 1 0 5.2A2.6 2.6 0 0 1 10 9z"/></svg><span data-label="Show a paper"></span></button>
     <a id="elder-settings" href="#settings" data-label="Settings, for the family"></a>
     </section>`));
   $('elder-talk').onclick = call('talk');
+  // The camera opens at once. Dost then says what is on the paper, and asks before it saves a reminder.
+  $('elder-paper').onclick = () => {
+    $('bill-file').setAttribute('capture', 'environment');
+    $('bill-file').click();
+    $('bill-file').removeAttribute('capture');
+  };
+  new MutationObserver(() => {
+    const reads = $('bill-choose').disabled;
+    $('elder-paper').disabled = reads;
+    $('elder-paper').lastElementChild.dataset.label = reads ? 'Reading the paper' : 'Show a paper';
+    $('elder-paper').lastElementChild.textContent = label($('elder-paper').lastElementChild.dataset.label);
+    fitWords();
+  }).observe($('bill-choose'), { attributes: true, attributeFilter: ['disabled'] });
   const labels = window.DOST_WORDS ?? {};
   let speaks = 'auto';
   /** The label in the language of the user: Words.kt has the same rules. */

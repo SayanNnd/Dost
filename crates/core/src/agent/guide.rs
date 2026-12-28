@@ -20,6 +20,8 @@ use crate::{
 };
 
 pub const GUIDE: &str = "guide";
+/// After this many lessons to the end, Dost says that the user can do it alone.
+pub const KNOWS: u32 = 3;
 /// How often a reminder is also said aloud. After that only the circle is drawn again.
 const SAID_AGAIN: u32 = 3;
 
@@ -35,6 +37,25 @@ impl Default for Pace {
     /// A reminder after about half a minute, and the end after about ten minutes.
     fn default() -> Self {
         Self { look_ms: 700, remind_after: 40, give_up_after: 850 }
+    }
+}
+
+/// How much Dost helps with a step. It counts looks until the sentence and until the circle.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Help {
+    pub say_after: u32,
+    pub circle_after: u32,
+}
+
+impl Help {
+    /// Each lesson that the user did to its end takes a little help away. `times`: how often that was.
+    /// First everything comes at once, then the circle waits about 8 seconds, and then the sentence waits too.
+    pub fn after(times: u32) -> Self {
+        match times {
+            0 => Self::default(),
+            1 => Self { say_after: 0, circle_after: 12 },
+            _ => Self { say_after: 12, circle_after: 24 },
+        }
     }
 }
 
@@ -54,6 +75,10 @@ pub trait Screen {
 /// Says a sentence of the lesson. Resolves when the user has heard it.
 pub trait Voice {
     fn say<'a>(&'a self, text: &'a str) -> LocalBoxFuture<'a, ()>;
+    /// What the user hears at the start of a step that they should try without help.
+    fn cheer(&self) -> LocalBoxFuture<'_, ()> {
+        Box::pin(async {})
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -185,6 +210,8 @@ impl Lesson {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Taught {
     Done,
+    /// The last step of a lesson that the user did often enough to know it.
+    Knows,
     /// It was true before the user did anything, so it cannot show that they did the step.
     Already,
     GaveUp,
@@ -200,23 +227,29 @@ impl Drop for Wipe<'_> {
 }
 
 /// Circles the item, says the sentence and waits until the screen shows the goal. A stop drops this work.
-pub async fn teach(lesson: &Lesson, screen: &dyn Screen, voice: &dyn Voice) -> Result<Taught> {
+pub async fn teach(lesson: &Lesson, screen: &dyn Screen, voice: &dyn Voice, help: Help) -> Result<Taught> {
     let pace = screen.pace();
     let before = screen.read_now().await?;
     if lesson.goal.met(&before, &before) {
         return Ok(Taught::Already);
     }
     let _wipe = Wipe(screen);
-    screen.circle(lesson.item).await?;
+    if help.circle_after == 0 {
+        screen.circle(lesson.item).await?;
+    }
     let again = Notify::new();
     let talk = async {
+        if help.say_after > 0 {
+            voice.cheer().await;
+            again.notified().await;
+        }
         loop {
             voice.say(&lesson.say).await;
             again.notified().await;
         }
     };
     let watch = async {
-        let mut seen = false;
+        let (mut seen, mut told) = (false, help.say_after == 0);
         for look in 1..=pace.give_up_after {
             sleep(ms(pace.look_ms)).await;
             // A view that cannot be read now is no proof. The next one comes soon.
@@ -229,6 +262,10 @@ pub async fn teach(lesson: &Lesson, screen: &dyn Screen, voice: &dyn Voice) -> R
             if met {
                 continue;
             }
+            if !told && look >= help.say_after {
+                told = true;
+                again.notify_one();
+            }
             if look.is_multiple_of(pace.remind_after) {
                 screen.wipe();
                 if look / pace.remind_after <= SAID_AGAIN {
@@ -236,7 +273,7 @@ pub async fn teach(lesson: &Lesson, screen: &dyn Screen, voice: &dyn Voice) -> R
                 }
             }
             // The item can move, and it can be out of view for a while.
-            if screen.circle(lesson.item).await.is_err() {
+            if look >= help.circle_after && screen.circle(lesson.item).await.is_err() {
                 screen.wipe();
             }
         }

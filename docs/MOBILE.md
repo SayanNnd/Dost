@@ -71,6 +71,7 @@ The tests workflow makes the debug app, and runs the tests and the lint, but not
 One switch in Settings, "Bird and voice". It is off by default, and without it nothing of this is there. It makes Dost simple for a person who does not see, hear or type well.
 
 - **Time to speak.** Dost waits longer for the end of a sentence, and joins its parts (`crates/core/src/agent/elder.rs`, D-60).
+- **Show a paper** (`Photos.kt`, D-68): the large button with the camera opens the camera app. Dost says what is on a bill, a letter, an appointment card or a box of medicine, and asks before it saves a reminder. The photo is only in the cache of the app, for one minute.
 - **The panel** (`ElderView.kt`): one large button to talk, words from 22sp and buttons from 72dp. Yes is round, green and above. No has corners and a frame, and is below. The words of the answer stay for a minute, also when Dost speaks. Yes and No can never leave the screen: long words scroll, and at the largest letters of Android the whole panel scrolls.
 - **The labels** are in Hindi, Bengali, Tamil, Telugu, Marathi, Gujarati, Kannada, Malayalam, Punjabi and Odia. The panel and the page read one table, `mobile/page/words.js`. In other languages they are in English. An error of Dost is still in English too.
 - **"Phir se bolo" and "dheere bolo"**, or the buttons "Say it again" and "Slower", repeat the open question or the last answer at once, without a model. "Thoda tez bolo" brings the normal pace back.

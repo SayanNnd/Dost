@@ -33,7 +33,7 @@ use crate::{
     sarvam::{
         chat::{ChatReply, ChatRequest, chat},
         decide::decide,
-        documents::{Bill, Pace, read_bill, reminder},
+        documents::{self, Pace, Paper, read_paper, reminder},
         local::{self, Reader},
         stt::{Heard, Stt, open_stt},
         translate::{retell, translate},
@@ -699,21 +699,57 @@ impl Engine {
         Ok(())
     }
 
-    /// Reads a bill that the user chose. Returns its values, and what Dost says about them in the language of the user.
-    pub async fn read_bill(&self, file: &[u8]) -> Result<(Bill, String)> {
-        let bill = read_bill(&self.link.settings, file, &self.session.language(), Pace::default()).await?;
-        let words = self.session.translated(&bill.sentence(chrono::Local::now().date_naive())).await;
-        Ok((bill, words))
+    /// Reads a paper that the user chose. Returns its values, and what Dost says about them in the language of the user.
+    pub async fn read_paper(&self, file: &[u8]) -> Result<(Paper, String)> {
+        let paper = read_paper(&self.link.settings, file, &self.session.language(), Pace::default()).await?;
+        let words = self.session.translated(&paper.sentence(chrono::Local::now().date_naive())).await;
+        if !paper.point.sure {
+            return Ok((paper, words));
+        }
+        // These are the words of the letter itself, so they have their own language.
+        let point = self.session.in_their_language(&paper.point.value).await;
+        let words = format!("{words} {point}").trim().to_owned();
+        Ok((paper, words))
+    }
+
+    /// Says what is on a paper, and asks if Dost should remind the user. Only a yes saves it. For a user who sees no form.
+    pub async fn tell_paper(&self, paper: &Paper, words: &str) {
+        self.session.announce(words).await;
+        // For today and tomorrow there is no day before.
+        let today = chrono::Local::now().date_naive();
+        let Some(day) = paper.day(today).filter(|day| (*day - today).num_days() > 1) else { return };
+        let what = paper.reminder(day);
+        let saved = RefCell::new(None);
+        let save = async {
+            saved.replace(Some(self.save_reminder(&what, day).await));
+        };
+        self.session.ask(&format!("Should I remind you one day before? {what}."), save).await;
+        let told = match saved.into_inner() {
+            Some(Ok(_)) => "Good. I will remind you.".to_owned(),
+            Some(Err(error)) => error.to_string(),
+            None => return,
+        };
+        self.say_to_user(&told).await;
+    }
+
+    /// An English sentence of the app, in the language of the user.
+    pub async fn say_to_user(&self, sentence: &str) {
+        self.session.announce(&self.session.translated(sentence).await).await;
     }
 
     pub async fn announce(&self, words: &str) {
         self.session.announce(words).await;
     }
 
-    /// Only the button of the user saves this. `date` is the last date of the bill, as 2027-01-05.
-    pub async fn remind_bill(&self, issuer: &str, amount: &str, date: &str) -> Result<Task> {
-        let due = chrono::NaiveDate::parse_from_str(date, "%Y-%m-%d").map_err(|_| crate::Error::new("Choose the last date first."))?;
-        let task = self.link.later.remind(&reminder(issuer, amount, due), day_before(due, rt::now_ms())).await?;
+    /// Only the button of the user saves this. `detail` is the amount of a bill, the time of a visit or the subject of a letter, and
+    /// `date` is the day, as 2027-01-05.
+    pub async fn remind_paper(&self, kind: documents::Kind, issuer: &str, detail: &str, date: &str) -> Result<Task> {
+        let day = chrono::NaiveDate::parse_from_str(date, "%Y-%m-%d").map_err(|_| crate::Error::new("Choose the date first."))?;
+        self.save_reminder(&reminder(kind, issuer, detail, day), day).await
+    }
+
+    async fn save_reminder(&self, what: &str, day: chrono::NaiveDate) -> Result<Task> {
+        let task = self.link.later.remind(what, day_before(day, rt::now_ms())).await?;
         self.link.show_later().await;
         Ok(task)
     }

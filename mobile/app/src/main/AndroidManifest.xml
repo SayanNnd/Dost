@@ -107,6 +107,13 @@
                 android:resource="@xml/hands" />
         </service>
 
+        <!-- The photo of a paper: Photos.kt. Only the camera that Dost opened may write it. -->
+        <provider
+            android:name=".Photos"
+            android:authorities="in.dost.mobile.photos"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+
         <receiver
             android:name=".Reminders"
             android:exported="false">

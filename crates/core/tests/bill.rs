@@ -1,8 +1,8 @@
-//! What Dost makes of the values of a bill. The calls to Sarvam are in the tests of the app, which have the pretend Sarvam.
+//! What Dost makes of the values of a bill or another paper. The calls to Sarvam are in the tests of the app, which have the pretend Sarvam.
 use chrono::NaiveDate;
 use dost_core::{
     later::day_before,
-    sarvam::documents::{Field, read_date, read_result, reminder},
+    sarvam::documents::{Field, Kind, read_date, read_result, reminder},
 };
 use serde_json::{Value, json};
 
@@ -79,6 +79,52 @@ fn a_reminder_is_for_the_day_before_at_nine_or_at_once_when_that_is_over() {
     assert_eq!(day_before(day(2027, 1, 5), at("2026-12-27T10:00")), at("2027-01-04T09:00"));
     let late = at("2027-01-04T10:00");
     assert_eq!(day_before(day(2027, 1, 5), late), late + 60_000);
-    assert_eq!(reminder("Bijli Board", "₹1,550.00", day(2027, 1, 5)), "Pay ₹1,550.00 to Bijli Board by 5 January 2027");
-    assert_eq!(reminder("", " ", day(2027, 1, 5)), "Pay the bill by 5 January 2027");
+    assert_eq!(reminder(Kind::Bill, "Bijli Board", "₹1,550.00", day(2027, 1, 5)), "Pay ₹1,550.00 to Bijli Board by 5 January 2027");
+    assert_eq!(reminder(Kind::Bill, "", " ", day(2027, 1, 5)), "Pay the bill by 5 January 2027");
+}
+
+/// The answer of Sarvam for values that are clear on the paper.
+fn found(values: Value) -> Value {
+    let notes = values.as_object().unwrap().keys().map(|name| (name.clone(), json!({ "confidence": 0.97, "sources": [{ "page": 1 }] }))).collect::<serde_json::Map<_, _>>();
+    json!({ "result": values, "annotations": notes })
+}
+
+#[test]
+fn a_card_for_a_visit_has_a_day_and_a_time() {
+    let card = json!({ "issuer": "Shanti Eye Hospital", "visit_date": "14/01/2027", "visit_time": "10:30 AM", "amount_payable": "Rs 200" });
+    let paper = read_result(&found(card), false);
+    assert_eq!((paper.kind, paper.date.as_deref()), (Kind::Visit, Some("2027-01-14")), "the fee does not make it a bill");
+    let said = paper.sentence(day(2026, 12, 28));
+    assert!(said.contains("The visit is on 14 January 2027.") && said.contains("The time is 10:30 AM.") && !said.contains("pay"), "{said}");
+    assert!(paper.sentence(day(2027, 1, 13)).contains("That is tomorrow.") && paper.sentence(day(2027, 1, 14)).contains("That is today."));
+    assert_eq!(paper.reminder(day(2027, 1, 14)), "Visit to Shanti Eye Hospital on 14 January 2027 at 10:30 AM");
+    assert_eq!((paper.day(day(2027, 1, 14)), paper.day(day(2027, 1, 15))), (Some(day(2027, 1, 14)), None), "a day that is over needs no reminder");
+}
+
+#[test]
+fn of_a_medicine_dost_says_only_the_name_and_the_expiry_date() {
+    let strip = |expiry: &str| json!({ "issuer": "Take 2 tablets", "medicine_name": "CALCIVIT-D3 Tablets", "expiry_date": expiry, "main_point": "Take one tablet two times a day" });
+    let paper = read_result(&found(strip("02/2027")), false);
+    let said = paper.sentence(day(2026, 12, 28));
+    assert_eq!(paper.kind, Kind::Medicine);
+    assert!(said.contains("CALCIVIT-D3 Tablets") && said.contains("02/2027") && said.contains("ask your doctor"), "{said}");
+    assert!(!said.contains("tablet two times") && !said.contains("Take 2") && paper.point == Field::default() && !paper.has_form(), "no dose: {said}");
+    for (printed, over) in [("02/2027", true), ("FEB 2027", true), ("02-27", true), ("03/2027", false), ("soon", false)] {
+        let said = read_result(&found(strip(printed)), false).sentence(day(2027, 3, 1));
+        assert_eq!(said.contains("That date is over."), over, "{printed}: {said}");
+    }
+}
+
+#[test]
+fn a_letter_keeps_its_own_words_and_an_empty_paper_says_so() {
+    let letter = json!({ "issuer": "नगर पालिका परिषद", "subject": "जल आपूर्ति बंद", "event_date": "03/01/2027", "main_point": "वार्ड 7 में सुबह 9 बजे से शाम 5 बजे तक पानी नहीं आएगा।" });
+    let paper = read_result(&found(letter), false);
+    assert_eq!((paper.kind, paper.point.value.as_str()), (Kind::Letter, "वार्ड 7 में सुबह 9 बजे से शाम 5 बजे तक पानी नहीं आएगा।"));
+    assert!(paper.sentence(day(2026, 12, 28)).contains("The day in it is 3 January 2027."));
+    assert_eq!(paper.reminder(day(2027, 1, 3)), "Letter from नगर पालिका परिषद about जल आपूर्ति बंद: 3 January 2027");
+    // The bill of a chemist has medicines on it, and it is still a bill.
+    let chemist = read_result(&found(json!({ "amount_payable": "₹340", "medicine_name": "CALCIVIT" })), false);
+    assert_eq!((chemist.kind, chemist.medicine), (Kind::Bill, Field::default()));
+    let nothing = read_result(&json!({ "result": {} }), false);
+    assert!(nothing.sentence(day(2026, 12, 28)).contains("could not read this paper") && !nothing.has_form());
 }

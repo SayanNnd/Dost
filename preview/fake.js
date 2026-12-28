@@ -151,6 +151,7 @@
   const save = ({ apiKey, ...change }) => localStorage.setItem(KEY, JSON.stringify({ ...saved(), ...change, ...(apiKey && { hasKey: true }) }));
 
   let stopped = false;
+  let turn = -1; // Which paper comes next.
   const MEETING = {
     transcript: {
       names: {},
@@ -349,11 +350,18 @@
       post_media: async () => draft.file,
       chat_stop: () => { stopped = true; },
       do_task: () => {},
-      // A blurred date, so that the page shows a doubt.
-      read_bill: () => ({
-        words: 'You have to pay ₹1,550.00. I am not sure of the last date. Please check it.',
-        bill: { issuer: { value: 'Bijli Board', sure: true }, amount: { value: '₹1,550.00', sure: true }, amountAfter: { value: '₹1,595.00', sure: true }, dueDate: { value: '', sure: false }, date: null, partial: false },
-      }),
+      // One paper after the other: a bill with a blurred date, a card, a letter and a box of medicine.
+      read_bill: () => {
+        const [sure, none] = [(value) => ({ value, sure: true }), { value: '', sure: false }];
+        const all = { issuer: none, amount: none, amountAfter: none, dueDate: none, date: null, time: none, subject: none, point: none, medicine: none, expiry: none, partial: false };
+        const papers = [
+          { form: true, words: 'This bill is from Bijli Board. You have to pay ₹1,550.00. I am not sure of the last date. Please check it.', paper: { ...all, kind: 'bill', issuer: sure('Bijli Board'), amount: sure('₹1,550.00'), amountAfter: sure('₹1,595.00') } },
+          { form: true, words: 'This paper is from Shanti Eye Hospital. The visit is on 14 January 2027. The time is 10:30 AM.', paper: { ...all, kind: 'visit', issuer: sure('Shanti Eye Hospital'), dueDate: sure('14/01/2027'), date: '2027-01-14', time: sure('10:30 AM') } },
+          { form: true, words: 'This letter is from Nagar Palika. The day in it is 3 January 2027. Ward 7 mein subah 9 se shaam 5 baje tak paani nahi aayega.', paper: { ...all, kind: 'letter', issuer: sure('Nagar Palika'), subject: sure('Paani band rahega'), dueDate: sure('03/01/2027'), date: '2027-01-03' } },
+          { form: false, words: 'The name of this medicine is CALCIVIT-D3 Tablets. The expiry date on it is 02/2027. I do not say how to take it. Please ask your doctor or your chemist.', paper: { ...all, kind: 'medicine', medicine: sure('CALCIVIT-D3 Tablets'), expiry: sure('02/2027') } },
+        ];
+        return papers[(turn += 1) % papers.length];
+      },
       save_reminder: () => ({ at: Date.now() + 86400000 }),
     };
     const button = (name) => async () => console.info('Window:', name);

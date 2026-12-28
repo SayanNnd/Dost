@@ -111,9 +111,9 @@ pub enum Ask {
     RemoveLater(String),
     /// A button in the list of tasks that wait.
     ChangeList(Value),
-    /// A bill that the user chose in the app window.
+    /// A bill or another paper that the user chose in the app window.
     ReadBill(Vec<u8>, oneshot::Sender<Result<Value, String>>),
-    /// The user pressed "Save reminder" under a bill.
+    /// The user pressed "Save reminder" under a paper.
     SaveReminder(Value, oneshot::Sender<Result<Value, String>>),
     /// The user wants to see the website behind an answer.
     OpenSource(String),
@@ -580,10 +580,10 @@ impl Dost {
             }
             (Ask::ReadBill(file, reply), Some(engine)) => {
                 spawn_local(async move {
-                    match engine.read_bill(&file).await {
-                        Ok((bill, words)) => {
+                    match engine.read_paper(&file).await {
+                        Ok((paper, words)) => {
                             // The window shows the values at once, and does not wait for the voice.
-                            let _ = reply.send(Ok(json!({ "bill": bill, "words": words })));
+                            let _ = reply.send(Ok(json!({ "paper": paper, "form": paper.has_form(), "words": words })));
                             self.open_overlay();
                             engine.announce(&words).await;
                         }
@@ -595,7 +595,8 @@ impl Dost {
             }
             (Ask::SaveReminder(bill, reply), Some(engine)) => {
                 spawn_local(async move {
-                    let saved = engine.remind_bill(&text(&bill, "issuer"), &text(&bill, "amount"), &text(&bill, "date")).await;
+                    let kind = serde_json::from_value(bill["kind"].clone()).unwrap_or_default();
+                    let saved = engine.remind_paper(kind, &text(&bill, "issuer"), &text(&bill, "detail"), &text(&bill, "date")).await;
                     reply.send(saved.map(|task| json!(task)).map_err(|e| e.to_string()))
                 });
             }

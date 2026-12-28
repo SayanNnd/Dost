@@ -18,7 +18,7 @@ async function kind(file) {
 export async function prepare(file) {
   if (file.size > LARGEST) throw new Error('This file is larger than 20 MB.');
   const is = await kind(file);
-  if (is === 'pdf') throw new Error('Chat takes pictures only. For a PDF bill, use “Read a bill” on Home.');
+  if (is === 'pdf') throw new Error('Chat takes pictures only. For a PDF bill, use “Read a paper” on Home.');
   if (!is) throw new Error('This is not a JPEG, PNG or WebP picture.');
   let picture;
   try {

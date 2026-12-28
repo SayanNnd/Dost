@@ -239,7 +239,7 @@ Each decision has a number that never changes. To add one, copy the template at 
 
 - **Decision:** the user chooses a file, checks the values and presses "Save reminder". The reminder is a saved task that Dost only says. It does not offer to do it, so D-10 is not used for it.
 - **Other choice:** the agent reads the bill from the screen, or the reminder offers to pay.
-- **Price:** only the desktop app. A date that is not clear needs the user. The price of Document AI is not in the estimate of the dashboard, which shows the pages.
+- **Price:** a date that is not clear needs the user. The price of Document AI is not in the estimate of the dashboard, which shows the pages.
 - **Gain:** no guess is filled in as a fact, and no words from a file become a task for the agent.
 - **Limit:** a high confidence does not prove that a value is right. The user checks it against the bill. Not yet tried with real bills in the app.
 - **Proof:** `crates/core/src/sarvam/documents.rs`, `crates/core/tests/bill.rs`, `reads_a_bill_and_saves_a_reminder_only_after_the_click_of_the_user` in `crates/app/tests/app.rs`.
@@ -520,6 +520,25 @@ Each decision has a number that never changes. To add one, copy the template at 
 - **Gain:** the usual panel does not change. The labels are there at once, also without a connection, and the same word is always at the same place.
 - **Limit:** no person who speaks these languages at home has checked the table. Nobody has seen the panel on a real phone yet. Errors stay in English.
 - **Proof:** `again_and_slower_are_the_whole_sentence_and_nothing_else` in `crates/core/tests/elder.rs`, `elder_mode_says_the_last_words_again_without_a_model` in `crates/android/tests/phone.rs`, and pictures of the page at 100, 130 and 200 percent of the letter size
+
+## D-67: A lesson helps a little less each time
+
+- **Decision:** Dost counts how often the user did a lesson to its end. The first time, the sentence and the circle come at once. The second time the circle waits about 8 seconds. After that the sentence waits 8 seconds and the circle 17, and Dost says "You know this. Try the step yourself". After the third time Dost says that the user can do it alone now.
+- **Other choice:** the model decides how much to help, or the same help for ever.
+- **Price:** the count is in the memory of Dost, so it works only while "Memory" is on. Another way to say the same request can count as another lesson.
+- **Gain:** the aim is that the user does not need Dost for this any more.
+- **Limit:** not yet tried with older people.
+- **Proof:** `Help` in `crates/core/src/agent/guide.rs`, `after_three_lessons_the_user_can_do_it_alone`, `help_comes_when_the_user_waits`
+
+## D-68: "Show a paper" reads bills, visits, letters and medicine, and says no dose
+
+- **Decision:** one request to Sarvam Document AI for all papers. Code decides what the paper is from the values that it found, and not the model. Of a medicine Dost says the name and the expiry date, and always "please ask your doctor or your chemist". In elder mode Dost asks "Should I remind you one day before?" with the values in the question, and only a yes saves it.
+- **Other choice:** Gemma looks at the photo and explains it. Then a wrong amount or a dose could come from the model.
+- **Price:** four to eight seconds, and one page of Document AI for each photo.
+- **Gain:** a person who cannot read the letter hears what it says, in their language.
+- **Measured** (28 Dec, the real Document AI with five made-up papers in Hindi and English): the kind, the dates, the time and the amounts were right on all five. The fee on a hospital card did not make it a bill, and a prescription gave only the next visit.
+- **Limit:** made-up papers from a computer, no photos of real paper, and no handwriting.
+- **Proof:** `crates/core/src/sarvam/documents.rs`, `crates/core/tests/bill.rs`, `elder_mode_reads_a_paper_aloud_and_saves_a_reminder_only_after_a_yes`
 
 ## Template
 

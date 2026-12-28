@@ -159,16 +159,16 @@ A goal that is true before the user did anything is refused. The lesson ends wit
 
 "Kahan hai?" is no lesson: one circle with `draw`.
 
-## Reading a bill
+## Reading a paper
 
-In the desktop app, the first page has "Read a bill" for a PDF, JPEG or PNG of at most 10 MB.
+The first page has "Read a paper" for a PDF, JPEG or PNG of at most 10 MB: a bill, a card for a visit, a letter or a box of medicine. On the phone the user can also take a photo, and elder mode has a large button for that (`Photos.kt`).
 
 1. The user chooses the file. The page gives its bytes to the app (`read_bill`).
-2. `sarvam/documents.rs` sends them to Sarvam Document AI with a JSON Schema for four values: the sender, the amount by the last date, the amount after it, and the last date, each as printed. It asks for the status every 1.5 seconds and gives up after 60.
+2. `sarvam/documents.rs` sends them to Sarvam Document AI with one JSON Schema for all papers. Each value is asked for as printed. It asks for the status every 1.5 seconds and gives up after 60.
 3. A value that is nowhere on the page is left empty. A value with a confidence below 0.9 is shown with "Not sure, please check" and is not said as a fact. The confidence of a value that is null or has no source means nothing.
-4. Code reads the date, day first. When the printed words do not name one day for sure, Dost asks.
+4. Code decides from the values what the paper is. Of a medicine only the name and the expiry date stay: Dost says no dose. Code reads the date, day first. When the printed words do not name one day for sure, Dost asks.
 5. Dost says the result in the language of the user. The user can correct each field.
-6. Only the button "Save reminder" saves a task: the day before the last date at 9:00, or in one minute when that is over. It has the mark `remind`: at its time Dost says it, and no answer starts any work.
+6. Only the button "Save reminder" saves a task, or in elder mode, which has no fields, a yes to "Should I remind you one day before?", with the amount or the time and the date in the question: the day before the last date at 9:00, or in one minute when that is over. It has the mark `remind`: at its time Dost says it, and no answer starts any work.
 
 ## Pictures and meetings in Chat
 
