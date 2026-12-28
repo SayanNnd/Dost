@@ -458,7 +458,7 @@ impl Desk {
                 let area = self.extents(node).ok().filter(|area| big(*area));
                 if let Some(area) = area.filter(|_| !name.is_empty() || role == "textbox" || role == "dropdown") {
                     let number = self.number_of(node);
-                    let head = format!("[{number}] {role} \"{}\"", cut(name.clone(), 120));
+                    let head = format!("[{number}] {role} \"{}\"", as_name(&name, 120));
                     let State { value, more, private, empty } = self.state_of(node, kind, role, states, &name);
                     let own = value.is_empty() || self.typed.get(&number).is_some_and(|typed| *typed == value);
                     let shown_value = match value.as_str() {
@@ -482,7 +482,7 @@ impl Desk {
                 }
                 let area = self.extents(node).ok().filter(|area| big(*area));
                 if let Some(area) = area.filter(|_| text.chars().count() > 1 && !parent_name.contains(&text)) {
-                    lines.push(Line { text: cut(text, 240), without_value: None, private: false, shown, area });
+                    lines.push(Line { text: as_text(text, 240), without_value: None, private: false, shown, area });
                 }
                 return;
             }
@@ -572,7 +572,7 @@ impl Desk {
         let url = if kind == atspi::LINK { self.bus.link(node) } else { String::new() };
         Ok(json!({
             "role": role_of(kind, self.bus.states(node)).unwrap_or("item"),
-            "name": cut(squash(&self.name_of(node)), 120),
+            "name": as_name(&squash(&self.name_of(node)), 120),
             "url": url,
             "app": self.x.app_of(self.target),
             "title": self.x.title_of(self.target),
@@ -744,7 +744,7 @@ impl Desk {
         }
         let app = self.x.app_of(self.target);
         Ok(json!({
-            "name": cut(squash(&name), 80),
+            "name": as_name(&squash(&name), 80),
             "site": self.site_of(node),
             "browser": is_browser(&app),
             "app": app,

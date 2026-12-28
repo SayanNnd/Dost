@@ -8,9 +8,29 @@
 
   const MAX_CHARS = 9000;
   const MAX_TEXT = 220;
-  const SKIP = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE', 'SVG', 'IFRAME', 'CANVAS', 'VIDEO', 'AUDIO']);
+  const MAX_FRAMES = 4;
+  const SKIP = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE', 'SVG', 'IFRAME', 'FRAME', 'CANVAS', 'VIDEO', 'AUDIO']);
   const ROLES = new Set(['button', 'link', 'textbox', 'searchbox', 'combobox', 'checkbox', 'radio', 'switch', 'tab',
     'menuitem', 'menuitemcheckbox', 'menuitemradio', 'option', 'slider', 'spinbutton', 'treeitem']);
+  // The names of fields that only the user may fill, as in crates/driver/src/rules.rs. A test compares the two lists.
+  const PRIVATE_NAMES = new RegExp([
+    'pass ?(?:word|code|phrase|key|wd)',
+    '(?:^|[^a-z])(?:[mte]?otp|cvv|cvc|cvn|pwd|[mt] ?pin|(?:upi|atm|card|login|transaction|security|secret) ?pin|card ?(?:no|num|number)|digit code)(?:code)?(?:$|[^a-z])',
+    '(?:^|[^a-z])(?:one ?time|security|verification|authentication|auth|login|sms|secret|two factor|2fa|backup|recovery) ?(?:pass|pin|code|key)s?(?:$|[^a-z])',
+    'ओ ?टी ?पी|ओटिपी|पास ?वर्ड|पास ?कोड|सीवीवी|एम ?पिन|टी ?पिन|(?:यूपीआई|एटीएम|कार्ड|लॉगिन|गुप्त) पिन',
+    '(?:सत्यापन|सुरक्षा|वेरिफिकेशन|सिक्योरिटी|लॉगिन|गुप्त|पडताळणी) कोड|कार्ड (?:नंबर|नम्बर|संख्या|क्रमांक)',
+    'ও ?টি ?পি|পাসও.{2,3}র্ড|পাস ?কোড|সিভিভি|(?:যাচাইকরণ|নিরাপত্তা|ভেরিফিকেশন) কোড|কার্ড (?:নম্বর|নাম্বার)',
+    'ஓ ?டி ?பி|ஒ ?டி ?பி|கடவுச் ?சொல்|பாஸ்வேர்ட்|சிவிவி|(?:யுபிஐ|ஏடிஎம்|அட்டை) பின்|(?:சரிபார்ப்பு|பாதுகாப்பு)(?:க்)? குறியீடு|(?:அட்டை|கார்டு) எண்',
+    'ఓ ?టీ ?పీ|ఓటిపి|ఒటిపి|పాస్ ?వర్డ్|పాస్ ?కోడ్|సీవీవీ|(?:ధృవీకరణ|ధ్రువీకరణ|భద్రతా|వెరిఫికేషన్) కోడ్|కార్డ్ (?:నంబర్|నెంబర్|సంఖ్య)',
+    '[ಒಓ] ?ಟಿ ?ಪಿ|ಪಾಸ್ ?ವರ್ಡ್|ಗುಪ್ತಪದ|ಸಿವಿವಿ|(?:ಪರಿಶೀಲನಾ|ಪರಿಶೀಲನೆ|ಭದ್ರತಾ) ಕೋಡ್|ಕಾರ್ಡ್ (?:ಸಂಖ್ಯೆ|ನಂಬರ್)',
+    'ഒ ?ടി ?പി|ഒറ്റിപി|പാസ് ?വേ(?:ഡ്|ർഡ്|ര്ഡ്)|രഹസ്യവാക്ക്|അടയാളവാക്ക്|സിവിവി|(?:സ്ഥിരീകരണ|പരിശോധനാ|സുരക്ഷാ) കോഡ്|കാർഡ് നമ്പർ',
+    'ઓ ?ટી ?પી|પાસ ?વર્ડ|પાસ ?કોડ|સીવીવી|(?:ચકાસણી|સુરક્ષા|વેરિફિકેશન) કોડ|કાર્ડ નંબર',
+    'ਓ ?ਟੀ ?ਪੀ|ਪਾਸ ?ਵਰਡ|ਸੀਵੀਵੀ|(?:ਪੁਸ਼ਟੀਕਰਨ|ਤਸਦੀਕ|ਸੁਰੱਖਿਆ) ਕੋਡ|ਕਾਰਡ ਨੰਬਰ',
+    'ଓ ?ଟି ?ପି|ପାସ ?ୱା?ର୍ଡ|(?:ଯାଞ୍ଚ|ସୁରକ୍ଷା) କୋଡ୍|କାର୍ଡ ନମ୍ବର',
+  ].join('|'));
+  // A PIN alone is private. With one of the words below, it is the number of a post office.
+  const PIN = new RegExp('(?:^|[^a-z])pin(?:$|[^a-z])|(?:^|[ -@])(?:पिन|পিন|పిన్|ಪಿನ್|പിൻ|પિન|ਪਿੰ?ਨ|ପିନ୍?)(?:$|[ -@])');
+  const POSTAL = new RegExp('pin ?code|postal|post office|zip|area|address|city|district|village|delivery|पिन ?कोड|डाक|পিন ?কোড|పిన్ ?కోడ్|ಪಿನ್ ?ಕೋಡ್|പിൻ ?കോഡ്|પિન ?કોડ|ਪਿੰ?ਨ ?ਕੋਡ|ପିନ୍? ?କୋଡ୍?');
   const refs = new Map();
   const numbers = new WeakMap(); // The other way round, so that a page with thousands of links stays fast.
   let next = 1;
@@ -63,15 +83,19 @@
       || (field && ['submit', 'button', 'reset'].includes(el.type) && el.value)
       || (!field && el.innerText) || el.getAttribute('title') || el.querySelector?.('img[alt]')?.alt
       || (field && el.name) || '';
-    return cut(squash(name), 100);
+    // A quote in it could end the name early, and the page would write the rest of the line.
+    return cut(squash(name).replaceAll('"', "'"), 100);
   }
 
-  /** Fields Dost must never fill in: passwords, one-time codes and card numbers. */
+  /** Names and ids are written in many ways: "login_password-field", "loginOtp", "ENTER  PIN", or with a joiner that nobody sees. */
+  const plain = (s) => s.replace(/[\u200c\u200d]/g, '').replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase().replace(/[\s_-]+/g, ' ');
+
+  /** Fields Dost must never fill in: passwords, PINs, one-time codes and card numbers. */
   function isSecret(el) {
     const auto = (el.getAttribute('autocomplete') || '').toLowerCase();
     if (el.type === 'password' || auto.includes('password') || auto === 'one-time-code' || auto.startsWith('cc-')) return true;
-    const words = `${el.name || ''} ${el.id || ''} ${nameOf(el)}`;
-    return /\b(otp|cvv|cvc|passwd|password|upi ?pin|card ?number)\b/i.test(words.replace(/[_-]/g, ' '));
+    const words = plain(`${nameOf(el)} ${el.name || ''} ${el.id || ''}`);
+    return PRIVATE_NAMES.test(words) || PIN.test(words) && !POSTAL.test(words) && !auto.includes('postal-code');
   }
 
   function refOf(el) {
@@ -109,6 +133,15 @@
     const lines = [];
     const push = (el, text, box) => lines.push({ text, inView: isInView(box), top: box.top });
 
+    // Another page in this one, often a payment or a form. Dost cannot read it, and it must not say that nothing is there. Small ones only count visits.
+    let frames = 0;
+    const frame = (el) => {
+      const box = el.getBoundingClientRect();
+      if (box.width < 120 || box.height < 40 || !isVisible(el) || ++frames > MAX_FRAMES) return;
+      const name = squash(el.title || el.name).replaceAll('"', "'");
+      const host = URL.canParse(el.src) ? new URL(el.src).host : '';
+      push(el, `(A part of the page${name && ` with the name "${cut(name, 60)}"`}${host && ` from ${host}`} cannot be read. Only the user can see and use it.)`, box);
+    };
     const walk = (node) => {
       for (const child of node.childNodes) {
         if (child.nodeType === Node.TEXT_NODE) {
@@ -116,10 +149,13 @@
           const parent = child.parentElement;
           if (text.length > 1 && parent && isVisible(parent)) {
             const heading = parent.closest('h1,h2,h3,[role="heading"]');
-            push(parent, (heading ? '# ' : '') + cut(text, MAX_TEXT), parent.getBoundingClientRect());
+            // Only a real item starts with a number in brackets.
+            const line = cut(text, MAX_TEXT).replace(/^\[(\d+)\]/, '($1)');
+            push(parent, (heading ? '# ' : '') + line, parent.getBoundingClientRect());
           }
           continue;
         }
+        if (child.nodeType === Node.ELEMENT_NODE && /^I?FRAME$/i.test(child.tagName)) frame(child);
         if (child.nodeType !== Node.ELEMENT_NODE || SKIP.has(child.tagName.toUpperCase())) continue;
         const role = roleOf(child);
         if (role) {

@@ -157,6 +157,34 @@ async fn fills_a_form_but_never_the_password() {
 }
 
 #[tokio::test]
+async fn knows_private_fields_in_many_languages_and_says_what_it_cannot_read() {
+    let (mock, dost) = start().await;
+    dost.page("tricks.html").await;
+    let panel = dost.open_dost().await;
+    let (tell, view) = std::sync::mpsc::channel();
+    mock.plan([
+        step(|_| Say::Tool("read_page", json!({}))),
+        step(move |v| {
+            tell.send(v.0.clone()).unwrap();
+            words("Yeh checkout ka page hai.")
+        }),
+    ]);
+    panel.ask("yeh kaunsa page hai").await;
+    panel.see(".dost", "checkout ka page").await;
+    let view = view.recv().unwrap();
+    let line = |name: &str| view.lines().find(|line| line.starts_with('[') && line.contains(&format!("\"{name}\""))).unwrap_or_else(|| panic!("no {name}: {view}"));
+    for name in ["Enter PIN", "MPIN", "ओटीपी", "पासवर्ड"] {
+        assert!(line(name).contains("only the user can fill it"), "{view}");
+    }
+    for name in ["PIN code", "पिन कोड"] {
+        assert!(line(name).ends_with("(empty)"), "{view}");
+    }
+    assert!(!view.contains("4711") && view.contains("\n(9) textbox \"To\""), "{view}");
+    assert!(view.contains("(A part of the page with the name \"Card form\" cannot be read."), "{view}");
+    dost.close().await;
+}
+
+#[tokio::test]
 async fn saves_a_task_rings_when_it_is_due_and_offers_to_do_it() {
     let (mock, dost) = start().await;
     dost.page("shop.html").await;
@@ -235,9 +263,9 @@ async fn multi_agent_planning_is_on_until_the_user_turns_it_off() {
             state.planner = ["1. Look.\nDone when: it is there.".to_owned()].into();
         }
         let look = || step(|_| Say::Tool("read_page", json!({})));
-        mock.plan([look(), look(), look(), step(|_| words("Ho gaya."))]);
+        mock.plan([look(), look(), look(), step(|_| words("Dono mil gaye."))]);
         panel.ask("pehle chai dekho phir cheeni ka daam batao").await;
-        panel.see(".dost", "Ho gaya").await;
+        panel.see(".dost", "Dono mil gaye").await;
         assert_eq!(mock.planned(), usize::from(on));
         if on {
             panel.see("#log", "Planning the steps").await;

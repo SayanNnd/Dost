@@ -1,7 +1,7 @@
 //! Tasks for later. The app gives a store, so the desktop and the browser can keep them in their own way.
 use std::fmt;
 
-use chrono::{DateTime, Days, Local, NaiveDate, NaiveDateTime, TimeDelta, TimeZone};
+use chrono::{DateTime, Days, Local, NaiveDate, NaiveDateTime, NaiveTime, TimeDelta, TimeZone};
 use serde::{Deserialize, Serialize};
 use tokio::sync::{Mutex, Notify};
 
@@ -173,9 +173,12 @@ pub fn local(ms: i64) -> DateTime<Local> {
     Local.timestamp_millis_opt(ms).single().unwrap_or_default()
 }
 
+/// For a day without a time.
+const MORNING: NaiveTime = NaiveTime::from_hms_opt(9, 0, 0).unwrap();
+
 /// The day before `due` at 9:00. When that is over, one minute from `now`.
 pub fn day_before(due: NaiveDate, now: i64) -> i64 {
-    let planned = due.pred_opt().and_then(|day| day.and_hms_opt(9, 0, 0)).and_then(to_ms);
+    let planned = due.pred_opt().and_then(|day| to_ms(day.and_time(MORNING)));
     planned.filter(|at| *at > now).unwrap_or(now + 60_000)
 }
 
@@ -185,11 +188,11 @@ fn to_ms(time: NaiveDateTime) -> Option<i64> {
     found.map(|t| t.timestamp_millis())
 }
 
-/// A date and time without a zone is local. A date alone is midnight UTC, as in JavaScript.
+/// A date and time without a zone is local. A date alone means that morning at 9:00.
 fn parse(text: &str) -> Option<i64> {
     let text = text.trim();
     if let Ok(date) = NaiveDate::parse_from_str(text, "%Y-%m-%d") {
-        return Some(date.and_hms_opt(0, 0, 0)?.and_utc().timestamp_millis());
+        return to_ms(date.and_time(MORNING));
     }
     if let Some(time) =
         ["%Y-%m-%dT%H:%M", "%Y-%m-%dT%H:%M:%S%.f", "%Y-%m-%d %H:%M", "%Y-%m-%d %H:%M:%S%.f"].iter().find_map(|f| NaiveDateTime::parse_from_str(text, f).ok())

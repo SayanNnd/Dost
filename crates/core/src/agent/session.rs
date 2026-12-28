@@ -77,6 +77,13 @@ fn is_no(text: &str) -> bool {
     (1..=2).contains(&said.len()) && NO.contains(&said[0])
 }
 
+/// A yes just after Dost stopped talking. What the microphone still hears of a sentence is its end, so "yes" alone is no echo of "Please say yes or no".
+fn is_late_yes(text: &str, spoken: &str) -> bool {
+    const YES: [&str; 12] = ["yes", "yeah", "yep", "haan", "han", "haa", "ji", "हाँ", "हां", "जी", "ஆமாம்", "అవును"];
+    let said = words(text);
+    (1..=2).contains(&said.len()) && YES.contains(&said[0].as_str()) && words(spoken).last() != said.last()
+}
+
 /// A no that is about everything, and not only about the question.
 fn is_stop(text: &str) -> bool {
     const STOP: [&str; 7] = ["stop", "cancel", "ruko", "band", "रुको", "रुकिए", "बंद"];
@@ -427,8 +434,10 @@ impl Session {
                 Some((_, saying)) => is_echo(text, saying),
                 None => self.deps.clock() - s.said_at < ECHO_TAIL_MS && is_echo(text, &s.last_said),
             };
-            // A plain no to an open question always counts, also when Dost just said "yes or no".
-            if own && !(s.waiting.is_some() && is_no(text)) {
+            // A plain no to an open question always counts, also when Dost just said "yes or no". A yes gives a permission, so it counts only when it
+            // cannot be the voice of Dost.
+            let clear = is_no(text) || s.saying.is_none() && is_late_yes(text, &s.last_said);
+            if own && !(s.waiting.is_some() && clear) {
                 return;
             }
             if let Some(language) = language.filter(|_| s.wanted.is_none()) {
@@ -806,7 +815,7 @@ impl Session {
     }
 
     /// Starts a conversation about a saved task. Dost asks first and begins only after a yes.
-    /// `settled` runs when the user has answered or stopped the question, and before the work. Until then the task stays saved.
+    /// `settled` runs when the user has answered, and before the work. Until then the task stays saved. A stop is no answer.
     /// `gone` ends when the user has answered it on another device. Then the question goes away, and nothing starts.
     pub async fn offer(&self, task: &str, gone: impl Future<Output = ()>, settled: impl Future<Output = ()>) {
         if !self.turn().await {
@@ -815,7 +824,9 @@ impl Session {
         let (run, finish) = self.begin();
         let sentence = format!("It is time for this task: {task}. Should I start?");
         let reply = self.confirm_until(Question { buttons: YES_NO, sentence: &sentence, exact: "", step: false, task: false }, &run.abort, gone).await;
-        settled.await;
+        if !run.abort.is_cancelled() {
+            settled.await;
+        }
         drop(finish);
         if run.abort.is_cancelled() {
             return;
@@ -855,7 +866,7 @@ impl Session {
         self.stops.get() == stops
     }
 
-    /// The time of a reminder has come. Dost says it and waits until the user has seen it. No answer starts anything.
+    /// The time of a reminder has come. Dost says it and waits until the user has seen it. No answer starts anything. After a stop it stays saved.
     pub async fn remind(&self, what: &str, gone: impl Future<Output = ()>, settled: impl Future<Output = ()>) {
         self.tell(("OK", "Close"), &format!("Reminder: {what}."), gone, async |_| settled.await).await;
     }
@@ -880,7 +891,9 @@ impl Session {
         // As a step: every reply closes it, and a reply is not read as a permission.
         let ask = Question { buttons, sentence, exact: "", step: true, task: false };
         let reply = self.confirm_until(ask, &run.abort, gone).await;
-        then(reply.map_or(Answer::Yes, |reply| reply.answer)).await;
+        if !run.abort.is_cancelled() {
+            then(reply.map_or(Answer::Yes, |reply| reply.answer)).await;
+        }
         drop(finish);
         if !run.abort.is_cancelled() {
             self.state(if self.paused() { State::Paused } else { State::Idle });

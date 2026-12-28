@@ -18,7 +18,7 @@ use super::{
     checklist::{CHECKLIST, Checklist},
     computer_tools::{SAME_PICTURE, click_word},
     detour::{Detours, ROUND, ROUNDS, allowed_rounds},
-    doubt::{Doubt, STARTED, Watch, admits, view_of, window_of},
+    doubt::{Doubt, STARTED, Watch, admits, claims_act, view_of, window_of},
     planner::{PLAN, Planner, Planning, Trace},
     safety::{Decide, did_work},
     sums::{self, CALCULATE, NOT_TYPED},
@@ -59,6 +59,8 @@ pub const RUN_COMMAND: &str = "run_command";
 /// The result of an action that a stop or a correction ended in the middle.
 const UNSURE: &str = "The user spoke while this ran, and it was stopped. Nobody knows if it worked. Look at the screen before you do it again.";
 const STUCK: &str = "I got stuck: I tried many steps and could not finish. The task is not done.";
+/// The model said two times that it is done, and nothing happened.
+const NOT_DONE: &str = "I have not done this. No action ran for it, and the screen does not show it. Please ask me again.";
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Message {
@@ -207,6 +209,11 @@ fn only_opens(name: &str) -> bool {
 /// Tools that only look or remember. The same view after one of them is no problem.
 pub(super) fn only_looks(name: &str) -> bool {
     ["note", CHECKLIST, CALCULATE].contains(&name) || ["read_", "look_", "list_"].iter().any(|start| name.starts_with(start))
+}
+
+/// A call that does more than look, in any request of this talk.
+fn did_something(message: &Message) -> bool {
+    matches!(message, Message::Assistant { calls, .. } if calls.iter().any(|call| !only_looks(&call.function.name)))
 }
 
 /// The text of a window can stay the same after these, also when they worked: a game, a volume, a drawing.
@@ -456,6 +463,8 @@ impl Agent<'_> {
         let enough = self.check.map_or(ROUNDS, |(_, request)| allowed_rounds(request));
         // "Save this note", and the model wrote only on its own scratchpad and said "Done".
         let (mut noted, mut used) = (false, false);
+        // A tool did something that worked, and the model already heard that its "done" has nothing behind it.
+        let (mut acted, mut claimed) = (false, false);
         // A lesson has its own way to look.
         let mut first = self.tools.iter().find(|tool| self.freefall && !lesson && LOOKS.contains(&tool.name)).map(|tool| first_look(tool.name));
 
@@ -522,7 +531,7 @@ impl Agent<'_> {
                     continue;
                 }
                 if self.habits.verify && noted && !(used || refused || closing || lesson || text.ends_with(['?', '？'])) {
-                    used = true; // One time is enough.
+                    (used, claimed) = (true, true); // One time is enough.
                     messages.push(Message::Aside(
                         "(Not from the user: a check by Dost. Nobody heard your answer yet.) Until now you wrote only on your own scratchpad. The user never sees it, \
                          and nothing is saved or done on the screen. If the user asked for an action, such as to save a note, look at the screen and do it now. \
@@ -530,6 +539,25 @@ impl Agent<'_> {
                             .into(),
                     ));
                     continue;
+                }
+                // "Sent!", and nothing in this task did that.
+                if self.habits.verify && !(acted || refused || closing || lesson) && claims_act(text) {
+                    if !claimed {
+                        claimed = true;
+                        messages.push(Message::Aside(
+                            "(Not from the user: a check by Dost. Nobody heard your answer yet.) You say that something is done, but in this task no tool did anything that worked. \
+                             If the user asked for an action, do it now with the tools. If you cannot, say what is not done. \
+                             If you only tell what the screen shows, or what you did for an earlier request, give your answer again."
+                                .into(),
+                        ));
+                        continue;
+                    }
+                    // It says so again. In the first task of a talk there is no earlier action that it can mean, so only the screen can prove it.
+                    if !messages.iter().any(did_something) && self.shows_nothing_of(text).await? {
+                        let mut trail = self.trail.borrow_mut();
+                        (trail.ended, trail.stuck) = (true, true);
+                        return Ok(answer(messages, NOT_DONE));
+                    }
                 }
                 if let Some(hint) = detours.forgotten(text).filter(|_| !(refused || closing || lesson)) {
                     messages.push(Message::Aside(hint));
@@ -707,7 +735,7 @@ impl Agent<'_> {
                 } else if ["note", CHECKLIST].contains(&call.function.name.as_str()) {
                     trace.noted(&output.text);
                 } else if !only_looks(&call.function.name) && !never_ran(&output.text) {
-                    idle = 0;
+                    (idle, acted) = (0, true);
                     trace.worked(line(&call, &output.text), !only_opens(&call.function.name));
                     let mut trail = self.trail.borrow_mut();
                     if let Some(step) = way(&call).filter(|step| trail.steps.last() != Some(step)) {
@@ -764,6 +792,15 @@ impl Agent<'_> {
         }
         self.trail.borrow_mut().stuck = true;
         Ok(answer(messages, STUCK))
+    }
+
+    /// Nothing ran, and Prism does not find the result on the screen either. When Prism is not sure or does not answer, the words of the model stay.
+    async fn shows_nothing_of(&self, text: &str) -> Result<bool> {
+        let Some((decide, request)) = self.check else { return Ok(false) };
+        let view = self.trail.borrow().view.clone();
+        let sure = did_work(decide, request, &[], text, &view).await;
+        self.go_on()?;
+        Ok(sure == Some(false))
     }
 
     /// Fails only when the user stopped the work. Every other problem goes back to the model as text.

@@ -617,8 +617,8 @@ async fn a_wrong_sum_and_a_wrong_address_go_back_to_the_model_before_dost_types_
 async fn a_number_that_the_model_is_sure_of_goes_through_the_second_time() {
     let (tool, typed) = field();
     let mut messages = vec![Message::User("Write that I pay two thousand rupees more".into())];
-    let answers = [write("I pay Rs 4,500 more"), write("I pay Rs 4,500 more"), say("Done.")];
-    assert_eq!(run(&mut messages, &[tool, calculate()], &script(answers), None).await.unwrap(), "Done.");
+    let answers = [write("I pay Rs 4,500 more"), write("I pay Rs 4,500 more"), say("It is written.")];
+    assert_eq!(run(&mut messages, &[tool, calculate()], &script(answers), None).await.unwrap(), "It is written.");
     assert_eq!(*typed.borrow(), ["I pay Rs 4,500 more"]);
 }
 

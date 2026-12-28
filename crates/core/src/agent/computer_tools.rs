@@ -5,7 +5,10 @@ use regex_lite::Regex;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use super::tool::{Args, Facts, Output, Tool, cut, same_item, text, yes};
+use super::{
+    links::link_acts,
+    tool::{Args, Facts, Output, Tool, cut, same_item, text, yes},
+};
 use crate::{LocalBoxFuture, Result};
 
 /// An item on the screen, as it is now.
@@ -19,6 +22,19 @@ pub struct Item {
     pub title: String,
     /// What the picture around it shows, for an item from a picture. A button that says only "80" can buy something.
     pub around: String,
+    /// For a window: what has the keyboard there, such as `button "Send"`. Empty when the view does not tell it. See `focus_of`.
+    pub focus: String,
+}
+
+/// The item that has the keyboard, from the text of a view, and never what is written in it.
+pub fn focus_of(view: &str) -> String {
+    let line = view.lines().find(|line| line.starts_with('[') && line.contains(" (cursor is here)"));
+    let item = line.and_then(|line| {
+        let (_, item) = line.split_once("] ")?;
+        let (end, _) = item.match_indices('"').nth(1)?;
+        Some(&item[..=end])
+    });
+    item.unwrap_or_default().to_owned()
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -281,15 +297,17 @@ pub fn computer_tools(computer: Rc<dyn Computer>) -> Vec<Tool> {
                     {
                         return Ok(Some(facts));
                     }
-                    let web = item.role == "link" && (item.url.starts_with("http:") || item.url.starts_with("https:")) && !item.url.ends_with('#');
+                    // An ordinary link only opens a page. A link such as "Delete" or "Log out" goes to the gate.
+                    let acts = if item.role == "link" { link_acts(&item.name, &item.url) } else { Some(String::new()) };
                     // The right button only opens a menu, and what the user chooses there goes to the gate. In a picture, such as a
                     // game, it can act at once.
                     let menu = text(&args, "button") == "right" && item.role != "picture";
-                    if web || menu || matches!(item.role.as_str(), "textbox" | "dropdown") || item.role == "tab" && text(&args, "button") != "middle" {
+                    if menu || matches!(item.role.as_str(), "textbox" | "dropdown") || item.role == "tab" && text(&args, "button") != "middle" {
                         return Ok(None);
                     }
+                    let Some(goes) = acts else { return Ok(None) };
                     let around = if item.around.is_empty() { String::new() } else { format!(". The window shows: {}", cut(&item.around, 200)) };
-                    let action = format!("{} the {} \"{}\"{around}", click_word(&args), item.role, item.name);
+                    let action = format!("{} the {} \"{}\"{goes}{around}", click_word(&args), item.role, item.name);
                     Ok(facts(item, action))
                 }
             }
@@ -343,8 +361,16 @@ pub fn computer_tools(computer: Rc<dyn Computer>) -> Vec<Tool> {
                     if is_safe_key(&keys) {
                         return Ok(None);
                     }
+                    let front = computer.front().await?;
+                    // Space and Enter press the button that has the keyboard, so the question names it.
+                    let at = match front.focus.as_str() {
+                        "" => String::new(),
+                        focus if typed.ends_with(focus) => String::new(), // `after` says it.
+                        focus if focus.starts_with("textbox") => format!(" in the {focus}"),
+                        focus => format!(" on the {focus}"),
+                    };
                     let after = if typed.is_empty() { String::new() } else { format!(", after typing {typed}") };
-                    Ok(facts(computer.front().await?, format!("press {keys}{}{after}", how_long(&args))))
+                    Ok(facts(front, format!("press {keys}{}{at}{after}", how_long(&args))))
                 }
             }
         }),

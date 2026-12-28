@@ -1,0 +1,25 @@
+{
+  "private": [
+    "Portal password", "Password", "New Password*", "Confirm password", "Passcode", "Enter your passcode", "Passphrase",
+    "OTP", "Enter OTP", "Enter 6 digit OTP", "TOTP", "One-time code", "One time password", "Enter the 6-digit code",
+    "Security code", "Verification code", "Enter verification code", "Authentication code", "Login code", "Backup code",
+    "PIN", "Enter PIN", "Enter 4-digit PIN", "New PIN", "MPIN", "M-PIN", "Set mPIN", "TPIN", "UPI PIN", "UPI PIN code", "ATM PIN",
+    "CVV", "CVV2", "CVC", "Card number", "Card no.", "Debit card number",
+    "ओटीपी", "ओटीपी दर्ज करें", "ओ टी पी", "पासवर्ड", "पासवर्ड डालें", "नया पासवर्ड", "पिन", "अपना पिन डालें", "यूपीआई पिन", "एमपिन", "सत्यापन कोड", "सुरक्षा कोड", "कार्ड नंबर", "कार्ड क्रमांक",
+    "ওটিপি", "পাসওয়ার্ড", "পাসওয়ার্ড লিখুন", "পিন", "যাচাইকরণ কোড",
+    "ஓடிபி", "கடவுச்சொல்", "கடவுச்சொல்லை உள்ளிடவும்", "யுபிஐ பின்", "சரிபார்ப்புக் குறியீடு",
+    "ఓటీపీ", "ఓటిపి", "పాస్‌వర్డ్", "పాస్వర్డ్", "పిన్", "ధృవీకరణ కోడ్",
+    "ಒಟಿಪಿ", "ಪಾಸ್‌ವರ್ಡ್", "ಪಿನ್", "ಪರಿಶೀಲನಾ ಕೋಡ್",
+    "ഒടിപി", "പാസ്‌വേഡ്", "രഹസ്യവാക്ക്", "പിൻ",
+    "ઓટીપી", "પાસવર્ડ", "પિન", "ચકાસણી કોડ",
+    "ਓਟੀਪੀ", "ਪਾਸਵਰਡ", "ਪਿੰਨ", "ਪਿਨ",
+    "ଓଟିପି", "ପାସୱାର୍ଡ", "ପିନ୍"
+  ],
+  "open": [
+    "Full name", "Shopping list", "Opinion", "Footprint", "Spinning class", "Shipping address", "Message", "Subject", "Passport number", "Passenger name",
+    "PIN code", "Pincode", "Enter PIN code", "Enter 6 digit PIN code", "Delivery PIN", "Area PIN", "Postal code", "ZIP code",
+    "Coupon code", "Promo code", "Country code", "IFSC code", "Mobile number", "Phone number", "Account holder", "Gift card message",
+    "पिन कोड", "पिनकोड", "अपना पिन कोड डालें", "डाक पिन", "नाम", "पता", "मोबाइल नंबर", "कूपन कोड", "पासपोर्ट नंबर",
+    "পিন কোড", "ঠিকানা", "பின் குறியீடு", "பெயர்", "పిన్ కోడ్", "పేరు", "ಪಿನ್ ಕೋಡ್", "ಹೆಸರು", "പിൻ കോഡ്", "પિન કોડ", "ਪਿੰਨ ਕੋਡ", "ପିନ୍ କୋଡ୍"
+  ]
+}

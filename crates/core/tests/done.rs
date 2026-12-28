@@ -293,3 +293,25 @@ async fn the_output_of_a_command_is_the_proof_that_it_worked() {
     assert_eq!(agent.run(&mut vec![]).await.unwrap(), "Installed.");
     assert_eq!(trail.borrow().worked, Some(Some(true)));
 }
+
+#[tokio::test]
+async fn i_sent_it_without_any_action_is_never_the_answer() {
+    // The model hears it one time, and then it does the work.
+    let (click, runs) = app("click", &[clicked(&["Note saved."])]);
+    let (text, messages) = run(&[click], vec![say("I saved your note."), call("click", "Save"), say("I saved your note.")], None).await;
+    assert_eq!((text.as_str(), runs.get()), ("I saved your note.", 1));
+    assert!(asides(&messages)[0].contains("no tool did anything"));
+
+    // It only looked, and it says so two times.
+    let looked = || vec![call("read_screen", ""), say("Saved."), say("Your note has been saved.")];
+    let prism = Prism(0.05, Cell::new(0));
+    let (read, _) = app("read_screen", &[notes(&[SAVE, "Milk and bread"])]);
+    let (text, _) = run(&[read], [looked(), vec![]].concat(), Some(&prism)).await;
+    assert!(text.starts_with("I have not done this."), "{text}");
+
+    // The screen shows it: the user asked if the note was saved.
+    let prism = Prism(0.95, Cell::new(0));
+    let (read, _) = app("read_screen", &[notes(&["Saved at 5:30"])]);
+    let (text, _) = run(&[read], looked(), Some(&prism)).await;
+    assert_eq!(text, "Your note has been saved.");
+}

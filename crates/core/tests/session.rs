@@ -296,7 +296,7 @@ async fn two_sentences_at_the_same_time_run_one_after_the_other() {
 #[tokio::test]
 async fn dost_becomes_quiet_when_the_user_talks_but_not_for_its_own_echo() {
     let finish = Rc::new(Notify::new());
-    let (session, world) = setup([now(say("Aapka mail bhej diya hai"))], "yes", 0.9, Voice::Until(finish.clone()));
+    let (session, world) = setup([now(say("Aapka mail bhej raha hoon"))], "yes", 0.9, Voice::Until(finish.clone()));
     join!(session.submit("x"), async {
         tick().await;
         session.heard_partial("aapka mail bhej");
@@ -318,6 +318,29 @@ async fn a_saved_task_starts_only_after_a_yes() {
         });
         assert_eq!((world.sent.get(), world.settled.get()), (runs, 1), "{button:?}");
         assert!(!session.busy());
+    }
+}
+
+#[tokio::test]
+async fn a_stop_while_the_question_is_open_keeps_the_task() {
+    for kind in ["offer", "remind", "point"] {
+        let (session, world) = setup([now(call()), now(say("ok"))], "yes", 0.0, Voice::Quick);
+        let settled = async { world.settled.set(world.settled.get() + 1) };
+        join!(
+            async {
+                match kind {
+                    "offer" => session.offer("bijli ka bill", pending(), settled).await,
+                    "remind" => session.remind("bijli ka bill", pending(), settled).await,
+                    _ => session.point_to("bijli ka bill", "Laptop", pending(), settled).await,
+                }
+            },
+            async {
+                tick().await;
+                session.stop().await;
+            }
+        );
+        assert_eq!((world.sent.get(), world.settled.get()), (0, 0), "{kind}");
+        assert!(world.asked.borrow().last().unwrap().is_none() && !session.busy());
     }
 }
 
@@ -363,7 +386,7 @@ async fn a_task_of_another_device_never_starts_here() {
 #[tokio::test]
 async fn a_saved_task_waits_until_the_present_work_is_finished() {
     let release = Rc::new(Notify::new());
-    let (session, world) = setup([held(&release, say("ho gaya"))], "yes", 0.9, Voice::Quick);
+    let (session, world) = setup([held(&release, say("theek hai"))], "yes", 0.9, Voice::Quick);
     join!(session.submit("x"), async {
         tick().await;
         join!(session.offer("bill", pending(), async {}), async {
@@ -380,7 +403,7 @@ async fn a_saved_task_waits_until_the_present_work_is_finished() {
 #[tokio::test]
 async fn a_stop_also_drops_the_words_and_the_saved_task_that_waited() {
     let release = Rc::new(Notify::new());
-    let (session, world) = setup([held(&release, say("ho gaya"))], "yes", 0.9, Voice::Quick);
+    let (session, world) = setup([held(&release, say("theek hai"))], "yes", 0.9, Voice::Quick);
     join!(session.submit("x"), async {
         tick().await;
         join!(session.offer("bill", pending(), async {}), session.submit("y"), session.stop());
@@ -392,9 +415,9 @@ async fn a_stop_also_drops_the_words_and_the_saved_task_that_waited() {
 
 #[tokio::test]
 async fn a_missing_voice_does_not_hide_the_answer() {
-    let (session, world) = setup([now(say("Ho gaya"))], "yes", 0.9, Voice::Broken);
+    let (session, world) = setup([now(say("Theek hai"))], "yes", 0.9, Voice::Broken);
     session.submit("x").await;
-    assert_eq!(*world.said.borrow(), ["Ho gaya"]);
+    assert_eq!(*world.said.borrow(), ["Theek hai"]);
     assert!(world.errors.borrow()[0].contains("No sound"));
 }
 
@@ -426,18 +449,18 @@ async fn without_prism_only_the_buttons_give_permission() {
 
 #[tokio::test]
 async fn without_a_voice_the_answer_is_only_text_and_the_next_words_are_not_an_echo() {
-    let (session, world) = setup([now(say("bill bhar diya")), now(say("ok"))], "yes", 0.0, Voice::Broken);
+    let (session, world) = setup([now(say("bill bhar raha hoon")), now(say("ok"))], "yes", 0.0, Voice::Broken);
     world.off.borrow_mut().push(Model::Bulbul);
     session.submit("bill bharo").await;
     assert!(world.errors.borrow().is_empty());
-    session.heard("bill bhar diya", None).await;
-    assert_eq!(*world.said.borrow(), ["bill bhar diya", "ok"]);
+    session.heard("bill bhar raha hoon", None).await;
+    assert_eq!(*world.said.borrow(), ["bill bhar raha hoon", "ok"]);
 }
 
 #[tokio::test]
 async fn a_pause_drops_the_late_answer_and_only_the_user_continues() {
     let release = Rc::new(Notify::new());
-    let (session, world) = setup([held(&release, call()), now(say("Bhej diya."))], "yes", 0.0, Voice::Quick);
+    let (session, world) = setup([held(&release, call()), now(say("Mail taiyaar hai."))], "yes", 0.0, Voice::Quick);
     join!(session.submit("mail bhejo"), async {
         tick().await;
         session.pause("Paused").await;
@@ -447,7 +470,7 @@ async fn a_pause_drops_the_late_answer_and_only_the_user_continues() {
     assert!(session.paused() && !session.busy());
     assert_eq!(world.sent.get(), 0);
     session.submit("continue").await;
-    assert_eq!(*world.said.borrow(), ["Bhej diya."]);
+    assert_eq!(*world.said.borrow(), ["Mail taiyaar hai."]);
     assert_eq!(world.requests.borrow().last().unwrap()[..], ["system", "user", "user"]);
 
     // A plain no ends a paused task.
@@ -807,6 +830,20 @@ async fn asks_when_nobody_can_say_what_the_words_belong_to() {
         assert_eq!(world.goals.borrow().last().map_or("", String::as_str), goal);
         assert_eq!((world.said.borrow().len(), session.busy()), (usize::from(reply.is_some()), false));
     }
+}
+
+#[tokio::test]
+async fn a_yes_counts_right_after_the_words_yes_or_no_and_a_longer_echo_does_not() {
+    let (session, world) = setup([now(call()), now(say("ok"))], "yes", 0.9, Voice::Quick);
+    join!(session.submit("mail bhejo"), async {
+        tick().await;
+        let question = world.said.borrow().last().cloned().unwrap();
+        session.heard(&question, None).await; // The microphone hears Dost.
+        tick().await;
+        assert_eq!(world.sent.get(), 0);
+        session.heard("Yes.", None).await;
+    });
+    assert_eq!(world.sent.get(), 1);
 }
 
 #[tokio::test]

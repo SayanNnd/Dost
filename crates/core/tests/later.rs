@@ -76,10 +76,10 @@ async fn refuses_the_past_times_that_are_not_times_and_unknown_ids() {
 }
 
 #[tokio::test]
-async fn understands_the_same_times_as_javascript() {
+async fn understands_local_times_zones_and_a_day_without_a_time() {
     let later = make();
     let add = async |at| later.add("x", at, None, 0).await.unwrap().at;
-    assert_eq!(add("2026-12-26").await, 1_798_243_200_000);
+    assert_eq!(add("2026-12-26").await, at("2026-12-26T09:00"));
     assert_eq!(add("2026-12-26T18:30Z").await, 1_798_309_800_000);
     assert_eq!(add("2026-12-26T18:30+05:30").await, 1_798_290_000_000);
     for same in ["2026-12-26T18:30:00", "2026-12-26 18:30", "2026-12-26T18:30:00.000"] {

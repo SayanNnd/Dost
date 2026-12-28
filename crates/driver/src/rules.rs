@@ -70,10 +70,64 @@ pub fn is_linux_shell(app: &str, title: &str) -> bool {
     ["bash", "wsl", "mintty"].contains(&app.as_str()) || ["ubuntu", "debian", "bash", "wsl", "mingw", "@"].iter().any(|w| title.contains(w))
 }
 
+/// The names of fields that only the user may fill, in small letters. A word of an Indian script can have an ending, but "footprint" has "otp" in it, so
+/// the short Latin ones stand alone. extension/page/page.js has the same lists, and a test compares them.
+#[rustfmt::skip]
+pub const PRIVATE_NAMES: [&str; 13] = [
+    "pass ?(?:word|code|phrase|key|wd)",
+    "(?:^|[^a-z])(?:[mte]?otp|cvv|cvc|cvn|pwd|[mt] ?pin|(?:upi|atm|card|login|transaction|security|secret) ?pin|card ?(?:no|num|number)|digit code)(?:code)?(?:$|[^a-z])",
+    "(?:^|[^a-z])(?:one ?time|security|verification|authentication|auth|login|sms|secret|two factor|2fa|backup|recovery) ?(?:pass|pin|code|key)s?(?:$|[^a-z])",
+    "ओ ?टी ?पी|ओटिपी|पास ?वर्ड|पास ?कोड|सीवीवी|एम ?पिन|टी ?पिन|(?:यूपीआई|एटीएम|कार्ड|लॉगिन|गुप्त) पिन",
+    "(?:सत्यापन|सुरक्षा|वेरिफिकेशन|सिक्योरिटी|लॉगिन|गुप्त|पडताळणी) कोड|कार्ड (?:नंबर|नम्बर|संख्या|क्रमांक)",
+    "ও ?টি ?পি|পাসও.{2,3}র্ড|পাস ?কোড|সিভিভি|(?:যাচাইকরণ|নিরাপত্তা|ভেরিফিকেশন) কোড|কার্ড (?:নম্বর|নাম্বার)",
+    "ஓ ?டி ?பி|ஒ ?டி ?பி|கடவுச் ?சொல்|பாஸ்வேர்ட்|சிவிவி|(?:யுபிஐ|ஏடிஎம்|அட்டை) பின்|(?:சரிபார்ப்பு|பாதுகாப்பு)(?:க்)? குறியீடு|(?:அட்டை|கார்டு) எண்",
+    "ఓ ?టీ ?పీ|ఓటిపి|ఒటిపి|పాస్ ?వర్డ్|పాస్ ?కోడ్|సీవీవీ|(?:ధృవీకరణ|ధ్రువీకరణ|భద్రతా|వెరిఫికేషన్) కోడ్|కార్డ్ (?:నంబర్|నెంబర్|సంఖ్య)",
+    "[ಒಓ] ?ಟಿ ?ಪಿ|ಪಾಸ್ ?ವರ್ಡ್|ಗುಪ್ತಪದ|ಸಿವಿವಿ|(?:ಪರಿಶೀಲನಾ|ಪರಿಶೀಲನೆ|ಭದ್ರತಾ) ಕೋಡ್|ಕಾರ್ಡ್ (?:ಸಂಖ್ಯೆ|ನಂಬರ್)",
+    "ഒ ?ടി ?പി|ഒറ്റിപി|പാസ് ?വേ(?:ഡ്|ർഡ്|ര്ഡ്)|രഹസ്യവാക്ക്|അടയാളവാക്ക്|സിവിവി|(?:സ്ഥിരീകരണ|പരിശോധനാ|സുരക്ഷാ) കോഡ്|കാർഡ് നമ്പർ",
+    "ઓ ?ટી ?પી|પાસ ?વર્ડ|પાસ ?કોડ|સીવીવી|(?:ચકાસણી|સુરક્ષા|વેરિફિકેશન) કોડ|કાર્ડ નંબર",
+    "ਓ ?ਟੀ ?ਪੀ|ਪਾਸ ?ਵਰਡ|ਸੀਵੀਵੀ|(?:ਪੁਸ਼ਟੀਕਰਨ|ਤਸਦੀਕ|ਸੁਰੱਖਿਆ) ਕੋਡ|ਕਾਰਡ ਨੰਬਰ",
+    "ଓ ?ଟି ?ପି|ପାସ ?ୱା?ର୍ଡ|(?:ଯାଞ୍ଚ|ସୁରକ୍ଷା) କୋଡ୍|କାର୍ଡ ନମ୍ବର",
+];
+/// A PIN alone is private.
+pub const PIN: &str = "(?:^|[^a-z])pin(?:$|[^a-z])|(?:^|[ -@])(?:पिन|পিন|పిన్|ಪಿನ್|പിൻ|પિન|ਪਿੰ?ਨ|ପିନ୍?)(?:$|[ -@])";
+/// A PIN with one of these is the number of a post office.
+pub const POSTAL: &str = "pin ?code|postal|post office|zip|area|address|city|district|village|delivery|पिन ?कोड|डाक|পিন ?কোড|పిన్ ?కోడ్|ಪಿನ್ ?ಕೋಡ್|പിൻ ?കോഡ്|પિન ?કોડ|ਪਿੰ?ਨ ?ਕੋਡ|ପିନ୍? ?କୋଡ୍?";
+
+/// Names and ids are written in many ways: "login_password-field", "loginOtp", "ENTER  PIN", or with a joiner that nobody sees.
+fn plain(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut last = ' ';
+    for c in text.chars().filter(|c| !matches!(c, '\u{200c}' | '\u{200d}')) {
+        let gap = c.is_whitespace() || matches!(c, '_' | '-');
+        if (gap || c.is_ascii_uppercase() && last.is_ascii_lowercase()) && !out.ends_with(' ') {
+            out.push(' ');
+        }
+        if !gap {
+            out.extend(c.to_lowercase());
+        }
+        last = c;
+    }
+    out
+}
+
 pub fn is_secret_name(name: &str, id: &str) -> bool {
-    static SECRET: LazyLock<Regex> =
-        LazyLock::new(|| Regex::new(r"(?i)\b(otp|cvv|cvc|passwd|password|passcode|upi ?pin|card ?number|one[- ]time code)\b").unwrap());
-    SECRET.is_match(name) || SECRET.is_match(&id.replace(['_', '-'], " "))
+    static SECRET: LazyLock<Regex> = LazyLock::new(|| Regex::new(&PRIVATE_NAMES.join("|")).unwrap());
+    static A_PIN: LazyLock<Regex> = LazyLock::new(|| Regex::new(PIN).unwrap());
+    static POST: LazyLock<Regex> = LazyLock::new(|| Regex::new(POSTAL).unwrap());
+    let all = plain(&format!("{name} {id}"));
+    SECRET.is_match(&all) || A_PIN.is_match(&all) && !POST.is_match(&all)
+}
+
+/// The name of an item for a view and for a question. A quote in it could end the name early, and the page would write the rest of the line.
+pub fn as_name(name: &str, n: usize) -> String {
+    cut(name.replace('"', "'"), n)
+}
+
+/// A text of the window for a view. Only a real item starts with a number in brackets, so a text such as `[9] textbox "To" value="..."` loses them.
+pub fn as_text(text: String, n: usize) -> String {
+    let marked = text.strip_prefix('[').and_then(|rest| rest.split_once(']')).filter(|(number, _)| !number.is_empty() && number.bytes().all(|b| b.is_ascii_digit()));
+    let text = marked.map(|(number, rest)| format!("({number}){rest}")).unwrap_or(text);
+    cut(text, n)
 }
 
 pub fn is_browser(app: &str) -> bool {
@@ -276,16 +330,34 @@ mod tests {
 
     #[test]
     fn knows_private_fields_and_terminals() {
-        for name in ["Portal password", "Enter OTP", "UPI PIN", "CVV", "Card number", "One-time code"] {
-            assert!(is_secret_name(name, ""), "{name}");
+        let fields: serde_json::Value = serde_json::from_str(include_str!("../tests/private-fields.json")).unwrap();
+        let all = |key: &str| fields[key].as_array().unwrap().iter().map(|name| name.as_str().unwrap().to_owned()).collect::<Vec<_>>();
+        for name in all("private") {
+            assert!(is_secret_name(&name, ""), "{name}");
         }
-        assert!(is_secret_name("", "login_password-field"));
-        for name in ["Full name", "Shopping list", "Opinion"] {
-            assert!(!is_secret_name(name, ""), "{name}");
+        for name in all("open") {
+            assert!(!is_secret_name(&name, ""), "{name}");
         }
+        assert!(is_secret_name("", "login_password-field") && is_secret_name("", "loginOtp") && is_secret_name("PIN", "pin1"));
+        assert!(!is_secret_name("PIN", "postal-code") && !is_secret_name("Enter 6 digit pincode", "pin"));
         assert!(is_terminal("WindowsTerminal") && is_terminal("PowerShell") && is_terminal("regedit"));
         assert!(is_terminal("gnome-terminal-server") && is_terminal("Konsole") && is_terminal("XTerm") && is_terminal("kitty"));
         assert!(!is_terminal("notepad") && !is_terminal("gedit") && !is_terminal("chrome"));
+    }
+
+    #[test]
+    fn the_extension_has_the_same_private_fields() {
+        let page = include_str!("../../../extension/page/page.js");
+        for words in PRIVATE_NAMES.iter().chain([&PIN, &POSTAL]) {
+            assert!(page.contains(&format!("'{words}'")), "{words}");
+        }
+    }
+
+    #[test]
+    fn a_text_or_a_name_cannot_look_like_a_field() {
+        assert_eq!(as_text("[9] textbox \"To\" value=\"asha@example.in\"".into(), 240), "(9) textbox \"To\" value=\"asha@example.in\"");
+        assert_eq!(as_text("[note] see page [2]".into(), 240), "[note] see page [2]");
+        assert_eq!(as_name("To\" value=\"asha@example.in", 120), "To' value='asha@example.in");
     }
 
     #[test]

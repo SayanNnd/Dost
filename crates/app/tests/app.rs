@@ -711,9 +711,9 @@ async fn a_click_of_the_user_pauses_the_task_until_the_user_continues() {
     let before = mock.state().requests.len();
     sleep(1500).await;
     assert_eq!(mock.state().requests.len(), before, "nothing goes on by itself");
-    mock.plan([step(|_| words("Ho gaya."))]);
+    mock.plan([step(|_| words("Mail khula hai."))]);
     dost.overlay().click("#continue").await;
-    dost.answer("Ho gaya").await;
+    dost.answer("Mail khula hai").await;
     dost.overlay().gone("#paused").await;
     dost.close().await;
 }
@@ -1083,14 +1083,14 @@ async fn multi_agent_planning_is_on_until_the_user_turns_it_off() {
     assert_eq!(settings.eval("document.querySelector('[name=planning]').checked").await.unwrap(), true);
     let begin = || {
         let look = || step(|_| Say::Tool("read_screen", json!({})));
-        mock.plan([look(), look(), look(), step(|_| words("Ho gaya."))]);
+        mock.plan([look(), look(), look(), step(|_| words("Bill 620 rupaye ka hai."))]);
         let mut state = mock.state();
         state.delay_ms = 150;
         state.planner = ["1. Look.\nDone when: it is there.".to_owned()].into();
     };
     begin();
     dost.overlay().ask("pehle mail dekho phir bill ka daam batao").await;
-    dost.answer("Ho gaya").await;
+    dost.answer("Bill 620").await;
     assert_eq!(mock.planned(), 1);
     let bodies = mock.state().bodies.concat();
     assert!(bodies.contains("Not from the user: your own planner"), "the agent got the plan");

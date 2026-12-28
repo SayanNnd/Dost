@@ -7,6 +7,7 @@ pub mod fractions;
 pub mod guide;
 pub mod handoff;
 pub mod later_tools;
+pub mod links;
 pub mod memory_tools;
 pub mod planner;
 pub mod prompt;

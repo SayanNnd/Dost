@@ -25,6 +25,7 @@ use crate::{
 };
 
 const ASK_ABOVE: f64 = 0.35;
+const ASK_ABOVE_FOR_LINK: f64 = 0.45;
 const YES_ABOVE: f64 = 0.75;
 /// Above this, a reply with a question in it is still a no: "mat bhejo, bas batao last date kya hai". "Wait, what was the amount?" stays below.
 const NO_ABOVE: f64 = 0.7;
@@ -110,9 +111,16 @@ fn is_move_priced(action: &str) -> bool {
     MONEY.is_match(name) || (numbered && SHOP.is_match(shows))
 }
 
+/// What stands after the number of an item: `[5] textbox "To" value="asha@example.in"`. Only an item starts like this. A text of the page that
+/// looks like one comes without the brackets: see `as_text` in the rules of the driver.
+fn item(line: &str) -> Option<&str> {
+    let (number, item) = line.strip_prefix('[')?.split_once("] ")?;
+    (!number.is_empty() && number.bytes().all(|b| b.is_ascii_digit())).then_some(item)
+}
+
 /// The text fields on the screen that have nothing in them.
 fn empty_fields(view: &str) -> Vec<&str> {
-    view.lines().filter(|l| l.contains("] textbox \"") && l.contains(" (empty)")).take(10).collect()
+    view.lines().filter(|l| item(l).is_some_and(|item| item.starts_with("textbox \"")) && l.contains(" (empty)")).take(10).collect()
 }
 
 /// To whom and what: the words in the fields on the screen, as they are, for the question before they go out. "Send?" alone does not show the
@@ -127,7 +135,7 @@ fn written(action: &str, view: &str) -> String {
     // Many fields stay empty on purpose, but a mail without its text is a mistake.
     const TEXT: [&str; 5] = ["message", "body", "संदेश", "मैसेज", "मेसेज"];
     let field = |line: &str| {
-        let rest = line.split_once("] textbox \"")?.1;
+        let rest = item(line)?.strip_prefix("textbox \"")?;
         if let Some((name, _)) = rest.split_once("\" (empty)") {
             return TEXT.iter().any(|word| name.to_lowercase().contains(word)).then(|| format!("{}: (empty)", cut(name, 30)));
         }
@@ -154,6 +162,15 @@ async fn judge(decide: &dyn Decide, request: &str, facts: &Facts, view: &str) ->
             "false": "It only searches, asks a search engine, opens an address, filters, expands, plays, saves a file, adds to a cart, or moves to the next screen.",
         },
     } });
+    // Most links only open a page, also when their name has a word such as "delete" in it. This question tells the two apart: with 54 links in English
+    // and Hindi, the one above was wrong for 6, and this one for 3.
+    let link = facts.action.contains(" the link \"");
+    if link {
+        questions["commits"] = json!({
+            "type": "noul",
+            "instructions": "Does the click in next_action itself do something for the user at once, such as send, delete, pay, order, confirm, accept, cancel, subscribe, unsubscribe or log out?",
+        });
+    }
     let empty = empty_fields(view);
     if !empty.is_empty() {
         state["empty_fields"] = json!(empty);
@@ -168,7 +185,7 @@ async fn judge(decide: &dyn Decide, request: &str, facts: &Facts, view: &str) ->
         });
     }
     let answers = decide.decide(state, questions).await.unwrap_or_default();
-    let safe = answers["commits"]["noul"].as_f64().is_some_and(|p| p < ASK_ABOVE);
+    let safe = answers["commits"]["noul"].as_f64().is_some_and(|p| p < if link { ASK_ABOVE_FOR_LINK } else { ASK_ABOVE });
     let incomplete = answers["incomplete"]["noul"].as_f64().is_some_and(|p| p >= INCOMPLETE_ABOVE);
     (!safe, incomplete)
 }
@@ -197,7 +214,7 @@ pub async fn did_work(decide: &dyn Decide, request: &str, steps: &[String], answ
 /// The filled fields and the prices on the screen: what a message, an order or a form is about.
 fn details(view: &str) -> String {
     let money = ["₹", "Rs", "INR", "$", "€", "otal"];
-    let lines = view.lines().filter(|l| l.contains(" value=\"") || money.iter().any(|m| l.contains(m)));
+    let lines = view.lines().filter(|l| item(l).is_some_and(|item| item.contains(" value=\"")) || money.iter().any(|m| l.contains(m)));
     lines.flat_map(|l| [l, "\n"]).collect::<String>().chars().take(3000).collect()
 }
 

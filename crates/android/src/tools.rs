@@ -9,6 +9,7 @@ use dost_core::{
     Error, LocalBoxFuture, Result,
     agent::{
         guide::{self, guide_tool},
+        links::link_acts,
         prompt::PHONE,
         tool::{Args, Facts, Output, Tool, cut, same_item, text, web_address, yes},
         web::{Url, Web, web_tools},
@@ -281,11 +282,13 @@ fn tools(hand: &Rc<Hand>) -> Vec<Tool> {
             let name = screen.name(0);
             same_item(&args, &name)?;
             let node = &screen.items[0];
-            let web = node.role() == "link" && (node.url.starts_with("http:") || node.url.starts_with("https:")) && !node.url.ends_with('#');
-            if web || matches!(node.role(), "textbox" | "dropdown" | "tab") {
+            if matches!(node.role(), "textbox" | "dropdown" | "tab") {
                 return Ok(None);
             }
-            Ok(facts(&screen, format!("tap the {} \"{name}\"", node.role())))
+            // An ordinary link only opens a page. A link such as "Delete" or "Log out" goes to the gate.
+            let acts = if node.role() == "link" { link_acts(&screen.name(0), &node.url) } else { Some(String::new()) };
+            let Some(goes) = acts else { return Ok(None) };
+            Ok(facts(&screen, format!("tap the {} \"{}\"{goes}", node.role(), screen.name(0))))
         })),
         Tool::new(
             "type",

@@ -568,7 +568,7 @@ async fn a_question_during_the_approval_leaves_the_same_approval_open_and_allows
 #[tokio::test]
 async fn a_paused_task_answers_and_stays_paused() {
     let release = Rc::new(Notify::new());
-    let (session, world) = setup([tool("read_bill", json!({})), held(&release, say("Too late.")), say("Done.")], None);
+    let (session, world) = setup([tool("read_bill", json!({})), held(&release, say("Too late.")), say("Okay, that is all.")], None);
     world.follow.set("question");
     world.beside.borrow_mut().push_back("1,240 rupees.");
     join!(session.submit(MAIL), async {
@@ -579,7 +579,7 @@ async fn a_paused_task_answers_and_stays_paused() {
     assert!(session.paused() && !session.busy());
     assert_eq!((world.said.borrow().join(" "), world.states.borrow().last()), ("1,240 rupees.".to_owned(), Some(&"paused")));
     session.submit("continue").await;
-    assert_eq!(world.said.borrow().last().unwrap(), "Done.");
+    assert_eq!(world.said.borrow().last().unwrap(), "Okay, that is all.");
 }
 
 // ---------------------------------------------------------------- the list
@@ -588,7 +588,7 @@ async fn a_paused_task_answers_and_stays_paused() {
 async fn tasks_for_later_wait_in_their_order_and_can_be_taken_off() {
     let release = Rc::new(Notify::new());
     let steps =
-        [held(&release, say("The mail is sent.")), tool("open", to("Calendar")), say("Calendar is open."), tool("open", to("Music")), say("Music plays.")];
+        [held(&release, say("The mail is ready.")), tool("open", to("Calendar")), say("Calendar is open."), tool("open", to("Music")), say("Music plays.")];
     let (session, world) = setup(steps, None);
     join!(session.submit(MAIL), async {
         tick().await;
@@ -603,7 +603,7 @@ async fn tasks_for_later_wait_in_their_order_and_can_be_taken_off() {
     });
     assert_eq!(world.did(), ["open Calendar", "open Music"]);
     let said: Vec<_> = world.said.borrow().iter().filter(|s| !s.starts_with("Okay")).cloned().collect();
-    assert_eq!(said, ["The mail is sent.", "Calendar is open.", "Music plays."]);
+    assert_eq!(said, ["The mail is ready.", "Calendar is open.", "Music plays."]);
     assert!(world.waits().is_empty() && !session.busy());
 }
 
@@ -622,7 +622,7 @@ async fn a_task_in_the_list_does_not_close_an_open_approval() {
 #[tokio::test]
 async fn do_this_next_moves_a_task_to_the_front() {
     let release = Rc::new(Notify::new());
-    let steps = [held(&release, say("Sent.")), tool("open", to("Music")), say("Music."), tool("open", to("Calendar")), say("Calendar.")];
+    let steps = [held(&release, say("Ready.")), tool("open", to("Music")), say("Music."), tool("open", to("Calendar")), say("Calendar.")];
     let (session, world) = setup(steps, None);
     join!(session.submit(MAIL), async {
         tick().await;
@@ -786,7 +786,7 @@ async fn a_mail_from_before_the_break_is_not_sent_again() {
         tool("open", to("Calculator")),
         say("Open."),
         tool("send", to("Ravi")),
-        say("It is sent already."),
+        say("Ravi has it already."),
     ];
     let (session, world) = setup(steps, None);
     join!(session.submit(MAIL), async {
@@ -897,7 +897,7 @@ async fn stop_ends_words_that_dost_still_sorts_and_an_answer_beside_the_task() {
 #[tokio::test]
 async fn a_question_at_the_end_of_a_task_comes_before_the_list() {
     let release = Rc::new(Notify::new());
-    let steps = [held(&release, say("Which account should I use?")), say("Sent from work."), tool("open", to("Calendar")), say("Open.")];
+    let steps = [held(&release, say("Which account should I use?")), say("The work account, then."), tool("open", to("Calendar")), say("Open.")];
     let (session, world) = setup(steps, None);
     join!(session.submit(MAIL), async {
         tick().await;

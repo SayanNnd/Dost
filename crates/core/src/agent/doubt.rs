@@ -84,6 +84,30 @@ pub(super) fn admits(answer: &str) -> bool {
     has(&TROUBLE) || !claims && has(&NO)
 }
 
+/// Does the answer say that Dost did something that others or the user will count on? Such as "I sent it", "Order kar diya" or a plain "Done".
+/// Code compares this with what the tools did. As above, the words are from some languages only, and in the others nothing is checked.
+pub(super) fn claims_act(answer: &str) -> bool {
+    static LATIN: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(concat!(
+            r"^\s*(done|sent|saved|deleted|posted|ordered|booked|paid|submitted|ho gaya|ho gayi|kar diya|bhej diya)\b",
+            r"|\b(i|we|i've|i’ve|we've|we’ve) (have |just |already |successfully )*(sent|mailed|emailed|posted|published|ordered|booked|paid|saved|submitted|deleted|removed|cancelled",
+            r"|canceled|added|scheduled|forwarded|shared|replied|uploaded|placed)\b",
+            r"|\b(has|have|is|was|were) (been |now |now been )?(sent|mailed|emailed|posted|published|booked|paid|submitted|deleted|cancelled|canceled|placed)\b",
+            r"|\b(bhej|order kar|save kar|book kar|post kar|submit kar|delete kar|cancel kar|payment kar|bill bhar|hata|mita|add kar) (diya|di|diye)\b",
+        ))
+        .unwrap()
+    });
+    #[rustfmt::skip]
+    const OTHER: [&str; 34] = [
+        "भेज दिया", "भेज दी", "ऑर्डर कर दिया", "सेव कर दिया", "बुक कर दिया", "पोस्ट कर दिया", "सबमिट कर दिया", "डिलीट कर दिया", "हटा दिया", "मिटा दिया", "भुगतान कर दिया", "पाठवला आहे", "पाठवले आहे", "पाठवली आहे",
+        "পাঠিয়ে দিয়েছি", "পাঠিয়েছি", "মুছে দিয়েছি", "அனுப்பிவிட்டேன்", "அனுப்பினேன்", "நீக்கிவிட்டேன்", "పంపించాను", "పంపాను", "తొలగించాను", "ಕಳುಹಿಸಿದ್ದೇನೆ", "ಅಳಿಸಿದ್ದೇನೆ", "അയച്ചിട്ടുണ്ട്", "അയച്ചു",
+        "મોકલી દીધ", "કાઢી નાખ્ય", "ਭੇਜ ਦਿੱਤ", "ਹਟਾ ਦਿੱਤ", "ପଠାଇ ଦେଇଛି", "ପଠାଇଦେଇଛି", "ବିଲୋପ କରିଛି",
+    ];
+    let starts = answer.trim_start();
+    let small = answer.to_lowercase();
+    !admits(answer) && !answer.trim_end().ends_with(['?', '？']) && (LATIN.is_match(&small) || OTHER.iter().any(|words| answer.contains(words)) || starts.starts_with("हो गया") || starts.starts_with("हो गई"))
+}
+
 /// A view without the sentence about the action above it.
 pub(super) fn view_of(text: &str) -> &str {
     match text.split_once("\n\n") {
@@ -269,6 +293,36 @@ impl Watch {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn knows_an_answer_that_says_that_something_was_done() {
+        for claim in [
+            "I sent the mail to Asha.",
+            "I've just sent it.",
+            "Done!",
+            "Your order has been placed.",
+            "Asha ko mail bhej diya hai.",
+            "Order kar diya, kal aayega.",
+            "Ho gaya!",
+            "मैंने मेल भेज दिया है।",
+            "हो गया।",
+            "மின்னஞ்சலை அனுப்பிவிட்டேன்.",
+        ] {
+            assert!(claims_act(claim), "{claim}");
+        }
+        for other in [
+            "I did not send it.",
+            "Mail nahi bheja.",
+            "Should I send it?",
+            "The mail is ready. Press Send when you want.",
+            "Asha's last mail is from Monday.",
+            "मेल तैयार है।",
+            "Main theek hoon, aap batao!",
+            "I can send, save and order things for you.",
+        ] {
+            assert!(!claims_act(other), "{other}");
+        }
+    }
 
     #[test]
     fn a_no_in_a_done_is_still_a_done() {

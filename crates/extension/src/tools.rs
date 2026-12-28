@@ -3,7 +3,10 @@ use std::rc::Rc;
 
 use dost_core::{
     Result,
-    agent::tool::{Facts, Output, Tool, same_item, text, yes},
+    agent::{
+        links::link_acts,
+        tool::{Facts, Output, Tool, same_item, text, yes},
+    },
 };
 use serde_json::json;
 
@@ -85,11 +88,10 @@ pub fn page_tools(browser: &Rc<Browser>) -> Vec<Tool> {
         .risky(with!(|b, args| {
             let Some(item) = b.describe(args["ref"].clone()).await? else { return Ok(None) };
             same_item(&args, &item.name)?;
-            // A link to "#" goes nowhere: a script of the page does the work, such as Delete or Pay.
-            if item.role == "link" && (item.href.starts_with("http:") || item.href.starts_with("https:")) && !item.href.ends_with('#') {
-                return Ok(None);
-            }
-            let action = format!("click the {} \"{}\"", item.role, item.name);
+            // An ordinary link only opens a page. A link such as "Delete" or "Log out" goes to the gate.
+            let acts = if item.role == "link" { link_acts(&item.name, &item.href) } else { Some(String::new()) };
+            let Some(goes) = acts else { return Ok(None) };
+            let action = format!("click the {} \"{}\"{goes}", item.role, item.name);
             Ok(facts(item, action))
         })),
         Tool::new(

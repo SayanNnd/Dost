@@ -8,7 +8,7 @@ use std::{
 use dost_core::{
     Error, LocalBoxFuture, Result,
     agent::{
-        computer_tools::{Computer, Item, Window, computer_tools},
+        computer_tools::{Computer, Item, Window, computer_tools, focus_of},
         guide::guide_tool,
         prompt::DESKTOP,
         tool::{Args, web_address},
@@ -275,7 +275,11 @@ impl<W: World> Computer for Desktop<W> {
     }
 
     fn front(&self) -> LocalBoxFuture<'_, Result<Item>> {
-        Box::pin(async { Ok(serde_json::from_value(self.driver.call("view", json!({})).await?)?) })
+        Box::pin(async {
+            let view = self.driver.call("view", json!({})).await?;
+            let focus = focus_of(view["text"].as_str().unwrap_or_default());
+            Ok(Item { focus, ..serde_json::from_value(view)? })
+        })
     }
 
     fn under(&self) -> LocalBoxFuture<'_, Result<Item>> {

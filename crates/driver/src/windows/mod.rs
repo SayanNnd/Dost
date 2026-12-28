@@ -430,7 +430,7 @@ impl Desk {
         match role_of(e, kind, &children) {
             Some(role) if has_size && (!name.is_empty() || role == "textbox" || role == "dropdown") => {
                 let number = self.number_of(e);
-                let head = format!("[{number}] {role} \"{}\"", cut(name.clone(), 120));
+                let head = format!("[{number}] {role} \"{}\"", as_name(&name, 120));
                 let State { value, more, private, empty } = state_of(e, role);
                 let own = value.is_empty() || self.typed.get(&number).is_some_and(|typed| *typed == value);
                 let shown_value = match value.as_str() {
@@ -446,7 +446,7 @@ impl Desk {
                 skip_text = &name;
             }
             _ if matches!(kind, UIA_TextControlTypeId | UIA_EditControlTypeId) && has_size && name.chars().count() > 1 && !parent_name.contains(&name) => {
-                lines.push(Line { text: cut(name, 240), without_value: None, private: false, shown: shown(), area });
+                lines.push(Line { text: as_text(name, 240), without_value: None, private: false, shown: shown(), area });
                 return;
             }
             _ => {}
@@ -483,7 +483,7 @@ impl Desk {
             };
             Ok(json!({
                 "role": role_of(e, kind, &children(e)).unwrap_or("item"),
-                "name": cut(squash(&e.CurrentName().unwrap_or_default().to_string()), 120),
+                "name": as_name(&squash(&e.CurrentName().unwrap_or_default().to_string()), 120),
                 "url": url,
                 "app": native::app_of(self.target),
                 "title": native::title_of(self.target),
@@ -604,7 +604,7 @@ impl Desk {
         }
         let app = native::app_of(self.target);
         Ok(json!({
-            "name": cut(squash(&name), 80),
+            "name": as_name(&squash(&name), 80),
             "site": self.site_of(e),
             "browser": is_browser(&app),
             "app": app,

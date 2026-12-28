@@ -3,7 +3,7 @@ use std::rc::Rc;
 use dost_core::{
     LocalBoxFuture, Result,
     agent::{
-        computer_tools::{Computer, Item, LEAVES, Window, computer_tools},
+        computer_tools::{Computer, Item, LEAVES, Window, computer_tools, focus_of},
         tool::{Args, Facts, to_schema},
     },
 };
@@ -46,6 +46,29 @@ async fn buttons_go_to_the_gate_ordinary_links_and_fields_do_not() {
     // A link to "#" goes nowhere: a script of the page does the work, such as Delete or Pay.
     assert!(click("link", "https://a.in/mail#").await.is_some());
     assert_eq!(click("textbox", "").await, None);
+}
+
+#[tokio::test]
+async fn a_link_that_acts_goes_to_the_gate() {
+    let click = |name: &str, url| facts(Fake(Item { name: name.into(), ..Fake::new("link", url).0 }, false), "click", json!({ "ref": 1 }));
+    let action = async |name, url| click(name, url).await.map(|facts| facts.action);
+    assert_eq!(action("Log out", "https://a.in/x").await.as_deref(), Some("click the link \"Log out\""));
+    assert_eq!(action("Click here", "https://a.in/unsubscribe?id=4").await.as_deref(), Some("click the link \"Click here\", which goes to \"unsubscribe\""));
+    assert_eq!(action("Orders", "https://a.in/orders").await, None);
+}
+
+#[tokio::test]
+async fn a_key_on_a_button_names_that_button() {
+    assert_eq!(focus_of("Program: mail\n\n[2] textbox \"To\" value=\"asha\"\n[7] button \"Send\" (cursor is here)\n"), "button \"Send\"");
+    assert_eq!(focus_of("[2] textbox \"To\" value=\"a \"b\"\" (cursor is here)"), "textbox \"To\"");
+    assert_eq!(focus_of("Text (cursor is here)\n[7] button \"Send\""), "");
+    let press = async |focus: &str, keys: &str| {
+        let fake = Fake(Item { focus: focus.into(), ..Fake::new("window", "").0 }, false);
+        facts(fake, "press_key", json!({ "keys": keys })).await.unwrap().action
+    };
+    assert_eq!(press("button \"Send\"", "space").await, "press space on the button \"Send\"");
+    assert_eq!(press("textbox \"To\"", "enter").await, "press enter in the textbox \"To\"");
+    assert_eq!(press("", "space").await, "press space");
 }
 
 #[tokio::test]

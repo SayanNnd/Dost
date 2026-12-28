@@ -2,7 +2,7 @@
 //! give it their own tools and show what it emits.
 use std::{
     cell::{Cell, RefCell},
-    collections::HashSet,
+    collections::HashMap,
     rc::Rc,
 };
 
@@ -53,6 +53,8 @@ const REST_AFTER_NOISE_MS: i64 = 6_000;
 /// Without Sarvam, each word would show the same problem again. After so many in a row the microphone closes.
 const FAILURES: u32 = 3;
 const DUE_CHECK_MS: u64 = 10_000;
+/// After a stop, Dost asks about the same task again when this time is over.
+const ASK_AGAIN_MS: i64 = 10 * 60_000;
 /// The last word is still on its way from the microphone when the user lets go of the key.
 pub(crate) const TAIL_MS: u64 = 250;
 /// Less sound than this is a tap and not a sentence. 32 bytes are one millisecond.
@@ -231,8 +233,9 @@ impl Engine {
         self.link.show_later().await;
         let engine = self.clone();
         rt::spawn(async move {
-            // When the disk does not take the change, the same question must not come again and again.
-            let mut asked = HashSet::new();
+            // Until when Dost is quiet about a task. After an answer that is for ever: when the disk does not take the change, the same question must not
+            // come again and again.
+            let mut quiet: HashMap<(String, i64), i64> = HashMap::new();
             while !engine.closed.is_cancelled() {
                 for task in engine.link.later.due(rt::now_ms()).await.unwrap_or_default() {
                     if engine.closed.is_cancelled() {
@@ -240,14 +243,16 @@ impl Engine {
                     }
                     // The one before it can take long, and the user can remove this one in that time.
                     let there = engine.link.later.list().await.is_ok_and(|all| all.contains(&task));
-                    if !there || asked.contains(&(task.id.clone(), task.at)) {
+                    let key = (task.id.clone(), task.at);
+                    if !there || quiet.get(&key).is_some_and(|until| rt::now_ms() < *until) {
                         continue;
                     }
                     engine.emit(Event::Due(task.task.clone()));
+                    let answered = Cell::new(false);
                     let settled = async {
                         // Dost closes: nobody has answered, so the task stays for the next start.
                         if !engine.closed.is_cancelled() {
-                            asked.insert((task.id.clone(), task.at));
+                            answered.set(true);
                             let _ = engine.link.later.settle(&task, rt::now_ms()).await;
                             engine.link.show_later().await;
                         }
@@ -260,8 +265,10 @@ impl Engine {
                         engine.session.offer(&task.task, gone, settled).await;
                     } else {
                         engine.session.point_to(&task.task, &task.on, gone, settled).await;
-                        asked.insert((task.id.clone(), task.at));
+                        answered.set(true);
                     }
+                    // The user stopped the question and did not answer it. The task is still saved, and Dost asks again later.
+                    quiet.insert(key, if answered.get() { i64::MAX } else { rt::now_ms() + ASK_AGAIN_MS });
                 }
                 tokio::select! {
                     () = engine.closed.cancelled() => {}

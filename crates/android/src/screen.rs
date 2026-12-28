@@ -1,5 +1,5 @@
 //! Turns the items that the accessibility service sees into short text for the model, and says which of them are private.
-use dost_driver::rules::{cut, is_secret_name, squash};
+use dost_driver::rules::{as_name, as_text, cut, is_secret_name, squash};
 use serde::Deserialize;
 
 const LIMIT: usize = 9000;
@@ -127,7 +127,7 @@ impl Screen {
             node.own_words()
         };
         if !words.is_empty() {
-            return cut(words, 160);
+            return as_name(&words, 160);
         }
         if node.editable {
             return id_words(&node.id); // What is inside can be the secret that the user typed.
@@ -136,7 +136,7 @@ impl Screen {
         if inside.is_empty() {
             return id_words(&node.id);
         }
-        if inside.len() > TEXTS_OF_ONE_ITEM { String::new() } else { cut(inside.join(", "), 160) }
+        if inside.len() > TEXTS_OF_ONE_ITEM { String::new() } else { as_name(&inside.join(", "), 160) }
     }
 
     pub fn name(&self, item: usize) -> String {
@@ -185,7 +185,7 @@ impl Screen {
                 if owners[i].is_some_and(|o| !names[o].is_empty() || self.items[o].editable) {
                     continue;
                 }
-                cut(node.own_words(), 400)
+                as_text(node.own_words(), 400)
             };
             if line.is_empty() || line == last {
                 continue;
