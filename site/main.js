@@ -101,16 +101,18 @@ document.fonts?.ready.then(fit);
 
 // ---------------------------------------------------------------- the download
 
-// The links in the page are for the version of today. When there is a newer one, its files take their place.
-fetch('https://api.github.com/repos/SayanNnd/Dost/releases/latest').then((r) => r.json()).then(({ assets = [] }) => {
-  for (const link of document.querySelectorAll('[data-file]')) {
-    const file = assets.find(({ name }) => name.startsWith(link.dataset.file));
-    if (file) link.href = file.browser_download_url;
-  }
+// Keep the bundled release if GitHub is unavailable or the new release is incomplete.
+fetch('https://api.github.com/repos/SayanNnd/Dost/releases/latest').then((r) => r.json()).then(({ assets = [], tag_name, html_url }) => {
+  const links = [...document.querySelectorAll('[data-file]')];
+  const files = links.map((link) => {
+    const [prefix, suffix] = link.dataset.file.split('*');
+    return assets.find(({ name }) => suffix ? name.startsWith(prefix) && name.endsWith(suffix) : name === prefix);
+  });
+  if (!files.every(Boolean)) return;
+  links.forEach((link, i) => { link.href = files[i].browser_download_url; });
+  $('release').textContent = tag_name;
+  $('release').href = html_url;
 }).catch(() => {});
-if (!/Windows/.test(navigator.userAgent)) {
-  $('about').textContent = /Android|iPhone|iPad/.test(navigator.userAgent) ? 'Dost runs on a computer: Windows, or Chrome on any computer. There is no phone app yet.' : 'The app is for Windows. On this computer you can use Dost in Chrome.';
-}
 
 // ---------------------------------------------------------------- the languages
 

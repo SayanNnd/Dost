@@ -37,7 +37,7 @@
     <h1><span class="unseen">Namaste! I am Dost.</span><span id="hello" dir="auto" aria-hidden="true" lang="hi">नमस्ते!</span></h1>
     <p class="lead">I am Dost. Tell me what you need, in your own language, and I do it on your computer.</p>
     <p class="row"><a class="big" href="#get">Download</a><a class="soft" href="#try">See me work</a></p>
-    <p class="fine" id="about" role="status">Dost for Windows 10 or 11, 4.8 MB. Free and open source. <a href="#get">I use Chrome on another computer</a></p>
+    <p class="fine">Free and open source for Windows and Chrome. <a href="#get">Try the Linux and Android previews</a></p>
     <div id="flock" aria-hidden="true"></div>
   </section>
 
@@ -92,7 +92,7 @@
       <h3>What went wrong</h3>
       <p>One mail went out with no text in it, and I said that the text was there. Once I said that I wrote a password, but the field was empty. In one harder task I took the amount from the wrong bill. So read what I wrote before you say yes.</p>
     </div>
-    <p class="fine">Each task ran two times on 26 December 2026 with the real Sarvam models. The pages are our own practice pages, and the requests were typed, not spoken. v0.2 has small changes since that test.</p>
+    <p class="fine">Each task ran two times on 26 December 2026 with the real Sarvam models. The pages are our own practice pages, and the requests were typed, not spoken. These results predate v0.3.</p>
   </section>
 
   <section id="birds" class="pair" style="--w: var(--second); --on-w: var(--on-second)">
@@ -119,7 +119,7 @@
 
   <section id="get" style="--w: var(--accent); --on-w: var(--on-accent)">
     <h2>Chalo, install</h2>
-    <p class="lead">This is v0.2, from 27 December 2026. First make a key on <a href="https://indus.sarvam.ai/key-management">Indus by Sarvam</a>. Dost is free, but Sarvam can charge you for what your key uses.</p>
+    <p class="lead">Get Dost <a id="release" href="https://github.com/SayanNnd/Dost/releases/tag/v0.3">v0.3</a>. First make a key on <a href="https://indus.sarvam.ai/key-management">Indus by Sarvam</a>. Dost is free, but Sarvam can charge you for what your key uses.</p>
     <div class="ways">
       <article>
         <h3>Windows 10 or 11</h3>
@@ -129,20 +129,31 @@
           <li>Follow the short welcome: paste your key, then choose your language and your bird.</li>
           <li>Press <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>Space</kbd> and talk.</li>
         </ol>
-        <a class="big" data-file="Dost-Setup" href="https://github.com/SayanNnd/Dost/releases/latest/download/Dost-Setup-1.0.0.exe">Download for Windows</a>
+        <a class="big" data-file="Dost-Setup-*.exe" href="https://github.com/SayanNnd/Dost/releases/download/v0.3/Dost-Setup-1.0.0.exe">Download for Windows</a>
+        <a data-file="Dost-*-portable.exe" href="https://github.com/SayanNnd/Dost/releases/download/v0.3/Dost-1.0.0-portable.exe">Download the portable Windows app</a>
       </article>
       <article>
-        <h3>Chrome, on any computer</h3>
+        <h3>Chrome 116 or newer</h3>
         <p>Works on websites only. It is not in the Chrome store.</p>
         <ol>
           <li>Download <b>Dost-extension.zip</b> and unzip it.</li>
           <li>Open <code>chrome://extensions</code>, turn on <b>Developer mode</b>, click <b>Load unpacked</b> and choose the folder.</li>
           <li>Paste your key, allow the microphone, click <b>Save</b> and press <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>9</kbd>.</li>
         </ol>
-        <a class="big" data-file="Dost-extension" href="https://github.com/SayanNnd/Dost/releases/latest/download/Dost-extension.zip">Download for Chrome</a>
+        <a class="big" data-file="Dost-extension.zip" href="https://github.com/SayanNnd/Dost/releases/download/v0.3/Dost-extension.zip">Download for Chrome</a>
+      </article>
+      <article>
+        <h3>Linux preview</h3>
+        <p>For Ubuntu 24.04 or newer on x86-64. Tests passed on X11. We haven’t tried it on a real desktop or on Wayland yet.</p>
+        <a class="big" data-file="Dost-*-linux-x86_64.deb" href="https://github.com/SayanNnd/Dost/releases/download/v0.3/Dost-1.0.0-linux-x86_64.deb">Download .deb</a>
+        <a data-file="Dost-*-linux-x86_64.AppImage" href="https://github.com/SayanNnd/Dost/releases/download/v0.3/Dost-1.0.0-linux-x86_64.AppImage">Download AppImage</a>
+      </article>
+      <article>
+        <h3>Android preview</h3>
+        <p>We’ve tested this build only on an emulator. We haven’t tried it on a real phone yet.</p>
+        <a class="big" data-file="Dost-android-preview.apk" href="https://github.com/SayanNnd/Dost/releases/download/v0.3/Dost-android-preview.apk">Download APK</a>
       </article>
     </div>
-    <p class="fine">There is no phone app yet.</p>
     <footer>
       <p>Dost is a team entry for the Sarvam Year-End Hackathon 2026.</p>
       <p><a href="https://github.com/SayanNnd/Dost">Code on GitHub</a> <a href="https://github.com/SayanNnd/Dost/blob/main/LICENSE">MIT license</a></p>
