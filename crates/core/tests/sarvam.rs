@@ -148,12 +148,12 @@ fn a_step_after_a_problem_thinks_one_level_longer() {
 fn settings_without_the_new_switches_get_the_defaults_and_a_choice_stays() {
     let read = |text: &str| serde_json::from_str::<Settings>(text).unwrap();
     let old = read("{}");
-    assert!(old.planning && old.memory && old.reasoning == "low");
+    assert!(!old.planning && old.memory && old.reasoning == "low");
     assert!(!read(r#"{ "memory": false }"#).memory);
-    let chosen = read(r#"{ "planning": false, "reasoning": "medium" }"#);
-    assert!(!chosen.planning && chosen.reasoning == "medium");
+    let chosen = read(r#"{ "planning": true, "reasoning": "medium" }"#);
+    assert!(chosen.planning && chosen.reasoning == "medium");
     // The two are independent.
-    assert!(read(r#"{ "reasoning": "high" }"#).planning);
+    assert!(!read(r#"{ "reasoning": "high" }"#).planning);
 }
 
 #[test]

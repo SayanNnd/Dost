@@ -86,7 +86,7 @@ pub struct Settings {
     /// Who reads a spoken yes or no: prism, sarvam-1, sarvam-1-lora, muril, or version 2 of the last two with -v2.
     /// Everything else counts as prism. See `sarvam::local`.
     pub reply_reader: String,
-    /// "Multi-agent planning": a second request to Sarvam 105B plans beside the one that acts.
+    /// "Multi-agent planning": a second request to Sarvam 105B plans beside the one that acts. Off, because it did not finish more tasks.
     pub planning: bool,
     pub habits: Habits,
     /// Dost may remember preferences, corrections and ways that worked. The user can turn it off.
@@ -141,7 +141,7 @@ impl Default for Settings {
             chat_model: "glm5.3-flash".into(),
             reasoning: "low".into(),
             reply_reader: "prism".into(),
-            planning: true,
+            planning: false,
             habits: Habits::default(),
             memory: true,
             speech_input: true,

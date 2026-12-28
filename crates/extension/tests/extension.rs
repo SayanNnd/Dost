@@ -247,12 +247,12 @@ async fn a_private_value_goes_to_the_page_and_never_to_the_model() {
 }
 
 #[tokio::test]
-async fn multi_agent_planning_is_on_until_the_user_turns_it_off() {
-    for on in [true, false] {
+async fn multi_agent_planning_is_off_until_the_user_turns_it_on() {
+    for on in [false, true] {
         let mock = Mock::start().await;
         let mut settings = json!({ "apiKey": "test-key", "apiBase": mock.url, "language": "hi-IN" });
-        if !on {
-            settings["planning"] = false.into();
+        if on {
+            settings["planning"] = true.into();
         }
         let dost = Extension::launch(settings, false).await;
         dost.page("shop.html").await;
@@ -269,11 +269,12 @@ async fn multi_agent_planning_is_on_until_the_user_turns_it_off() {
         assert_eq!(mock.planned(), usize::from(on));
         if on {
             panel.see("#log", "Planning the steps").await;
+        } else {
             let setup = dost.setup().await;
-            assert_eq!(setup.eval("document.querySelector('[name=planning]').checked").await.unwrap(), true);
+            assert_eq!(setup.eval("document.querySelector('[name=planning]').checked").await.unwrap(), false);
             setup.eval("(() => { document.querySelector('[name=planning]').click(); document.getElementById('form').requestSubmit(); })()").await.unwrap();
             let saved = "chrome.storage.local.get('planning').then((s) => s.planning)";
-            wait_for("the change is saved", 5_000, async || Ok((setup.eval(saved).await? == false).then_some(()))).await;
+            wait_for("the change is saved", 5_000, async || Ok((setup.eval(saved).await? == true).then_some(()))).await;
         }
         dost.close().await;
     }

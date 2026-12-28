@@ -285,7 +285,7 @@ The executor is the agent loop: it has the tools, the safety gate and the conver
 3. When two steps in a row change nothing, the planner looks one more time: at the newest view, at what worked and at what failed.
 4. When the task ends or the user stops it, the request of the planner is dropped.
 
-"Multi-agent planning" in the settings turns this off. It does not depend on the setting for reasoning.
+"Multi-agent planning" in the settings turns this on. It starts off (D-74), and it does not depend on the setting for reasoning.
 
 For a request with two or more results, the model keeps a checklist (`checklist.rs`). A part counts as done only when the words that the model gives as proof were on the screen after the list began. An answer with an open part goes back to the model one time.
 

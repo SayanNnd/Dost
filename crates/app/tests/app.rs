@@ -1074,13 +1074,13 @@ async fn looks_at_one_display_and_only_after_the_user_allowed_it() {
 }
 
 #[tokio::test]
-async fn multi_agent_planning_is_on_until_the_user_turns_it_off() {
+async fn multi_agent_planning_is_off_until_the_user_turns_it_on() {
     let mock = Mock::start().await;
     let dost = start(&mock, json!([])).await;
     dost.overlay().eval("window.__TAURI__.core.invoke('open_settings')").await.unwrap();
     let settings = dost.settings();
     settings.see("#tiles", "Privacy").await; // The page is ready.
-    assert_eq!(settings.eval("document.querySelector('[name=planning]').checked").await.unwrap(), true);
+    assert_eq!(settings.eval("document.querySelector('[name=planning]').checked").await.unwrap(), false);
     let begin = || {
         let look = || step(|_| Say::Tool("read_screen", json!({})));
         mock.plan([look(), look(), look(), step(|_| words("Bill 620 rupaye ka hai."))]);
@@ -1091,18 +1091,19 @@ async fn multi_agent_planning_is_on_until_the_user_turns_it_off() {
     begin();
     dost.overlay().ask("pehle mail dekho phir bill ka daam batao").await;
     dost.answer("Bill 620").await;
-    assert_eq!(mock.planned(), 1);
-    let bodies = mock.state().bodies.concat();
-    assert!(bodies.contains("Not from the user: your own planner"), "the agent got the plan");
+    assert_eq!(mock.planned(), 0);
 
     settings.eval("document.querySelector('[name=planning]').click()").await.unwrap();
     let saved = "window.__TAURI__.core.invoke('settings').then((s) => s.planning)";
-    wait_for("the change is saved", 5_000, async || Ok((settings.eval(saved).await? == false).then_some(()))).await;
+    wait_for("the change is saved", 5_000, async || Ok((settings.eval(saved).await? == true).then_some(()))).await;
     begin();
-    mock.plan([step(|_| Say::Tool("read_screen", json!({}))), step(|_| words("Phir se."))]);
+    let look = || step(|_| Say::Tool("read_screen", json!({})));
+    mock.plan([look(), look(), look(), step(|_| words("Phir se."))]);
     dost.overlay().ask("pehle mail dekho phir bill ka daam batao").await;
     dost.answer("Phir se").await;
     assert_eq!(mock.planned(), 1);
+    let bodies = mock.state().bodies.concat();
+    assert!(bodies.contains("Not from the user: your own planner"), "the agent got the plan");
     dost.close().await;
 }
 

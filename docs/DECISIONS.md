@@ -145,10 +145,10 @@ Each decision has a number that never changes. To add one, copy the template at 
 
 ## D-15: A planner beside the agent
 
-- **Decision:** for a request with several parts, a second Sarvam 105B request writes a short plan with "Done when", while the agent already works. It has no tools. The agent gets the plan between two steps, as advice, and only when it is not too old. After a stall there is one new plan. "Multi-agent planning" in the settings turns it off.
+- **Decision:** for a request with several parts, a second Sarvam 105B request writes a short plan with "Done when", while the agent already works. It has no tools. The agent gets the plan between two steps, as advice, and only when it is not too old. After a stall there is one new plan. "Multi-agent planning" in the settings turns it on; it starts off since D-74.
 - **Other choice:** plan first and then act. Then every task starts later.
 - **Price:** one Prism question for each request of five words or more, and one or two more requests to Sarvam 105B for a complex task.
-- **Gain:** not measured yet. `dost-eval --compare planning` does each task with and without it.
+- **Gain:** none that we could measure, see D-74. `dost-eval --compare planning` does each task without and with it.
 - **Limit:** the planner does not see the screen for its first plan. It can only advise: every click and every question to the user stay in the agent and its safety gate.
 - **Proof:** `crates/core/src/agent/planner.rs`, `crates/core/tests/planner.rs`.
 
@@ -547,6 +547,42 @@ Each decision has a number that never changes. To add one, copy the template at 
 - **Gain:** the user keeps the bird and changes only the tone. The style is not saved in the talk, so the talk goes on and the next answer already has the new tone.
 - **Limit:** the words come from the model, and it can forget the joke or the swear word in one answer.
 - **Proof:** `profanity_and_funny_are_two_switches_that_do_not_depend_on_the_bird`, `a_new_tone_counts_from_the_next_answer_in_the_same_talk`, `every_switch_of_the_settings_stays_after_a_restart`
+
+## D-73: "Here" means the window in front
+
+- **Decision:** when the request says "here", "yahan" or "isme", does not ask to open something, and the model wants to open a program first, Dost holds that step one time and says: the user means the window in front. When the model still wants to open it, it can. The description of the `paint` tool says that a canvas in a page or in any program is enough.
+- **Other choice:** only words in the prompt. We tried it, and it was not enough.
+- **Price:** one more request in the rare case that the user says "here" and wants another program.
+- **Gain:** "Yahan ek ghar banao" opened Windows Paint while a page for drawing was in front.
+- **Measured** (28 Dec, the real model with a made-up screen): before, 0 of 8 runs drew in the window in front. After, 11 of 11. "Paint kholo aur ek ghar banao" still opens Paint, 3 of 3.
+- **Limit:** not measured with the real mouse.
+- **Proof:** `here_means_the_window_in_front_and_not_a_program_with_the_same_name` in `crates/core/tests/done.rs`
+
+## D-74: Planning starts off
+
+- **Decision:** "Multi-agent planning" is off for a new user. The switch stays. A user who has saved settings keeps the old choice.
+- **Other choice:** on, as before, because hard tasks could need it. The rule from #34 was: planning stays on only with a gain that repeats on hard tasks.
+- **Price:** when the work stalls, no second request looks for another way. Dost still thinks harder after a failure.
+- **Gain:** one or two requests less for a long task, and a shorter wait in the slowest runs: 24.5 s, not 56.5 s.
+- **Measured** (26 to 28 Dec, Sarvam 105B at Low): 136 of 143 runs passed with planning, 139 of 143 without. In one run with planning the wrong tea went into the cart. The difference is small, so this says "no gain" and not "worse".
+- **Proof:** `multi_agent_planning_is_off_until_the_user_turns_it_on` in `crates/app/tests/app.rs` and `crates/extension/tests/extension.rs`
+
+## D-75: Dost waits 0.7 s of silence before a sentence is over
+
+- **Decision:** the wait stays at 700 ms, although it is the longest fixed wait before Dost begins.
+- **Other choice:** 500 ms or 300 ms.
+- **Price:** the text of a sentence comes about 0.9 s after the last sound.
+- **Measured** (28 Dec, the voice of Bulbul into the real Saaras, 4 sentences in Hindi, Hinglish, Tamil and English, 3 times each; 3 sentences with a pause in the middle):
+
+| Silence | Last sound to final text, middle and longest | Whole sentences in one piece | With a pause of 0.35 s, 0.55 s, 0.85 s |
+|---|---|---|---|
+| 300 ms | 580 ms, 754 ms | 6 of 12 | 2, 0 and 0 of 3 |
+| 500 ms | 755 ms, 866 ms | 12 of 12 | 3, 2 and 0 of 3 |
+| 700 ms | 943 ms, 1025 ms | 12 of 12 | 3, 3 and 0 of 3 |
+
+- **Gain:** half a sentence is a wrong task: "Write a mail to Asha" and then "and ask about the meeting". 0.2 s is not worth that.
+- **Limit:** a made-up voice and a small number of sentences. Real people pause longer.
+- **Proof:** `stt_url` in `crates/core/src/sarvam/stt.rs`
 
 ## Template
 

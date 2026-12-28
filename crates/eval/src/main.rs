@@ -4,10 +4,10 @@
 //!   cargo run -p dost-eval -- --extension            the browser extension. Every system
 //!   cargo run -p dost-eval -- --runs 3 --only shop   more runs, fewer tasks
 //!   cargo run -p dost-eval -- --part 1/2             only every second task, so two computers can share the work
-//!   cargo run -p dost-eval -- --compare planning     each task two times: with and without that part, one after the other
-//!                                                    also: notepad, think-harder, checklist, step-budget, or all for each of them
-//!   cargo run -p dost-eval -- --compare freefall     the same without the first look and the short waits. glm: with Sarvam 105B
-//!   cargo run -p dost-eval -- --without planning     one time, without that part. --reasoning high: another level
+//!   cargo run -p dost-eval -- --compare notepad      each task two times: with and without that part, one after the other
+//!                                                    also: think-harder, checklist, step-budget, or all for each of them
+//!   cargo run -p dost-eval -- --compare planning     the same, but this one starts off, so the second time has it. Also freefall. glm: with GLM 5.3 Flash
+//!   cargo run -p dost-eval -- --without notepad      one time, without that part. --reasoning high: another level
 //!   cargo run -p dost-eval -- --steam Hades          the real Steam on this computer, with a game that is installed
 //! Requests are typed and not spoken, so this measures the agent and not the microphone.
 mod tasks;
@@ -99,11 +99,10 @@ impl Report {
     }
 }
 
-/// These settings without one part.
+/// These settings without one part, or with it when it starts off.
 fn without(settings: &Settings, part: &str) -> Settings {
     let mut settings = settings.clone();
     match part {
-        "planning" => settings.planning = false,
         "notepad" => settings.habits.notepad = false,
         "think-harder" => settings.habits.think_harder = false,
         "checklist" => settings.habits.checklist = false,
@@ -111,7 +110,9 @@ fn without(settings: &Settings, part: &str) -> Settings {
         "verify" => settings.habits.verify = false,
         // Not a part, but another level: the same task also without any thinking.
         "thinking" => settings.reasoning = "none".into(),
-        "freefall" => settings.freefall = false,
+        // The other way round, because these two start off: the same task also with them.
+        "planning" => settings.planning = true,
+        "freefall" => settings.freefall = true,
         // Not a part: the same task with the other model.
         "glm" => settings.chat_model = "sarvam-105b".into(),
         other => stop(&format!("Dost has no part {other}. Use {}.", PARTS.join(", "))),
@@ -474,7 +475,11 @@ fn main() {
     }
     let mut setups = vec![("".to_owned(), settings.clone())];
     let parts = if compare == "all" { PARTS.to_vec() } else { vec![compare.as_str()] };
-    setups.extend(parts.into_iter().filter(|part| !part.is_empty()).map(|part| (format!("without {part}"), without(&settings, part))));
+    setups.extend(parts.into_iter().filter(|part| !part.is_empty()).map(|part| {
+        // These start off, so their other setup is the one that has it.
+        let word = if ["planning", "freefall", "glm"].contains(&part) { "with" } else { "without" };
+        (format!("{word} {part}"), without(&settings, part))
+    }));
     let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().expect("a runtime");
     LocalSet::new().block_on(&runtime, measure(&setups, runs, &only, part, extension, game.as_deref()));
 }

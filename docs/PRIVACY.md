@@ -8,7 +8,8 @@
 - On Android (preview), a picture of the screen only when a task needs to see something that has no text. Dost then shows "Looking at a picture of the screen".
 - The sentences that Dost says.
 - Your name, if you gave one in the welcome tour or in the settings, with each request. You can leave it empty.
-- For a long task, your request a second time, to a planner: also Sarvam 105B, without tools. When the work stalls, it also gets the last steps and the text of the window. The setting "Multi-agent planning" turns this off.
+- If you choose GLM 5.3 Flash as the chat model in the settings (it starts as Sarvam 105B): your tasks go to that model in place of Sarvam 105B. It also runs on Sarvam. The words that you dictate still go to Sarvam 105B.
+- With "Multi-agent planning" on, for a long task: your request a second time, to a planner: also Sarvam 105B, without tools. When the work stalls, it also gets the last steps and the text of the window. This setting starts off.
 - Your reply when Dost asks for permission, with the question: Sarvam Prism reads it. If you choose a test model under "Who reads your yes or no", they go to that model on your computer, and to Prism only when the model does not answer.
 - What you say while a task is open, with your request: Sarvam Prism decides if it is a correction, a question, a task for later or a new task. For a question in between, the text that the tools showed in this conversation goes to Sarvam 105B again, without tools. An answer that you want in another language goes to Sarvam for the translation.
 - What you write in the chat of the app window, with the earlier messages of the same chat. The chat does not see your screen.
