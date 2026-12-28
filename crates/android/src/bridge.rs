@@ -113,6 +113,7 @@ impl Screen {
         match event {
             Event::Voice { id, block } => self.voice(*id, block),
             Event::Hush => self.show(&json!({ "type": "hush" })),
+            Event::Soft(on) => self.show(&json!({ "type": "soft", "payload": on })),
             event => self.show(&json!(event)),
         }
     }

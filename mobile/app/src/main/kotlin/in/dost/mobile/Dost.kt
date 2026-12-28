@@ -348,6 +348,7 @@ object Dost {
             val event = JSONObject(String(frame, 1, frame.size - 1))
             when (event.getString("type")) {
                 "hush" -> speaker.stop()
+                "soft" -> speaker.soften(event.getBoolean("payload"))
                 "call" -> hands.execute { call(from, event.getJSONObject("payload")) }
                 "reply", "words" -> main.post { onReply?.invoke(event) }
                 else -> main.post { if (from == session) show(event.getString("type"), event) }

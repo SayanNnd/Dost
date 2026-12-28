@@ -102,6 +102,11 @@ impl Dost {
                     set(&part, "stop", true.into());
                     voice(part)
                 }
+                Event::Soft(on) => {
+                    let part = js_sys::Object::new();
+                    set(&part, "soft", (*on).into());
+                    voice(part)
+                }
                 event => {
                     let event = to_js(event);
                     let get = |key: &str| js_sys::Reflect::get(&event, &key.into()).unwrap_or_default();

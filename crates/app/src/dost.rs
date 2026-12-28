@@ -1192,6 +1192,7 @@ impl Dost {
                 InvokeResponseBody::Raw(bytes)
             }
             Event::Hush => InvokeResponseBody::Json(r#"{"type":"voice","payload":{"stop":true}}"#.into()),
+            Event::Soft(on) => InvokeResponseBody::Json(json!({ "type": "voice", "payload": { "soft": on } }).to_string()),
             event => match serde_json::to_string(event) {
                 Ok(json) => InvokeResponseBody::Json(json),
                 Err(_) => return,

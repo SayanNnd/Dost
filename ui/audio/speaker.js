@@ -7,6 +7,7 @@ export class Speaker {
   #stopped = 0;
   #device = '';
   #meter = null;
+  #loudness = null;
   #wave = new Float32Array(1024);
 
   /** False when this system can play only on its default device. */
@@ -21,13 +22,15 @@ export class Speaker {
     await this.#ctx?.setSinkId(device).catch(() => this.route(''));
   }
 
-  play({ id, block, stop }, rate = 24000) {
+  play({ id, block, stop, soft }, rate = 24000) {
     if (stop) return this.stop();
+    if (soft !== undefined) return this.#soften(soft);
     if (id <= this.#stopped) return; // A late block of a sentence that was stopped.
     const ctx = (this.#ctx ??= new AudioContext({ sampleRate: rate, ...(this.#device && { sinkId: this.#device }) }));
     if (!this.#meter) {
       this.#meter = new AnalyserNode(ctx, { fftSize: 1024 });
-      this.#meter.connect(ctx.destination);
+      this.#loudness = new GainNode(ctx);
+      this.#meter.connect(this.#loudness).connect(ctx.destination);
     }
     if (id > this.#id) {
       this.#id = id;
@@ -44,6 +47,11 @@ export class Speaker {
     this.#at += buffer.duration;
     this.#sources.add(source);
     source.onended = () => this.#sources.delete(source);
+  }
+
+  /** Somebody talks into the sentence: the voice becomes low, and later normal again. */
+  #soften(on) {
+    this.#loudness?.gain.setTargetAtTime(on ? 0.2 : 1, this.#ctx.currentTime, 0.03);
   }
 
   /** How loud the sound is at this moment: 0 is silence, and speech is about 0.1. */

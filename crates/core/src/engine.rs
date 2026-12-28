@@ -66,6 +66,10 @@ pub(crate) const TAP_BYTES: usize = 32 * 500;
 pub(crate) const HOLD_LIMIT_BYTES: usize = 32 * 60_000;
 /// Elder mode: the user speaks again, so the words that Dost already has wait at least this long for the next ones.
 const NEXT_WORDS_MS: i64 = 4000;
+/// How long Dost talks low after a sound, when no words come.
+const SOFT_MS: u64 = 4500;
+/// After so many echoes of its own voice, Dost does not talk low any more.
+const MOST_ECHOES: u32 = 3;
 /// How long the parts of one request can wait for each other, all together.
 const LONGEST_WAIT_MS: i64 = 20_000;
 /// "Baad mein": the reminder of elder mode comes again after this time.
@@ -113,6 +117,9 @@ pub enum Event {
     },
     #[serde(skip)]
     Hush,
+    /// Somebody talks into the sentence, so the voice becomes low. False: normal again.
+    #[serde(skip)]
+    Soft(bool),
 }
 
 pub type Emit = Rc<dyn Fn(Event)>;
@@ -132,6 +139,8 @@ pub struct Engine {
     ear: Cell<u64>,
     /// When the user began the sentence that Dost hears now.
     began: Cell<Option<Began>>,
+    /// How often the microphone heard Dost and not the user.
+    echoes: Cell<u32>,
     last_active: Cell<i64>,
     always_on: Cell<bool>,
     failures: Cell<u32>,
@@ -231,6 +240,7 @@ impl Engine {
             emit,
             voice: RefCell::new(None),
             voice_id: Cell::new(0),
+            soft: Cell::default(),
             slow: Cell::new(false),
             reader: RefCell::default(),
         });
@@ -240,6 +250,7 @@ impl Engine {
             ears: RefCell::new(Ears::Closed),
             ear: Cell::new(0),
             began: Cell::default(),
+            echoes: Cell::default(),
             last_active: Cell::new(0),
             always_on: Cell::new(false),
             failures: Cell::new(0),
@@ -477,6 +488,7 @@ impl Engine {
             Heard::SpeechStart => {
                 self.began.set(Some(self.session.begins()));
                 self.active();
+                self.soften();
                 self.still_speaks();
             }
             Heard::Partial(text) => {
@@ -484,7 +496,9 @@ impl Engine {
                 self.still_speaks();
                 let before = self.parts.borrow().as_ref().map(|parts| parts.words.join(" ") + " ").unwrap_or_default();
                 self.emit(Event::Live(before + &text));
-                self.session.heard_partial(&text);
+                if self.session.heard_partial(&text) {
+                    self.own_voice();
+                }
             }
             Heard::Final { text, language } if self.link.settings.elder => {
                 self.active();
@@ -494,6 +508,9 @@ impl Engine {
                 self.active();
                 self.emit(Event::Live(String::new()));
                 let began = self.began.take().unwrap_or_else(|| self.session.begins());
+                if self.session.is_own_voice(&text, began) {
+                    return self.own_voice();
+                }
                 let engine = self.clone();
                 rt::spawn(async move { engine.session.heard_since(&text, language.as_deref(), began).await });
             }
@@ -501,6 +518,28 @@ impl Engine {
             Heard::Closed if self.always_on.get() => self.rest(),
             Heard::Closed => self.stop_listening(),
         }
+    }
+
+    /// Somebody talks into a sentence of Dost. Sarvam says so after 0.3 seconds, but the first words come after 1 to 4 seconds. So Dost talks low in
+    /// that time. The words of the user then make it quiet, and after a noise it goes on as before.
+    fn soften(self: &Rc<Self>) {
+        // Where the microphone hears Dost well, each sentence would become low.
+        if self.link.voice.borrow().is_none() || self.echoes.get() >= MOST_ECHOES {
+            return;
+        }
+        self.link.soft(true);
+        let (engine, sentence) = (self.clone(), self.link.voice_id.get());
+        rt::spawn(async move {
+            rt::sleep(rt::ms(SOFT_MS)).await;
+            if engine.link.voice_id.get() == sentence {
+                engine.link.soft(false);
+            }
+        });
+    }
+
+    fn own_voice(&self) {
+        self.echoes.set(self.echoes.get() + 1);
+        self.link.soft(false);
     }
 
     /// The next part is on its way, so the words before it wait for it.
@@ -515,6 +554,7 @@ impl Engine {
         let began = self.began.take().unwrap_or_else(|| self.session.begins());
         // The last sentence of Dost comes back here only after some seconds. It must not become a part of what the user says.
         if self.session.is_own_voice(&text, began) {
+            self.own_voice();
             return self.emit(Event::Live(self.parts.borrow().as_ref().map(|parts| parts.words.join(" ")).unwrap_or_default()));
         }
         let (first, so_far) = {
@@ -857,6 +897,7 @@ struct Link {
     emit: Emit,
     voice: RefCell<Option<(u32, Signal)>>,
     voice_id: Cell<u32>,
+    soft: Cell<bool>,
     /// The user asked for a slower voice.
     slow: Cell<bool>,
     reader: RefCell<Option<Reader>>,
@@ -909,6 +950,14 @@ impl Link {
         let result = until(&stop, work).await;
         self.voice.borrow_mut().take_if(|(voice, _)| *voice == id);
         if stop.is_cancelled() { Ok(()) } else { result }
+    }
+}
+
+impl Link {
+    fn soft(&self, on: bool) {
+        if self.soft.replace(on) != on {
+            (self.emit)(Event::Soft(on));
+        }
     }
 }
 
@@ -980,6 +1029,7 @@ impl Deps for Link {
             stop.cancel();
             (self.emit)(Event::Hush);
         }
+        self.soft(false); // For the next sentence.
     }
 
     fn place(&self) -> LocalBoxFuture<'_, String> {

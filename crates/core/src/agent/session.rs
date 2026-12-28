@@ -20,6 +20,7 @@ pub use list::{Change, Waits};
 use list::Queued;
 
 use super::{
+    echo::sounds_like,
     elder::{Again, CALL_FAMILY, Nag, OFFER, REMINDER, Reminded, asks_again, asks_for_home, is_done, wants_to_ask},
     follow::{
         Follow, When, Wish, asks_about, asks_for_language, asks_to_queue, clear_follow, ends_all, guess_follow, is_question, language_name, opening,
@@ -78,6 +79,11 @@ pub fn is_echo(heard: &str, spoken: &str) -> bool {
     let got = words(heard);
     let same = got.iter().filter(|w| said.contains(*w)).count();
     !got.is_empty() && same as f64 / got.len() as f64 >= 0.7
+}
+
+/// The same, also when Saaras wrote the words in other letters than Dost.
+fn comes_back(heard: &str, spoken: &str) -> bool {
+    is_echo(heard, spoken) || sounds_like(heard, spoken)
 }
 
 /// A short, plain refusal. It needs no model, and a wrong guess here only stops an action.
@@ -508,13 +514,16 @@ impl Session {
         self.deps.hush();
     }
 
-    /// Words arrive while the user is still talking. Two of them are enough to make Dost quiet.
-    pub fn heard_partial(&self, text: &str) {
+    /// Words arrive while the user is still talking. Two of them are enough to make Dost quiet. True when they are the voice of Dost.
+    pub fn heard_partial(&self, text: &str) -> bool {
         let saying = self.s.borrow().saying.clone();
-        if saying.is_some_and(|(_, saying)| words(text).len() >= 2 && !is_echo(text, &saying)) {
-            self.s.borrow_mut().cut = true;
-            self.deps.hush();
+        let Some((_, saying)) = saying.filter(|_| words(text).len() >= 2) else { return false };
+        if comes_back(text, &saying) {
+            return true;
         }
+        self.s.borrow_mut().cut = true;
+        self.deps.hush();
+        false
     }
 
     /// The user begins to talk now.
@@ -526,9 +535,9 @@ impl Session {
     pub fn is_own_voice(&self, text: &str, began: Began) -> bool {
         let s = self.s.borrow();
         let own = match &s.saying {
-            Some((_, saying)) => is_echo(text, saying),
+            Some((_, saying)) => comes_back(text, saying),
             // The echo of the last sentence begins while Dost still talks. How long Sarvam then waits for the end of it does not matter.
-            None => (self.deps.clock() - s.said_at < ECHO_TAIL_MS || began.at < s.said_at) && is_echo(text, &s.last_said),
+            None => (self.deps.clock() - s.said_at < ECHO_TAIL_MS || began.at < s.said_at) && comes_back(text, &s.last_said),
         };
         // A plain no to an open question always counts, also when Dost just said "yes or no". A yes gives a permission, so it counts only when it
         // cannot be the voice of Dost.

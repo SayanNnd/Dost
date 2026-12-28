@@ -9,6 +9,7 @@ use std::{
 use dost_core::{
     Error, LocalBoxFuture, Result,
     agent::{
+        echo::sounds_like,
         elder::{Nag, Reminded},
         follow::{Follow, asks_for_language, clear_follow},
         handoff::wait_for_user,
@@ -306,6 +307,20 @@ async fn dost_becomes_quiet_when_the_user_talks_but_not_for_its_own_echo() {
         assert_eq!(world.hushed.get(), 1);
         finish.notify_one();
     });
+}
+
+/// The first words of Saaras come in Latin letters. These are from the real one, on 28 December 2026: Dost asked in Hindi, and a voice talked into it.
+#[test]
+fn the_echo_of_dost_is_found_also_in_other_letters() {
+    let said = "मैं रवि को यह मेल भेजने वाला हूँ: कल पाँच बजे मिलते हैं। क्या मैं भेज दूँ? हाँ या नहीं बोलिए।";
+    for own in ["Main Ravi", "Kya main", "Kal pa", "Ravi ko yeh mail", "Kya main bhej doon", "haan ya nahi"] {
+        assert!(sounds_like(own, said), "{own}");
+    }
+    for user in ["Ruko kal", "With not tomor", "Ek min", "Many mee", "Naliki illa", "Date galat", "Ruko. Kal nahi.", "Meaning meeting", "Kal nahi parso", "Nahi nahi", "mat bhejo", "Asha ko bhejo", "Ruko"] {
+        assert!(!sounds_like(user, said), "{user}");
+    }
+    let tamil = "நான் ரவிக்கு இந்த மெயிலை அனுப்பப் போகிறேன்";
+    assert!(sounds_like("Naan Ravikku", tamil) && !sounds_like("Vendaam niruthu", tamil));
 }
 
 #[tokio::test]

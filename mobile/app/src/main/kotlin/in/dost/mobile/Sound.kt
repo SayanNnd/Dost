@@ -149,6 +149,7 @@ class Speaker(private val heard: (Boolean) -> Unit) {
     private var told = 0
     private var newest = 0
     private var stopped = 0
+    private var volume = 1f
 
     init {
         Thread({ while (true) write(blocks.take()) }, "dost-speaker").apply { isDaemon = true }.start()
@@ -162,6 +163,14 @@ class Speaker(private val heard: (Boolean) -> Unit) {
             newest = maxOf(newest, id)
         }
         blocks.put(Block(id, frame))
+    }
+
+    /** Somebody talks into the sentence: the voice becomes low, and later normal again. */
+    fun soften(on: Boolean) {
+        synchronized(lock) {
+            volume = if (on) 0.2f else 1f
+            track?.setVolume(volume)
+        }
     }
 
     fun stop() {
@@ -235,7 +244,10 @@ class Speaker(private val heard: (Boolean) -> Unit) {
         val size = maxOf(AudioTrack.getMinBufferSize(24000, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT), 9600)
         return AudioTrack.Builder().setAudioFormat(format).setAudioAttributes(USE).setBufferSizeInBytes(size).setTransferMode(AudioTrack.MODE_STREAM).build()
             // Else a short "Haan" would wait for the next sentence.
-            .apply { if (Build.VERSION.SDK_INT >= 31) startThresholdInFrames = 1200 }
+            .apply {
+                if (Build.VERSION.SDK_INT >= 31) startThresholdInFrames = 1200
+                setVolume(volume)
+            }
     }
 
     companion object {
