@@ -428,14 +428,14 @@ pre code { padding: 0; background: none; }
 .rows > p { padding: 8px 0 4px; }
 .rows > label:last-child, .rows > :last-child > label:last-child { border-bottom: 0; }
 #mascots h2, #start h2, #web h2, #memory h2, #switches h2, #gate h2, #devices h2 { --tile: var(--second); --on: var(--on-second); }
-#sound h2, #commands h2, #key h2, #open h2 { --tile: var(--chest); --on: var(--on-chest); }
+#sound h2, #commands h2, #key h2, #open h2, #relative h2 { --tile: var(--chest); --on: var(--on-chest); }
 #speech h2, #sight h2, #private h2, #help h2, #tuned h2, #linkedin h2 { --tile: var(--accent); --on: var(--on-accent); }
 #connections h2, #asking h2, #freefall h2, #background h2, #tone h2 { --tile: var(--bold); --on: var(--on-bold); }
 #settings #mascots h2, #settings #asking h2 { border-radius: 90px 28px 28px 28px; padding-top: 74px; }
 #settings #key h2, #settings #web h2, #settings #memory h2, #settings #devices h2 { border-radius: 28px 90px 28px 28px; }
 #settings #speech h2, #settings #commands h2, #settings #help h2, #settings #tuned h2, #settings #background h2 { border-radius: 28px 28px 90px 28px; }
 #settings #sound h2, #settings #sight h2, #settings #freefall h2, #settings #tone h2 { border-radius: 100px 100px 28px 28px; padding-top: 70px; }
-#settings #start h2, #settings #connections h2, #settings #open h2, #settings #linkedin h2 { border-radius: 28px 28px 28px 90px; }
+#settings #start h2, #settings #connections h2, #settings #open h2, #settings #linkedin h2, #settings #relative h2 { border-radius: 28px 28px 28px 90px; }
 #settings #switches h2, #settings #private h2, #settings #gate h2 { border-radius: 28px 90px 28px 90px; }
 #memory, #connections, #linkedin, #devices, #help { margin-top: 12px; }
 body:not(.new) :is(#memory, #connections, #devices) { margin-top: 0; } /* The first tile after the form: the form ends with a gap already. */
@@ -472,7 +472,7 @@ option { background: Canvas; color: CanvasText; }
 #relative blockquote { margin: 6px 0; padding: 16px 20px; border-radius: 20px; background: var(--panel); font-size: 17px; line-height: 1.6; user-select: text; }
 #relative mark { margin-left: 6px; padding: 1px 9px; border-radius: 999px; background: var(--accent); color: var(--on-accent); font-size: 12px; }
 #relative > .rows > p:empty { display: none; }
-#tone { margin-top: 11px; }
+#test-sound { margin-top: 11px; }
 #sound p:not(:empty), .guards-note:not(:empty), #memory-note:not(:empty), #github-note:not(:empty) { margin-top: 10px; }
 meter { width: 150px; }
 

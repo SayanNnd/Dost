@@ -677,6 +677,45 @@ Each decision has a number that never changes. To add one, copy the template at 
 - **Limit:** everybody in the same Sarvam workspace can see and use the voice, and the page says so before the recording. After the 204, Sarvam still spoke with the voice for up to 45 s; after 60 s it was gone, two times of two. The list of words about money is not complete in every language. A good imitation of a person who reads the sentence would pass, so this is a permission and no proof of who somebody is.
 - **Proof:** `crates/core/src/agent/voice.rs`, `crates/core/src/sarvam/voices.rs`, `crates/desktop/src/family.rs`, `crates/core/tests/voices.rs`, `crates/desktop/tests/family.rs`
 
+## D-77: A recording becomes a note on a page of its own
+
+- **Decision:** "Turn a recording into a note" sends a file that the user chose to Dictate of Sarvam (a job, up to one hour). The page says the length, the price and where the sound goes before it goes. The user gets a text to change and copy. Nothing in this path knows the agent or the session, so words in a recording start no task and answer no question: "send it" stays text.
+- **What to check:** the model lists names, dates and amounts, and code shows only those that stand in the note. A number that Saaras did not hear as a number gets "listen again". A number that somebody said and that is not in the note is shown too, because a speaker can correct a date.
+- **When the second step fails:** the words as heard are the note, and the page says so.
+- **Other choice:** Saaras and then Sarvam 105B, as in "Hold to dictate". Dictate does both in one request and takes a whole hour.
+- **Price:** ₹0.50 for one minute. Dost deletes the job at Sarvam when the note is here. While a job still runs, nobody can delete it, and Sarvam keeps it for 7 days.
+- **Measured** (28 Dec, a made-up voice in Hindi and English, 4 kinds of file): the note came after 3.5 to 5 s, and "14, nahi nahi, 16 January" became 16 January with 14 shown as left out. No recording of a real person was used.
+- **Proof:** `crates/core/src/sarvam/recording.rs`, `crates/core/tests/recording.rs`, `a_recording_becomes_a_note_only_after_the_user_sends_it_and_its_words_start_nothing`
+
+## D-78: Code compares two bills, and no model writes a number
+
+- **Decision:** the user chooses two files. Document AI reads each one, the user can correct the values beside the name of its file, and code makes the text: both months, both amounts, the difference and the last date. The translation counts only when it has the same numbers. The text stays on the page until the user copies it, so a second try can never send something two times.
+- **A question and no guess:** a month or an amount that is missing, two bills for the same month, another company, or a month between the two that is missing. For the last two the user can say that the files are right.
+- **Other choice:** Cowork of Sarvam, as #42 asks. It has no public API: it is a web app. Managed Agents has one, and Dost uses it for work in the background, but this task needs no agent.
+- **Price:** two files of one company and nothing else. Dost does not look for the bills itself.
+- **Measured** (28 Dec, 5 made-up papers): Document AI read the month of all 3 bills that have one ("NOV-2026", "दिसंबर 2026", "01/11/2026 to 30/11/2026"), and left it empty on the bill without a month and on a hospital card.
+- **Proof:** `crates/core/src/bills.rs`, `crates/core/tests/bills.rs`, `two_bills_become_a_text_and_a_missing_month_becomes_a_question`
+
+## D-79: Dost talks low at the first sound, and is quiet at the first words
+
+- **Decision:** when Sarvam hears that somebody begins to talk into a sentence of Dost, the voice goes down to a fifth at once. The first two words of the user then make it quiet. After 4.5 s without words it is normal again.
+- **The own voice:** the first words of Saaras come in Latin letters in every language ("Main Ravi" for मैं रवि). So `echo.rs` compares the consonants, in the order in which Dost says them. After three echoes of its own voice, Dost does not go down any more: the microphone hears it too well there.
+- **Other choice:** quiet at the first sound. Then a door or a cough ends a sentence.
+- **Measured** (28 Dec, 7 made-up sentences in Hindi, Tamil and English into a question of Dost, real Saaras). The voice of Dost was mixed into the microphone, as an echo canceller leaves it:
+
+| | Before | Now |
+|---|---|---|
+| Something happens to the voice of Dost, middle | 1.8 s (quiet) | 0.35 s (low), then quiet as before |
+| Dost stops itself, echo of -20 dB | 8 of 8 | 0 of 3 |
+| Dost stops itself, echo of -30 dB | 3 of 4 | 3 of 3. The rule for joined words came after that. It knows these words, but nobody measured it again |
+| Interruptions without an echo that were lost | 1 of 14 | the same |
+
+  The lost one was "Ruko" alone, which Saaras heard as "Ate". The message was still not sent: no interruption became a yes.
+- **No yes by accident:** an interruption takes the approval back, and the changed message gets a new question. A "haan" that began before the question opened does not count.
+- **Voice Agents of Sarvam:** not used. An agent can only be made by hand in their dashboard, and it needs its own key and the numbers of the organisation and the workspace. So #42 part 3 improves the present way, and the comparison with a Voice Agents session is open.
+- **Limit:** made-up voices and an added echo, no real room.
+- **Proof:** `the_echo_of_dost_is_found_also_in_other_letters`, `ruko_kal_nahi_parson_makes_dost_quiet_and_the_new_day_needs_its_own_yes`, `a_correction_that_does_not_arrive_leaves_the_mail_unsent`
+
 ## Template
 
 ```

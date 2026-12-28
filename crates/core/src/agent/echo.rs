@@ -47,6 +47,12 @@ pub fn sounds_like(heard: &str, spoken: &str) -> bool {
     if got.len() < 2 {
         return false;
     }
+    // "Kalpach puj" is कल पाँच बजे: when a sentence begins in the middle, two words can become one. Four sounds are enough to be sure.
+    let joined = |all: &[String]| all.concat().replace('n', "");
+    let run = joined(&got);
+    if run.len() >= 4 && joined(&said).contains(&run) {
+        return true;
+    }
     // "Nahi" and नहीं: many people do not write the last n.
     let bare = |word: &str| word.strip_suffix('n').unwrap_or(word).to_owned();
     let same = |i: usize, word: &str, said: &str| {

@@ -170,6 +170,12 @@ The first page has "Read a paper" for a PDF, JPEG or PNG of at most 10 MB: a bil
 5. Dost says the result in the language of the user. The user can correct each field.
 6. Only the button "Save reminder" saves a task, or in elder mode, which has no fields, a yes to "Should I remind you one day before?", with the amount or the time and the date in the question: the day before the last date at 9:00, or in one minute when that is over. It has the mark `remind`: at its time Dost says it, and no answer starts any work.
 
+"Compare two bills" reads two files in the same way (`bill_values`), with the month of the bill as one more value. The user checks the values, and `bills.rs` makes the text without a model (`compare_bills`). What is missing becomes a question.
+
+## A recording as a note
+
+`sarvam/recording.rs` starts a job at Dictate, asks every 5 seconds, takes the note and deletes the job. `read_note` compares the numbers in the note with the words as heard. The page (`ui/recording.js`) has no way to the agent.
+
 ## Pictures and meetings in Chat
 
 The chat page keeps its text in the local storage of the window, and pictures and transcripts in IndexedDB (`ui/store.js`). They go away with the last chat that has them.
@@ -349,10 +355,11 @@ The language stays until the user asks for another one. Without such a wish, Dos
 
 ## Talking at the same time
 
-- Two words from the user make Dost quiet at once (`heard_partial`).
+- The first sound makes the voice of Dost low (`Event::Soft`), because the first words come 1 to 4 seconds later. Two words from the user make Dost quiet at once (`heard_partial`).
+- A yes counts only when the user began it after the question opened (`Began`). In elder mode the words can arrive some seconds after that.
 - A complete sentence holds the work in progress until Dost knows what it means (see above).
 - The hotkey stops everything.
-- Chromium removes most echo. With "Ignore the sound of this computer" (on by default) it also removes what other programs play. `is_echo` also drops a sentence when 70% of its words are words that Dost is saying.
+- Chromium removes most echo. With "Ignore the sound of this computer" (on by default) it also removes what other programs play. `is_echo` also drops a sentence when 70% of its words are words that Dost is saying, and `echo.rs` does the same for words in other letters.
 - With "Hold to talk", the words wait until the key goes up. Sarvam gets `end`, sends the last words, and only then does the request begin.
 - The microphone closes after 45 quiet seconds, because open audio uses credits.
 

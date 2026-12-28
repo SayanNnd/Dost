@@ -357,7 +357,7 @@ async fn dost_becomes_quiet_when_the_user_talks_but_not_for_its_own_echo() {
 #[test]
 fn the_echo_of_dost_is_found_also_in_other_letters() {
     let said = "मैं रवि को यह मेल भेजने वाला हूँ: कल पाँच बजे मिलते हैं। क्या मैं भेज दूँ? हाँ या नहीं बोलिए।";
-    for own in ["Main Ravi", "Kya main", "Kal pa", "Ravi ko yeh mail", "Kya main bhej doon", "haan ya nahi"] {
+    for own in ["Main Ravi", "Kya main", "Kal pa", "Ravi ko yeh mail", "Kya main bhej doon", "haan ya nahi", "Kalpach puj"] {
         assert!(sounds_like(own, said), "{own}");
     }
     for user in ["Ruko kal", "With not tomor", "Ek min", "Many mee", "Naliki illa", "Date galat", "Ruko. Kal nahi.", "Meaning meeting", "Kal nahi parso", "Nahi nahi", "mat bhejo", "Asha ko bhejo", "Ruko"] {
