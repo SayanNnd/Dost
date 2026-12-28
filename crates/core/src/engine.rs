@@ -19,12 +19,14 @@ use crate::{
         later_tools::later_tools,
         memory_tools::memory_tools,
         prompt,
+        read_back::kept,
         run::{Chat, Step, StepState},
         safety::{Answer, Decide},
         session::{Change, Deps, Session, Show, Waits},
         sums::calculate,
         tool::{Tool, note},
     },
+    bills::{Bill, Compared, compare},
     dictation::Dictated,
     languages::speech_language,
     later::{Later, Repeat, Task, day_before},
@@ -750,6 +752,20 @@ impl Engine {
         let point = self.session.in_their_language(&paper.point.value).await;
         let words = format!("{words} {point}").trim().to_owned();
         Ok((paper, words))
+    }
+
+    /// Compares two bills with the values that the user saw and could correct. The draft is in the language of the user, and only when each number is
+    /// still the same there.
+    pub async fn compare_bills(&self, bills: &[Bill; 2], anyway: bool) -> Compared {
+        let found = compare(bills, anyway);
+        if found.draft.is_empty() {
+            return found;
+        }
+        let told = self.session.translated(&found.draft).await;
+        match kept(&found.draft, &told, &self.session.language()) {
+            Some(draft) => Compared { draft, ..found },
+            None => found,
+        }
     }
 
     /// Says what is on a paper, and asks if Dost should remind the user. Only a yes saves it. For a user who sees no form.

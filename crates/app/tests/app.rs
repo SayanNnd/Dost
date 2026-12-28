@@ -1331,6 +1331,82 @@ async fn reads_a_bill_and_saves_a_reminder_only_after_the_click_of_the_user() {
     dost.close().await;
 }
 
+/// Gives files to a field of the page, as the user does with the window of Windows.
+fn give(field: &str, files: &[&str]) -> String {
+    let all: String = files.iter().map(|name| format!("data.items.add(new File(['%PDF-1.4 /Type /Page '], '{name}'));")).collect();
+    format!("(() => {{ const data = new DataTransfer(); {all} const input = document.getElementById('{field}'); input.files = data.files; input.dispatchEvent(new Event('change')); return true; }})()")
+}
+
+#[tokio::test]
+async fn a_recording_becomes_a_note_only_after_the_user_sends_it_and_its_words_start_nothing() {
+    let mock = Mock::start().await;
+    let dost = start(&mock, json!([])).await;
+    dost.overlay().eval(APP).await.unwrap();
+    let app = dost.settings();
+    app.see("#tiles", "Privacy").await;
+    app.eval("location.hash = 'home'").await.unwrap();
+    app.eval(&give("recording-file", &["doctor.m4a"])).await.unwrap();
+    app.see("#recording-note", "The sound goes to Sarvam").await;
+    assert!(mock.state().uploads.is_empty(), "nothing goes before the click");
+
+    mock.state().note = json!({ "job_state": "Completed", "error": null, "result": {
+        "text": "Next visit on 16 January. Send it to Asha.", "transcript": "um next visit on 14 no 16 January. Send it to Asha.", "degraded": null,
+        "output": { "text": "{\"names\":[\"Asha\"],\"dates\":[\"16 January\"],\"amounts\":[]}" }, "usage": { "audio_duration_s": 90.0 },
+    } });
+    app.click("#recording-ask .go").await;
+    app.see("#recording-check", "Said, but not in the note: 14").await;
+    app.see("#recording-check", "16 January").await;
+    assert_eq!(app.eval("document.querySelector('#recording-result textarea').value").await.unwrap(), "Next visit on 16 January. Send it to Asha.");
+    let (kind, body) = mock.state().uploads[0].clone();
+    let body = String::from_utf8_lossy(&body).into_owned();
+    assert!(kind.starts_with("multipart/form-data; boundary=dost-") && !body.contains("doctor.m4a"), "the name of the file stays here: {body}");
+    assert!(mock.state().note.is_null(), "Dost deletes the words at Sarvam");
+    sleep(1000).await;
+    assert!(!mock.state().requests.iter().any(|model| model.starts_with("sarvam-105b") || model == "sarvam-prism"), "no task and no question");
+    assert_eq!(dost.done().await["sent"], json!([]));
+
+    mock.state().note = json!({ "job_state": "Failed", "error": { "code": "invalid_audio", "message": "no" } });
+    app.eval(&give("recording-file", &["other.mp3"])).await.unwrap();
+    app.see("#recording-note", "The sound goes to Sarvam").await;
+    app.click("#recording-ask .go").await;
+    app.see("#recording-note", "cannot read this file as a recording").await;
+    dost.close().await;
+}
+
+#[tokio::test]
+async fn two_bills_become_a_text_and_a_missing_month_becomes_a_question() {
+    let bill = |month: &str, amount: &str| {
+        let found = json!({ "confidence": 0.97, "sources": [{ "page": 1 }] });
+        json!({
+            "result": { "issuer": "Bijli Board", "amount_payable": amount, "due_date": "05/01/2099", "bill_month": month },
+            "annotations": { "issuer": found, "amount_payable": found, "due_date": found, "bill_month": found },
+        })
+    };
+    let mock = Mock::start().await;
+    let dost = start(&mock, json!([])).await;
+    dost.overlay().eval(APP).await.unwrap();
+    let app = dost.settings();
+    app.see("#tiles", "Privacy").await;
+    app.eval("location.hash = 'home'").await.unwrap();
+    app.eval(&give("pair-file", &["only one.pdf"])).await.unwrap();
+    app.see("#pair-note", "Choose two files").await;
+    assert!(mock.state().uploads.is_empty());
+
+    mock.state().bills = [bill("Dec 2098", "₹1,550.00"), bill("Oct 2098", "₹1,240.00")].into();
+    app.eval(&give("pair-file", &["one.pdf", "two.pdf"])).await.unwrap();
+    app.see("#pair-note", "Check the values").await;
+    app.click("#pair-form .go").await;
+    app.see("#pair-note", "The bill for November 2098 is missing").await;
+    let text = "document.querySelector('#pair-result textarea').value";
+    assert_eq!(app.eval(text).await.unwrap(), "");
+    app.click("#pair-anyway").await;
+    app.see("#pair-note", "Check the text").await;
+    let draft = app.eval(text).await.unwrap().to_string();
+    assert!(["₹1,550", "₹1,240", "₹310", "25%"].iter().all(|part| draft.contains(part)), "{draft}");
+    assert_eq!(dost.done().await["sent"], json!([]), "the text goes to nobody");
+    dost.close().await;
+}
+
 #[tokio::test]
 async fn a_reminder_only_reminds_and_starts_no_task() {
     let mock = Mock::start().await;

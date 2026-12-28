@@ -91,6 +91,10 @@ pub struct State {
     pub task_failed: bool,
     /// What Document AI finds in a file: the whole answer with the results.
     pub bill: Value,
+    /// The same for several files. The first job gets the first one.
+    pub bills: VecDeque<Value>,
+    /// What Dictate makes of a recording: the whole answer of the job.
+    pub note: Value,
     /// How a job of Document AI ends. Empty is "completed", and "running" never ends.
     pub job_status: String,
     /// How often the status is "running" before the end.
@@ -328,7 +332,16 @@ fn answer(request: &Request, state: &mut State) -> Response {
             };
             reply(200, &json!({ "status": status }))
         }
-        "/doc-ai/v1/job/job-1/results" => reply(200, &state.bill),
+        "/doc-ai/v1/job/job-1/results" => reply(200, &state.bills.pop_front().unwrap_or_else(|| state.bill.clone())),
+        "/v2/dictate/jobs" => {
+            state.uploads.push((request.headers.get("content-type").cloned().unwrap_or_default(), request.body.clone()));
+            reply(202, &json!({ "job_id": "note-1", "job_state": "Accepted" }))
+        }
+        "/v2/dictate/jobs/note-1" if request.method == "DELETE" => {
+            state.note = Value::Null; // The words are gone at Sarvam.
+            Response { status: 204, kind: "text/plain", body: vec![] }
+        }
+        "/v2/dictate/jobs/note-1" => reply(200, &state.note),
         _ => reply(404, &json!({ "error": { "message": "no route" } })),
     }
 }

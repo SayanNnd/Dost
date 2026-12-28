@@ -2,7 +2,7 @@
 use chrono::NaiveDate;
 use dost_core::{
     later::day_before,
-    sarvam::documents::{Field, Kind, read_date, read_result, reminder},
+    sarvam::documents::{Field, Kind, read_date, read_month, read_result, reminder},
 };
 use serde_json::{Value, json};
 
@@ -64,7 +64,7 @@ fn a_value_without_a_source_is_not_filled_in_and_a_weak_one_is_not_said() {
 
 #[test]
 fn dates_are_day_first_and_an_unclear_one_is_asked() {
-    for printed in ["05/01/2027", "5-1-27", "05.01.2027", "2027-01-05", "5 Jan 2027", "5th January, 2027", "January 5, 2027", "०५/०१/२०२७"] {
+    for printed in ["05/01/2027", "5-1-27", "05.01.2027", "2027-01-05", "5 Jan 2027", "5th January, 2027", "January 5, 2027", "०५/०१/२०२७", "5 जनवरी 2027", "०५ जनवरी, २०२७"] {
         assert_eq!(read_date(printed), Some(day(2027, 1, 5)), "{printed}");
     }
     for printed in ["01/25/2027", "31/02/2027", "5 January", "Jan 2027", "05/01/027", "within 15 days", ""] {
@@ -72,6 +72,21 @@ fn dates_are_day_first_and_an_unclear_one_is_asked() {
     }
     let bill = read_result(&answer(json!("01/25/2027"), 0.99, json!([{ "page": 1 }])), false);
     assert!(bill.sentence(day(2026, 12, 27)).contains("Which date is that?"));
+}
+
+#[test]
+fn the_month_of_a_bill_is_the_one_in_which_its_period_ends() {
+    // As Document AI read them from papers on 28 December 2026.
+    for printed in ["NOV-2026", "Nov 2026", "November, 2026", "11/2026", "नवंबर 2026", "नवम्बर २०२६", "01/11/2026 to 30/11/2026", "20 Oct 2026 - 19 Nov 2026", "16/11/2026"] {
+        assert_eq!(read_month(printed), Some(day(2026, 11, 1)), "{printed}");
+    }
+    let hindi = ["जनवरी", "फ़रवरी", "मार्च", "अप्रैल", "मई", "जून", "जुलाई", "अगस्त", "सितम्बर", "अक्टूबर", "नवंबर", "दिसंबर"];
+    for (month, name) in (1..).zip(hindi) {
+        assert_eq!(read_month(&format!("{name} 2026")), Some(day(2026, month, 1)), "{name}");
+    }
+    for printed in ["", "2026", "November", "this month", "13/2026"] {
+        assert_eq!(read_month(printed), None, "{printed}");
+    }
 }
 
 #[test]

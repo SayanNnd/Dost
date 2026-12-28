@@ -6,6 +6,7 @@ pub mod local;
 pub mod look;
 pub mod meetings;
 pub mod posts;
+pub mod recording;
 pub mod stt;
 pub mod translate;
 pub mod tts;

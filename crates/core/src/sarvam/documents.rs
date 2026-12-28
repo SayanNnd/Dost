@@ -20,6 +20,8 @@ pub const MOST_BYTES: usize = 10 * 1024 * 1024;
 /// Below this, Dost asks the user to check a value.
 const SURE: f64 = 0.9;
 const MONTHS: [&str; 12] = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
+/// How the same months begin in Hindi and Marathi. One month has more than one spelling, such as सितंबर and सितम्बर.
+const HINDI_MONTHS: [&str; 12] = ["जन", "फ", "मार", "अप", "म", "जून", "जुल", "अग", "सित", "अक", "नव", "दिस"];
 
 /// How often Dost asks if Sarvam is ready, and when it gives up.
 #[derive(Debug, Clone, Copy)]
@@ -66,6 +68,9 @@ pub struct Paper {
     pub due_date: Field,
     /// The same day as 2027-01-05, or None when the printed words do not name one day for sure.
     pub date: Option<String>,
+    /// The month of a bill as printed, and as 2026-12 when that names one month for sure.
+    pub period: Field,
+    pub month: Option<String>,
     /// The time of a visit.
     pub time: Field,
     /// What a letter is about, and its most important sentence.
@@ -102,6 +107,7 @@ fn schema() -> String {
             "amount_payable": text("Only on a bill: the amount to pay by the due date"),
             "amount_after_due_date": text("Only on a bill: the amount to pay after the due date"),
             "due_date": text("Only on a bill: the last date to pay without a late fee"),
+            "bill_month": text("Only on a bill: the month or the period that it is for. Never the last date to pay"),
             "visit_date": text("Only when a person must come somewhere, such as a next visit to a doctor: the date of that visit. Never the date on which the paper was written"),
             "visit_time": text("The time of that visit"),
             "medicine_name": text("Only on the box or strip of a medicine: its name"),
@@ -117,11 +123,11 @@ fn schema() -> String {
     .to_string()
 }
 
-/// A multipart/form-data body with the parts `file`, `schema` and `language`.
-fn form(boundary: &str, name: &str, mime: &str, file: &[u8], schema: &str, language: &str) -> Vec<u8> {
+/// A multipart/form-data body with a file (its name, its kind and its bytes) and some short parts.
+pub(super) fn form(boundary: &str, (name, mime, file): (&str, &str, &[u8]), parts: &[(&str, &str)]) -> Vec<u8> {
     let mut body = format!("--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"{name}\"\r\nContent-Type: {mime}\r\n\r\n").into_bytes();
     body.extend_from_slice(file);
-    for (part, value) in [("schema", schema), ("language", language)] {
+    for (part, value) in parts {
         body.extend(format!("\r\n--{boundary}\r\nContent-Disposition: form-data; name=\"{part}\"\r\n\r\n{value}").into_bytes());
     }
     body.extend(format!("\r\n--{boundary}--\r\n").into_bytes());
@@ -137,7 +143,7 @@ pub async fn read_paper(settings: &Settings, file: &[u8], language: &str, pace: 
         code => code,
     };
     let boundary = format!("dost-{}", uuid::Uuid::new_v4().simple());
-    let body = form(&boundary, name, mime, file, &schema(), code);
+    let body = form(&boundary, (name, mime, file), &[("schema", &schema()), ("language", code)]);
     let content = format!("multipart/form-data; boundary={boundary}");
     let started: Value = post_as(settings, "/doc-ai/v1/job/extract", &content, body).await?.json().await?;
     let job = started["job_id"]
@@ -226,7 +232,10 @@ pub fn read_result(answer: &Value, partial: bool) -> Paper {
     };
     let mut paper = Paper { kind, issuer: line("issuer"), partial, ..Paper::default() };
     match kind {
-        Kind::Bill => (paper.amount, paper.amount_after, paper.due_date) = (amount, line("amount_after_due_date"), last),
+        Kind::Bill => {
+            (paper.amount, paper.amount_after, paper.due_date, paper.period) = (amount, line("amount_after_due_date"), last, line("bill_month"));
+            paper.month = read_month(&paper.period.value).map(|month| month.format("%Y-%m").to_string());
+        }
         Kind::Visit => (paper.due_date, paper.time) = (visit, line("visit_time")),
         // Nothing else of a medicine counts, so nobody can take it for advice.
         Kind::Medicine => (paper.issuer, paper.medicine, paper.expiry) = (Field::default(), medicine, line("expiry_date")),
@@ -239,7 +248,7 @@ pub fn read_result(answer: &Value, partial: bool) -> Paper {
 }
 
 /// The digits of Indian scripts are at the same place in each block of 128 characters.
-fn ascii_digit(c: char) -> char {
+pub(crate) fn ascii_digit(c: char) -> char {
     let code = u32::from(c);
     match code % 0x80 {
         place @ 0x66..=0x6F if (0x900..0xD80).contains(&code) => char::from_digit(place - 0x66, 10).unwrap_or(c),
@@ -250,13 +259,17 @@ fn ascii_digit(c: char) -> char {
 /// Day first, as in India. None when the printed words do not name one day for sure.
 pub fn read_date(printed: &str) -> Option<NaiveDate> {
     let plain = printed.chars().map(ascii_digit).collect::<String>().to_lowercase();
-    let parts: Vec<&str> = plain.split(|c: char| !c.is_alphanumeric()).filter(|part| !part.is_empty()).collect();
+    // The virama and the dot below are parts of a Hindi word, not a space.
+    let parts: Vec<&str> = plain.split(|c: char| !c.is_alphanumeric() && !matches!(c, '\u{93c}' | '\u{94d}')).filter(|part| !part.is_empty()).collect();
     let [first, second, third] = parts[..] else { return None };
     let number = |word: &str| {
         let digits = ["st", "nd", "rd", "th"].into_iter().find_map(|end| word.strip_suffix(end)).unwrap_or(word);
         digits.parse::<u32>().ok()
     };
-    let month = |word: &str| (1u32..).zip(MONTHS).find(|(_, name)| word.len() >= 3 && name.starts_with(word)).map(|(month, _)| month);
+    let month = |word: &str| {
+        let is = |(name, hindi): (&str, &str)| word.len() >= 3 && name.starts_with(word) || word.starts_with(hindi);
+        (1u32..).zip(MONTHS.into_iter().zip(HINDI_MONTHS)).find(|(_, names)| is(*names)).map(|(month, _)| month)
+    };
     let year = |word: &str| match (word.len(), word.parse::<u32>().ok()?) {
         (4, year) => Some(year),
         (2, year) => Some(2000 + year),
@@ -270,6 +283,13 @@ pub fn read_date(printed: &str) -> Option<NaiveDate> {
         (None, None) => return None,
     };
     NaiveDate::from_ymd_opt(i32::try_from(year).ok()?, month, day).filter(|date| (2000..2100).contains(&date.year()))
+}
+
+/// The month of a bill: "Dec 2026", "12/2026" or "01/12/2026 to 31/12/2026". Of a period it is the month in which it ends.
+pub fn read_month(printed: &str) -> Option<NaiveDate> {
+    let day = |text: &str| read_date(text).or_else(|| read_date(&format!("1 {text}")));
+    let ends = [" to ", " - ", " – ", " से "].into_iter().filter_map(|word| printed.rsplit_once(word));
+    ends.map(|(_, end)| end).chain([printed]).find_map(|text| day(text.trim()))?.with_day(1)
 }
 
 /// The first day after the month of an expiry date: "02/2027", "FEB 2027", "02/27". A full date counts as its own month.

@@ -152,6 +152,7 @@
 
   let stopped = false;
   let turn = -1; // Which paper comes next.
+  let bills = 0; // The same for two bills next to each other.
   const MEETING = {
     transcript: {
       names: {},
@@ -361,6 +362,25 @@
           { form: false, words: 'The name of this medicine is CALCIVIT-D3 Tablets. The expiry date on it is 02/2027. I do not say how to take it. Please ask your doctor or your chemist.', paper: { ...all, kind: 'medicine', medicine: sure('CALCIVIT-D3 Tablets'), expiry: sure('02/2027') } },
         ];
         return papers[(turn += 1) % papers.length];
+      },
+      bill_values: () => {
+        const [sure, none] = [(value) => ({ value, sure: true }), { value: '', sure: false }];
+        const all = { kind: 'bill', issuer: sure('Bijli Board'), dueDate: sure('05/01/2027'), date: '2027-01-05', partial: false };
+        return (bills += 1) % 2 ? { ...all, amount: sure('₹1,550.00'), period: sure('Dec 2026'), month: '2026-12' } : { ...all, amount: { value: '₹1,240.00', sure: false }, period: none, month: null };
+      },
+      compare_bills: ({ value: { bills, anyway } }) => {
+        const none = bills.findIndex((bill) => !bill.month);
+        if (none >= 0) return { question: `Which month is the ${['first', 'second'][none]} bill for? Choose the month.`, mayGoOn: false, draft: '' };
+        if (!anyway && bills[1].month !== '2026-11') return { question: 'The bill for November 2026 is missing. Choose it, or compare these two bills as they are.', mayGoOn: true, draft: '' };
+        return { question: '', mayGoOn: false, draft: 'Bijli Board: The bill for December 2026 is ₹1,550. For November 2026 it was ₹1,240. That is ₹310 more (25%). The last date to pay is 5 January 2027.' };
+      },
+      read_recording: async () => {
+        await new Promise((done) => setTimeout(done, 1500));
+        return {
+          text: 'Doctor sahab ne bola ki BP ki dawai subah ek baar leni hai. Agli visit 16 January ko 10:30 baje. Fees ₹750 thi. Send it to Asha.', finished: true,
+          heard: 'Um, doctor sahab ne bola ki BP ki dawai subah ek baar leni hai. Agli visit 14 January ko hai, nahi nahi, 16 January ko das tees baje. Fees 750 rupaye thi. Send it to Asha.',
+          check: [{ words: 'Asha', heard: true }, { words: '16 January ko 10:30 baje', heard: false }, { words: '₹750', heard: true }], leftOut: ['14'],
+        };
       },
       save_reminder: () => ({ at: Date.now() + 86400000 }),
     };

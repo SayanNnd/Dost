@@ -25,6 +25,9 @@ pub fn handler() -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
         change_list,
         dictation_done,
         read_bill,
+        bill_values,
+        compare_bills,
+        read_recording,
         save_reminder,
         open_source,
         open_settings,
@@ -121,6 +124,27 @@ async fn read_bill(mail: State<'_, Mail>, request: Request<'_>) -> Result<Value,
     let InvokeBody::Raw(file) = request.body() else { return Err("Dost did not get the file.".into()) };
     let file = file.clone();
     answer(mail, |reply| Ask::ReadBill(file, reply)).await?
+}
+
+/// The same, but only its values. The user compares two bills.
+#[tauri::command]
+async fn bill_values(mail: State<'_, Mail>, request: Request<'_>) -> Result<Value, String> {
+    let InvokeBody::Raw(file) = request.body() else { return Err("Dost did not get the file.".into()) };
+    let file = file.clone();
+    answer(mail, |reply| Ask::BillValues(file, reply)).await?
+}
+
+#[tauri::command]
+async fn compare_bills(mail: State<'_, Mail>, value: Value) -> Result<Value, String> {
+    answer(mail, |reply| Ask::CompareBills(value, reply)).await?
+}
+
+/// A recording that the user chose. It comes as bytes, goes to Sarvam and is not kept.
+#[tauri::command]
+async fn read_recording(mail: State<'_, Mail>, request: Request<'_>) -> Result<Value, String> {
+    let InvokeBody::Raw(file) = request.body() else { return Err("Dost did not get the recording.".into()) };
+    let file = file.clone();
+    answer(mail, |reply| Ask::ReadRecording(file, reply)).await?
 }
 
 #[tauri::command]

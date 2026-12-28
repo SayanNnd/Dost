@@ -140,6 +140,30 @@
           <label><span>Last date<small></small></span> <input class="field" name="date" type="date" required></label>
           <button class="key go" type="submit">Save reminder</button>
         </form>
+        <h3>Two bills side by side</h3>
+        <p>Choose this month's bill and the one before. Sarvam reads both, and Dost compares them and writes a short text that you can change and copy. It sends nothing to anybody.</p>
+        <button id="pair-choose" class="key" type="button">Compare two bills</button>
+        <input id="pair-file" type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" multiple hidden>
+        <p id="pair-note" role="status"></p>
+        <form id="pair-form" hidden>
+          <div id="pair-rows"></div>
+          <div class="knobs"><button class="key go" type="submit">Compare</button><button id="pair-anyway" class="key" type="button" hidden>Compare these two</button></div>
+        </form>
+        <div id="pair-result" hidden><textarea class="field" rows="4" aria-label="The comparison"></textarea><button class="key" type="button">Copy</button></div>
+      </section>
+      <section id="recording" aria-labelledby="recording-title">
+        <h2 id="recording-title">Turn a recording into a note</h2>
+        <p>A long voice note, or what a doctor told you: choose a recording of up to one hour. Dost takes the "um" and the repeats out, and you check the names, dates and amounts. Words in a recording never start a task: "send it" stays text.</p>
+        <button id="recording-choose" class="key" type="button">Choose a recording</button>
+        <input id="recording-file" type="file" accept="audio/*,.m4a,.mp3,.wav,.ogg,.opus,.flac,.aac,.amr" hidden>
+        <div id="recording-ask" class="knobs" hidden><button class="key go" type="button">Send it to Sarvam</button><button class="key" type="button">Cancel</button></div>
+        <p id="recording-note" role="status"></p>
+        <div id="recording-result" hidden>
+          <div id="recording-check"><h3>Check these first</h3><p>Tap one to find it in the note.</p><ul></ul><p class="left"></p></div>
+          <textarea class="field" rows="8" aria-label="The note"></textarea>
+          <button class="key go" type="button">Copy the note</button>
+          <details><summary>The words as Sarvam heard them</summary><p></p></details>
+        </div>
       </section>
       <section id="next"><h2>Later</h2><div id="waiting" hidden><h3></h3><ul></ul><button id="waiting-start" class="key go" type="button" hidden>Start these</button></div><ul id="tasks"></ul><div id="elsewhere" hidden><h3>On your other devices</h3><ul></ul></div></section>
     </div>

@@ -1,6 +1,8 @@
 // The first page: what Dost did, what it used, and what it will do later. The numbers come from this computer.
 import { bill } from './bill.js';
 import { ask, place, plain, send } from './bridge.js';
+import { pair } from './pair.js';
+import { recording } from './recording.js';
 import { cookie } from './shape.js';
 import { waiting } from './waiting.js';
 
@@ -14,6 +16,7 @@ const MODELS = {
   mayura: ['Mayura', 'translates questions'],
   documents: ['Document AI', 'reads bills'],
   meetings: ['Saaras v4', 'writes down meetings'],
+  dictate: ['Dictate', 'turns recordings into notes'],
 };
 const EMPTY = { requests: 0, input: 0, cached: 0, output: 0, letters: 0, ms: 0, unknown: 0, pages: 0, rupees: 0 };
 
@@ -32,6 +35,7 @@ const name = (date, style = { day: 'numeric', month: 'short' }) => new Date(`${d
 const used = (key, c) => ({
   saaras: () => `${minutes(c.ms)} of sound`,
   meetings: () => `${minutes(c.ms)} of talk`,
+  dictate: () => `${minutes(c.ms)} of talk`,
   bulbul: () => `${whole(c.letters)} letters`,
   mayura: () => `${whole(c.letters)} letters`,
   prism: () => `${short(c.input)} tokens`,
@@ -138,6 +142,8 @@ export function home() {
   $('waiting-start').onclick = () => change({ start: true });
   for (const input of document.querySelectorAll('#filters input')) input.onchange = render;
   bill(() => page.show());
+  pair();
+  recording();
   setInterval(() => { if (data && !$('home').hidden && !document.hidden) page.show(); }, 5000);
   const page = {
     async show() {

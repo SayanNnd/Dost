@@ -18,7 +18,9 @@ use dost_core::{
     rt,
     sarvam::{
         chat::{Line, converse},
+        documents::{Pace, read_paper},
         local::{self as readers, read_reply},
+        recording::{self, write_note},
         tts::open_speech,
     },
     settings::{Model, Settings},
@@ -54,6 +56,11 @@ const START_LIMIT: i64 = 15_000;
 
 fn today() -> String {
     local(rt::now_ms()).format("%Y-%m-%d").to_string()
+}
+
+/// A file that the user chose.
+fn bytes(value: &Value) -> Result<Vec<u8>> {
+    BASE64_STANDARD.decode(value.as_str().unwrap_or_default()).map_err(|_| Error::new("Dost did not get the file."))
 }
 
 fn text(value: &Value, key: &str) -> String {
@@ -331,8 +338,17 @@ impl Dost {
                 engine()?.remove_later(value.as_str().unwrap_or_default()).await?;
                 Value::Null
             }
+            "bill_values" => {
+                let (settings, file) = (self.settings.borrow().clone(), bytes(&value)?);
+                json!(read_paper(&settings, &file, &settings.language, Pace::default()).await?)
+            }
+            "compare_bills" => json!(engine()?.compare_bills(&serde_json::from_value(value["bills"].take())?, value["anyway"] == true).await),
+            "read_recording" => {
+                let (settings, file) = (self.settings.borrow().clone(), bytes(&value)?);
+                json!(write_note(&settings, &file, recording::PACE).await?)
+            }
             "read_bill" => {
-                let file = BASE64_STANDARD.decode(value.as_str().unwrap_or_default()).map_err(|_| Error::new("Dost did not get the file."))?;
+                let file = bytes(&value)?;
                 let (engine, elder) = (engine()?, self.settings.borrow().elder);
                 let (paper, words) = match engine.read_paper(&file).await {
                     Ok(read) => read,

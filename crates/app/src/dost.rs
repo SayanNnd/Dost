@@ -24,10 +24,12 @@ use dost_core::{
     rt,
     sarvam::{
         chat::{Line, converse},
+        documents::{Pace, read_paper},
         local as readers,
         look::look,
         meetings::write_notes,
         posts::write_post,
+        recording::{self, write_note},
         tts::open_speech,
     },
     settings::{Model, Settings},
@@ -113,6 +115,11 @@ pub enum Ask {
     ChangeList(Value),
     /// A bill or another paper that the user chose in the app window.
     ReadBill(Vec<u8>, oneshot::Sender<Result<Value, String>>),
+    /// The same for a comparison: only the values, and Dost says nothing.
+    BillValues(Vec<u8>, oneshot::Sender<Result<Value, String>>),
+    CompareBills(Value, oneshot::Sender<Result<Value, String>>),
+    /// A recording that the user chose, for a note.
+    ReadRecording(Vec<u8>, oneshot::Sender<Result<Value, String>>),
     /// The user pressed "Save reminder" under a paper.
     SaveReminder(Value, oneshot::Sender<Result<Value, String>>),
     /// The user wants to see the website behind an answer.
@@ -578,6 +585,15 @@ impl Dost {
                 self.closed.set(false);
                 spawn_local(async move { engine.change_list(&change).await });
             }
+            (Ask::CompareBills(value, reply), Some(engine)) => {
+                spawn_local(async move {
+                    let bills = serde_json::from_value(value["bills"].clone()).map_err(|e| e.to_string());
+                    reply.send(match bills {
+                        Ok(bills) => Ok(json!(engine.compare_bills(&bills, value["anyway"] == true).await)),
+                        Err(error) => Err(error),
+                    })
+                });
+            }
             (Ask::ReadBill(file, reply), Some(engine)) => {
                 spawn_local(async move {
                     match engine.read_paper(&file).await {
@@ -646,6 +662,19 @@ impl Dost {
             }
             (Ask::Connections(change, reply), _) => {
                 spawn_local(async move { reply.send(self.connect(&change).await.map_err(|e| e.to_string())) });
+            }
+            (Ask::BillValues(file, reply), _) => {
+                spawn_local(async move {
+                    let settings = self.settings.borrow().clone();
+                    let paper = read_paper(&settings, &file, &settings.language, Pace::default()).await;
+                    reply.send(paper.map(|paper| json!(paper)).map_err(|e| e.to_string()))
+                });
+            }
+            (Ask::ReadRecording(file, reply), _) => {
+                spawn_local(async move {
+                    let settings = self.settings.borrow().clone();
+                    reply.send(write_note(&settings, &file, recording::PACE).await.map(|note| json!(note)).map_err(|e| e.to_string()))
+                });
             }
             (Ask::Voice(wanted, reply), _) => {
                 let _ = reply.send(self.with(&wanted).voice_shown());

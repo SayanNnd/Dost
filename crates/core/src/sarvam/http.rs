@@ -115,6 +115,11 @@ pub async fn get(settings: &Settings, path: &str) -> Result<Reply> {
     request(settings, build, None).await
 }
 
+pub async fn delete(settings: &Settings, path: &str) -> Result<Reply> {
+    let build = || client().delete(format!("{}{path}", settings.api_base));
+    request(settings, build, None).await
+}
+
 /// Dost sends a file only to a safe address, or to the same place as everything else, as in a test.
 fn is_safe(settings: &Settings, url: &str) -> bool {
     let of = |text: &str| url::Url::parse(text).ok();

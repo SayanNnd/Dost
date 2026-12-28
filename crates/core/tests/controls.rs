@@ -71,6 +71,8 @@ struct World {
     list: RefCell<Vec<(String, bool, bool)>>,
     states: RefCell<Vec<&'static str>>,
     halts: Cell<u32>,
+    /// How many times Dost had to be quiet.
+    hushed: Cell<u32>,
     /// All that the model read in its last request.
     read: RefCell<String>,
     /// The window that is in front.
@@ -158,6 +160,7 @@ impl Deps for World {
     }
 
     fn hush(&self) {
+        self.hushed.set(self.hushed.get() + 1);
         if let Some(talks) = &*self.talks.borrow() {
             talks.notify_waiters();
         }
@@ -199,6 +202,7 @@ fn setup(answers: impl IntoIterator<Item = Next>, slow: Option<Rc<Notify>>) -> (
         list: RefCell::default(),
         states: RefCell::default(),
         halts: Cell::default(),
+        hushed: Cell::default(),
         read: RefCell::default(),
         front: Rc::new(RefCell::new("Mail".into())),
         trusts: Cell::default(),
@@ -273,6 +277,49 @@ async fn a_correction_during_the_approval_changes_the_same_draft_and_needs_a_new
     let read = world.read.borrow();
     assert!(read.contains("After type Ravi") || read.contains("old screen view removed"), "what is done stays in the history");
     assert!(read.contains("Not done: the user spoke before this began.") && read.contains("Nothing that the user allowed before counts now"), "{read}");
+}
+
+/// The example of issue 42. The user talks into the question, while Dost still says it.
+#[tokio::test]
+async fn ruko_kal_nahi_parson_makes_dost_quiet_and_the_new_day_needs_its_own_yes() {
+    let (old, new) = ("Ravi: kal 5 baje milte hain", "Ravi: parson 5 baje milte hain");
+    let (session, world) = setup([tool("type", to(old)), tool("send", to(old)), tool("type", to(new)), tool("send", to(new)), say("Mail chala gaya.")], None);
+    world.reply.set("change");
+    world.talks.replace(Some(Rc::new(Notify::new())));
+    let asked = || world.questions.borrow().last().cloned().flatten().unwrap_or_default();
+    join!(session.submit(MAIL), async {
+        tick().await;
+        assert!(asked().contains("kal 5 baje"), "{}", asked());
+        let before = world.hushed.get();
+        session.heard_partial("am about to click"); // The microphone hears Dost.
+        assert_eq!(world.hushed.get(), before);
+        session.heard_partial("ruko kal");
+        assert_eq!(world.hushed.get(), before + 1, "two words are enough, long before the sentence ends");
+        tick().await;
+        assert_eq!(world.did(), [format!("type {old}")], "quiet is no yes");
+        join!(session.heard("Ruko, kal nahi, parson", Some("hi-IN")), async {
+            tick().await;
+            assert_eq!(world.did(), [format!("type {old}"), format!("type {new}")]);
+            assert!(asked().contains("parson 5 baje") && !asked().contains("kal 5 baje"), "Dost reads the new day back: {}", asked());
+            session.press(Answer::Yes);
+        });
+    });
+    assert_eq!(world.did(), [format!("type {old}"), format!("type {new}"), format!("send {new}")]);
+}
+
+/// The microphone or the network goes away in the middle of the correction: nobody said yes, so nothing goes out.
+#[tokio::test]
+async fn a_correction_that_does_not_arrive_leaves_the_mail_unsent() {
+    let (session, world) = setup([tool("type", to("Ravi: kal")), tool("send", to("Ravi: kal"))], None);
+    world.talks.replace(Some(Rc::new(Notify::new())));
+    join!(session.submit(MAIL), async {
+        tick().await;
+        session.heard_partial("ruko kal"); // No sentence comes after it.
+        tick().await;
+        assert_eq!((world.did(), world.open_questions()), (vec!["type Ravi: kal".to_owned()], 1), "the question stays open");
+        session.stop().await;
+    });
+    assert_eq!(world.did(), ["type Ravi: kal"]);
 }
 
 #[tokio::test]

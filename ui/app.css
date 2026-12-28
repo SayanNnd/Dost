@@ -174,11 +174,23 @@ kbd { display: inline-block; padding: 1px 5px; border: 1px solid var(--line); bo
 #models .none, #models .none th { color: var(--soft); }
 #basis { margin-top: 10px; font-size: 12px; color: var(--soft); max-width: 78ch; }
 
-#bill { grid-column: 1 / -1; padding: 24px 28px; border-radius: 28px; background: var(--raised); }
-#bill h2 { font: 400 27px/1.2 var(--title); letter-spacing: 0; }
-#bill > p { margin: 8px 0; }
-#bill-note:empty { display: none; }
+#bill, #recording { grid-column: 1 / -1; padding: 24px 28px; border-radius: 28px; background: var(--raised); }
+#bill h2, #recording h2 { font: 400 27px/1.2 var(--title); letter-spacing: 0; }
+#bill > p, #recording p { margin: 8px 0; }
+#bill-note:empty, #pair-note:empty, #recording p:empty { display: none; }
 #bill-form button { margin-top: 12px; }
+#bill h3, #recording h3 { margin: 26px 0 0; font-size: 15px; font-weight: 600; }
+#recording-check h3 { margin-top: 14px; }
+#pair-rows { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 20px; }
+#pair-rows legend { position: static; width: auto; height: auto; clip-path: none; padding: 0; font-weight: 600; overflow-wrap: anywhere; }
+#pair-rows label { display: grid; grid-template-columns: 1fr; gap: 4px; padding: 8px 0; border: 0; }
+#pair-rows .field { width: 100%; }
+#pair-rows small { color: var(--alarm); }
+#home .knobs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+#pair-result textarea, #recording-result textarea { width: 100%; margin: 12px 0; resize: vertical; }
+#recording-check ul { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 0; padding: 0; list-style: none; }
+#recording-check small { margin-left: 8px; color: var(--alarm); }
+#recording details { margin-top: 14px; }
 
 /* ---------------------------------------------------------------- work */
 
