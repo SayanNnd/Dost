@@ -17,6 +17,19 @@
     <style name="Dost" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/panel</item>
         <item name="android:colorAccent">@color/leaf</item>
+        <!-- Without this, some phones put a white strip behind the line at the bottom. -->
+        <item name="android:enforceNavigationBarContrast">false</item>
+        <item name="android:enforceStatusBarContrast">false</item>
+    </style>
+    <style name="Start" parent="Dost" />
+    <style name="Unseen" parent="android:Theme.Translucent.NoTitleBar">
+        <item name="android:windowAnimationStyle">@null</item>
+        <item name="android:windowNoDisplay">false</item>
+        <item name="android:backgroundDimEnabled">false</item>
+        <item name="android:windowDrawsSystemBarBackgrounds">true</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:enforceNavigationBarContrast">false</item>
     </style>
     <style name="Panel" parent="android:Theme.Material.NoActionBar">
         <item name="android:colorAccent">@color/leaf</item>

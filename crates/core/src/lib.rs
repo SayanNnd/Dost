@@ -16,6 +16,7 @@ pub mod settings;
 pub mod sync;
 pub mod timing;
 pub mod usage;
+mod wake;
 
 pub use error::{Error, Result};
 pub use futures_util::future::LocalBoxFuture;

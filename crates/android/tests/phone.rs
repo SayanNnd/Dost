@@ -2,7 +2,7 @@
 use std::{
     sync::{
         Arc, Mutex,
-        atomic::{AtomicU64, Ordering},
+        atomic::{AtomicBool, AtomicU64, Ordering},
     },
     thread,
 };
@@ -10,8 +10,8 @@ use std::{
 use dost_android::bridge::Bridge;
 use dost_desktop::store::Vault;
 use dost_testkit::{
-    sarvam::{Mock, Say, Step, step, words},
-    wait_for,
+    sarvam::{Mock, Say, Step, step, tone, words},
+    sync, wait_for,
 };
 use serde_json::{Value, json};
 use tempfile::TempDir;
@@ -135,6 +135,7 @@ impl Practice {
 }
 
 struct Test {
+    loud: Arc<AtomicBool>,
     bridge: Arc<Bridge>,
     phone: Arc<Mutex<Practice>>,
     mock: Mock,
@@ -174,7 +175,7 @@ impl Test {
                 }
             }
         });
-        Self { bridge, phone, mock, folder }
+        Self { bridge, phone, mock, folder, loud: Arc::default() }
     }
 
     fn tell(&self, what: &str, text: &str) {
@@ -201,6 +202,22 @@ impl Test {
             Ok(phone.shown.iter().filter(|e| e["type"] == kind).map(|e| e["payload"].to_string()).find(|p| p.contains(text)))
         };
         wait_for(&format!("{kind} {text}"), 10_000, found).await
+    }
+
+    /// Sends a tenth of a second at a time: silence, or somebody who speaks while `loud` is on.
+    fn microphone(&self) {
+        let (bridge, loud) = (Arc::downgrade(&self.bridge), self.loud.clone());
+        tokio::spawn(async move {
+            while let Some(bridge) = bridge.upgrade() {
+                bridge.audio(if loud.load(Ordering::Relaxed) { tone(3200) } else { vec![0; 3200] });
+                drop(bridge);
+                dost_testkit::sleep(20).await;
+            }
+        });
+    }
+
+    fn speak(&self, on: bool) {
+        self.loud.store(on, Ordering::Relaxed);
     }
 
     fn sent(&self) -> Vec<Value> {
@@ -278,20 +295,93 @@ async fn hears_a_request_and_a_spoken_yes() {
     t.mock.hear("asha@example.in ko mail karo");
     t.tell("talk", "");
     t.see("listening", "true").await;
-    // The microphone sends a tenth of a second at a time.
-    let bridge = Arc::downgrade(&t.bridge);
-    tokio::spawn(async move {
-        while let Some(bridge) = bridge.upgrade() {
-            bridge.audio(vec![0; 3200]);
-            drop(bridge);
-            dost_testkit::sleep(20).await;
-        }
-    });
+    t.microphone();
     t.see("user", "asha@example.in ko mail karo").await;
     t.see("ask", "Send").await;
     t.mock.hear("haan");
     t.see("dost", "आशा को मेल भेज दिया").await;
     assert_eq!(t.sent().len(), 1);
+}
+
+/// How often Dost showed this.
+fn times(t: &Test, kind: &str, value: &Value) -> usize {
+    t.phone.lock().unwrap().shown.iter().filter(|e| e["type"] == kind && e["payload"] == *value).count()
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_microphone_stays_open_and_sends_nothing_until_somebody_speaks() {
+    let t = Test::start(json!([])).await;
+    t.mock.plan([step(|_| words("Pehla jawab.")), step(|_| words("Doosra jawab.")), step(|_| words("Teesra jawab."))]);
+    t.tell("listen", "");
+    t.see("listening", "true").await;
+    t.microphone();
+    // Back and forth, without another tap.
+    t.mock.hear("pehli baat");
+    t.see("dost", "Pehla jawab").await;
+    t.mock.hear("doosri baat");
+    t.see("dost", "Doosra jawab").await;
+    dost_testkit::sleep(500).await;
+    t.tell("rest", "");
+    dost_testkit::sleep(200).await;
+    let quiet = t.mock.state().audio_bytes;
+    t.mock.hear("teesri baat");
+    dost_testkit::sleep(600).await;
+    assert_eq!(t.mock.state().audio_bytes, quiet);
+    // Now with the voice of a person. Sarvam gets the sound from before it too.
+    t.speak(true);
+    t.see("dost", "Teesra jawab").await;
+    assert!(t.mock.state().audio_bytes > quiet + 5 * 3200);
+    assert_eq!(t.mock.state().protocols.len(), 2, "one connection for each part");
+    assert_eq!((times(&t, "listening", &json!(true)), times(&t, "listening", &json!(false))), (1, 0));
+    t.tell("stop", "");
+    t.see("listening", "false").await;
+    let closed = t.mock.state().audio_bytes;
+    t.speak(true);
+    dost_testkit::sleep(400).await;
+    assert_eq!(t.mock.state().audio_bytes, closed);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_new_setting_for_the_voice_counts_at_once_and_the_microphone_stays_open() {
+    let t = Test::start(json!([])).await;
+    t.mock.plan([step(|_| words("Bola hua.")), step(|_| words("Likha hua."))]);
+    t.tell("listen", "");
+    t.microphone();
+    t.mock.hear("bolo");
+    t.see("dost", "Bola hua").await;
+    t.see("state", "idle").await;
+    assert_eq!(t.mock.state().spoken.len(), 1);
+    // Two changes close together.
+    t.ask("save_settings", json!({ "spokenReplies": false })).await.unwrap();
+    t.ask("save_settings", json!({ "spokenReplies": false, "userName": "Asha" })).await.unwrap();
+    t.see("choices", "\"voice\":false").await;
+    t.mock.hear("ab likho");
+    t.see("dost", "Likha hua").await;
+    assert_eq!(t.mock.state().spoken.len(), 1);
+    assert_eq!(times(&t, "listening", &json!(true)), 1 + times(&t, "listening", &json!(false)));
+    // The user closes it, and then a new setting does not open it.
+    t.tell("stop_listening", "");
+    dost_testkit::sleep(200).await;
+    let opened = times(&t, "listening", &json!(true));
+    t.ask("save_settings", json!({ "spokenReplies": true })).await.unwrap();
+    dost_testkit::sleep(400).await;
+    assert_eq!(times(&t, "listening", &json!(true)), opened);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn without_sarvam_the_microphone_tries_again_and_then_closes() {
+    let t = Test::start(json!([])).await;
+    t.tell("listen", "");
+    t.see("listening", "true").await;
+    t.microphone();
+    dost_testkit::sleep(300).await;
+    t.tell("rest", "");
+    t.mock.end();
+    dost_testkit::sleep(200).await;
+    t.speak(true);
+    t.see("listening", "false").await;
+    let errors = t.phone.lock().unwrap().shown.iter().filter(|e| e["type"] == "error").count();
+    assert_eq!(errors, 3);
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -521,4 +611,50 @@ async fn two_devices_share_a_chat_a_reminder_and_a_task_and_only_one_acts() {
     // Without the link, what came from the laptop goes away here, and stays there.
     phone.ask("sync", json!({ "do": "leave" })).await.unwrap();
     laptop.see("words", "\"others\":[]").await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn freefall_looks_first_waits_less_and_still_asks() {
+    let run = async |freefall: bool| {
+        let test = Test::start(json!([])).await;
+        test.ask("save_settings", json!({ "freefall": freefall })).await.unwrap();
+        test.mock.plan(mail_plan());
+        let start = std::time::Instant::now();
+        test.tell("submit", "asha@example.in ko mail karo ki kal 5 baje milte hain");
+        test.see("ask", "Send").await;
+        assert_eq!(test.sent().len(), 0); // The question is the same with and without it.
+        let time = start.elapsed();
+        test.tell("press", "yes");
+        test.see("dost", "भेज").await;
+        assert_eq!(test.sent().len(), 1);
+        let looked = test.phone.lock().unwrap().shown.iter().any(|e| e["type"] == "step" && e["payload"]["name"] == "read_screen");
+        (time, looked, test.ask("settings", Value::Null).await.unwrap()["freefall"].clone())
+    };
+    let ((slow, no, off), (fast, yes, on)) = tokio::join!(run(false), run(true));
+    assert_eq!((no, yes, off, on), (false, true, json!(false), json!(true)));
+    assert!(fast < slow, "{fast:?} {slow:?}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn without_its_file_the_trained_reader_is_off_and_prism_goes_on() {
+    let test = Test::start(json!([])).await;
+    let tried = test.ask("reply_reader", json!("muril-v2")).await.unwrap();
+    assert!(tried["runs"] == false && tried["problem"].as_str().unwrap().contains("not on this phone"), "{tried}");
+    std::fs::write(test.folder.path().join("reply-reader.gguf"), "GGUF, but no model").unwrap();
+    let tried = test.ask("reply_reader", json!("muril-v2")).await.unwrap();
+    assert!(tried["runs"] == false && tried["problem"].as_str().unwrap().contains("damaged"), "{tried}");
+    // The choice stays, and a task still gets its yes.
+    test.ask("save_settings", json!({ "replyReader": "muril-v2" })).await.unwrap();
+    assert_eq!(test.ask("settings", Value::Null).await.unwrap()["replyReader"], "muril-v2");
+    test.mock.plan(mail_plan());
+    test.mock.hear("asha@example.in ko mail karo");
+    test.tell("talk", "");
+    test.see("listening", "true").await;
+    test.microphone();
+    test.see("ask", "Send").await;
+    test.mock.hear("haan");
+    test.see("dost", "भेज").await;
+    assert_eq!(test.sent().len(), 1);
+    test.ask("remove_reader", Value::Null).await.unwrap();
+    assert!(!test.folder.path().join("reply-reader.gguf").exists());
 }

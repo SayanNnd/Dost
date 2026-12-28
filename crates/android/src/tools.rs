@@ -18,7 +18,7 @@ use dost_core::{
     sarvam::look::look,
     settings::{Model, Settings},
 };
-use dost_desktop::web::LOOK;
+use dost_desktop::{computer::still, web::LOOK};
 use dost_driver::rules::{PRIVATE, score};
 use serde_json::{Value, json};
 
@@ -38,7 +38,8 @@ const LESSON: Duration = Duration::from_secs(600);
 struct Hand {
     phone: Rc<dyn Phone>,
     settings: Settings,
-    last: RefCell<String>,
+    /// The app, the title and the text of the last view.
+    last: RefCell<Value>,
     /// The words that wait in a field. An Enter after them can send them, and the gate must know that.
     typed: RefCell<String>,
     /// The pages that the present request read in the background.
@@ -57,18 +58,40 @@ impl Hand {
         Ok(serde_json::from_value(self.phone.call(name, args).await?)?)
     }
 
+    async fn scene(&self) -> Result<Value> {
+        let screen = self.screen("screen", json!({})).await?;
+        Ok(json!({ "app": screen.package, "title": screen.title, "text": screen.to_text() }))
+    }
+
     async fn view(&self) -> Result<String> {
-        let text = self.screen("screen", json!({})).await?.to_text();
-        self.last.replace(text.clone());
+        let scene = self.scene().await?;
+        let text = scene["text"].as_str().unwrap_or_default().to_owned();
+        self.last.replace(scene);
         Ok(text)
+    }
+
+    /// With Freefall: waits only until the screen is new and still, and never longer than without it.
+    async fn still(&self) {
+        let before = self.last.borrow().clone();
+        let tries = Cell::new(0);
+        // Between two apps there is no screen for a moment. That is not a still one, so each of these counts as different.
+        let look = async || {
+            tries.set(tries.get() + 1);
+            Ok(self.scene().await.unwrap_or_else(|_| json!({ "app": "", "title": "", "text": tries.get() })))
+        };
+        let _ = still(&before, look).await;
     }
 
     /// If nothing changed yet, the app may be slow, so look one more time.
     async fn with_view(&self, done: String) -> Result<Output> {
-        let before = self.last.borrow().clone();
+        if self.settings.freefall {
+            self.still().await;
+            return Ok(Output::view(format!("{done}\n\n{}", self.view().await?)));
+        }
+        let before = self.last.borrow()["text"].clone();
         sleep(ms(500)).await;
         let mut after = self.view().await?;
-        if after == before {
+        if before == after.as_str() {
             sleep(ms(900)).await;
             after = self.view().await?;
         }
@@ -107,8 +130,9 @@ impl Hand {
 
     /// Waits until another app is in front, but not for ever. A slow phone needs seconds to open one.
     async fn arrive(&self, is_there: impl Fn(&str) -> bool) {
-        for _ in 0..25 {
-            sleep(ms(300)).await;
+        let every = if self.settings.freefall { 100 } else { 300 };
+        for _ in 0..7500 / every {
+            sleep(ms(every)).await;
             if self.screen("screen", json!({})).await.is_ok_and(|s| is_there(&s.package) && !s.items.is_empty()) {
                 return;
             }

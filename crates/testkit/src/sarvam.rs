@@ -72,6 +72,10 @@ pub struct State {
     pub spoken: Vec<Value>,
     /// How long each sentence of the voice is, in seconds. 0 is a tenth of a second.
     pub voice_seconds: usize,
+    /// The voice is a loud tone and not silence.
+    pub voice_loud: bool,
+    /// Bulbul answers with an error.
+    pub voice_fails: bool,
     /// How long every answer takes, in milliseconds.
     pub delay_ms: u64,
     /// The model or the address of every request, in order.
@@ -132,6 +136,11 @@ impl Mock {
     pub fn planned(&self) -> usize {
         let bodies = self.state().bodies.iter().filter_map(|b| serde_json::from_str::<Value>(b).ok()).collect::<Vec<_>>();
         bodies.iter().filter(|b| b["model"] == "glm5.3-flash" && b["tools"].is_null() && b["stream"] != true).count()
+    }
+
+    /// Sarvam does not answer any more.
+    pub fn end(&self) {
+        self.server.abort();
     }
 
     pub fn hear(&self, sentence: &str) {
@@ -272,8 +281,12 @@ fn answer(request: &Request, state: &mut State) -> Response {
             &json!({ "translated_text": format!("[{}] {}", body["target_language_code"].as_str().unwrap_or_default(), body["input"].as_str().unwrap_or_default()) }),
         ),
         "/text-to-speech/stream" => {
+            if state.voice_fails {
+                return reply(500, &json!({ "error": { "message": "no voice" } }));
+            }
             state.spoken.push(body);
-            Response { status: 200, kind: "audio/pcm", body: vec![0; if state.voice_seconds == 0 { 4800 } else { 48_000 * state.voice_seconds }] }
+            let size = if state.voice_seconds == 0 { 4800 } else { 48_000 * state.voice_seconds };
+            Response { status: 200, kind: "audio/pcm", body: if state.voice_loud { tone(size) } else { vec![0; size] } }
         }
         "/doc-ai/v1/job/extract" => {
             state.uploads.push((request.headers.get("content-type").cloned().unwrap_or_default(), request.body.clone()));
@@ -311,6 +324,12 @@ fn answer(request: &Request, state: &mut State) -> Response {
         "/doc-ai/v1/job/job-1/results" => reply(200, &state.bill),
         _ => reply(404, &json!({ "error": { "message": "no route" } })),
     }
+}
+
+/// Loud and quiet in turns, two times each second, as speech is.
+pub fn tone(bytes: usize) -> Vec<u8> {
+    let sample = |i: usize| ((i as f32 * 0.06).sin() * (i as f32 / 24_000.0 * std::f32::consts::TAU).sin().abs() * 9000.0) as i16;
+    (0..bytes / 2).flat_map(|i| sample(i).to_le_bytes()).collect()
 }
 
 fn short_meeting() -> Value {

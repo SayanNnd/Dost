@@ -2,29 +2,40 @@ package `in`.dost.mobile
 
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
-import android.annotation.SuppressLint
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.res.Configuration
 import android.graphics.Bitmap
+import android.graphics.Color
 import android.graphics.Path
 import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
+import android.hardware.display.DisplayManager
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.util.Base64
 import android.view.ContextThemeWrapper
 import android.view.Display
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
+import android.view.WindowInsets
 import android.view.WindowManager.LayoutParams
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction
+import android.view.accessibility.AccessibilityWindowInfo
 import java.io.ByteArrayOutputStream
 import java.util.concurrent.CompletableFuture
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -47,32 +58,71 @@ class HandsService : AccessibilityService() {
     private val uncircle = Runnable { dropCircle() }
     private val watch: () -> Unit = ::showOrHide
 
+    /** The phone turns. The pictures of the old and the new side move over each other for longer than a new window. */
+    private val turn = object : DisplayManager.DisplayListener {
+        private var side = -1
+        override fun onDisplayChanged(id: Int) {
+            val now = display().rotation
+            if (now != side) moved = SystemClock.uptimeMillis() + 500
+            side = now
+        }
+
+        override fun onDisplayAdded(id: Int) = Unit
+        override fun onDisplayRemoved(id: Int) = Unit
+    }
+
+    /** The phone was locked or unlocked. */
+    private val lock = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) = Dost.changed()
+    }
+
     override fun onServiceConnected() {
         now = this
         Dost.watchers += watch
+        getSystemService(DisplayManager::class.java).registerDisplayListener(turn, main)
+        registerReceiver(lock, IntentFilter(Intent.ACTION_SCREEN_OFF).apply { addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_USER_PRESENT) })
         Dost.changed()
     }
 
     override fun onDestroy() {
         now = null
         Dost.watchers -= watch
+        runCatching { unregisterReceiver(lock) }
+        getSystemService(DisplayManager::class.java).unregisterDisplayListener(turn)
         panel?.let { windows.removeView(it) }
         panel = null
         dropCircle()
+        // Over other apps nobody would see any more that Dost listens.
+        if (Dost.wanted && !MainActivity.visible) Talk.end(this)
         Dost.changed()
         super.onDestroy()
     }
 
-    override fun onAccessibilityEvent(event: AccessibilityEvent) = Unit // Dost does not follow what the user does.
+    /** When a window came or changed last. Dost does not follow what the user does: it keeps only this time, for pictures. */
+    @Volatile private var moved = 0L
+
+    override fun onAccessibilityEvent(event: AccessibilityEvent) {
+        if (event.packageName != packageName) moved = SystemClock.uptimeMillis()
+    }
+
     override fun onInterrupt() = Unit
 
     // ------------------------------------------------------------ reading
 
     private fun front(): AccessibilityNodeInfo {
-        val root = rootInActiveWindow ?: throw Hands.Refused("No app is in front, or it hides its screen.")
+        var root: AccessibilityNodeInfo? = null
+        // Between two apps there is no window for a moment. The panel of Dost can have the cursor, and it is not the app in front.
+        for (turn in 0 until 6) {
+            root = rootInActiveWindow?.takeIf { it.packageName != packageName } ?: appWindow()?.root
+            if (root != null) break
+            Thread.sleep(120)
+        }
+        if (root == null) throw Hands.Refused("No app is in front, or it hides its screen.")
         if (root.packageName == packageName) throw Hands.Refused("Dost itself is in front. Open the app that the user means.")
         return root
     }
+
+    private fun appWindow() = getWindows().filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }.let { all -> all.firstOrNull { it.isActive } ?: all.firstOrNull() }
 
     fun screen() = describe(front(), null)
 
@@ -142,8 +192,9 @@ class HandsService : AccessibilityService() {
         val node = find(number)
         if (!node.isEnabled) throw Hands.Refused("This item is disabled.")
         val area = Rect().also(node::getBoundsInScreen)
-        ring(area)
         val target = generateSequence(node) { it.parent }.firstOrNull { it.isClickable }
+        if (Calls.active && listOfNotNull(node, target).any(::changesCall)) throw Hands.Refused("The user is in a call, and Dost never ends, mutes or holds a call. The user must tap this.")
+        ring(area)
         if (target?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true) return "Done."
         // Some apps accept only a real touch.
         val touch = Path().apply { moveTo(area.exactCenterX(), area.exactCenterY()) }
@@ -158,6 +209,9 @@ class HandsService : AccessibilityService() {
         }
         return "Done."
     }
+
+    private fun changesCall(node: AccessibilityNodeInfo) =
+        listOfNotNull(node.text, node.contentDescription, node.viewIdResourceName?.substringAfter('/')?.replace('_', ' ')).any { it.length < 40 && CALL.containsMatchIn(it) }
 
     fun type(number: Int, text: String, replace: Boolean): String {
         val node = find(number)
@@ -207,25 +261,97 @@ class HandsService : AccessibilityService() {
         return if (done) "Scrolled ${if (down) "down" else "up"}." else "This is already the ${if (down) "end" else "start"}."
     }
 
-    /** The screen without Dost, as a data URL. */
-    fun picture(): String {
-        front()
-        val taken = CompletableFuture<Bitmap?>()
-        hidePanelFor {
-            takeScreenshot(Display.DEFAULT_DISPLAY, { it.run() }, object : TakeScreenshotCallback {
-                override fun onSuccess(result: ScreenshotResult) {
-                    result.hardwareBuffer.use { taken.complete(Bitmap.wrapHardwareBuffer(it, result.colorSpace)?.copy(Bitmap.Config.ARGB_8888, false)) }
-                }
+    // ------------------------------------------------------------ pictures
 
-                override fun onFailure(code: Int) { taken.complete(null) }
-            })
-            runCatching { taken.get(5, TimeUnit.SECONDS) }
+    /** The screen without Dost, as a data URL. It is the app that is in front now: when another one comes or the phone turns, Dost looks again. */
+    fun picture(): String {
+        var why = "The phone did not allow a picture of the screen."
+        for (turn in 0 until 5) {
+            settle()
+            val app = front()
+            val area = Rect().also(app::getBoundsInScreen)
+            val (began, turned) = SystemClock.uptimeMillis() to display().rotation
+            val (picture, problem) = withoutPanel(::take)
+            if (picture == null) {
+                when (problem) {
+                    ERROR_TAKE_SCREENSHOT_NO_ACCESSIBILITY_ACCESS -> throw Hands.Refused("Android does not let Dost take pictures of the screen any more. The user must turn Dost off and on again in the Accessibility settings.")
+                    ERROR_SECURE -> throw Hands.Refused(PROTECTED)
+                    // Android allows about three pictures in a second, and on Android 11 one.
+                    else -> Thread.sleep(if (problem == ERROR_TAKE_SCREENSHOT_INTERVAL_TIME_SHORT) 450 else 250)
+                }
+                continue
+            }
+            if (display().rotation != turned || moved > began || front().packageName != app.packageName) {
+                why = "The screen changed again and again, so there is no picture of it. Read the screen first."
+                continue
+            }
+            if (black(picture, area)) throw Hands.Refused(PROTECTED)
+            val scale = minOf(1f, 1600f / maxOf(picture.width, picture.height))
+            val small = Bitmap.createScaledBitmap(picture, (picture.width * scale).toInt(), (picture.height * scale).toInt(), true)
+            val jpeg = ByteArrayOutputStream().also { small.compress(Bitmap.CompressFormat.JPEG, 75, it) }
+            return "data:image/jpeg;base64," + Base64.encodeToString(jpeg.toByteArray(), Base64.NO_WRAP)
         }
-        val picture = taken.getNow(null) ?: throw Hands.Refused("The phone did not allow a picture of the screen.")
-        val scale = minOf(1f, 1600f / maxOf(picture.width, picture.height))
-        val small = Bitmap.createScaledBitmap(picture, (picture.width * scale).toInt(), (picture.height * scale).toInt(), true)
-        val jpeg = ByteArrayOutputStream().also { small.compress(Bitmap.CompressFormat.JPEG, 75, it) }
-        return "data:image/jpeg;base64," + Base64.encodeToString(jpeg.toByteArray(), Base64.NO_WRAP)
+        throw Hands.Refused(why)
+    }
+
+    private fun display() = getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY)
+
+    /** A window that comes in still moves for a moment. Waits until there was none for 350 ms, but not for ever. */
+    private fun settle() {
+        val end = SystemClock.uptimeMillis() + 2000
+        while (SystemClock.uptimeMillis().let { it - moved < 350 && it < end }) Thread.sleep(40)
+    }
+
+    private fun take(): Pair<Bitmap?, Int> {
+        val taken = CompletableFuture<Pair<Bitmap?, Int>>()
+        takeScreenshot(Display.DEFAULT_DISPLAY, { it.run() }, object : TakeScreenshotCallback {
+            override fun onSuccess(result: ScreenshotResult) {
+                result.hardwareBuffer.use { taken.complete(Bitmap.wrapHardwareBuffer(it, result.colorSpace)?.copy(Bitmap.Config.ARGB_8888, false) to 0) }
+            }
+
+            override fun onFailure(code: Int) { taken.complete(null to code) }
+        })
+        return runCatching { taken.get(5, TimeUnit.SECONDS) }.getOrDefault(null to 0)
+    }
+
+    /** Android paints an app that protects its screen black, for example a bank. A black photo or a dark page has other colours too. */
+    private fun black(picture: Bitmap, area: Rect): Boolean {
+        val inside = Rect(area).apply { inset(width() / 12, height() / 8) }
+        if (!inside.intersect(0, 0, picture.width, picture.height)) return false
+        val steps = 0 until 24
+        return steps.all { y -> steps.all { x -> picture.getPixel(inside.left + inside.width() * x / 24, inside.top + inside.height() * y / 24) and 0xFFFFFF == Color.BLACK and 0xFFFFFF } }
+    }
+
+    /** The panel and the circle are not in the picture. They stay windows and only lose their pixels, and this waits until the screen shows that. */
+    private fun <T> withoutPanel(work: () -> T): T {
+        var hidden = listOf<View>()
+        val ready = CountDownLatch(1)
+        main.post {
+            hidden = listOfNotNull(panel, circle).filter { it.isAttachedToWindow }
+            if (hidden.isEmpty()) return@post ready.countDown()
+            val left = AtomicInteger(hidden.size)
+            for (view in hidden) {
+                view.animate().cancel()
+                view.viewTreeObserver.registerFrameCommitCallback { if (left.decrementAndGet() == 0) ready.countDown() }
+                view.alpha = 0f
+                view.invalidate()
+            }
+        }
+        // After the commit, the frame needs one or two turns of the display.
+        if (ready.await(600, TimeUnit.MILLISECONDS) && hidden.isEmpty()) return work()
+        Thread.sleep(60)
+        try {
+            return work()
+        } finally {
+            main.post {
+                for (view in hidden) view.apply {
+                    alpha = 1f
+                    translationY = 0f
+                    scaleX = 1f
+                    scaleY = 1f
+                }
+            }
+        }
     }
 
     // ------------------------------------------------------------ over the other apps
@@ -316,26 +442,97 @@ class HandsService : AccessibilityService() {
 
     /** The panel is there while the user is in another app and Dost has something to show. */
     private fun showOrHide() {
-        val wanted = !MainActivity.visible && Dost.open
+        // On the lock screen anybody could use it.
+        val wanted = !MainActivity.visible && Dost.open && !Assistant.locked(this)
         val old = panel
         if (wanted && old == null) {
             val margin = (8 * resources.displayMetrics.density).toInt()
-            val place = params(resources.displayMetrics.widthPixels - 2 * margin, LayoutParams.WRAP_CONTENT, 0).apply {
-                gravity = Gravity.BOTTOM
-                y = margin * 2
-            }
+            val place = params(0, LayoutParams.WRAP_CONTENT, 0).apply { y = height() }
             val view = PanelView(ContextThemeWrapper(this, R.style.Panel), inApp = false)
+            view.sit(places.getBoolean("right", false))
+            var from = 0
+            var pulled = false
+            view.onPull = pull@{ x, far, end ->
+                val now = view.layoutParams as? LayoutParams ?: return@pull
+                if (!pulled) from = now.y
+                pulled = !end
+                val top = resources.displayMetrics.heightPixels - view.height
+                now.y = (from - far.toInt()).coerceIn(margin, maxOf(margin, top - margin))
+                if (view.isAttachedToWindow) windows.updateViewLayout(view, now)
+                if (!end) return@pull
+                val right = x > resources.displayMetrics.widthPixels / 2
+                view.sit(right)
+                wide(view, now, right)
+                windows.updateViewLayout(view, now)
+                // As a part of the screen, because the phone can turn.
+                places.edit().putFloat("high", now.y.toFloat() / resources.displayMetrics.heightPixels).putBoolean("right", right).apply()
+            }
+            view.onSmall = {
+                val now = view.layoutParams as? LayoutParams
+                if (now != null && view.isAttachedToWindow) {
+                    wide(view, now)
+                    windows.updateViewLayout(view, now)
+                }
+            }
+            wide(view, place)
             panel = view
             windows.addView(view, place)
+            typing = false
             view.enter()
         } else if (!wanted && old != null) {
             panel = null
             // In the app itself the other panel takes over at once.
             if (MainActivity.visible) windows.removeView(old) else old.leave { runCatching { windows.removeView(old) } }
         }
+        followTyping()
+    }
+
+    /** The small panel stands at the side of the bird. The other one takes the whole width. */
+    private fun wide(view: PanelView, place: LayoutParams, right: Boolean = places.getBoolean("right", false)) {
+        val dp = resources.displayMetrics.density
+        place.width = if (view.small) (PanelView.SMALL * dp).toInt() else resources.displayMetrics.widthPixels - (16 * dp).toInt()
+        place.gravity = Gravity.BOTTOM or if (right) Gravity.RIGHT else Gravity.LEFT
+        place.x = (8 * dp).toInt()
+    }
+
+    /** Where the user put the bird. */
+    private val places by lazy { getSharedPreferences("panel", MODE_PRIVATE) }
+
+    private fun height(): Int {
+        val margin = (16 * resources.displayMetrics.density).toInt()
+        return (places.getFloat("high", 0f) * resources.displayMetrics.heightPixels).toInt().coerceIn(margin, resources.displayMetrics.heightPixels * 4 / 5)
+    }
+
+    /** The phone turned. */
+    override fun onConfigurationChanged(new: Configuration) {
+        super.onConfigurationChanged(new)
+        val view = panel ?: return
+        val place = view.layoutParams as LayoutParams
+        wide(view, place)
+        if (!typing) place.y = height()
+        windows.updateViewLayout(view, place)
+    }
+
+    private var typing = false
+
+    /** Only while the user types, the panel takes the keys and stands on the keyboard. At other times they belong to the app in front. */
+    private fun followTyping() {
+        val view = panel ?: return
+        if (typing == Dost.writing) return
+        typing = Dost.writing
+        val place = view.layoutParams as LayoutParams
+        place.flags = if (typing) place.flags and LayoutParams.FLAG_NOT_FOCUSABLE.inv() or LayoutParams.FLAG_NOT_TOUCH_MODAL else place.flags or LayoutParams.FLAG_NOT_FOCUSABLE
+        place.y = if (typing) (8 * resources.displayMetrics.density).toInt() else height()
+        place.fitInsetsTypes = if (typing) WindowInsets.Type.ime() else 0
+        windows.updateViewLayout(view, place)
     }
 
     companion object {
+        /** ERROR_TAKE_SCREENSHOT_SECURE_WINDOW. The name is only in Android 14 and newer. */
+        private const val ERROR_SECURE = 6
+        private const val PROTECTED = "This app protects its screen, so Android gives no picture of it. Use read_screen, or ask the user what they see."
+        private val CALL = Regex("\\b(end|leave|hang|decline|reject|disconnect|mute|unmute|hold|hangup|endcall|microphone|mic)\\b", RegexOption.IGNORE_CASE)
+
         /** The running service, or null while the user has it turned off. */
         @Volatile var now: HandsService? = null
             private set

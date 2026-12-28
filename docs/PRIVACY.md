@@ -102,7 +102,12 @@ When you describe how your own Dost talks, these words go to Sarvam 105B with ea
 - Dost uses the Accessibility service of Android to read the app in front and to tap in it. It does this only while it works on a task that you gave it. You can turn it off in the settings of the phone.
 - The token of GitHub is encrypted in the same way.
 - To read a website, Dost opens it in a web view that you do not see. It keeps no cookies, knows no account of yours, and does not open addresses in your home network.
-- The microphone is on only while its button is orange. A notification with a stop button shows that Dost is with you.
+- The microphone is on only while its button is orange. After your tap it stays open, also over other apps, until you close it. A notification shows it, with buttons to close the microphone and to stop Dost.
+- While it is open, a check on the phone waits for a voice. After 20 quiet seconds nothing goes to Sarvam until somebody speaks. Then the sound goes there, with the second before it, also when another person or a TV speaks near you. Close the microphone when you do not want that.
+- It closes by itself while the phone is locked, in a call, and while another app records.
+- In a call, Dost listens only after you tap its microphone or call it, and only for one sentence. It does not record the call. On the loudspeaker, its microphone can also hear the other person during that sentence, and that sound goes to Sarvam.
+- As the assistant of the phone, Dost gets no text and no picture from Android. It reads the app in front only for a task, as always. When another app asks Dost for speech recognition, Dost gives that to the recognizer of the phone.
+- The trained reader of your yes or no runs on the phone and sends nothing.
 
 **Refuses**
 

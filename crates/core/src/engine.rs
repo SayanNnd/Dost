@@ -39,12 +39,19 @@ use crate::{
         tts::{SAMPLE_RATE, open_speech, speakable},
     },
     settings::{Habits, Model, Settings},
-    timing, until, within,
+    timing, until,
+    wake::Wake,
+    within,
 };
 
 /// While Sarvam connects, the microphone is open and its sound waits in memory.
 const CONNECT_LIMIT_MS: u64 = 10_000;
 const QUIET_LIMIT_MS: i64 = 45_000;
+/// The same for an engine that rests: see `Engine::always_on`. It loses nothing, so it waits less, and least after a sound that was no speech.
+const REST_AFTER_MS: i64 = 20_000;
+const REST_AFTER_NOISE_MS: i64 = 6_000;
+/// Without Sarvam, each word would show the same problem again. After so many in a row the microphone closes.
+const FAILURES: u32 = 3;
 const DUE_CHECK_MS: u64 = 10_000;
 /// The last word is still on its way from the microphone when the user lets go of the key.
 pub(crate) const TAIL_MS: u64 = 250;
@@ -111,6 +118,8 @@ pub struct Engine {
     ears: RefCell<Ears>,
     ear: Cell<u64>,
     last_active: Cell<i64>,
+    always_on: Cell<bool>,
+    failures: Cell<u32>,
     hold: RefCell<Option<Hold>>,
     closed: Signal,
 }
@@ -146,13 +155,18 @@ enum Ears {
         id: u64,
         stt: Stt,
     },
+    /// The microphone is open, and its sound stays here until somebody speaks.
+    Resting {
+        id: u64,
+        wake: Wake,
+    },
 }
 
 impl Ears {
     fn id(&self) -> Option<u64> {
         match self {
             Self::Closed => None,
-            Self::Opening { id, .. } | Self::Open { id, .. } => Some(*id),
+            Self::Opening { id, .. } | Self::Open { id, .. } | Self::Resting { id, .. } => Some(*id),
         }
     }
 }
@@ -184,6 +198,8 @@ impl Engine {
             ears: RefCell::new(Ears::Closed),
             ear: Cell::new(0),
             last_active: Cell::new(0),
+            always_on: Cell::new(false),
+            failures: Cell::new(0),
             hold: RefCell::new(None),
             closed: Signal::new(),
         })
@@ -191,6 +207,11 @@ impl Engine {
 
     pub fn set_reader(&self, reader: Reader) {
         self.link.reader.replace(Some(reader));
+    }
+
+    /// The microphone stays open until the user closes it. In a quiet time only the connection to Sarvam closes, and the first word opens it again.
+    pub fn always_on(&self) {
+        self.always_on.set(true);
     }
 
     fn emit(&self, event: Event) {
@@ -284,11 +305,21 @@ impl Engine {
             return self.emit(Event::Listening(false));
         }
         self.active();
+        self.failures.set(0);
+        let id = self.next_ear(Vec::new());
+        self.emit(Event::Listening(true));
+        self.connect(id).await;
+    }
+
+    /// Sound waits from now on until `connect` is ready.
+    fn next_ear(&self, early: Vec<Vec<u8>>) -> u64 {
         let id = self.ear.get() + 1;
         self.ear.set(id);
-        *self.ears.borrow_mut() = Ears::Opening { id, early: Vec::new() };
-        self.emit(Event::Listening(true));
+        self.ears.replace(Ears::Opening { id, early });
+        id
+    }
 
+    async fn connect(self: &Rc<Self>, id: u64) {
         #[cfg(not(target_arch = "wasm32"))]
         rt::spawn({
             let link = self.link.clone();
@@ -308,6 +339,7 @@ impl Engine {
         }
         match opened {
             Ok(stt) => {
+                self.failures.set(0);
                 let mut ears = self.ears.borrow_mut();
                 if let Ears::Opening { early, .. } = &mut *ears {
                     early.drain(..).for_each(|pcm| stt.send(pcm));
@@ -316,6 +348,11 @@ impl Engine {
                     stt.finish();
                 }
                 *ears = Ears::Open { id, stt };
+            }
+            // The user said something, so they see why nothing happens. The next words try it again.
+            Err(error) if self.failures.get() > 0 && self.failures.get() < FAILURES => {
+                self.emit(Event::Error(error.to_string()));
+                self.rest();
             }
             Err(error) => {
                 *self.ears.borrow_mut() = Ears::Closed;
@@ -346,6 +383,7 @@ impl Engine {
                 rt::spawn(async move { engine.session.heard(&text, language.as_deref()).await });
             }
             Heard::Error(message) => self.emit(Event::Error(message)),
+            Heard::Closed if self.always_on.get() => self.rest(),
             Heard::Closed => self.stop_listening(),
         }
     }
@@ -455,17 +493,43 @@ impl Engine {
             let engine = self.clone();
             rt::spawn(async move { engine.release().await });
         }
-        match &mut *self.ears.borrow_mut() {
+        let words = match &mut *self.ears.borrow_mut() {
             Ears::Closed => return,
             Ears::Opening { early, .. } => return early.push(pcm),
-            Ears::Open { stt, .. } => stt.send(pcm),
+            Ears::Resting { wake, .. } => match wake.hear(pcm) {
+                Some(sound) => Some(sound),
+                None => return,
+            },
+            Ears::Open { stt, .. } => {
+                stt.send(pcm);
+                None
+            }
+        };
+        if let Some(sound) = words {
+            // When Sarvam hears no words in it either, the rest goes on soon.
+            self.last_active.set(rt::now_ms() - REST_AFTER_MS + REST_AFTER_NOISE_MS);
+            self.failures.set(self.failures.get() + 1); // Until it is open.
+            let id = self.next_ear(sound);
+            let engine = self.clone();
+            rt::spawn(async move { engine.connect(id).await });
+            return;
         }
         // An open microphone uses credits, so it closes after a quiet time.
         if self.session.busy() {
             self.active();
+        } else if self.always_on.get() && rt::now_ms() - self.last_active.get() > REST_AFTER_MS {
+            self.rest();
         } else if rt::now_ms() - self.last_active.get() > QUIET_LIMIT_MS {
             self.stop_listening();
         }
+    }
+
+    /// Nothing more goes to Sarvam until somebody speaks again.
+    pub fn rest(&self) {
+        let Some(id) = self.ears.borrow().id() else { return };
+        self.hold.take();
+        drop(self.ears.replace(Ears::Resting { id, wake: Wake::default() }));
+        self.emit(Event::Live(String::new()));
     }
 
     pub fn stop_listening(&self) {

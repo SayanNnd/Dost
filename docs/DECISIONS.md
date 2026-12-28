@@ -496,6 +496,24 @@ Each decision has a number that never changes. To add one, copy the template at 
 ## Template
 
 ```
+## D-58: In a call, Dost listens for one sentence, and only after a tap
+
+- **Decision:** in a call the microphone opens after a tap or the assistant gesture, and closes after one sentence. When Android gives silence, Dost offers a field for typing. Dost does not speak into the call and never touches its buttons.
+- **Other choice:** only typing in a call, or the open microphone as usual.
+- **Price:** each request and each spoken yes needs a tap. On the loudspeaker the other person can be heard during that sentence.
+- **Gain:** what the user says to the other person does not go to Sarvam, and a "haan" to a friend is not a yes to Dost.
+- **Limit:** tested with an imitation of a call app and a call of the emulator, on Android 17. A phone maker can have other rules for the microphone.
+- **Proof:** `works_in_a_call_and_leaves_the_call_alone` in `crates/android/tests/emulator.rs`
+
+## D-59: On a phone the microphone stays open, and silence stays there
+
+- **Decision:** after one tap the microphone of the Android app stays open until the user closes it. In a quiet time only a check on the phone listens. The connection to Sarvam opens with the first sound that is as loud as speech.
+- **Other choice:** close after 45 quiet seconds, as on a computer, or keep the connection open all the time.
+- **Price:** the microphone of the phone uses some battery. A TV or another person can start a request.
+- **Gain:** a talk with free hands, and silence costs no credits.
+- **Limit:** the check looks only at loudness. A very soft voice in a loud room does not wake Dost, and a loud noise opens the connection for about six seconds.
+- **Proof:** `the_microphone_stays_open_and_sends_nothing_until_somebody_speaks` in `crates/android/tests/phone.rs`, `talks_back_and_forth_and_shows_words_only_without_a_voice` in `crates/android/tests/emulator.rs`, and the tests in `crates/core/src/wake.rs`
+
 ## D-NN: Short name
 
 - **Decision:**

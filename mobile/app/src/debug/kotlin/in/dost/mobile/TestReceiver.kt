@@ -20,7 +20,29 @@ class TestReceiver : BroadcastReceiver() {
                 Dost.ask(-1, "save_settings", JSONObject().put("apiKey", "test-key").put("language", "hi-IN"))
             }
             "submit" -> Dost.submit(text)
+            "write" -> Dost.write(true)
+            "show" -> Dost.show()
+            "press" -> Dost.press(text)
+            "picture" -> { // What the model would see.
+                val later = goAsync()
+                return kotlin.concurrent.thread {
+                    val picture = runCatching { HandsService.now!!.picture() }.getOrElse { "error: ${it.message}" }
+                    java.io.File(context.filesDir, "picture.txt").writeText(picture)
+                    later.setResult(0, Base64.encodeToString("\"${picture.take(200)}\"".toByteArray(), Base64.NO_WRAP), null)
+                    later.finish()
+                }.let { }
+            }
+            // As a page asks it. The answer goes nowhere: the test looks at what it changes.
+            "ask" -> JSONObject(text).let { Dost.ask(-1, it.getString("name"), it.opt("value")) }
             "find" -> return find(text)
+            "read" -> { // The words of something in the pages.
+                val later = goAsync()
+                Pages.now?.evaluateJavascript("document.querySelector(${JSONObject.quote(text)})?.textContent ?? ''") { words ->
+                    later.setResult(0, Base64.encodeToString(words.toByteArray(), Base64.NO_WRAP), null)
+                    later.finish()
+                } ?: later.finish()
+                return
+            }
             "reload" -> Pages.now?.reload()
         }
         val panel = HandsService.now?.panelView()
@@ -30,11 +52,25 @@ class TestReceiver : BroadcastReceiver() {
             .put("open", Dost.open)
             .put("state", Dost.state)
             .put("listening", Dost.listening)
+            .put("writing", Dost.writing)
+            .put("muted", Dost.muted)
+            .put("closedBy", Dost.closedBy?.name.orEmpty())
+            .put("loud", Dost.loud)
+            .put("small", panel?.small == true)
+            .put("words", panel?.findViewById<android.widget.TextView>(R.id.words)?.takeIf { it.isShown }?.text ?: "")
+            .put("call", Calls.active)
+            .put("assistant", Assistant.chosen(context))
+            .put("service", TalkService.running)
             .put("question", Dost.question.orEmpty())
             .put("lines", JSONArray(Dost.lines.map { "${it.kind}: ${it.text}" }))
             .put("later", Dost.later)
             .put("yes", middle(panel?.findViewById(R.id.yes)))
             .put("no", middle(panel?.findViewById(R.id.no)))
+            .put("message", middle(panel?.findViewById(R.id.message)))
+            .put("send", middle(panel?.findViewById(R.id.send)))
+            .put("type", middle(panel?.findViewById(R.id.type)))
+            .put("close", middle(panel?.findViewById(R.id.close)))
+            .put("bird", middle(panel?.findViewById(R.id.bird)))
             .put("talk", middle(panel?.findViewById(R.id.talk)))
         setResult(0, Base64.encodeToString(state.toString().toByteArray(), Base64.NO_WRAP), null)
     }

@@ -59,6 +59,8 @@ object Hands {
         val audio = context.getSystemService(AudioManager::class.java)
         fun press(key: Int) = listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP).forEach { audio.dispatchMediaKeyEvent(KeyEvent(it, key)) }
         fun volume(change: Int) = audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, change, AudioManager.FLAG_SHOW_UI)
+        // These buttons also belong to a call: a headset takes, holds and ends calls with them.
+        if (Calls.active && action in setOf("play_pause", "next", "previous")) throw Refused("The user is in a call. Dost does not press the buttons for music now, because they could end or mute the call.")
         when (action) {
             "play_pause" -> press(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
             "next" -> press(KeyEvent.KEYCODE_MEDIA_NEXT)

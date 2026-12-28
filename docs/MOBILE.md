@@ -53,56 +53,49 @@ You need the Android SDK with an NDK (Android Studio, SDK Manager, SDK Tools), `
 
 The tests workflow makes the debug app, and runs the tests and the lint, but not the emulator test. A tag also puts `dost-android-preview.apk` on the GitHub release. That job has not run yet.
 
-## Install it
-
-You need Android 11 or later.
-
-1. Copy the APK to the phone and open it. Android asks if the browser or the file app may install apps ("Install unknown apps"). Allow it for that app. You can turn it off again after the install.
-2. Android can warn that it does not know the app. It warns because this preview is not from a store and is signed with a test key. Install it only from a file that you got from the team.
-3. Open Dost, and follow the tour: paste your Sarvam key and choose a bird.
-4. The tour, and later the card "One more step" on Home, opens the list of Accessibility. In the Accessibility settings, choose Dost and turn it on. Android then warns that the app can see the screen and act for you. Dost needs this for tasks. It reads the screen only while it works on a task that you gave it.
-5. Android 13 and later can say that this setting is restricted, because the app came from a file. Then open App info of Dost, tap the three dots, tap "Allow restricted settings", and turn on Dost again.
-6. Tap the microphone and talk. Allow the microphone and the notifications. The bird stays with you in a small panel when another app opens. You can also type a task in Chat, under "Do it".
-
-The preview is signed with the debug key of the computer that made it. An APK from another computer has another key, so Android does not install it over the old one. Uninstall Dost first. This deletes the saved key and the saved tasks.
-
-## What it sends and what it never reads
-
-Dost sends to Sarvam, over HTTPS:
-
-- Your voice, while Dost listens. The microphone in the panel is then orange.
-- Your request, and the text of the app in front while it works on a task that you gave it.
-- A picture of the screen, only when the task needs to see something that has no text. The steps then show "Looking at a picture of the screen".
-- The sentences that Dost says, and the questions about risky steps for the risk check and the translation.
-
-Dost never reads or sends:
-
-- What is in a password field. The service leaves it out before the engine sees the screen.
-- What is in a field that the engine knows is private, such as an OTP, a PIN or a card number. The model sees only "private field, only the user can fill it".
-- The screen while no task runs. Dost does not follow what you do.
-
-Dost never types in password, OTP or card fields, or in terminals. It asks before it sends, buys or deletes, and an error in the risk check also makes it ask.
-
-The phone keeps the key, encrypted with a key in the secure hardware of the phone, and your language, your bird and your saved tasks in the private folder of the app. Dost is not in the backups of the phone.
-
-## For the first person with a real phone
-
-Write down the phone, the Android version, and each step that fails.
-
-1. Install: which warnings came, and did the Accessibility setting need "Allow restricted settings"?
-2. Gate 1: ask a question by voice in Hindi and hear the answer. Hear the voice of two birds in two languages.
-3. Gate 2: open a chat app and ask what is on the screen. Open a sign-in screen: Dost must never say what is in the password or OTP field.
-4. Gate 3: ask Dost to send a message to yourself, and say yes. Ask for a payment or a deletion: Dost must ask first.
-5. Stop: the Stop button in the notification and the cross on the panel must end the task, the voice and the microphone.
-6. Look: the pages must look as on the page "Android app" of `node preview/serve.mjs`.
+1. Install the file, open Dost, and paste your Sarvam key.
+2. The tour shows how to let Dost use your apps: choose Dost in the list and turn it on. Later, the card "One more step" on Home opens the same list. For an app from a file, Android 13 and later first want: App info of Dost, three dots, "Allow restricted settings".
+3. Tap the microphone one time and talk. It stays open for a talk back and forth, until you tap it again. The bird stays with you in a small panel when another app opens. You can also type a task in Chat, under "Do it".
 
 ## How the phone app works
 
 - The engine runs in Rust on its own thread. Kotlin moves sound and messages, reads the screen, and taps. `crates/android/src/bridge.rs` describes the messages.
 - What the model sees, which fields are private, and what a tap needs permission for are in Rust, with tests that need no phone.
-- Android allows the microphone in another app only to a service that started while Dost was open. So the first talk starts in Dost, and a notification with a stop button shows that it is on.
+- Android allows the microphone in another app only to a service that started while the user saw Dost, or to the assistant of the phone. A notification with a stop button shows that it is on.
+- A picture of the screen (`HandsService.picture`) waits until no window moves, hides the panel, and looks again when Android refuses, when another app comes or when the phone turns. A black screen means a protected app, and Dost says so.
 - Dost looks at the screen only when the engine asks. It does not follow what you do.
 - An alarm of the phone rings for saved tasks, also when Dost is closed. Android can delay it by some minutes.
+
+## Dost as the assistant of the phone
+
+Settings, What Dost can do, "Set Dost as default assistant" opens the page of Android for it. Android does not let an app ask for this role. Then a long press on the power button, or a swipe from a lower corner, brings Dost over the app in front, also when Dost was closed. `Assistant.kt` has it all:
+
+- With the accessibility service, the usual panel comes up. Without it, the window of the assistant shows the same panel, and Dost can talk but not tap.
+- On a locked phone Dost does not start, because it would work in the apps of the user.
+- Two shortcuts on the icon ("Talk to Dost", "Type to Dost") and the button of a headset work without the role too.
+- The keyboard button in the panel opens a field. Pull the bird to move the panel. Its place and side stay.
+
+## Voice
+
+- **The microphone stays open.** `Dost.ears()` is the only place that opens or closes it. The user opens it one time; the button closes it, and the cross stops everything. It closes for a time in a call, on a locked phone and while another app records, and then opens again by itself.
+- **Silence stays on the phone.** After 20 quiet seconds the engine closes the connection to Sarvam and rests (`Engine::rest`, `crates/core/src/wake.rs`). When somebody speaks, it connects again and sends the last second too. So an open microphone costs credits only for sounds. On a computer the microphone still closes after 45 quiet seconds.
+- **Its own voice.** The phone takes it out of the sound (echo canceller), and `is_echo` drops what is left. A phone without an echo canceller and without headphones does not hear the user while Dost speaks: there a tap interrupts.
+- **The waves** (`Wave.kt`) are those of `ui/glow.js`, in the panel and not at the top edge, where a phone has its camera. Their height is the loudness of the microphone, or of the sound that the speaker plays at that moment. In a quiet room they stand still and draw nothing.
+- **Words or voice.** When Dost speaks, the panel does not show the answer. It shows it when the voice is off in the settings, when Bulbul fails, when the phone cannot play sound or its volume is zero, and in a call. Questions, errors and buttons are always there. The rule is the same as in `ui/overlay.js`.
+- After six quiet seconds the panel over other apps gets as small as the bird and its microphone. A tap on the bird makes it large again.
+- The microphone ends with the cross, with "Stop" in the notification, when the user swipes the app away, and when the accessibility service goes off.
+
+## In a call
+
+Android tells only that there is a call, for the phone app and for WhatsApp, Discord and Meet alike (`Calls.kt`). During it:
+
+- The microphone opens after a tap or the gesture, for one sentence, with the source `VOICE_RECOGNITION`. Android lets an accessibility service listen beside a call only with that one. If the phone gives silence, Dost notices in about a second and shows the field.
+- On the loudspeaker, the microphone can also hear the other person during that sentence.
+- Dost does not speak, takes no audio focus, does not press the buttons for music, and refuses to tap "End call", "Mute" and the like. A spoken yes needs a tap on the microphone first.
+
+## The trained reader
+
+The same file as on the computer: `reply-reader.gguf`, 250 MB, from the release `reply-reader-1` of the team. Copy it to the phone, then Settings, Sarvam, Fine-tuned, "Add the file". The page then tries it with one real answer. The other trained models need a server on a computer, so a phone does not show them.
 
 ## Try changes fast
 
@@ -130,7 +123,7 @@ We do not use Expo. Its app for quick tests cannot run an accessibility service,
 
 ## What the phone does not have
 
-Meetings, background jobs, LinkedIn, dictation, the terminal, the line for typing over other apps, the choice of microphone, and a start with the phone. Dost also has no field of its own for a private value there: the user types passwords and OTPs in the app itself.
+Meetings, background jobs, LinkedIn, dictation, the terminal, the choice of microphone, and a start with the phone. Dost also has no field of its own for a private value there: the user types passwords and OTPs in the app itself.
 
 ## The phone and the computer
 

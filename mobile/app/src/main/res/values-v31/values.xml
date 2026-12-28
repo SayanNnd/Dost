@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- While the app starts: the bird alone, on its green, without the round icon on a white page. -->
+    <style name="Start" parent="Dost">
+        <item name="android:windowSplashScreenBackground">@color/leaf</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/icon_bird</item>
+    </style>
+</resources>

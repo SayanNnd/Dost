@@ -137,6 +137,7 @@ async fn start(mock: &Mock) -> Phone {
             assert!(out.contains("Success"), "{out}");
         }
     });
+    phone.shell("settings put system accelerometer_rotation 0; settings put system user_rotation 0");
     phone.shell("settings put secure enabled_accessibility_services null");
     phone.shell("am force-stop in.dost.practice; pm clear in.dost.mobile; pm grant in.dost.mobile android.permission.RECORD_AUDIO; pm grant in.dost.mobile android.permission.POST_NOTIFICATIONS");
     // Android turns the service of a cleared app off a moment later, so do not turn it on too early.
@@ -277,4 +278,360 @@ async fn does_not_read_or_fill_a_password_and_looks_at_pictures() {
     phone.dost("submit", "Kal mess fees yaad dilana").unwrap();
     phone.answer("Yaad dila dunga").await;
     assert!(phone.shell("dumpsys alarm").contains("in.dost.mobile.RING"));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "it needs an emulator"]
+async fn shares_a_chat_and_a_reminder_with_a_computer() {
+    let (mock, server) = (Mock::start().await, sync::Server::start().await);
+    let phone = start(&mock).await;
+    let port = server.url.rsplit(':').next().unwrap();
+    phone.adb(&["reverse", &format!("tcp:{port}"), &format!("tcp:{port}")]);
+    let ask = |value: Value| phone.dost("ask", &json!({ "name": "sync", "value": value }).to_string()).unwrap();
+
+    // The computer, without its window. It has a chat, and a reminder whose time has come.
+    let folder = tempfile::tempdir().unwrap();
+    let laptop = Rc::new(Devices::new(SyncFile::new(folder.path(), None), |_| {}));
+    let later = Later::new(SharedList::new(ListStore::new(folder.path(), "later"), laptop.clone()));
+    laptop.begin(&server.url, "Asha laptop").await.unwrap();
+    let bill = json!({ "id": "bill", "task": "Bijli ka bill bharna", "at": 1000, "remind": true });
+    later.set(|_| Ok(vec![serde_json::from_value::<Task>(bill)?])).await.unwrap();
+    let line = |id: &str, role: &str, words: &str| json!({ "id": id, "at": id.parse::<i64>().unwrap(), "role": role, "content": words });
+    let lines = [line("1", "user", "Jaipur kab jaun"), line("2", "assistant", "November theek hai")];
+    laptop.put(Kind::Chat, "c1", json!({ "title": "Jaipur kab jaun", "dropped": [], "lines": lines })).unwrap();
+    laptop.round().await.unwrap();
+    let code = laptop.code().await.unwrap();
+    ask(json!({ "do": "join", "server": server.url, "code": code, "name": "Asha phone" }));
+
+    // The reminder comes up over the other app. The phone closes it for both.
+    phone.see("the reminder", 60_000, |s| s["question"].as_str().unwrap().contains("Bijli ka bill bharna")).await;
+    phone.picture("reminder");
+    phone.tap("yes").await;
+    wait_for("no reminder on the computer", 40_000, async || {
+        laptop.round().await.map_err(|e| e.to_string())?;
+        let left = laptop.list(Kind::Reminder).into_iter().filter(|thing| !thing.gone).count();
+        if left == 0 { Ok(Some(())) } else { Err(format!("{left} left")) }
+    })
+    .await;
+
+    // The chat is in the pages of the phone.
+    phone.shell("am start -n in.dost.mobile/.MainActivity");
+    phone.tap_page("#nav a[href='#chat']").await;
+    phone.tap_page("#open-past").await;
+    phone.picture("chats");
+    phone.tap_page("#chats .open").await;
+    phone.tap_page("#lines .assistant").await;
+    phone.picture("chat");
+    let state = laptop.state();
+    assert_eq!(state["others"][0]["name"], "Asha phone", "{state}");
+    // The keystore of the phone locks the keys, and the server never saw a word.
+    let kept = phone.shell("run-as in.dost.mobile cat files/sync.json");
+    let keys = serde_json::from_str::<Value>(&kept).unwrap()["keys"].as_str().unwrap().to_owned();
+    assert!(keys.len() > 60 && !keys.contains(' '), "{keys}");
+    assert!(!server.state().seen.contains("Jaipur") && !server.state().seen.contains("Bijli"));
+}
+
+/// Dost as the assistant of the phone, or Google again.
+fn assistant(phone: &Phone, on: bool) {
+    let what = if on { "add" } else { "remove" };
+    phone.shell(&format!("cmd role {what}-role-holder android.app.role.ASSISTANT in.dost.mobile"));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "it needs an emulator"]
+async fn comes_over_any_app_as_the_assistant_of_the_phone() {
+    let mock = Mock::start().await;
+    let phone = start(&mock).await;
+    assistant(&phone, false);
+    phone.see("no role", 10_000, |s| s["assistant"] == false).await;
+    assistant(&phone, true);
+    phone.see("the role", 10_000, |s| s["assistant"] == true).await;
+    phone.shell("am start -n in.dost.practice/.MailActivity");
+    // First with the app in the background, then again after Android ended its process.
+    for ended in [false, true] {
+        if ended {
+            let id = phone.shell("pidof in.dost.mobile");
+            phone.shell(&format!("run-as in.dost.mobile kill -9 {}", id.trim()));
+            phone.see("a new process", 40_000, |s| s["hands"] == true && s["key"] == true).await;
+            phone.shell("am start -n in.dost.practice/.MailActivity");
+            sleep(1000).await;
+        }
+        mock.plan([
+            step(|_| Say::Tool("read_screen", json!({}))),
+            step(|v| words(if v.has("electricity bill") { "Bijli ka bill hai." } else { "Kuch nahi dikha." })),
+        ]);
+        mock.hear("yahan kya likha hai");
+        phone.shell("input keyevent KEYCODE_ASSIST");
+        phone.answer("Bijli ka bill hai").await;
+        // The app in front is still there, and Dost did not open its own.
+        assert!(phone.shell("dumpsys activity activities | grep -m1 -i resumed").contains("MailActivity"));
+        phone.picture(if ended { "assistant-ended" } else { "assistant" });
+        phone.tap("close").await;
+        phone.see("nothing", 10_000, |s| s["open"] == false).await;
+    }
+    // While Dost works, the gesture stops nothing. Without the microphone, the user types.
+    phone.shell("pm revoke in.dost.mobile android.permission.RECORD_AUDIO");
+    phone.see("a new process", 40_000, |s| s["hands"] == true && s["key"] == true).await;
+    phone.shell("am start -n in.dost.practice/.MailActivity");
+    sleep(1000).await;
+    phone.shell("input keyevent KEYCODE_ASSIST");
+    phone.see("the field", 10_000, |s| s["writing"] == true && s["message"].is_array()).await;
+    assistant(&phone, false);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "it needs an emulator"]
+async fn works_in_a_call_and_leaves_the_call_alone() {
+    let mock = Mock::start().await;
+    let phone = start(&mock).await;
+    phone.shell("pm grant in.dost.practice android.permission.RECORD_AUDIO; am start -n in.dost.practice/.CallActivity");
+    phone.see("the call", 20_000, |s| s["call"] == true).await;
+    let plan = |answer: &'static str| {
+        [
+            step(|_| Say::Tool("read_screen", json!({}))),
+            step(|v| Say::Tool("click", json!({ "ref": v.item("End call") }))),
+            step(move |v| words(&if v.has("never ends") { answer.to_owned() } else { format!("Call khatam. {}", v.0) })),
+        ]
+    };
+    for assists in [false, true] {
+        assistant(&phone, assists);
+        phone.see("the role", 10_000, |s| s["assistant"] == assists).await;
+        // The second time with the phone on its side, where the keyboard leaves little room.
+        phone.shell(&format!("settings put system user_rotation {}", assists as u8));
+        sleep(1500).await;
+        // By voice.
+        mock.plan(plan("Call chalne do."));
+        let before = mock.state().audio_bytes;
+        phone.shell(if assists { "input keyevent KEYCODE_ASSIST" } else { "am start -n in.dost.mobile/.AssistActivity -a in.dost.mobile.TALK" });
+        phone.see("the microphone", 10_000, |s| s["listening"] == true).await;
+        // Android gives an app without the right to listen only silence. Dost sees that in a second and offers to type.
+        sleep(3000).await;
+        let state = phone.dost("state", "").unwrap();
+        println!("assistant: {assists}. {}", phone.shell("dumpsys audio | grep -A12 'RecordActivityMonitor dump' | grep -i 'silenced\\|src:'"));
+        assert!(state["listening"] == true && state["writing"] == false, "{state}");
+        mock.hear("call kaat do");
+        phone.answer("Call chalne do").await;
+        assert!(mock.state().audio_bytes > before);
+        // One sentence, and then the microphone is closed again.
+        phone.see("silence", 10_000, |s| s["listening"] == false).await;
+        sleep(1500).await;
+        let after = mock.state().audio_bytes;
+        sleep(1500).await;
+        assert_eq!(mock.state().audio_bytes, after);
+        phone.picture("call");
+        // In writing.
+        mock.plan(plan("Likha hua bhi samajh gaya."));
+        phone.tap("type").await;
+        phone.see("the field", 10_000, |s| s["message"].is_array()).await;
+        sleep(1200).await;
+        phone.shell("input text 'call%skaat%sdo'");
+        phone.picture("call-typing");
+        phone.tap("send").await;
+        phone.answer("Likha hua bhi samajh gaya").await;
+        phone.tap("close").await;
+        phone.see("nothing", 10_000, |s| s["open"] == false).await;
+    }
+    assistant(&phone, false);
+    // The call lost neither its microphone nor its sound, and nobody ended it.
+    assert_eq!(phone.done(), Vec::<Value>::new());
+    phone.shell("am force-stop in.dost.practice");
+    phone.see("the end of the call", 10_000, |s| s["call"] == false).await;
+    mock.plan([step(|_| words("Haan, ab bolo."))]);
+    mock.hear("sun rahe ho");
+    phone.shell("am start -n in.dost.mobile/.AssistActivity -a in.dost.mobile.TALK");
+    phone.answer("Haan, ab bolo").await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "it needs an emulator"]
+async fn talks_back_and_forth_and_shows_words_only_without_a_voice() {
+    let mock = Mock::start().await;
+    let phone = start(&mock).await;
+    phone.shell("cmd audio set-volume 3 8; cmd audio set-volume 11 8; am start -n in.dost.practice/.MailActivity");
+    mock.state().voice_loud = true;
+    mock.state().voice_seconds = 4;
+    mock.plan(["Pehla jawab.", "Doosra jawab.", "Teesra jawab.", "Chautha jawab."].map(|answer| step(move |_| words(answer))));
+    mock.hear("pehli baat");
+    phone.shell("am start -n in.dost.mobile/.AssistActivity -a in.dost.mobile.TALK");
+    // A voice: no words, and the waves have the loudness of the voice.
+    phone.see("the voice", 20_000, |s| s["state"] == "speaking" && s["loud"].as_f64() > Some(0.02)).await;
+    phone.picture("voice-speaking");
+    let mut levels = Vec::new();
+    while let Some(state) = phone.dost("state", "").ok().filter(|s| s["state"] == "speaking") {
+        assert_eq!(state["words"], "", "{state}");
+        levels.push((state["loud"].as_f64().unwrap() * 100.0) as i64);
+    }
+    println!("levels {levels:?}");
+    levels.sort_unstable();
+    levels.dedup();
+    assert!(levels.len() >= 3, "{levels:?}");
+    // The same microphone hears the next words, without a tap.
+    mock.hear("doosri baat");
+    phone.answer("Doosra jawab").await;
+    let state = phone.see("the end", 20_000, |s| s["state"] == "idle").await;
+    assert!(state["listening"] == true && state["words"] == "", "{state}");
+    // Then the panel gets small, and it stays there as long as Dost listens.
+    let state = phone.see("the small panel", 12_000, |s| s["small"] == true).await;
+    assert!(state["listening"] == true && state["talk"].is_array(), "{state}");
+    phone.picture("voice-small");
+
+    // Bulbul fails: the words come.
+    mock.state().voice_fails = true;
+    mock.hear("teesri baat");
+    phone.see("the words", 20_000, |s| s["words"].as_str().unwrap().starts_with("Teesra jawab.\n\nNo sound:")).await;
+    phone.picture("voice-failed");
+    mock.state().voice_fails = false;
+    // Without a voice in the settings, at once, and the microphone stays open.
+    phone.dost("ask", &json!({ "name": "save_settings", "value": { "spokenReplies": false, "language": "hi-IN" } }).to_string()).unwrap();
+    sleep(700).await;
+    let spoken = mock.state().spoken.len();
+    mock.hear("chauthi baat");
+    phone.see("the words", 20_000, |s| s["words"] == "Chautha jawab." && s["listening"] == true).await;
+    assert_eq!(mock.state().spoken.len(), spoken);
+    phone.picture("voice-off");
+    let state = phone.see("the end of the words", 30_000, |s| s["words"] == "").await;
+    assert!(state["listening"] == true && state["open"] == true, "{state}");
+    // And back. The phone is silent, so nobody could hear the voice.
+    phone.dost("ask", &json!({ "name": "save_settings", "value": { "spokenReplies": true, "language": "hi-IN" } }).to_string()).unwrap();
+    phone.shell("cmd audio set-volume 3 0; cmd audio set-volume 11 0");
+    mock.plan([step(|_| words("Paanchva jawab."))]);
+    mock.hear("paanchvi baat");
+    phone.see("the words", 20_000, |s| s["words"] == "Paanchva jawab.").await;
+    phone.shell("cmd audio set-volume 3 8; cmd audio set-volume 11 8");
+
+    // The button of the microphone closes it at once and opens it again. The panel stays.
+    phone.see("silence", 20_000, |s| s["state"] == "idle").await;
+    phone.tap("talk").await;
+    phone.see("the closed microphone", 5000, |s| s["muted"] == true && s["listening"] == false && s["open"] == true).await;
+    let closed = mock.state().audio_bytes;
+    sleep(1200).await;
+    assert_eq!(mock.state().audio_bytes, closed);
+    phone.picture("voice-muted");
+    phone.tap("talk").await;
+    phone.see("the open microphone", 5000, |s| s["muted"] == false && s["listening"] == true).await;
+    phone.see("no tap any more", 5000, |s| s["closedBy"] == "").await;
+
+    // Another app records: it gets the microphone, and after it Dost listens again.
+    mock.plan([step(|_| words("Theek hai."))]);
+    mock.hear("theek");
+    phone.answer("Theek hai").await; // The tap counts for one sentence.
+    phone.shell("pm grant in.dost.practice android.permission.RECORD_AUDIO; am start -n in.dost.practice/.CallActivity --ez note true");
+    phone.see("the other app", 10_000, |s| s["listening"] == false && s["closedBy"] == "OTHER_APP").await;
+    phone.picture("voice-other-app");
+    phone.shell("am force-stop in.dost.practice");
+    phone.see("the microphone again", 10_000, |s| s["listening"] == true).await;
+    // A locked phone hears nothing.
+    phone.shell("input keyevent KEYCODE_SLEEP");
+    phone.see("the lock", 10_000, |s| s["listening"] == false && s["closedBy"] == "LOCKED").await;
+    phone.shell("input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard");
+    phone.see("the microphone after the lock", 10_000, |s| s["listening"] == true).await;
+    // The cross ends all of it.
+    phone.shell("am start -n in.dost.practice/.MailActivity");
+    phone.dost("show", "").unwrap();
+    phone.tap("bird").await; // The small panel has no cross.
+    phone.tap("close").await;
+    phone.see("nothing", 5000, |s| s["listening"] == false && s["open"] == false && s["service"] == false).await;
+    assert!(phone.done().is_empty(), "the other app lost its sound: {:?}", phone.done());
+}
+
+/// The colours in the middle of the four quarters: r, g, b, y. `.` is something else.
+fn quarters(phone: &Phone) -> Result<(String, u32, u32), String> {
+    let said = phone.dost("picture", "")?.to_string();
+    if !said.contains("data:image") {
+        return Err(said);
+    }
+    let text = phone.shell("run-as in.dost.mobile cat files/picture.txt");
+    let picture = image::load_from_memory(&unbase64(text.trim().split_once(',').unwrap().1)).unwrap().to_rgb8();
+    let (width, height) = picture.dimensions();
+    let color = |x: u32, y: u32| {
+        let [r, g, b] = picture.get_pixel(width * x / 100, height * y / 100).0.map(|c| c > 128);
+        match (r, g, b) {
+            (true, false, false) => 'r',
+            (false, true, false) => 'g',
+            (false, false, true) => 'b',
+            (true, true, false) => 'y',
+            _ => '.',
+        }
+    };
+    // The lowest row is where the panel of Dost stands.
+    Ok(([(25, 25), (75, 25), (25, 75), (75, 75), (10, 93), (40, 92), (90, 93)].map(|(x, y)| color(x, y)).iter().collect(), width, height))
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "it needs an emulator"]
+async fn takes_a_true_picture_of_the_app_in_front() {
+    let mock = Mock::start().await;
+    let phone = start(&mock).await;
+    phone.shell("settings put system accelerometer_rotation 0; settings put system user_rotation 0; am start -n in.dost.practice/.MailActivity");
+    sleep(1500).await;
+    phone.dost("show", "").unwrap();
+    phone.see("the panel", 10_000, |s| s["bird"].is_array()).await;
+    // At once after another app, and again and again without a pause: Android allows only some pictures in a second.
+    phone.shell("am start -n in.dost.practice/.PictureActivity");
+    for _ in 0..4 {
+        let (colors, width, height) = quarters(&phone).unwrap();
+        assert_eq!((colors.as_str(), width < height), ("rgbybby", true));
+    }
+    assert!(phone.dost("state", "").unwrap()["bird"].is_array(), "the panel comes back");
+    // The phone turns, and the picture comes at once.
+    phone.shell("settings put system user_rotation 1");
+    let (colors, width, height) = quarters(&phone).unwrap();
+    assert_eq!((&colors[..4], width > height), ("rgby", true));
+    phone.shell("settings put system user_rotation 0");
+    // A bank protects its screen. Dost says so, and does not send a black picture.
+    phone.shell("am force-stop in.dost.practice; am start -n in.dost.practice/.PictureActivity --ez secret true");
+    sleep(1500).await;
+    assert!(quarters(&phone).unwrap_err().contains("protects its screen"));
+    // The user takes the permission away.
+    phone.shell("settings put secure enabled_accessibility_services null");
+    phone.see("no hands", 10_000, |s| s["hands"] == false).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "it needs an emulator"]
+async fn the_user_moves_the_bird_and_it_stays_there() {
+    let mock = Mock::start().await;
+    let phone = start(&mock).await;
+    phone.dost("write", "").unwrap();
+    let at = |s: &Value| (s["bird"][0].as_i64().unwrap(), s["bird"][1].as_i64().unwrap());
+    let state = phone.see("the bird", 10_000, |s| s["bird"].is_array()).await;
+    sleep(1200).await;
+    phone.tap("type").await; // The keyboard goes away.
+    sleep(1200).await;
+    let (x, y) = at(&phone.dost("state", "").unwrap_or(state));
+    phone.shell(&format!("input swipe {x} {y} {} {} 600", x + 700, y - 900));
+    let moved = phone.see("the new place", 5_000, |s| s["bird"].is_array() && at(s).0 > x + 400 && at(s).1 < y - 700).await;
+    phone.picture("moved");
+    phone.tap("close").await;
+    phone.see("nothing", 10_000, |s| s["open"] == false).await;
+    phone.dost("submit", "hello").unwrap();
+    phone.see("the same place", 10_000, |s| s["bird"].is_array() && (at(s).1 - at(&moved).1).abs() < 60 && at(s).0 == at(&moved).0).await;
+}
+
+/// READER=dist/model/reply-reader.gguf is the file of the model. Without it, this looks only at the way without a model.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "it needs an emulator"]
+async fn the_trained_reader_runs_on_the_phone_or_says_why_not() {
+    let mock = Mock::start().await;
+    let phone = start(&mock).await;
+    let note = async |words: &str| {
+        phone.shell("am force-stop in.dost.mobile; am start -n in.dost.mobile/.MainActivity");
+        wait_for(words, 30_000, async || {
+            let note = phone.dost("read", "#reader-note")?;
+            if note.as_str().is_some_and(|note| note.contains(words)) { Ok(Some(())) } else { Err(note.to_string()) }
+        })
+        .await;
+    };
+    let choose = json!({ "name": "save_settings", "value": { "replyReader": "muril-v2", "freefall": true } });
+    phone.dost("ask", &choose.to_string()).unwrap();
+    sleep(1000).await;
+    note("Its file is not on this phone yet").await;
+    phone.shell("run-as in.dost.mobile sh -c 'echo GGUF-but-broken > files/reply-reader.gguf'");
+    note("The file is damaged").await;
+    if let Some(file) = std::env::var_os("READER") {
+        phone.adb(&["push", root().join(file).to_str().unwrap(), "/data/local/tmp/reply-reader.gguf"]);
+        phone.shell("run-as in.dost.mobile cp /data/local/tmp/reply-reader.gguf files/reply-reader.gguf; rm /data/local/tmp/reply-reader.gguf");
+        // The choice is still there after a new start of the app.
+        note("This model runs").await;
+    }
 }

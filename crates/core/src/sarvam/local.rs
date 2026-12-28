@@ -36,6 +36,10 @@ pub async fn read_reply(settings: &Settings, inside: Option<&Reader>, question: 
     {
         return Some(answer);
     }
+    // A phone has no `training/serve.py`, and another app could listen at this address.
+    if cfg!(target_os = "android") {
+        return None;
+    }
     let body = serde_json::to_vec(&json!({ "model": model, "question": question, "reply": reply })).ok()?;
     // No API key here: this request does not go to Sarvam.
     let work = async {

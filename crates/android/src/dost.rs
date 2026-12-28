@@ -2,8 +2,9 @@
 use std::{
     cell::{Cell, RefCell},
     path::PathBuf,
-    rc::Rc,
-    time::Duration,
+    rc::{Rc, Weak},
+    sync::Arc,
+    time::{Duration, SystemTime},
 };
 
 use base64::{Engine as _, prelude::BASE64_STANDARD};
@@ -17,19 +18,28 @@ use dost_core::{
     rt,
     sarvam::{
         chat::{Line, converse},
+        local::{self as readers, read_reply},
         tts::open_speech,
     },
-    settings::Settings,
+    settings::{Model, Settings},
+    sync::{
+        Devices, Kind, News, Thing,
+        list::{SharedList, apply, meet},
+    },
     usage,
 };
 use dost_desktop::{
     github::{GITHUB, Github, Repo, check_token, github_tools},
     mcp::McpGate,
+    reply::{self, ReplyReader},
     report::Report,
     store::{ConnectionStore, GithubAccount, ListStore, MemoStore, SettingsStore, UsageStore, Vault},
 };
 use serde_json::{Value, json};
-use tokio::{sync::mpsc, task::spawn_local};
+use tokio::{
+    sync::mpsc,
+    task::{spawn_blocking, spawn_local},
+};
 
 use crate::{
     bridge::{Ask, Config, Remote, Safe, Screen},
@@ -95,7 +105,11 @@ struct Dost {
     changing: Cell<u32>,
     /// How many times the user stopped the work.
     stops: Cell<u32>,
+    /// The microphone was open when the settings changed: how many stops there were then. The next engine opens it again.
+    listened: Cell<Option<u32>>,
     report: RefCell<Report>,
+    /// The trained reader of a yes or a no, while the user has chosen it, and the time of its file.
+    reader: RefCell<Option<(SystemTime, Arc<ReplyReader>)>>,
 }
 
 pub(crate) async fn run(config: Config, safe: Option<Safe>, mut inbox: mpsc::UnboundedReceiver<Ask>, screen: Screen) {
@@ -113,25 +127,41 @@ pub(crate) async fn run(config: Config, safe: Option<Safe>, mut inbox: mpsc::Unb
             saver.save().await;
         }
     });
-    let dost = Rc::new(Dost {
-        memory: Rc::new(Memory::new(MemoStore::new(&folder))),
-        folder,
-        fixed,
-        display,
-        store,
-        connections,
-        mcp_gate: Rc::default(), // It asks until the settings say more.
-        settings,
-        usage: counts,
-        remote: Remote::new(screen.clone()),
-        screen,
-        chatting: RefCell::default(),
-        chat_id: format!("chat-{}", rt::now_ms()),
-        engine: RefCell::default(),
-        turn: Cell::default(),
-        changing: Cell::default(),
-        stops: Cell::default(),
-        report: RefCell::default(),
+    let sync_file = SyncFile::new(&folder, vault());
+    let dost = Rc::new_cyclic(|dost: &Weak<Dost>| {
+        let there = dost.clone();
+        let devices = Rc::new(Devices::new(sync_file, move |news| {
+            if let Some(dost) = there.upgrade() {
+                dost.hear(news);
+            }
+        }));
+        Dost {
+            later: Rc::new(Later::new(SharedList::new(ListStore::new(&folder, "later"), devices.clone()))),
+            board: Board::new(devices.clone()),
+            devices,
+            sync_watch: RefCell::default(),
+            memory: Rc::new(Memory::new(MemoStore::new(&folder))),
+            folder: folder.clone(),
+            fixed,
+            display,
+            device,
+            store,
+            connections,
+            mcp_gate: Rc::default(), // It asks until the settings say more.
+            settings,
+            usage: counts,
+            remote: Remote::new(screen.clone()),
+            screen,
+            chatting: RefCell::default(),
+            chat_id: format!("chat-{}", rt::now_ms()),
+            engine: RefCell::default(),
+            turn: Cell::default(),
+            changing: Cell::default(),
+            stops: Cell::default(),
+            listened: Cell::default(),
+            report: RefCell::default(),
+            reader: RefCell::default(),
+        }
     });
     dost.show_choices();
     dost.start_engine().await;
@@ -182,6 +212,14 @@ impl Dost {
                     }
                 });
             }
+            // The same without the stop: work and voice go on.
+            "listen" => {
+                spawn_local(async move {
+                    if let Some(engine) = self.ready().await {
+                        engine.listen().await;
+                    }
+                });
+            }
             "submit" => {
                 spawn_local(async move {
                     if let Some(engine) = self.ready().await {
@@ -204,7 +242,13 @@ impl Dost {
             ("stop", Some(engine)) => {
                 spawn_local(async move { engine.stop().await });
             }
-            ("stop_listening", Some(engine)) => engine.stop_listening(),
+            ("stop_listening", engine) => {
+                self.listened.take();
+                if let Some(engine) = engine {
+                    engine.stop_listening();
+                }
+            }
+            ("rest", Some(engine)) => engine.rest(),
             ("mic_failed", engine) => {
                 if let Some(engine) = engine {
                     engine.stop_listening();
@@ -256,6 +300,12 @@ impl Dost {
                 let tasks = ListStore::new(&self.folder, "later").load().await?;
                 json!({ "today": today(), "days": self.usage.show(), "tasks": tasks, "pricesFrom": usage::PRICES_FROM })
             }
+            "reply_reader" => self.try_reader(value.as_str().unwrap_or_default().to_owned()).await,
+            "remove_reader" => {
+                self.reader.take();
+                let _ = std::fs::remove_file(self.reader_file());
+                Value::Null
+            }
             "report" => self.report.borrow().text(&self.display, &self.settings.borrow()).into(),
             "chat" => {
                 self.chat(&message["id"], serde_json::from_value(value)?).await?;
@@ -302,7 +352,7 @@ impl Dost {
     /// The panel has the bird that the user chose, and Kotlin must know if there is a key.
     fn show_choices(&self) {
         let settings = self.settings.borrow();
-        let look = json!({ "hasKey": self.has_key(), "id": settings.mascot, "custom": settings.custom });
+        let look = json!({ "hasKey": self.has_key(), "voice": settings.allows(Model::Bulbul), "id": settings.mascot, "custom": settings.custom });
         self.screen.show(&json!({ "type": "choices", "payload": look }));
     }
 
@@ -311,9 +361,13 @@ impl Dost {
         self.turn.set(turn);
         let old = self.engine.take();
         if let Some(old) = old {
+            if old.listening() {
+                self.listened.set(Some(self.stops.get()));
+            }
             old.close().await;
         }
         let settings = self.settings.borrow().clone();
+        let hears = settings.allows(Model::Saaras);
         self.mcp_gate.set(settings.mcp_gate.as_str().into());
         let mut hands = hands(self.remote.clone(), settings.clone());
         // Without a connection there is no tool, and nothing goes to GitHub.
@@ -325,10 +379,73 @@ impl Dost {
         }
         let dost = self.clone();
         let emit: Emit = Rc::new(move |event| dost.emit(&event));
-        let later = Rc::new(Later::new(ListStore::new(&self.folder, "later")));
-        let engine = Engine::new(settings, hands, later, self.memory.clone(), emit);
+        let engine = Engine::new(settings, hands, self.later.clone(), self.memory.clone(), emit);
+        let dost = Rc::downgrade(self);
+        engine.set_reader(Rc::new(move |question, reply| {
+            let reader = dost.upgrade().and_then(|dost| dost.reader.borrow().as_ref().map(|(_, reader)| reader.clone()));
+            Box::pin(async move { spawn_blocking(move || reader?.read(&question, &reply).ok()).await.ok()? })
+        }));
+        // The file takes a moment. Until then Prism reads a reply alone.
+        let dost = self.clone();
+        spawn_local(async move {
+            let settings = dost.settings.borrow().clone();
+            let _ = dost.open_reader(&settings.reply_reader).await;
+        });
+        engine.always_on();
         self.engine.replace(Some(engine.clone()));
+        // The user did not close the microphone, so a new setting does not close it either.
+        if self.listened.take() == Some(self.stops.get()) && hears {
+            let engine = engine.clone();
+            spawn_local(async move { engine.listen().await });
+        }
+        engine.keep_list(waiting); // A change in the settings does not lose what the user still wants.
         engine.start().await;
+    }
+
+    // ---------------------------------------------------------------- the trained reader of a yes or a no
+
+    fn reader_file(&self) -> PathBuf {
+        self.folder.join(reply::FILE)
+    }
+
+    /// Opens the file when the user wants this model, and gives its memory back when not. The error is a sentence for the settings.
+    async fn open_reader(&self, model: &str) -> Result<()> {
+        if model != readers::INSIDE {
+            self.reader.take();
+            return Ok(());
+        }
+        let file = self.reader_file();
+        let Ok(time) = file.metadata().and_then(|about| about.modified()) else {
+            self.reader.take();
+            return Err(Error::new("Its file is not on this phone yet. Add it below."));
+        };
+        if self.reader.borrow().as_ref().is_some_and(|(old, _)| *old == time) {
+            return Ok(());
+        }
+        self.reader.take(); // Two at once could be too much for a phone.
+        let opened = spawn_blocking(move || ReplyReader::open(&file)).await;
+        let reader = opened.ok().and_then(|reader| reader.ok()).ok_or_else(|| Error::new("The file is damaged, or it is another model. Add it again."))?;
+        self.reader.replace(Some((time, Arc::new(reader))));
+        Ok(())
+    }
+
+    /// One real answer is the only proof that a model runs.
+    async fn try_reader(&self, model: String) -> Value {
+        let chosen = Settings { reply_reader: model, ..self.settings.borrow().clone() };
+        let risk_check = chosen.allows(Model::Prism);
+        let problem = match self.open_reader(&chosen.reply_reader).await {
+            Err(error) => error.to_string(),
+            Ok(()) => {
+                let reader = self.reader.borrow().as_ref().map(|(_, reader)| reader.clone());
+                let inside: readers::Reader = Rc::new(move |question, reply| {
+                    let reader = reader.clone();
+                    Box::pin(async move { spawn_blocking(move || reader?.read(&question, &reply).ok()).await.ok()? })
+                });
+                let runs = read_reply(&chosen, Some(&inside), "Should I go ahead?", "haan").await.is_some();
+                if runs { String::new() } else { "This phone was too slow for it just now.".into() }
+            }
+        };
+        json!({ "runs": risk_check && problem.is_empty(), "riskCheck": risk_check, "problem": problem, "there": self.reader_file().is_file() })
     }
 
     fn emit(&self, event: &Event) {

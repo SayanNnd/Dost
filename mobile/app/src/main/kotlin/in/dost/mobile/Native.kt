@@ -3,6 +3,8 @@ package `in`.dost.mobile
 /** The engine, in Rust: crates/android/src/jni.rs. Text travels as UTF-8 bytes. */
 object Native {
     init {
+        // The trained reader uses one thread. With more, they all wait for each other: crates/desktop/src/reply.rs.
+        android.system.Os.setenv("RAYON_NUM_THREADS", "1", true)
         System.loadLibrary("dost_android")
     }
 

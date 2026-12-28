@@ -60,8 +60,9 @@
   // The viewport of a phone must not zoom when a field gets the cursor.
   document.querySelector('meta[name=viewport]').content = 'width=device-width, initial-scale=1, maximum-scale=1';
 
-  for (const id of ['private', 'tuned', 'open', 'commands']) $(id).dataset.group = 'none';
-  for (const part of [$('size-row'), $('screens'), $('tour-start').closest('label'), $('ignore-sound').closest('label'), document.querySelector('#welcome .choices[aria-label="How the keys work"]'),
+  // Research jobs, LinkedIn drafts and recordings of meetings need a computer.
+  for (const id of ['private', 'open', 'commands', 'background', 'linkedin']) $(id).dataset.group = 'none';
+  for (const part of [document.querySelector('#nav a[href="#work"]'), $('record'), $('size-row'), $('screens'), $('tour-start').closest('label'), $('ignore-sound').closest('label'), document.querySelector('#welcome .choices[aria-label="How the keys work"]'),
     ...['mic', 'speaker', 'holdToTalk', 'dictation'].map((name) => document.querySelector(`#form [name=${name}]`).closest('label'))]) part.hidden = true;
 
   // The same words for everything else, with "phone" for "computer".
@@ -72,12 +73,49 @@
     if (said !== data) words.currentNode.data = said;
   }
 
+  $('freefall').querySelector('small').textContent = 'Dost reads the app in front before its first request, and goes on as soon as the screen is still. The risk check, every question to you and the cross that stops Dost stay the same. With this on, the text of the app in front goes to Sarvam with every request, also when you only want to talk.';
+
+  // The trained reader runs on the phone itself. The other ones need a server on a computer.
+  const reader = document.querySelector('#form [name=replyReader]');
+  for (const choice of [...reader.options]) if (!['prism', 'muril-v2'].includes(choice.value)) choice.remove();
+  reader.options[0].textContent = 'Off: Sarvam Prism alone';
+  reader.options[1].textContent = 'On: Prism and MuRIL, version 2';
+  $('tuned').querySelector('p').textContent = 'When Dost asks "Should I go ahead?", Sarvam Prism reads your answer. The model that we trained for this can read it too. Then a yes counts only when both say yes.';
+  $('reader-note').nextElementSibling.textContent = 'It runs on this phone and sends nothing. It needs its file, reply-reader.gguf (250 MB), the risk check, and about 400 MB of memory while it is on. When it cannot run, Prism goes on alone.';
+  $('reader-note').after(make('<div class="chips"><button id="add-reader" class="key" type="button">Add the file</button><button id="remove-reader" class="key" type="button">Remove the file</button></div>'));
+  const said = (words) => { $('reader-note').textContent = words; };
+  $('add-reader').onclick = async () => {
+    $('add-reader').disabled = true;
+    try {
+      await window.__TAURI__.core.invoke('add_reader', { value: null });
+      reader.value = 'muril-v2';
+      reader.dispatchEvent(new Event('change', { bubbles: true })); // Tries it and saves the choice.
+    } catch (error) {
+      said(error?.message ?? String(error));
+    }
+    $('add-reader').disabled = false;
+  };
+  $('remove-reader').onclick = async () => {
+    await window.__TAURI__.core.invoke('remove_reader', { value: null });
+    reader.value = 'prism';
+    reader.dispatchEvent(new Event('change', { bubbles: true }));
+    said('The file is gone. Prism reads your answer alone.');
+  };
+  /** Kotlin copies the file. */
+  window.dostModel = (share) => said(`Copying the file: ${share}%`);
+
   $('start').querySelector('h2').textContent = 'How to talk';
-  $('how-toggle').textContent = 'Tap the microphone below, talk, and go on with what you do. Dost hears you and works in your other apps, and its bird stays at the bottom of the screen. The cross next to the bird stops everything at once.';
+  $('how-toggle').textContent = 'Tap the microphone below one time and talk. It stays open, also in your other apps, so you can talk back and forth, and talk into an answer. Tap it again to close it. While it is quiet, no sound leaves the phone. The cross next to the bird stops everything at once.';
 
   const HANDS = '<p>Dost reads the app in front, and taps and types in it, only while it does a task that you gave it. The text of that app goes to Sarvam. Android calls this an accessibility service, and you can turn it off there at any time.</p>';
   const RESTRICTED = '<details><summary>Android says "Restricted setting"?</summary><p>Open the settings of the phone, then Apps, Dost. Tap the three dots at the top, then "Allow restricted settings". Then come back here.</p></details>';
   $('sight').before(make(`<section id="apps" data-group="can"><h2>Your apps</h2><div class="rows">${HANDS}<p class="hands-state" role="status"></p><button class="key go open-hands" type="button">Open the accessibility settings</button>${RESTRICTED}</div></section>`));
+  $('apps').before(make(`<section id="assistant" data-group="can"><h2>Assistant</h2><div class="rows">
+    <p>Call Dost over any app, without opening it: hold the power button, or swipe up from a lower corner. Dost then takes the place of Google Assistant or Gemini, and you can change that back at any time.</p>
+    <p id="assistant-state" role="status"></p><button id="open-assistant" class="key go" type="button">Set Dost as default assistant</button>
+    <details><summary>How to do it</summary><ol><li>Tap the button. The settings of the phone open.</li><li>Tap "Default digital assistant app", then choose Dost. On some phones this is under "Assist and voice input".</li><li>If the power button still opens something else, look for "Press and hold power button" or "Gesture shortcuts" in the settings of the phone, and choose the digital assistant.</li></ol></details>
+    <p>In a call, tap the microphone and say one sentence. If the call keeps the microphone, Dost shows a field, and you type. Hold the bird and pull it to put it somewhere else.</p>
+    </div></section>`));
   document.querySelector('#home .body').prepend(make('<section id="hands-off" hidden><h2>One more step</h2><p>Dost can talk to you, but it cannot use your apps yet.</p><button class="key go open-hands" type="button">Let Dost use my apps</button></section>'));
 
   // ---------------------------------------------------------------- the tour
@@ -85,7 +123,7 @@
   const talk = document.querySelector('[data-step=talk]');
   talk.querySelector('h1').textContent = 'Tap, talk, done';
   $('tour-keys').hidden = true;
-  $('tour-keys').nextElementSibling.textContent = 'Tap the microphone in this app and say what you need. Then I open your apps and do it, and my bird stays at the bottom of the screen.';
+  $('tour-keys').nextElementSibling.textContent = 'Tap the microphone one time and say what you need. Then I open your apps and do it. The microphone stays open next to my bird, until you tap it again.';
   talk.after(make(`<form data-step="hands" hidden><h1 tabindex="-1">Lend me your hands</h1>${HANDS}<p class="hands-state" role="status"></p>${RESTRICTED}<div class="go-row"><button class="big" type="submit">Next</button><button class="soft open-hands" type="button">Open the settings</button></div></form>`));
   // A greeting is one word in many scripts, and some are wider than a phone.
   const hello = document.querySelector('[data-step=hello] h1');
@@ -139,14 +177,17 @@
   // ---------------------------------------------------------------- what Kotlin tells
 
   /** `hands`: the accessibility service runs. `busy` and `listening`: what Dost does now. */
-  window.dostState = ({ hands, busy, listening }) => {
+  window.dostState = ({ hands, busy, listening, muted, assistant }) => {
+    $('assistant-state').textContent = assistant ? 'Dost is your assistant.' : 'Dost is not your assistant yet.';
+    $('open-assistant').textContent = assistant ? 'Change the default assistant' : 'Set Dost as default assistant';
     $('hands-off').hidden = hands;
     for (const line of document.querySelectorAll('.hands-state')) line.textContent = hands ? 'It is on. Dost can use your apps.' : 'It is off now. Choose Dost in the list and turn it on.';
     $('tap').setAttribute('aria-pressed', String(listening));
-    $('tap').setAttribute('aria-label', busy || listening ? 'Stop Dost' : 'Talk to Dost');
+    $('tap').setAttribute('aria-label', listening ? 'Close the microphone' : muted ? 'Open the microphone' : 'Talk to Dost');
     $('tap').classList.toggle('busy', busy && !listening);
   };
   window.dostState(native ? JSON.parse(native.state()) : { hands: false, busy: false, listening: false });
+  $('open-assistant').onclick = call('open_assistant');
   for (const button of document.querySelectorAll('.open-hands')) button.onclick = call('open_hands');
 
   // ---------------------------------------------------------------- movement, and what the hand feels

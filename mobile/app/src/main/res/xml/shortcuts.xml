@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="talk" android:icon="@mipmap/icon" android:shortcutShortLabel="@string/shortcut_talk">
+        <intent android:action="in.dost.mobile.TALK" android:targetPackage="in.dost.mobile" android:targetClass="in.dost.mobile.AssistActivity" />
+    </shortcut>
+    <shortcut android:shortcutId="write" android:icon="@mipmap/icon" android:shortcutShortLabel="@string/shortcut_write">
+        <intent android:action="in.dost.mobile.WRITE" android:targetPackage="in.dost.mobile" android:targetClass="in.dost.mobile.AssistActivity" />
+    </shortcut>
+</shortcuts>

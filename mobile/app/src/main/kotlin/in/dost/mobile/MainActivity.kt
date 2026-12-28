@@ -45,7 +45,6 @@ class MainActivity : Activity() {
             @Suppress("DEPRECATION")
             window.navigationBarColor = Color.TRANSPARENT
         }
-        window.isNavigationBarContrastEnforced = false
         pages = Pages(this)
         panel = PanelView(ContextThemeWrapper(this, R.style.Panel), inApp = true).apply { visibility = View.GONE }
         top = View(this)
@@ -67,6 +66,7 @@ class MainActivity : Activity() {
             WindowInsets.CONSUMED
         }
         setContentView(all)
+        window.isNavigationBarContrastEnforced = false // The theme says it too, but this phone may have a theme of its own.
         color(getColor(R.color.panel), getColor(R.color.base))
         if (Build.VERSION.SDK_INT >= 33) onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, ::goBack)
         Dost.watchers += watch
@@ -136,18 +136,21 @@ class MainActivity : Activity() {
         when {
             code == TEST -> pages.allowMicrophone(hears())
             hears() -> Talk.toggle(this)
-            else -> Dost.micFailed("Dost cannot hear you without the microphone. You can type your request in Chat, under \"Do it\".")
+            else -> Dost.micFailed(NO_MICROPHONE)
         }
     }
 
     @Deprecated("The new way needs a library.")
     override fun onActivityResult(code: Int, result: Int, data: Intent?) {
         if (code == FILE) pages.chose(result, data)
+        if (code == MODEL) pages.choseModel(data?.data?.takeIf { result == RESULT_OK })
     }
 
     companion object {
         const val TALK = "in.dost.mobile.TALK"
         const val ASK = 1
+        const val MODEL = 4
+        const val NO_MICROPHONE = "Dost cannot hear you without the microphone. Type here, or allow it in the settings of the phone, under Apps, Dost, Permissions."
         const val FILE = 2
         private const val TEST = 3
         var visible = false
@@ -155,25 +158,41 @@ class MainActivity : Activity() {
     }
 }
 
-/** What the microphone button does, in the app and in the panel. */
+/** What the microphone button does, in the app and in the panel: it opens and closes the microphone. The cross stops everything. */
 object Talk {
+    /** The service for the microphone was asked to start. */
+    var starting = false
+        private set
+
+    /** The user called Dost: with the gesture of the phone, a shortcut or a headset. It never stops the work that goes on. */
+    fun begin(context: Context) {
+        when {
+            !Dost.hasKey -> open(context, Intent(context, MainActivity::class.java)) // The pages ask for the key.
+            Dost.listening || Dost.busy && context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED -> Dost.show()
+            context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED -> Dost.write(true)
+            else -> toggle(context)
+        }
+    }
+
     fun toggle(context: Context) {
         if (!Dost.hasKey) return open(context, Intent(context, MainActivity::class.java)) // The pages ask for the key.
-        val starts = !Dost.busy
-        if (starts) {
-            if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-                // Before Android 13 the notification with the stop button needs no permission.
-                val ask = if (Build.VERSION.SDK_INT >= 33) arrayOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.POST_NOTIFICATIONS) else arrayOf(Manifest.permission.RECORD_AUDIO)
-                return if (context is Activity) context.requestPermissions(ask, MainActivity.ASK) else open(context, Intent(context, MainActivity::class.java).setAction(MainActivity.TALK))
-            }
-            // Android allows the microphone only to a service that started while the user was in the app.
-            if (!TalkService.running) {
-                if (!MainActivity.visible && context !is MainActivity) return open(context, Intent(context, MainActivity::class.java).setAction(MainActivity.TALK))
-                context.startForegroundService(Intent(context, TalkService::class.java))
-            }
+        starting = false
+        if (Dost.listening) return Dost.mute()
+        if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            val ask = arrayOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.POST_NOTIFICATIONS)
+            return if (context is Activity) context.requestPermissions(ask, MainActivity.ASK) else open(context, over(context))
         }
-        Dost.talk()
+        // Android allows the microphone only to a service that started while the user saw the app, or to the assistant of the phone.
+        if (!TalkService.running) {
+            val may = MainActivity.visible || context is Activity || Assistant.chosen(context)
+            if (!may || runCatching { context.startForegroundService(Intent(context, TalkService::class.java)) }.isFailure) return open(context, over(context))
+            starting = true
+        }
+        Dost.listen()
     }
+
+    /** Dost stays over the app in front, except when it has no panel there. */
+    private fun over(context: Context) = Intent(context, if (HandsService.now == null) MainActivity::class.java else AssistActivity::class.java).setAction(MainActivity.TALK)
 
     /** The panel goes away, and Dost stops everything. */
     fun end(context: Context) {

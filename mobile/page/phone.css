@@ -101,12 +101,27 @@ body[data-page="welcome"] { grid-template-columns: minmax(0, 1fr); }
 #settings .top h1 a { display: inline-block; padding: 12px 0; }
 #settings:has(#hero:not(:empty)) #settings-title::before { content: ""; display: inline-block; width: 10px; height: 10px; margin: 0 9px 3px 3px; border: solid; border-width: 0 0 2.5px 2.5px; rotate: 45deg; }
 #settings section { gap: 8px; }
-#settings #form h2, #settings #memory h2, #settings #connections h2, #settings #help h2 { font-size: 29px; padding: 20px 24px; }
+/* A page of the settings with no choice in it has nothing to save. */
+#form:not(:has(section:not([data-away]))) #save { display: none; }
+#settings #form h2, #settings #memory h2, #settings #connections h2, #settings #devices h2, #settings #help h2 { font-size: 29px; padding: 20px 24px; }
+/* The bird is the logo. It has no shape behind it, and it is there one time: the page "Bird and voice" shows all birds below, and the small tiles need none. */
+:is(#perch, #seat, #tile-you) .shape { display: none; }
+:is(#perch, #seat, #tile-you) canvas { width: 88% !important; }
+:is(#hero, #hero:not(:empty) ~ #tiles) #tile-you .art { display: none; }
+#mascots .pick:not(:has(:checked)) .shape { fill: transparent; }
+/* The bird has a dark edge, and a dark page would swallow it. */
+@media (prefers-color-scheme: dark) { #seat canvas { filter: drop-shadow(0 0 1px #fff6e0) drop-shadow(0 0 1px #fff6e0); } }
+/* The words stay away from the round corners. */
+#hero:empty ~ #tiles #tile-talk .name { right: 30cqi; }
+.name small { line-height: 1.3; text-wrap: balance; }
+#hero:empty ~ #tiles #tile-can { height: 168px; --w: 32cqb; --t: 26cqb; --r: 20cqb; }
+#tile-can .name small { max-width: 66cqi; }
+#hero:empty ~ #tiles #tile-more { --w: 38cqb; --t: 22cqb; --r: 26cqb; }
 #hero .tile { --w: 46cqb; --t: 18cqb; --r: 18cqb; }
 #hero .name b { font-size: 34px; }
-#hero #tile-can { --w: 34cqb; }
+#hero #tile-can { --w: 24cqb; --t: 13cqb; --r: 34cqb; }
 #hero #tile-can b { max-width: none; }
-#apps h2 { --tile: var(--accent); --on: var(--on-accent); }
+:is(#apps, #assistant) h2 { --tile: var(--accent); --on: var(--on-accent); }
 .rows { padding: 12px 20px; }
 .rows > p { font-size: 14px; }
 .rows > .key { margin: 10px 0; }
@@ -130,9 +145,9 @@ dialog h2 { font: 400 25px/1.15 var(--title); }
 /* ---------------------------------------------------------------- the tour */
 
 /* The bird on top, the question under it, and the way on at the bottom. */
-#welcome, #welcome:is([data-at="hello"], [data-at="done"]) { grid-template: minmax(0, 1fr) auto auto / minmax(0, 1fr); overflow: hidden auto; }
+#welcome, #welcome:is([data-at="hello"], [data-at="done"]) { grid-template: minmax(120px, 1fr) auto auto / minmax(0, 1fr); overflow: hidden auto; }
 #welcome form, #welcome:is([data-at="hello"], [data-at="done"]) form { grid-area: 2 / 1; align-self: end; justify-self: stretch; padding: 8px 24px 4px !important; text-align: left; }
-#welcome #stage, #welcome:is([data-at="hello"], [data-at="done"]) #stage { grid-area: 1 / 1; min-height: 150px; }
+#welcome #stage, #welcome:is([data-at="hello"], [data-at="done"]) #stage { grid-area: 1 / 1; container-type: size; }
 #welcome #tour-foot, #welcome:is([data-at="hello"], [data-at="done"]) #tour-foot { grid-area: 3 / 1; padding: 12px 14px 14px; }
 #welcome h1 { font-size: 42px; }
 #welcome:is([data-at="hello"], [data-at="done"]) h1 { font-size: 64px; white-space: nowrap; }
@@ -140,10 +155,18 @@ dialog h2 { font: 400 25px/1.15 var(--title); }
 #welcome:is([data-at="hello"], [data-at="done"]) form > p { margin-inline: 0; }
 #welcome:is([data-at="hello"], [data-at="done"]) .go-row { justify-content: flex-start; }
 #welcome form > p, #welcome ol:not(#tour-dots) { margin-top: 12px !important; font-size: 15.5px !important; }
-#host { width: min(48cqi, 25cqh); }
+/* Sizes here are parts of the room that the words leave. */
+#host { width: min(48cqi, 80cqh); }
 #says { top: 14px; left: 58%; max-width: 40%; font-size: 18px; padding: 10px 16px; }
-#welcome:is([data-at="hello"], [data-at="done"]) #flock { display: grid; grid-template-columns: repeat(3, auto); gap: 10px 14px; padding: 20px 0 0; }
-.nest, .nest:nth-child(even) { top: 0; width: min(27cqi, 17cqh); }
+#welcome:is([data-at="hello"], [data-at="done"]) #flock { display: grid; grid-template-columns: repeat(3, auto); gap: 6cqh 14px; padding: 0; }
+.nest, .nest:nth-child(even) { top: 0; width: min(27cqi, 43cqh); }
+#welcome h1 { padding-top: 4px; }
+/* The keyboard takes half of the screen: the words and the field need all the rest. */
+@media (max-height: 580px) {
+  #welcome, #welcome:is([data-at="hello"], [data-at="done"]) { grid-template: auto minmax(min-content, 1fr) auto / minmax(0, 1fr); }
+  #welcome #stage, #welcome:is([data-at="hello"], [data-at="done"]) #stage { display: none; }
+  #welcome form { align-self: center; padding-top: 16px !important; }
+}
 .go-row { gap: 10px; margin-top: 20px; }
 .big { flex: 1 0 auto; height: 56px; padding: 0 22px; font-size: 21px; }
 .big:hover { scale: none; border-radius: 28px; }
@@ -152,22 +175,18 @@ dialog h2 { font: 400 25px/1.15 var(--title); }
 .line { margin-top: 18px; font-size: 32px; }
 .choices { margin-top: 16px; max-height: 38cqh; overflow: auto; }
 .choices span { padding: 9px 16px; font-size: 15px; }
-#welcome[data-at="bird"] #stage { min-height: 110px; }
-#welcome[data-at="bird"] #host { width: 15cqh; }
 #tour-birds { gap: 8px; margin-top: 14px; }
 #tour-birds .shape { width: 9.5cqh; }
 #tour-birds canvas { width: 6cqh; margin-top: 1.6cqh; }
 #tour-birds .pick { font-size: 13px; }
 #tour-birds .pick small { font-size: 11.5px; }
 #welcome[data-at="boss"] #stage { min-height: 0; }
-#welcome[data-at="boss"] #host { width: 14cqh; }
 #promises { margin-top: 14px; gap: 8px; }
 #promises li { padding: 12px 18px !important; font-size: 13.5px; }
 #promises b { margin-bottom: 2px; font-size: 20px; }
 #tour-ideas { justify-content: start; gap: 8px; margin-top: 14px; }
 #tour-foot button { min-height: 44px; }
 #welcome details { margin-top: 10px; font-size: 13.5px; }
-#welcome[data-at="hands"] #stage { min-height: 90px; }
 
 /* ---------------------------------------------------------------- movement, with the curve of the other pages */
 

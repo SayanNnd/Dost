@@ -2,10 +2,15 @@ package `in`.dost.mobile
 
 import android.annotation.SuppressLint
 import android.app.Application
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.media.AudioManager
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import java.util.concurrent.Executors
 import org.json.JSONArray
 import org.json.JSONObject
@@ -26,7 +31,15 @@ object Dost {
     class Source(val url: String, val label: String)
 
     var state = "idle"; private set
+    /** The microphone is open at this moment. */
     var listening = false; private set
+    /** The user talks with Dost, so the microphone is open unless `closedBy` says why not. */
+    var wanted = false; private set
+    /** The user closed the microphone and keeps Dost. */
+    var muted = false; private set
+    enum class Why { LOCKED, CALL, OTHER_APP }
+    /** Why the microphone is closed for a time. It opens again by itself. */
+    var closedBy: Why? = null; private set
     var live = ""; private set
     var question: String? = null; private set
     var buttons = YES_NO; private set
@@ -34,6 +47,19 @@ object Dost {
     var paused: String? = null; private set
     var source: Source? = null; private set
     var later = JSONArray(); private set
+    /** The user types to Dost over another app, for example in a call. */
+    var writing = false; private set
+    /** The user asked for the microphone a moment ago. In a call it opens only then, for one sentence. Else Dost would hear what the user says to the other person. */
+    private var tapped = false
+    private var locked = false
+    /** Android gave only silence. */
+    private var silent = false
+    /** The settings say that Dost speaks. */
+    private var voice = true
+    /** The user cannot hear the last answer, so the panel shows its words. */
+    var written = false; private set
+    /** No sound of the last answer came yet. */
+    private var unheard = false
     val lines = mutableListOf<Line>()
 
     /** The panel is on the screen: from the first word until some seconds after the last one. */
@@ -48,19 +74,28 @@ object Dost {
     var onReply: ((JSONObject) -> Unit)? = null
 
     val busy get() = listening || state != "idle"
+    /** The loudness of the one who talks now, for the waves. */
+    val loud get() = if (state == "speaking") speaker.loud else if (listening) mic.loud else 0f
     val mic by lazy { Mic(context) }
 
     private val YES_NO get() = "Yes, do it" to "No"
     private const val SHOWN_FOR = 20_000L
+    private const val TAP_COUNTS_FOR = 45_000L
 
     private lateinit var context: Context
     private val main = Handler(Looper.getMainLooper())
-    private val speaker = Speaker()
+    val speaker = Speaker { can -> main.post { spoke(can) } }
     private val hands = Executors.newSingleThreadExecutor()
     @Volatile private var session = 0L
     private var lastStep: Line? = null
     /** The user closed the panel. What still arrives from the old work does not open it again. */
     private var closed = false
+    /** The user had the time to read the last answer. While Dost listens, the panel stays, and its words go. */
+    var folded = false; private set
+    private val fold = Runnable {
+        folded = true
+        changed()
+    }
     private val leave = Runnable {
         open = false
         changed()
@@ -70,6 +105,27 @@ object Dost {
         context = app
         // The user already has a key: the first page must not wait for the engine to know it.
         hasKey = app.getSharedPreferences("dost", Context.MODE_PRIVATE).getBoolean("hasKey", false)
+        Calls.follow(app) { inCall ->
+            tapped = false
+            if (inCall) {
+                speaker.stop()
+                written = true
+            } else if (writing && !busy) {
+                writing = false // The voice works again.
+                stay()
+            }
+            ears()
+            changed()
+        }
+        mic.follow(::again)
+        val power = app.getSystemService(PowerManager::class.java)
+        // Nobody sees the microphone button on a locked phone, and anybody could talk to it.
+        app.registerReceiver(object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                locked = !power.isInteractive || Assistant.locked(context)
+                again()
+            }
+        }, IntentFilter(Intent.ACTION_SCREEN_OFF).apply { addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_USER_PRESENT) })
         restart()
     }
 
@@ -80,6 +136,8 @@ object Dost {
         mic.stop()
         speaker.stop()
         listening = false
+        wanted = false
+        closedBy = null
         state = "idle"
         live = ""
         question = null
@@ -96,9 +154,68 @@ object Dost {
 
     // ------------------------------------------------------------ to the engine
 
-    fun talk() {
+    /** Opens the microphone, and the work goes on. */
+    fun listen() {
+        tapped = true
+        main.removeCallbacks(untap)
+        main.postDelayed(untap, TAP_COUNTS_FOR)
+        muted = false
+        silent = false
+        writing = false
         reveal()
-        tell("talk")
+        tell("listen")
+        again()
+    }
+
+    private val untap = Runnable {
+        tapped = false
+        again()
+    }
+
+    /** Closes the microphone at once. Work and voice go on. */
+    fun mute() {
+        muted = true
+        stopListening()
+        stay()
+        changed()
+    }
+
+    private fun again() {
+        ears()
+        changed()
+    }
+
+    /** The only place that opens or closes the microphone. */
+    private fun ears() {
+        closedBy = when {
+            !wanted -> null
+            locked -> Why.LOCKED
+            tapped -> null
+            Calls.active -> Why.CALL
+            mic.others || silent -> Why.OTHER_APP
+            else -> null
+        }
+        val open = wanted && closedBy == null
+        if (open == listening) return
+        listening = open
+        if (open) return mic.start()
+        mic.stop()
+        live = ""
+        if (wanted) tell("rest")
+    }
+
+    /** Somebody makes a sound after a quiet time. From the thread of the microphone. */
+    fun heardSound() { main.post(::changed) }
+
+    /** The microphone runs, and Android gives only silence. */
+    fun silenced() {
+        if (tapped) return micFailed(if (Calls.active) "The call has the microphone now. Type here what you need." else "Another app uses the microphone. You can type here.")
+        silent = true
+        again()
+        main.postDelayed({
+            silent = false
+            again()
+        }, 15_000)
     }
 
     fun submit(text: String) {
@@ -106,10 +223,32 @@ object Dost {
         tell("submit", text)
     }
 
+    /** Opens or closes the field for typing in the panel. */
+    fun write(on: Boolean) {
+        writing = on
+        reveal()
+        changed()
+    }
+
+    /** Shows the panel again, and changes nothing in the work. */
+    fun show() {
+        reveal()
+        changed()
+    }
+
     fun press(answer: String) = tell("press", answer)
-    fun stopListening() = tell("stop_listening")
+    fun stopListening() {
+        wanted = false
+        tapped = false
+        ears()
+        tell("stop_listening")
+    }
 
     fun micFailed(why: String) {
+        writing = true
+        wanted = false
+        tapped = false
+        ears()
         reveal()
         tell("mic_failed", why)
     }
@@ -126,7 +265,10 @@ object Dost {
     /** Stops the work, the voice and the microphone, and closes the panel. */
     fun stopAll() {
         speaker.stop() // At once. The engine needs a moment.
+        muted = false
+        stopListening()
         tell("stop")
+        writing = false
         closed = true
         main.removeCallbacks(leave)
         leave.run()
@@ -139,7 +281,7 @@ object Dost {
             val frame = Native.next(from) ?: return
             if (from != session) continue // An old engine that still closes.
             if (frame[0].toInt() == 1) {
-                speaker.play(frame)
+                if (!Calls.active) speaker.play(frame) // In a call the user reads the answer.
                 continue
             }
             val event = JSONObject(String(frame, 1, frame.size - 1))
@@ -162,6 +304,13 @@ object Dost {
         send(answer, from)
     }
 
+    /** The first sound of an answer is there, or there is no way to play it. */
+    private fun spoke(can: Boolean) {
+        val audio = context.getSystemService(AudioManager::class.java)
+        if (can && audio.getStreamVolume(Speaker.USE.volumeControlStream) > 0) unheard = false else written = true
+        changed()
+    }
+
     /** For what the user starts, and for a saved task whose time has come. */
     private fun reveal() {
         closed = false
@@ -170,11 +319,13 @@ object Dost {
 
     private fun stay() {
         main.removeCallbacks(leave)
+        main.removeCallbacks(fold)
         if (closed) return
+        folded = false
         open = true
         // Slow readers need about a second for ten letters.
-        val words = lines.lastOrNull()?.takeIf { it.kind == "dost" || it.kind == "error" }?.text?.length ?: 0
-        if (!busy && question == null && lesson == null) main.postDelayed(leave, maxOf(SHOWN_FOR, words * 100L))
+        val words = lines.lastOrNull()?.takeIf { it.kind == "dost" && written || it.kind == "error" }?.text?.length ?: 0
+        if (state == "idle" && question == null && lesson == null && !writing) main.postDelayed(if (listening || wanted || muted) fold else leave, maxOf(SHOWN_FOR, words * 100L))
     }
 
     private fun add(kind: String, text: String) = Line(kind, text).also {
@@ -189,19 +340,37 @@ object Dost {
             "state" -> {
                 state = event.getString("payload")
                 if (state != "paused") paused = null
+                if (state == "idle" && unheard) written = true // Dost finished without a voice.
             }
             "listening" -> {
-                listening = event.getBoolean("payload")
-                if (listening) mic.start() else mic.stop()
+                val on = event.getBoolean("payload")
+                wanted = on && !muted && !closed
+                if (on && !wanted) tell("stop_listening") // The user was faster.
+                if (wanted) lines.removeAll { it.kind == "error" } // It works again.
+                ears()
             }
             "live" -> live = event.getString("payload")
-            "user" -> if (question == null) { // A spoken yes or no is not a new request.
-                lines.clear()
-                lastStep = null
-                source = null
-                add("user", event.getString("payload"))
+            "user" -> {
+                if (tapped) untap.run() // One sentence is enough in a call. Everywhere else the microphone stays open.
+                if (question == null) { // A spoken yes or no is not a new request.
+                    lines.clear()
+                    lastStep = null
+                    source = null
+                    written = false
+                    unheard = false
+                    add("user", event.getString("payload"))
+                }
             }
-            "dost", "error" -> add(type, event.getString("payload"))
+            "dost" -> {
+                add(type, event.getString("payload"))
+                // The user hears the answer, so its words stay out of sight. See `reply` in ui/overlay.js.
+                written = !voice || Calls.active
+                unheard = true
+            }
+            "error" -> event.getString("payload").let {
+                add(type, it)
+                if (it.startsWith("No sound:")) written = true
+            }
             "step" -> step(event.getJSONObject("payload"))
             "buttons" -> buttons = event.getJSONArray("payload").let { it.getString(0) to it.getString(1) }
             "ask" -> question = words(event)
@@ -215,6 +384,8 @@ object Dost {
             "choices" -> {
                 choice = event.getJSONObject("payload")
                 hasKey = choice.getBoolean("hasKey")
+                voice = choice.getBoolean("voice")
+                if (!voice) written = true
                 context.getSharedPreferences("dost", Context.MODE_PRIVATE).edit().putBoolean("hasKey", hasKey).apply()
                 return changed()
             }
@@ -222,7 +393,8 @@ object Dost {
             else -> return // Times, for a report.
         }
         // The first "ready" of a new engine shows nothing.
-        if (open || busy || type in SHOWS) stay()
+        // An empty line of live words comes also when the engine begins to rest. That is no news.
+        if ((open || busy || type in SHOWS) && !(type == "live" && live.isEmpty())) stay()
         changed()
     }
 

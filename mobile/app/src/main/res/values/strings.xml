@@ -2,8 +2,15 @@
 <resources>
     <string name="app">Dost</string>
     <string name="hands">Dost reads the app in front and taps and types in it, only while it does a task that you gave it. The text of that app goes to Sarvam. Dost never fills passwords, OTPs or card numbers, and it asks before it sends, buys or deletes.</string>
-    <string name="talk">Talk or stop</string>
+    <string name="talk">Open the microphone</string>
+    <string name="mute">Close the microphone</string>
     <string name="close">Stop and close</string>
+    <string name="write">Type to Dost</string>
+    <string name="send">Send</string>
+    <string name="write_hint">Type what you need</string>
+    <string name="write_call">You are in a call. Type here</string>
+    <string name="shortcut_talk">Talk to Dost</string>
+    <string name="shortcut_write">Type to Dost</string>
     <string name="end_lesson">Stop the lesson</string>
     <string name="go_on">Continue</string>
     <string name="end_task">Stop the task</string>

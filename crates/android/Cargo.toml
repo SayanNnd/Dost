@@ -24,5 +24,6 @@ jni = "0.21"
 
 [dev-dependencies]
 dost-testkit.workspace = true
+image = { version = "0.25", default-features = false, features = ["jpeg"] }
 tempfile.workspace = true
 tokio = { workspace = true, features = ["macros", "rt-multi-thread", "time"] }

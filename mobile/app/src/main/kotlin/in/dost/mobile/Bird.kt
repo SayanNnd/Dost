@@ -62,7 +62,14 @@ class BirdView(context: Context, attributes: AttributeSet?) : View(context, attr
     private var look: Birds.Look? = null
     private var state = "idle"
     private var open = false
+    /** Looks to the left. */
+    var turned = false
+        set(on) {
+            field = on
+            invalidate()
+        }
     private val began = System.currentTimeMillis()
+    private val again = Runnable(::invalidate)
 
     fun show(look: Birds.Look, state: String, open: Boolean) {
         this.look = look
@@ -73,6 +80,7 @@ class BirdView(context: Context, attributes: AttributeSet?) : View(context, attr
 
     override fun onDraw(canvas: Canvas) {
         val look = look ?: return
+        if (turned) canvas.scale(-1f, 1f, width / 2f, 0f)
         val unit = width / WIDTH.toFloat()
         val bird = look.bird
         val tick = ((System.currentTimeMillis() - began) / 120).toInt()
@@ -117,7 +125,11 @@ class BirdView(context: Context, attributes: AttributeSet?) : View(context, attr
         var lines = beak.lines(if (mouth > 0) "open" else "shut")
         if (mouth == 2) lines.indexOfLast { 'm' in it }.let { lines = lines.take(it) + lines[it] + lines.drop(it) }
         rows(lines, beak.getInt("x") + dx, beak.getInt("y") + dy)
-        if (isAttachedToWindow && android.animation.ValueAnimator.areAnimatorsEnabled()) postInvalidateDelayed(if (state == "idle" && !open) 240 else 60)
+        if (isAttachedToWindow && android.animation.ValueAnimator.areAnimatorsEnabled()) {
+            // One timer. Each change of the panel draws the bird too, and its own would come on top.
+            removeCallbacks(again)
+            postDelayed(again, if (state == "idle" && Dost.loud < Mic.QUIET) 240 else 60)
+        }
     }
 
     private fun JSONObject.lines(key: String) = getJSONArray(key).let { all -> List(all.length()) { all.getString(it) } }

@@ -18,6 +18,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import java.io.ByteArrayInputStream
 import java.io.File
+import kotlin.concurrent.thread
 import org.json.JSONObject
 
 /**
@@ -69,7 +70,7 @@ class Pages(private val activity: MainActivity) : WebView(activity) {
 
     private fun run(script: String) = evaluateJavascript(script, null)
 
-    private fun state() = JSONObject().put("hands", HandsService.now != null).put("busy", Dost.busy).put("listening", Dost.listening)
+    private fun state() = JSONObject().put("hands", HandsService.now != null).put("busy", Dost.busy).put("listening", Dost.listening).put("muted", Dost.muted).put("assistant", Assistant.chosen(activity))
 
     private fun reply(id: Long, error: String? = null) = run("window.dostReply?.(${JSONObject().put("type", "reply").put("payload", JSONObject().put("id", id).putOpt("error", error))})")
 
@@ -100,10 +101,57 @@ class Pages(private val activity: MainActivity) : WebView(activity) {
                 postDelayed({ Dost.submit(value.toString()) }, 500)
             }
             "open_hands" -> activity.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            "open_assistant" -> Assistant.openSettings(activity)
+            "add_reader" -> {
+                adding = id
+                val choose = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
+                if (runCatching { activity.startActivityForResult(choose, MainActivity.MODEL) }.isFailure) return reply(id, "This phone has no app to choose a file.")
+                return // The answer comes when the file is there.
+            }
             "copy" -> activity.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Dost", value.toString()))
             else -> return Dost.ask(id, name, value)
         }
         reply(id)
+    }
+
+    // ------------------------------------------------------------ the trained reader: crates/desktop/src/reply.rs
+
+    private var adding = 0L
+
+    /** Copies the file into the app. The old one stays until the new one is whole. */
+    fun choseModel(from: Uri?) {
+        val id = adding
+        if (from == null) return reply(id, "No file was chosen.")
+        val folder = activity.filesDir
+        val files = activity.contentResolver
+        thread(name = "dost-model") {
+            val part = File(folder, "reply-reader.part")
+            val problem = runCatching {
+                val size = files.openAssetFileDescriptor(from, "r")?.use { it.length } ?: -1
+                if (size > folder.usableSpace - 100_000_000) error("There is not enough free space on this phone.")
+                files.openInputStream(from)!!.use { file ->
+                    val start = ByteArray(4)
+                    if (file.read(start) != 4 || String(start) != "GGUF") error("This is not a model for Dost. Its name is reply-reader.gguf.")
+                    part.outputStream().use { out ->
+                        out.write(start)
+                        val block = ByteArray(1 shl 20)
+                        var (done, told) = 4L to -1L
+                        while (true) {
+                            val read = file.read(block)
+                            if (read < 0) break
+                            out.write(block, 0, read)
+                            done += read
+                            val share = if (size > 0) 100 * done / size else 0
+                            if (share != told) post { run("window.dostModel?.($share)") }
+                            told = share
+                        }
+                    }
+                }
+                if (!part.renameTo(File(folder, "reply-reader.gguf"))) error("The phone did not save the file.")
+            }.exceptionOrNull()
+            part.delete()
+            post { reply(id, problem?.let { if (it is IllegalStateException) it.message else "The phone could not read this file." }) }
+        }
     }
 
     // ------------------------------------------------------------ the files
