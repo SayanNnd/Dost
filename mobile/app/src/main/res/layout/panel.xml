@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The bird on its branch, over the app in front: ui/overlay.html for a phone. PanelView fills it. -->
+<merge xmlns:android="http://schemas.android.com/apk/res/android">
+    <LinearLayout android:id="@+id/bubble" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="6dp" android:background="@drawable/wood" android:filterTouchesWhenObscured="true" android:orientation="vertical" android:paddingHorizontal="18dp" android:paddingVertical="14dp">
+        <TextView android:id="@+id/title" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="2dp" android:textColor="@color/soft" android:textSize="13sp" />
+        <in.dost.mobile.LowScroll android:id="@+id/scroll" android:layout_width="match_parent" android:layout_height="wrap_content">
+            <TextView android:id="@+id/words" android:layout_width="match_parent" android:layout_height="wrap_content" android:accessibilityLiveRegion="polite" android:lineSpacingMultiplier="1.12" android:textColor="@color/cream" android:textSize="16sp" />
+        </in.dost.mobile.LowScroll>
+        <LinearLayout android:id="@+id/buttons" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp">
+            <Button android:id="@+id/yes" style="@style/Pill" android:layout_width="0dp" android:layout_weight="2" android:filterTouchesWhenObscured="true" />
+            <Button android:id="@+id/no" style="@style/Pill" android:layout_width="0dp" android:layout_marginStart="8dp" android:layout_weight="1.2" />
+        </LinearLayout>
+        <Button android:id="@+id/source" style="@style/Pill" android:layout_width="wrap_content" android:layout_height="42dp" android:layout_marginTop="12dp" android:paddingHorizontal="18dp" />
+    </LinearLayout>
+    <FrameLayout android:layout_width="match_parent" android:layout_height="84dp">
+        <in.dost.mobile.BranchView android:layout_width="match_parent" android:layout_height="28dp" android:layout_gravity="bottom" />
+        <in.dost.mobile.BirdView android:id="@+id/bird" android:layout_width="68dp" android:layout_height="60dp" android:layout_gravity="bottom" android:layout_marginStart="12dp" android:layout_marginBottom="17dp" android:importantForAccessibility="no" />
+        <LinearLayout android:layout_width="match_parent" android:layout_height="52dp" android:layout_marginStart="86dp" android:background="@drawable/wood_pill" android:gravity="center_vertical" android:paddingStart="16dp" android:paddingEnd="4dp">
+            <TextView android:id="@+id/caption" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginEnd="6dp" android:layout_weight="1" android:ellipsize="start" android:maxLines="2" android:textColor="@color/cream" android:textSize="14sp" />
+            <ImageButton android:id="@+id/talk" style="@style/Round" android:contentDescription="@string/talk" android:src="@drawable/talk" />
+            <ImageButton android:id="@+id/close" style="@style/Round" android:contentDescription="@string/close" android:src="@drawable/close" />
+        </LinearLayout>
+    </FrameLayout>
+</merge>

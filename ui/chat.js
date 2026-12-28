@@ -1,5 +1,5 @@
 // The chat page. The chats stay in the storage of this window, on this computer.
-import { ask, converse, plain, send } from './bridge.js';
+import { ask, converse, place, plain, send } from './bridge.js';
 import { greeting } from './greetings.js';
 import { markdown } from './markdown.js';
 import { settings } from './settings.js';
@@ -120,6 +120,11 @@ export function chat(birds) {
     }));
   }
 
+  /** On a phone the cursor would open the keyboard, so the user taps the field. */
+  function ready() {
+    if (!place.touch) box.focus();
+  }
+
   function go(to = { id: crypto.randomUUID(), title: '', lines: [] }) {
     stop();
     now = to;
@@ -127,7 +132,7 @@ export function chat(birds) {
     render();
     if (!now.lines.length) greet();
     toEnd();
-    box.focus();
+    ready();
   }
 
   // ---------------------------------------------------------------- talking
@@ -182,7 +187,7 @@ export function chat(birds) {
     fit();
     now.title ||= text.slice(0, 60);
     if (document.querySelector('[name=way]:checked').value === 'do') {
-      now.lines.push({ role: 'user', content: text, task: true }, { role: 'assistant', content: 'On it. Watch the bird at the top of the screen.', task: true });
+      now.lines.push({ role: 'user', content: text, task: true }, { role: 'assistant', content: `On it. Watch the bird ${place.bird}.`, task: true });
       save();
       render();
       toEnd();
@@ -224,8 +229,8 @@ export function chat(birds) {
   for (const way of document.querySelectorAll('[name=way]')) {
     way.onchange = () => {
       const does = way.value === 'do';
-      $('way-note').textContent = does ? 'Dost does this on your computer and asks before it sends or buys.' : '';
-      box.placeholder = does ? 'Notepad kholo aur shopping list likho' : 'Ask anything, in any language';
+      $('way-note').textContent = does ? `Dost does this on your ${place.device} and asks before it sends or buys.` : '';
+      box.placeholder = does ? place.example : 'Ask anything, in any language';
     };
   }
   $('seat').prepend(cookie(10, 0.06));
@@ -235,7 +240,7 @@ export function chat(birds) {
     show() {
       // The hour and the day go on while the window is open.
       if (!now.lines.length && Date.now() - greeted > 30 * 60_000) greet();
-      box.focus();
+      ready();
     },
   };
 }

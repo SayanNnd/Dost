@@ -24,6 +24,7 @@
     const PAGES = {
       overlay: ['Floating window', '/ui/overlay.html', 440, true, false],
       app: ['App window', '/ui/app.html', 1120, true, true],
+      phone: ['Android app', '/ui/app.html?phone', 411, true, true],
       panel: ['Extension panel', '/extension/panel/panel.html', 380, true, true],
       setup: ['Extension settings', '/extension/setup/setup.html', 700, false, true],
     };
@@ -49,7 +50,7 @@
       );
       document.getElementById('scenes').hidden = !scenes;
       // The extension has no "paused" state in its panel.
-      const all = page === 'app' ? ['welcome', 'home', 'chat', 'settings'] : scenes ? SCENES.filter((s) => page === 'overlay' || s !== 'paused') : [];
+      const all = ['app', 'phone'].includes(page) ? ['welcome', 'home', 'chat', 'settings'] : scenes ? SCENES.filter((s) => page === 'overlay' || s !== 'paused') : [];
       document.getElementById('scenes').replaceChildren(...all.map((s) => link(s, `${page}/${encodeURIComponent(s)}/${look}`, s === scene)));
       const frame = document.createElement('iframe');
       frame.title = PAGES[page][0];
@@ -57,7 +58,7 @@
       frame.width = width;
       if (page !== 'overlay') frame.className = 'solid';
       if (looks) frame.style.colorScheme = look;
-      frame.src = page === 'app' ? `${address}#${scene}` : `${address}?scene=${encodeURIComponent(scene)}`;
+      frame.src = ['app', 'phone'].includes(page) ? `${address}#${scene}` : `${address}?scene=${encodeURIComponent(scene)}`;
       document.querySelector('main').replaceChildren(frame);
     }
     addEventListener('hashchange', draw);

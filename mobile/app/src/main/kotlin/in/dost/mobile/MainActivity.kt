@@ -1,0 +1,176 @@
+package `in`.dost.mobile
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.app.Activity
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.Color
+import android.os.Build
+import android.os.Bundle
+import android.view.ContextThemeWrapper
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup.LayoutParams.MATCH_PARENT
+import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.view.WindowInsets
+import android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+import android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.window.OnBackInvokedDispatcher
+
+/** The app of Dost: the pages, and the bird over them while it talks or works. */
+class MainActivity : Activity() {
+    private lateinit var pages: Pages
+    private lateinit var panel: PanelView
+    private lateinit var top: View
+    private lateinit var bottom: View
+    private var shown = false
+    private val watch: () -> Unit = {
+        if (shown != Dost.open) {
+            shown = Dost.open
+            if (shown) panel.enter() else panel.leave { panel.visibility = View.GONE }
+        }
+    }
+
+    override fun onCreate(state: Bundle?) {
+        super.onCreate(state)
+        pages = Pages(this)
+        panel = PanelView(ContextThemeWrapper(this, R.style.Panel), inApp = true).apply { visibility = View.GONE }
+        top = View(this)
+        bottom = View(this)
+        val middle = FrameLayout(this)
+        middle.addView(pages, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        val dp = resources.displayMetrics.density
+        // Over the bar at the bottom of the pages.
+        middle.addView(panel, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT, Gravity.BOTTOM).apply { setMargins((8 * dp).toInt(), 0, (8 * dp).toInt(), (84 * dp).toInt()) })
+        val all = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        all.addView(top, LinearLayout.LayoutParams(MATCH_PARENT, 0))
+        all.addView(middle, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
+        all.addView(bottom, LinearLayout.LayoutParams(MATCH_PARENT, 0))
+        // Android draws an app under its own bars and the keyboard. This keeps the pages away from them.
+        all.setOnApplyWindowInsetsListener { view, insets ->
+            val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout() or WindowInsets.Type.ime())
+            view.setPadding(bars.left, 0, bars.right, 0)
+            for ((bar, height) in listOf(top to bars.top, bottom to bars.bottom)) bar.layoutParams = bar.layoutParams.apply { this.height = height }
+            WindowInsets.CONSUMED
+        }
+        setContentView(all)
+        color(getColor(R.color.panel), getColor(R.color.base))
+        if (Build.VERSION.SDK_INT >= 33) onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, ::goBack)
+        Dost.watchers += watch
+        watch()
+        pages.open(state?.getString("place").orEmpty())
+        if (state == null) handle(intent)
+    }
+
+    override fun onDestroy() {
+        Dost.watchers -= watch
+        pages.end()
+        super.onDestroy()
+    }
+
+    override fun onSaveInstanceState(state: Bundle) {
+        super.onSaveInstanceState(state)
+        state.putString("place", pages.place)
+    }
+
+    /** The colours come from the page, as `rgb(1, 2, 3)`. */
+    fun colorBars(top: String, bottom: String) {
+        fun read(text: String) = Regex("\\d+").findAll(text).take(3).map { it.value.toInt() }.toList().takeIf { text.startsWith("rgb") && it.size == 3 }?.let { Color.rgb(it[0], it[1], it[2]) }
+        color(read(top) ?: return, read(bottom) ?: return)
+    }
+
+    private fun color(above: Int, below: Int) {
+        top.setBackgroundColor(above)
+        bottom.setBackgroundColor(below)
+        val light = (if (Color.luminance(above) > .4) APPEARANCE_LIGHT_STATUS_BARS else 0) or (if (Color.luminance(below) > .4) APPEARANCE_LIGHT_NAVIGATION_BARS else 0)
+        window.insetsController?.setSystemBarsAppearance(light, APPEARANCE_LIGHT_STATUS_BARS or APPEARANCE_LIGHT_NAVIGATION_BARS)
+    }
+
+    private fun goBack() = pages.back { moveTaskToBack(true) }
+
+    @SuppressLint("GestureBackNavigation") // Lint does not see the callback in onCreate.
+    @Deprecated("Android 13 and newer use the callback in onCreate.")
+    override fun onBackPressed() = goBack()
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handle(intent)
+    }
+
+    /** The panel cannot start the microphone alone, so it opens this screen. */
+    private fun handle(intent: Intent) {
+        if (intent.action == TALK) Talk.toggle(this)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        visible = true
+        Dost.changed()
+    }
+
+    override fun onPause() {
+        visible = false
+        Dost.changed()
+        super.onPause()
+    }
+
+    private fun hears() = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+
+    /** For the test of the microphone in the pages. */
+    fun askForMicrophone() = if (hears()) pages.allowMicrophone(true) else requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), TEST)
+
+    override fun onRequestPermissionsResult(code: Int, permissions: Array<out String>, results: IntArray) {
+        when {
+            code == TEST -> pages.allowMicrophone(hears())
+            hears() -> Talk.toggle(this)
+            else -> Dost.micFailed("Dost cannot hear you without the microphone. You can type your request in Chat, under \"Do it\".")
+        }
+    }
+
+    @Deprecated("The new way needs a library.")
+    override fun onActivityResult(code: Int, result: Int, data: Intent?) {
+        if (code == FILE) pages.chose(result, data)
+    }
+
+    companion object {
+        const val TALK = "in.dost.mobile.TALK"
+        const val ASK = 1
+        const val FILE = 2
+        private const val TEST = 3
+        var visible = false
+            private set
+    }
+}
+
+/** What the microphone button does, in the app and in the panel. */
+object Talk {
+    fun toggle(context: Context) {
+        if (!Dost.hasKey) return open(context, Intent(context, MainActivity::class.java)) // The pages ask for the key.
+        val starts = !Dost.busy
+        if (starts) {
+            if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                // Before Android 13 the notification with the stop button needs no permission.
+                val ask = if (Build.VERSION.SDK_INT >= 33) arrayOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.POST_NOTIFICATIONS) else arrayOf(Manifest.permission.RECORD_AUDIO)
+                return if (context is Activity) context.requestPermissions(ask, MainActivity.ASK) else open(context, Intent(context, MainActivity::class.java).setAction(MainActivity.TALK))
+            }
+            // Android allows the microphone only to a service that started while the user was in the app.
+            if (!TalkService.running) {
+                if (!MainActivity.visible && context !is MainActivity) return open(context, Intent(context, MainActivity::class.java).setAction(MainActivity.TALK))
+                context.startForegroundService(Intent(context, TalkService::class.java))
+            }
+        }
+        Dost.talk()
+    }
+
+    /** The panel goes away, and Dost stops everything. */
+    fun end(context: Context) {
+        Dost.stopAll()
+        context.stopService(Intent(context, TalkService::class.java))
+    }
+
+    private fun open(context: Context, intent: Intent) = context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+}

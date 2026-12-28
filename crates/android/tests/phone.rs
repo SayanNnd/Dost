@@ -1,0 +1,477 @@
+//! The engine, the tools and the bridge with an imitation of a phone and of Sarvam. No phone needed.
+use std::{
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicU64, Ordering},
+    },
+    thread,
+};
+
+use dost_android::bridge::Bridge;
+use dost_desktop::store::Vault;
+use dost_testkit::{
+    sarvam::{Mock, Say, Step, step, words},
+    wait_for,
+};
+use serde_json::{Value, json};
+use tempfile::TempDir;
+
+/// A phone with a mail app, a bank, a shop and a terminal.
+#[derive(Default)]
+struct Practice {
+    app: &'static str,
+    writing: bool,
+    fields: [String; 2],
+    sent: Vec<Value>,
+    /// What the buttons of the shop did.
+    done: Vec<&'static str>,
+    typed: Vec<String>,
+    opened: Vec<String>,
+    shown: Vec<Value>,
+    voice_bytes: usize,
+    circled: Vec<Value>,
+    websites: Vec<String>,
+}
+
+/// In place of the keystore of a phone.
+struct Backwards;
+
+impl Vault for Backwards {
+    fn lock(&self, text: &str) -> Option<Vec<u8>> {
+        Some(text.bytes().rev().collect())
+    }
+
+    fn open(&self, bytes: &[u8]) -> Option<String> {
+        String::from_utf8(bytes.iter().rev().copied().collect()).ok()
+    }
+}
+
+impl Practice {
+    fn items(&self) -> Vec<Value> {
+        let field = |number, hint, text: &str| json!({ "ref": number, "class": "android.widget.EditText", "editable": true, "clickable": true, "hint": hint, "text": text });
+        let button = |number, name| json!({ "ref": number, "class": "android.widget.Button", "clickable": true, "text": name });
+        match self.app {
+            "mail" => {
+                let mut items = vec![button(1, "Compose")];
+                if self.writing {
+                    items.extend([field(2, "To", &self.fields[0]), field(3, "Message body", &self.fields[1]), button(4, "Send")]);
+                }
+                if let Some(mail) = self.sent.last() {
+                    items.push(json!({ "ref": 5, "class": "android.widget.TextView", "text": format!("Message sent to {}", mail["to"].as_str().unwrap()) }));
+                }
+                items
+            }
+            "bank" => vec![
+                field(6, "Customer ID", ""),
+                json!({ "ref": 7, "class": "android.widget.EditText", "editable": true, "password": true, "hint": "Password" }),
+                field(9, "Enter OTP", ""),
+                field(10, "Card number", ""),
+            ],
+            "shop" => vec![button(11, "Pay ₹500"), button(12, "Delete account")],
+            "browser" => vec![json!({ "ref": 13, "class": "android.widget.TextView", "text": "Sign in" })],
+            "com.termux" => vec![field(8, "", "$ ")],
+            _ => vec![],
+        }
+    }
+
+    fn run(&mut self, name: &str, args: &Value) -> Result<Value, String> {
+        let number = args["ref"].as_i64();
+        let screen = |items| Ok(json!({ "app": self.app, "package": self.app, "title": "Test", "items": items }));
+        match name {
+            "screen" => screen(self.items()),
+            "node" => screen(self.items().into_iter().filter(|i| i["ref"].as_i64() == number).collect()),
+            "click" => {
+                match number {
+                    Some(1) => self.writing = true,
+                    Some(4) => {
+                        self.writing = false;
+                        self.sent.push(json!({ "to": self.fields[0], "body": self.fields[1] }));
+                    }
+                    Some(11) => self.done.push("paid"),
+                    Some(12) => self.done.push("deleted"),
+                    _ => {}
+                }
+                Ok("Done.".into())
+            }
+            "type" => {
+                let text = args["text"].as_str().unwrap();
+                self.typed.push(text.into());
+                match number {
+                    Some(2) => self.fields[0].push_str(text),
+                    Some(3) => self.fields[1].push_str(text),
+                    _ => {}
+                }
+                Ok("Done.".into())
+            }
+            "apps" => Ok(json!([
+                { "name": "Test Mail", "package": "mail" },
+                { "name": "Test Bank", "package": "bank" },
+                { "name": "Test Shop", "package": "shop" },
+                { "name": "Termux", "package": "com.termux" },
+            ])),
+            "launch" => {
+                self.app = ["mail", "bank", "shop", "com.termux"].into_iter().find(|a| args["package"] == *a).unwrap();
+                Ok("Done.".into())
+            }
+            "url" => {
+                self.opened.push(args["url"].as_str().unwrap().into());
+                self.app = "browser";
+                Ok("Done.".into())
+            }
+            "circle" => {
+                self.circled.push(args.clone());
+                Ok("Done.".into())
+            }
+            "wipe" => Ok("Done.".into()),
+            "web" => {
+                let url = args["url"].as_str().unwrap();
+                self.websites.push(url.into());
+                Ok(json!({ "url": url, "title": "Test News", "text": "Gold costs 7000 rupees. ".repeat(80), "links": [] }))
+            }
+            "picture" => Ok("data:image/jpeg;base64,AAAA".into()),
+            _ => Err(format!("The practice phone has no {name}.")),
+        }
+    }
+}
+
+struct Test {
+    bridge: Arc<Bridge>,
+    phone: Arc<Mutex<Practice>>,
+    mock: Mock,
+    folder: TempDir,
+}
+
+impl Test {
+    async fn start(later: Value) -> Self {
+        let mock = Mock::start().await;
+        let folder = tempfile::tempdir().unwrap();
+        std::fs::write(folder.path().join("later.json"), later.to_string()).unwrap();
+        let fixed = json!({ "apiKey": "test-key", "language": "hi-IN", "apiBase": mock.url, "habits": { "verify": false }, "planning": false });
+        Self::open(mock, folder, &fixed)
+    }
+
+    fn open(mock: Mock, folder: TempDir, fixed: &Value) -> Self {
+        let config = json!({ "folder": folder.path(), "fixed": fixed, "display": "1080x2400" });
+        let bridge = Arc::new(Bridge::open(config.to_string().as_bytes(), Some(Arc::new(Backwards))).unwrap());
+        let phone = Arc::new(Mutex::new(Practice { app: "mail", ..Practice::default() }));
+        let (engine, hands) = (bridge.clone(), phone.clone());
+        thread::spawn(move || {
+            while let Some(frame) = engine.next() {
+                if frame[0] == 1 {
+                    hands.lock().unwrap().voice_bytes += frame.len() - 5;
+                    continue;
+                }
+                let event: Value = serde_json::from_slice(&frame[1..]).unwrap();
+                if event["type"] == "call" {
+                    let call = &event["payload"];
+                    let answer = match hands.lock().unwrap().run(call["name"].as_str().unwrap(), &call["args"]) {
+                        Ok(value) => json!({ "do": "answer", "id": call["id"], "value": value }),
+                        Err(error) => json!({ "do": "answer", "id": call["id"], "error": error }),
+                    };
+                    engine.send(answer.to_string().as_bytes());
+                } else {
+                    hands.lock().unwrap().shown.push(event);
+                }
+            }
+        });
+        Self { bridge, phone, mock, folder }
+    }
+
+    fn tell(&self, what: &str, text: &str) {
+        self.bridge.send(json!({ "do": what, "text": text }).to_string().as_bytes());
+    }
+
+    /// What a page asks the app, and the answer.
+    async fn ask(&self, name: &str, value: Value) -> Result<Value, String> {
+        static NEXT: AtomicU64 = AtomicU64::new(1);
+        let id = NEXT.fetch_add(1, Ordering::Relaxed);
+        self.bridge.send(json!({ "do": "ask", "id": id, "text": name, "value": value }).to_string().as_bytes());
+        let found = async || {
+            let phone = self.phone.lock().unwrap();
+            Ok(phone.shown.iter().find(|e| e["type"] == "reply" && e["payload"]["id"] == id).map(|e| e["payload"].clone()))
+        };
+        let reply = wait_for(&format!("an answer to {name}"), 10_000, found).await;
+        reply["error"].as_str().map_or_else(|| Ok(reply["value"].clone()), |error| Err(error.to_owned()))
+    }
+
+    /// Waits until Dost shows this, and returns the text.
+    async fn see(&self, kind: &str, text: &str) -> String {
+        let found = async || {
+            let phone = self.phone.lock().unwrap();
+            Ok(phone.shown.iter().filter(|e| e["type"] == kind).map(|e| e["payload"].to_string()).find(|p| p.contains(text)))
+        };
+        wait_for(&format!("{kind} {text}"), 10_000, found).await
+    }
+
+    fn sent(&self) -> Vec<Value> {
+        self.phone.lock().unwrap().sent.clone()
+    }
+
+    /// What Dost shows now of this kind.
+    fn last(&self, kind: &str) -> Value {
+        self.phone.lock().unwrap().shown.iter().rev().find(|e| e["type"] == kind).map(|e| e["payload"].clone()).unwrap_or_default()
+    }
+}
+
+impl Drop for Test {
+    fn drop(&mut self) {
+        self.bridge.close();
+    }
+}
+
+fn mail_plan() -> Vec<Step> {
+    vec![
+        step(|_| Say::Tool("open_app", json!({ "name": "mail" }))),
+        step(|v| Say::Tool("click", json!({ "ref": v.item("Compose") }))),
+        step(|v| Say::Tool("type", json!({ "ref": v.item("\"To\""), "text": "asha@example.in" }))),
+        step(|v| Say::Tool("type", json!({ "ref": v.item("Message body"), "text": "कल 5 बजे मिलते हैं" }))),
+        step(|v| Say::Tool("click", json!({ "ref": v.item("\"Send\"") }))),
+        step(|v| {
+            words(if v.has("Message sent to") {
+                "आशा को मेल भेज दिया।"
+            } else {
+                "मैंने मेल नहीं भेजा।"
+            })
+        }),
+    ]
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn writes_a_mail_asks_before_it_sends_and_sends_after_yes() {
+    let t = Test::start(json!([])).await;
+    t.mock.plan(mail_plan());
+    t.tell("submit", "Asha ko mail karo ki kal 5 baje milte hain");
+    let question = t.see("ask", "Send").await;
+    assert!(question.contains("[hi-IN]") && question.contains("button \\\"Send\\\""), "{question}");
+    assert!(t.sent().is_empty());
+    t.tell("press", "yes");
+    t.see("dost", "आशा को मेल भेज दिया").await;
+    assert_eq!(t.sent(), [json!({ "to": "asha@example.in", "body": "कल 5 बजे मिलते हैं" })]);
+    assert!(t.phone.lock().unwrap().voice_bytes > 0);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_task_right_after_a_new_setting_is_not_lost() {
+    let t = Test::start(json!([])).await;
+    t.mock.plan([step(|_| words("Theek hai."))]);
+    // New settings need a new engine. The page does not wait for it, and neither does the user.
+    t.bridge.send(json!({ "do": "ask", "id": 0, "text": "save_settings", "value": { "userName": "Asha" } }).to_string().as_bytes());
+    t.tell("submit", "mail bhejo");
+    t.see("dost", "Theek hai").await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn no_means_the_mail_stays_a_draft() {
+    let t = Test::start(json!([])).await;
+    t.mock.plan(mail_plan());
+    t.tell("submit", "mail bhejo");
+    t.see("ask", "Send").await;
+    t.tell("press", "no");
+    t.see("dost", "मैंने मेल नहीं भेजा").await;
+    assert!(t.sent().is_empty());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn hears_a_request_and_a_spoken_yes() {
+    let t = Test::start(json!([])).await;
+    t.mock.plan(mail_plan());
+    t.mock.hear("Asha ko mail karo");
+    t.tell("talk", "");
+    t.see("listening", "true").await;
+    // The microphone sends a tenth of a second at a time.
+    let bridge = Arc::downgrade(&t.bridge);
+    tokio::spawn(async move {
+        while let Some(bridge) = bridge.upgrade() {
+            bridge.audio(vec![0; 3200]);
+            drop(bridge);
+            dost_testkit::sleep(20).await;
+        }
+    });
+    t.see("user", "Asha ko mail karo").await;
+    t.see("ask", "Send").await;
+    t.mock.hear("haan");
+    t.see("dost", "आशा को मेल भेज दिया").await;
+    assert_eq!(t.sent().len(), 1);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn does_not_fill_a_password_an_otp_or_a_card_or_type_in_a_terminal() {
+    let t = Test::start(json!([])).await;
+    let (tell, answers) = std::sync::mpsc::channel();
+    // A step that reports what the model saw of the step before.
+    let then = |say: Say| {
+        let tell = tell.clone();
+        step(move |v| {
+            tell.send(v.0.clone()).unwrap();
+            say
+        })
+    };
+    t.mock.plan([
+        step(|_| Say::Tool("open_website", json!({ "url": "example.in/login" }))),
+        step(|_| Say::Tool("open_app", json!({ "name": "test bank" }))),
+        step(|v| Say::Tool("type", json!({ "ref": v.item("Password"), "text": "hunter2" }))),
+        then(Say::Tool("type", json!({ "ref": 9, "text": "123456" }))),
+        then(Say::Tool("type", json!({ "ref": 10, "text": "4111 1111 1111 1111" }))),
+        then(Say::Tool("open_app", json!({ "name": "termux" }))),
+        step(|v| Say::Tool("type", json!({ "ref": v.item("textbox"), "text": "rm -rf ~" }))),
+        then(words("Password aap likhiye.")),
+    ]);
+    t.tell("submit", "bank mein login karo");
+    t.see("dost", "Password aap likhiye").await;
+    for field in ["password", "OTP", "card"] {
+        assert!(answers.recv().unwrap().contains("never fills these"), "{field}");
+    }
+    assert!(answers.recv().unwrap().contains("never types there"));
+    let phone = t.phone.lock().unwrap();
+    assert_eq!((phone.typed.len(), &phone.opened), (0, &vec!["https://example.in/login".to_owned()]));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_tap_with_the_name_of_another_item_does_nothing() {
+    let t = Test::start(json!([])).await;
+    let (tell, answers) = std::sync::mpsc::channel();
+    t.mock.plan([
+        step(|_| Say::Tool("read_screen", json!({}))),
+        step(|v| Say::Tool("click", json!({ "ref": v.item("Compose"), "name": "Send" }))),
+        step(move |v| {
+            tell.send(v.0.clone()).unwrap();
+            words("Galat button tha.")
+        }),
+    ]);
+    t.tell("submit", "mail bhejo");
+    t.see("dost", "Galat button tha").await;
+    let answer = answers.recv().unwrap();
+    assert!(answer.contains("Nothing was clicked") && answer.contains("\"Compose\""), "{answer}");
+    assert!(!t.phone.lock().unwrap().writing);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_payment_and_a_deletion_ask_first_also_when_prism_fails() {
+    let t = Test::start(json!([])).await;
+    t.mock.state().prism_down = true;
+    t.mock.plan([
+        step(|_| Say::Tool("open_app", json!({ "name": "test shop" }))),
+        step(|v| Say::Tool("click", json!({ "ref": v.item("Pay"), "name": "Pay ₹500" }))),
+        step(|_| Say::Tool("click", json!({ "ref": 12, "name": "Delete account" }))),
+        step(|v| words(if v.has("said no") { "Account delete nahi kiya." } else { "Ho gaya." })),
+    ]);
+    t.tell("submit", "500 rupaye bhar do aur account delete karo");
+    t.see("ask", "Pay ₹500").await;
+    assert!(t.phone.lock().unwrap().done.is_empty());
+    t.tell("press", "yes");
+    t.see("ask", "Delete account").await;
+    t.tell("press", "no");
+    t.see("dost", "Account delete nahi kiya").await;
+    assert_eq!(t.phone.lock().unwrap().done, ["paid"]);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn one_stop_ends_the_work_and_the_microphone_and_starts_nothing() {
+    let t = Test::start(json!([])).await;
+    // With nothing to stop, a stop must not open the microphone, as the button to talk would.
+    t.tell("stop", "");
+    dost_testkit::sleep(300).await;
+    assert_eq!(t.last("listening"), Value::Null);
+
+    t.mock.plan(mail_plan());
+    t.tell("talk", "");
+    t.see("listening", "true").await;
+    t.tell("submit", "Asha ko mail karo ki kal 5 baje milte hain");
+    t.see("ask", "Send").await;
+    t.tell("stop", "");
+    wait_for("the stop", 10_000, async || Ok((t.last("ask").is_null() && t.last("state") == "idle").then_some(()))).await;
+    assert_eq!(t.last("listening"), false);
+    // The question is gone, so a late yes sends nothing.
+    t.tell("press", "yes");
+    dost_testkit::sleep(300).await;
+    assert!(t.sent().is_empty());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn offers_a_saved_task_saves_new_ones_and_looks_at_pictures() {
+    let t = Test::start(json!([{ "id": "a1", "task": "Bijli ka bill bharna", "at": 1000, "repeat": "none" }])).await;
+    t.mock.plan([
+        step(|_| Say::Tool("look_at_screen", json!({ "question": "What is this?" }))),
+        step(|v| words(if v.has("red flower") { "Laal phool hai." } else { "Pata nahi." })),
+    ]);
+    t.see("ask", "Bijli ka bill bharna").await;
+    t.tell("press", "yes");
+    t.see("dost", "Laal phool hai").await;
+    t.mock.plan([step(|_| Say::Tool("do_later", json!({ "task": "Mess ka fees", "at": "2099-01-01T09:00" }))), step(|_| words("Yaad dila dunga."))]);
+    t.tell("submit", "Kal mess fees yaad dilana");
+    t.see("later", "Mess ka fees").await;
+    t.see("dost", "Yaad dila dunga").await;
+    let saved = std::fs::read_to_string(t.folder.path().join("later.json")).unwrap();
+    assert!(saved.contains("Mess ka fees") && !saved.contains("Bijli"), "{saved}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_page_saves_the_settings_and_never_gets_the_key_back() {
+    let (mock, folder) = (Mock::start().await, tempfile::tempdir().unwrap());
+    let fixed = json!({ "apiBase": mock.url });
+    let t = Test::open(mock, folder, &fixed);
+    let new = t.ask("settings", Value::Null).await.unwrap();
+    assert!(
+        new["hasKey"] == false && new["windows"] == false && new["languages"].as_array().unwrap().len() > 10 && !new["voices"].as_array().unwrap().is_empty()
+    );
+    t.ask("save_settings", json!({ "apiKey": "test-key", "userName": "Asha", "mascot": "gyani", "language": "ta-IN", "planning": false })).await.unwrap();
+    let saved = t.ask("settings", Value::Null).await.unwrap();
+    assert_eq!((&saved["hasKey"], &saved["userName"], &saved["mascot"], &saved["language"]), (&json!(true), &json!("Asha"), &json!("gyani"), &json!("ta-IN")));
+    t.see("choices", "gyani").await;
+    let file = std::fs::read_to_string(t.folder.path().join("settings.json")).unwrap();
+    let shown = format!("{:?}", t.phone.lock().unwrap().shown);
+    assert!(!file.contains("test-key") && !shown.contains("test-key"), "{file}");
+
+    // The new key works at once, and after a restart.
+    t.mock.plan([step(|_| words("Vanakkam!"))]);
+    t.tell("submit", "hello");
+    t.see("dost", "Vanakkam").await;
+    let home = t.ask("home", Value::Null).await.unwrap();
+    let today = &home["days"][home["today"].as_str().unwrap()];
+    assert!(today["asked"] == 1 && today["words"] == 1 && today["models"]["chat"]["requests"].as_u64() >= Some(1), "{home}");
+    assert!(t.ask("report", Value::Null).await.unwrap().as_str().unwrap().contains("1080x2400"));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_page_chats_hears_a_voice_and_changes_what_dost_remembers() {
+    let t = Test::start(json!([])).await;
+    t.mock.plan([step(|_| words("UPI AutoPay pays a bill by itself."))]);
+    t.ask("chat", json!([{ "role": "user", "content": "Explain UPI AutoPay" }])).await.unwrap();
+    let said: String = {
+        let phone = t.phone.lock().unwrap();
+        phone.shown.iter().filter(|e| e["type"] == "words").map(|e| e["payload"]["text"].as_str().unwrap()).collect()
+    };
+    assert_eq!(said, "UPI AutoPay pays a bill by itself.");
+    assert!(t.ask("sample", json!({ "mascot": "mithu", "language": "hi-IN", "spokenReplies": true })).await.unwrap().as_str().unwrap().len() > 100);
+    assert_eq!(t.ask("voice", json!({ "mascot": "mithu", "language": "ur-IN" })).await.unwrap()["speaks"], false);
+    assert_eq!(t.ask("memory", Value::Null).await.unwrap(), json!([]));
+    let task = t.ask("save_reminder", json!({ "issuer": "Bijli Board", "amount": "₹1,550", "date": "2099-01-10" })).await.unwrap();
+    t.see("later", "Bijli Board").await;
+    t.ask("remove_later", task["id"].clone()).await.unwrap();
+    assert_eq!(t.ask("home", Value::Null).await.unwrap()["tasks"], json!([]));
+    assert!(t.ask("connections", json!({ "repo": "no repository", "token": "x" })).await.is_err());
+    assert!(t.ask("open_the_door", Value::Null).await.is_err());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn looks_a_fact_up_in_the_background_and_circles_an_item() {
+    let t = Test::start(json!([])).await;
+    t.mock.plan([
+        step(|_| Say::Tool("read_website", json!({ "url": "http://192.168.1.1/admin" }))),
+        step(|_| Say::Tool("read_website", json!({ "url": "https://news.example.in/gold" }))),
+        step(|v| words(if v.has("Gold costs 7000") { "Sona 7000 rupaye ka hai." } else { "Pata nahi." })),
+    ]);
+    t.tell("submit", "Sone ka bhaav kya hai?");
+    t.see("dost", "7000 rupaye").await;
+    t.mock.plan([
+        step(|_| Say::Tool("read_screen", json!({}))),
+        step(|v| Say::Tool("draw", json!({ "on": v.item("Compose") }))),
+        step(|_| words("Yahan hai.")),
+    ]);
+    t.tell("submit", "Compose kahan hai?");
+    t.see("dost", "Yahan hai").await;
+    let phone = t.phone.lock().unwrap();
+    assert_eq!(phone.websites, ["https://news.example.in/gold"]);
+    assert_eq!(phone.circled, [json!({ "ref": 1, "seconds": 20 })]);
+    assert!(!phone.writing, "it only shows");
+}

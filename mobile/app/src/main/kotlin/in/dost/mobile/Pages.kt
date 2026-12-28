@@ -1,0 +1,176 @@
+package `in`.dost.mobile
+
+import android.annotation.SuppressLint
+import android.app.Activity
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
+import android.webkit.JavascriptInterface
+import android.webkit.PermissionRequest
+import android.webkit.RenderProcessGoneDetail
+import android.webkit.ValueCallback
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import java.io.ByteArrayInputStream
+import org.json.JSONObject
+
+/**
+ * The pages of ui/ in the app of Dost: the same files as on a computer, with mobile/page/ on top. They come from the app and
+ * never from the internet, so only our own code can call `DostPhone`.
+ */
+@SuppressLint("ViewConstructor", "SetJavaScriptEnabled")
+class Pages(private val activity: MainActivity) : WebView(activity) {
+    private val watch: () -> Unit = { run("window.dostState?.(${state()})") }
+    var files: ValueCallback<Array<Uri>>? = null
+    var microphone: PermissionRequest? = null
+
+    init {
+        settings.javaScriptEnabled = true
+        settings.domStorageEnabled = true // The chats stay here.
+        settings.allowFileAccess = false
+        settings.allowContentAccess = false
+        settings.setSupportZoom(false)
+        settings.textZoom = (resources.configuration.fontScale * 100).toInt()
+        isVerticalScrollBarEnabled = false
+        overScrollMode = OVER_SCROLL_NEVER
+        importantForAutofill = IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
+        setBackgroundColor(activity.getColor(R.color.panel))
+        setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
+        addJavascriptInterface(Door(), "DostPhone")
+        webViewClient = Client()
+        webChromeClient = Chrome()
+        Dost.onReply = { run("window.dostReply?.($it)") }
+        Dost.watchers += watch
+        now = this
+    }
+
+    fun open(page: String) = loadUrl("$HOME/ui/app.html$page")
+
+    /** Which page the user is on, for a new activity. */
+    val place get() = url?.substringAfter('#', "")?.let { if (it.isEmpty()) "" else "#$it" }.orEmpty()
+
+    /** The back button. `leave` runs when the pages have nothing to close. */
+    fun back(leave: () -> Unit) = evaluateJavascript("window.dostBack?.() ?? false") { if (it != "true") leave() }
+
+    fun end() {
+        Dost.watchers -= watch
+        if (now == this) {
+            Dost.onReply = null
+            now = null
+        }
+        destroy()
+    }
+
+    private fun run(script: String) = evaluateJavascript(script, null)
+
+    private fun state() = JSONObject().put("hands", HandsService.now != null).put("busy", Dost.busy).put("listening", Dost.listening)
+
+    private fun reply(id: Long, error: String? = null) = run("window.dostReply?.(${JSONObject().put("type", "reply").put("payload", JSONObject().put("id", id).putOpt("error", error))})")
+
+    // ------------------------------------------------------------ what the pages may call
+
+    private inner class Door {
+        @JavascriptInterface fun post(message: String) {
+            val question = JSONObject(message)
+            activity.runOnUiThread { answer(question.getLong("id"), question.getString("name"), question.opt("value")) }
+        }
+
+        @JavascriptInterface fun state() = this@Pages.state().toString()
+
+        /** What the hand feels: Feel.kt. */
+        @JavascriptInterface fun feel(what: String) = activity.runOnUiThread { Feel.play(this@Pages, what) }
+
+        /** The colours at the top and at the bottom of the page, for the bars of the phone. */
+        @JavascriptInterface fun bars(top: String, bottom: String) = activity.runOnUiThread { activity.colorBars(top, bottom) }
+    }
+
+    private fun answer(id: Long, name: String, value: Any?) {
+        when (name) {
+            "talk" -> Talk.toggle(activity)
+            "do_task" -> {
+                if (HandsService.now == null) return reply(id, "Dost cannot use your apps yet. Turn it on in Settings, What Dost can do.")
+                // Dost works in the app in front, and that must not be its own.
+                activity.moveTaskToBack(true)
+                postDelayed({ Dost.submit(value.toString()) }, 500)
+            }
+            "open_hands" -> activity.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            "copy" -> activity.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Dost", value.toString()))
+            else -> return Dost.ask(id, name, value)
+        }
+        reply(id)
+    }
+
+    // ------------------------------------------------------------ the files
+
+    private inner class Client : WebViewClient() {
+        override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse {
+            val path = request.url.path.orEmpty().removePrefix("/")
+            val type = TYPES[path.substringAfterLast('.')]
+            val body = if (request.url.host == HOST && type != null && ".." !in path) runCatching { activity.assets.open(path).use { it.readBytes() } }.getOrNull() else null
+            if (body == null) return WebResourceResponse("text/plain", "utf-8", 404, "Not found", emptyMap(), ByteArrayInputStream(ByteArray(0)))
+            val page = if (path == "ui/app.html") String(body).replace("</head>", "$ADDED\n</head>").toByteArray() else body
+            return WebResourceResponse(type, "utf-8", 200, "OK", mapOf("Content-Security-Policy" to POLICY, "Cache-Control" to "no-store"), ByteArrayInputStream(page))
+        }
+
+        /** Every link in the pages goes to the browser of the user. */
+        override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+            if (request.url.host == HOST) return false
+            if (request.url.scheme == "https") runCatching { activity.startActivity(Intent(Intent.ACTION_VIEW, request.url)) }
+            return true
+        }
+
+        /** Android can end the process of the pages to get memory. The engine does not run there. */
+        override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+            activity.recreate()
+            return true
+        }
+    }
+
+    private inner class Chrome : WebChromeClient() {
+        /** Only for the test of the microphone. Dost itself hears through Mic. */
+        override fun onPermissionRequest(request: PermissionRequest) {
+            if (request.origin.host != HOST || request.resources.any { it != PermissionRequest.RESOURCE_AUDIO_CAPTURE }) return request.deny()
+            microphone = request
+            activity.askForMicrophone()
+        }
+
+        override fun onShowFileChooser(view: WebView, chosen: ValueCallback<Array<Uri>>, how: FileChooserParams): Boolean {
+            files?.onReceiveValue(null)
+            files = chosen
+            val choose = Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("application/pdf", "image/jpeg", "image/png"))
+            if (runCatching { activity.startActivityForResult(choose, MainActivity.FILE) }.isFailure) {
+                files = null
+                return false
+            }
+            return true
+        }
+    }
+
+    fun chose(result: Int, data: Intent?) {
+        files?.onReceiveValue(data?.data?.takeIf { result == Activity.RESULT_OK }?.let { arrayOf(it) })
+        files = null
+    }
+
+    fun allowMicrophone(allowed: Boolean) {
+        microphone?.run { if (allowed) grant(resources) else deny() }
+        microphone = null
+    }
+
+    companion object {
+        /** For the tests. */
+        var now: Pages? = null
+            private set
+
+        /** A name that can never be a real website. With https, a page may use the microphone and keep the chats. */
+        private const val HOST = "dost.invalid"
+        private const val HOME = "https://$HOST"
+        private const val POLICY = "default-src 'self'; style-src 'self' 'unsafe-inline'"
+        private const val ADDED = "<link rel=\"stylesheet\" href=\"/page/phone.css\">\n<script defer src=\"/page/phone.js\"></script>"
+        private val TYPES = mapOf("html" to "text/html", "css" to "text/css", "js" to "text/javascript", "woff2" to "font/woff2", "svg" to "image/svg+xml")
+    }
+}

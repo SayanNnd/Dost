@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The panel: ui/overlay.css. -->
+    <color name="wood">#EB261B14</color>
+    <color name="raised">#4A382C</color>
+    <color name="cream">#FFF6E0</color>
+    <color name="soft">#CBBFAE</color>
+    <color name="alarm">#FFB4AD</color>
+    <color name="leaf">#5FAE7B</color>
+    <!-- Orange means that the microphone is open. -->
+    <color name="saffron">#FF7A1A</color>
+    <!-- The pages: ui/app.css. The page loads on this colour. -->
+    <color name="panel">#FFFFFF</color>
+    <color name="base">#F5F5F4</color>
+
+    <!-- The web view reads from the theme if the pages are light or dark. -->
+    <style name="Dost" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/panel</item>
+        <item name="android:colorAccent">@color/leaf</item>
+    </style>
+    <style name="Panel" parent="android:Theme.Material.NoActionBar">
+        <item name="android:colorAccent">@color/leaf</item>
+    </style>
+    <style name="Pill">
+        <item name="android:layout_height">48dp</item>
+        <item name="android:background">@drawable/pill</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:textSize">15sp</item>
+        <item name="android:minWidth">0dp</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:stateListAnimator">@animator/press</item>
+    </style>
+    <style name="Round">
+        <item name="android:layout_width">44dp</item>
+        <item name="android:layout_height">44dp</item>
+        <item name="android:background">@drawable/pill</item>
+        <item name="android:stateListAnimator">@animator/press</item>
+    </style>
+</resources>

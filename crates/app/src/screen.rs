@@ -49,6 +49,15 @@ async fn hide(app: &AppHandle) {
     sleep(HIDE.saturating_sub(since.unwrap_or(now).elapsed())).await;
 }
 
+/// The size and place of every display, for the report of a problem.
+pub fn displays(app: &AppHandle) -> String {
+    let all = app.available_monitors().unwrap_or_default();
+    let each = |m: &tauri::Monitor| {
+        format!("{}x{} at {},{} scale {} %", m.size().width, m.size().height, m.position().x, m.position().y, (m.scale_factor() * 100.0).round())
+    };
+    all.iter().map(each).collect::<Vec<_>>().join("; ")
+}
+
 /// A data URL.
 pub async fn picture(app: &AppHandle) -> Result<String> {
     // Dost's own window must not be in the picture.

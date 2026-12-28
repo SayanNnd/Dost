@@ -25,6 +25,8 @@ There is no server. Dost talks to Sarvam directly with the user's own key.
 | `crates/desktop` | The tools for a computer, the client of the driver, the files with the settings, and with the feature `eyes` the pictures of the screen | The engine and the driver's commands |
 | `crates/driver` | Reads and uses other programs through UI Automation | Windows, and Linux through AT-SPI 2 (`docs/LINUX.md`). `practice.rs` is an imitation for tests and for work on Mac |
 | `crates/extension` | The engine and the browser tools for Chrome, as WebAssembly | The engine and Chrome |
+| `crates/android` | The tools for a phone, the text of its screen, and the bridge to Kotlin | The engine |
+| `mobile/` | The Android app in Kotlin. See [MOBILE.md](MOBILE.md) | The messages of `crates/android` and Android |
 | `ui/` | The pages of the app, the microphone and the speaker | The commands of the app. The extension uses `ui/audio` too |
 | `extension/` | The pages of the extension, its service worker, and `page.js`, which reads and uses a page | Chrome |
 | `crates/testkit`, `crates/eval`, `xtask` | The imitation of Sarvam, the evaluation, the build scripts | Everything |
@@ -299,7 +301,8 @@ The logo is the bulbul itself, with nothing behind it. After a change to that bi
 | `cargo test -p dost-driver --test windows -- --ignored --test-threads=1` | The real driver with Notepad, Edge and a terminal | Windows |
 | `cargo test -p dost-app --test windows` | The whole app together, with Edge | Windows |
 | The command in `docs/LINUX.md` | The real driver with a GTK window, Chromium and a terminal | Linux with X11 or Xvfb |
+| `cargo test -p dost-android` | The engine with an imitation of a phone. The real app needs an emulator, see [MOBILE.md](MOBILE.md) | Everywhere |
 | `cargo run -p dost-eval` | How often the real models finish everyday tasks, harder ones, two in a drawn game, two lookups in a small fixed web and three where a "done" comes easily, how often they say "done" when it is not, and what they did that nobody asked for | Windows, needs a key |
 | `cargo run -p dost-eval -- --extension` | The same tasks in the extension, without the drawings, the game and the lookups | Everywhere, needs a key |
 
-GitHub runs the first five for every push, with the desktop app on a real Windows computer.
+GitHub runs the first six for every push, with the desktop app on a real Windows computer.

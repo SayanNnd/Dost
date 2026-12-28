@@ -11,6 +11,7 @@ mod guide;
 pub mod mcp;
 pub mod pictures;
 pub mod reply;
+pub mod report;
 #[cfg(feature = "eyes")]
 pub mod shots;
 pub mod store;

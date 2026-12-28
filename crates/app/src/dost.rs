@@ -34,6 +34,7 @@ use dost_desktop::{
     mcp::McpGate,
     pictures::{Seen, Sight},
     reply::{self, ReplyReader},
+    report::Report,
     shots,
     store::{ConnectionStore, GithubAccount, ListStore, MemoStore, SettingsStore, UsageStore, system_vault},
     web::is_public,
@@ -53,9 +54,7 @@ use tokio::{
 };
 
 use crate::{
-    DICTATE, HOTKEY, reader,
-    report::Report,
-    screen,
+    DICTATE, HOTKEY, reader, screen,
     testing::{self, Test},
     windows,
 };
@@ -459,7 +458,7 @@ impl Dost {
                 spawn_local(async move { reply.send(self.sample(&wanted).await.map_err(|e| e.to_string())) });
             }
             (Ask::Report(reply), _) => {
-                let _ = reply.send(self.report.borrow().text(&self.app, &self.settings.borrow()));
+                let _ = reply.send(self.report.borrow().text(&screen::displays(&self.app), &self.settings.borrow()));
             }
             (Ask::ReplyReader(model, reply), _) => {
                 spawn_local(async move {

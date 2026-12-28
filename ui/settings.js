@@ -2,7 +2,7 @@
 import { choose, chosen, find, list, onChange } from './audio/devices.js';
 import { openMic, micProblem } from './audio/mic.js';
 import { Speaker } from './audio/speaker.js';
-import { ask, plain } from './bridge.js';
+import { ask, place, plain } from './bridge.js';
 import { connections } from './connections.js';
 import { guards, isGuard } from './guards.js';
 import { mascots } from './mascots.js';
@@ -36,7 +36,7 @@ for (const box of switches) box.checked = settings[box.name];
 const showKey = (saved) => {
   fields.apiKey.required = !saved;
   fields.apiKey.placeholder = saved ? 'Paste a new key to change it' : 'Paste your key';
-  document.getElementById('key-state').textContent = saved ? 'Saved on this computer' : 'Dost needs it to work';
+  document.getElementById('key-state').textContent = saved ? `Saved on this ${place.device}` : 'Dost needs it to work';
 };
 showKey(settings.hasKey);
 const hotkey = settings.hotkey.replace('Control', 'Ctrl');
@@ -105,6 +105,7 @@ let offered = false;
 offerAll(chosen()).then(() => {
   offered = true;
   onChange(() => offerAll({ mic: picked(fields.mic), speaker: picked(fields.speaker) }));
+  if (place.touch) return; // The phone chooses its microphone and speaker.
   if (!Speaker.canRoute) {
     fields.speaker.disabled = true;
     note('This system plays Dost only on its default speaker.');
@@ -142,12 +143,12 @@ async function startTest() {
     const mic = await openMic((_, loud) => { meter.value = Math.min(1, loud * 8); }, await find('audioinput', picked(fields.mic)), ignoreSound.checked);
     if (testing !== mine) return mic.close();
     closeTest = mic.close;
-    if (ignoreSound.checked && !mic.ignoresSound) note('This computer cannot ignore the sound of other programs yet. Update Microsoft Edge WebView2, or use headphones.');
+    if (ignoreSound.checked && !mic.ignoresSound && !place.touch) note('This computer cannot ignore the sound of other programs yet. Update Microsoft Edge WebView2, or use headphones.');
     await offerAll({ mic: picked(fields.mic), speaker: picked(fields.speaker) }); // Now the devices have names.
   } catch (error) {
     if (testing !== mine) return;
     endTest();
-    note(micProblem(error));
+    note(micProblem(error, place.microphone));
   }
 }
 
@@ -210,7 +211,7 @@ form.onsubmit = async (event) => {
     Object.assign(settings, picker.choice(), { hasKey: true });
     document.body.classList.remove('new');
     saved();
-    say(first ? `Saved. ${fields.holdToTalk.value ? 'Hold' : 'Press'} ${hotkey} and talk.` : 'Saved');
+    say(first ? `Saved. ${hotkey ? `${fields.holdToTalk.value ? 'Hold' : 'Press'} ${hotkey}` : 'Tap the microphone'} and talk.` : 'Saved');
     const box = document.getElementById('save');
     box.classList.remove('done');
     void box.offsetWidth; // Starts the animation again.

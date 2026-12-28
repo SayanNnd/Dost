@@ -5,6 +5,7 @@
 - Your voice, only while the top edge of the screen has an orange wave in front. In the extension, only while the button says Stop.
 - Your requests, and the text of the window in front (in the extension: of the open page) when a task needs it. This can include private text, for example a mail that is open.
 - A picture of the screen, only in the desktop app and only during a task. When a large part of the window in front is a picture, such as a game, a photo, a video or a map, Dost sends a picture of that part each time it reads the window, without asking first. Nothing is sent when the window is a terminal or has a private field, or when the picture is the same as before. The setting for pictures turns this off.
+- On Android (preview), a picture of the screen only when a task needs to see something that has no text. Dost then shows "Looking at a picture of the screen".
 - The sentences that Dost says.
 - Your name, if you gave one in the welcome tour or in the settings, with each request. You can leave it empty.
 - For a long task, your request a second time, to a planner: also Sarvam 105B, without tools. When the work stalls, it also gets the last steps and the text of the window. The setting "Multi-agent planning" turns this off.
@@ -50,6 +51,12 @@ The "MCP gate" in the settings decides about these requests: let them through, a
 - Not the bill: Dost keeps no copy of the file and none of its values. A reminder that you save is a saved task with the amount, the sender and the last date. It only reminds you, and pays nothing.
 - Numbers for the dashboard, for each day, in `%APPDATA%\Dost\usage.json`: requests, tokens, letters, pages of files and seconds of sound for each model, and how often you asked. No words, sound or pictures. These numbers go nowhere.
 
+**On Android (preview)**
+
+- The key is encrypted with a key in the secure hardware of the phone. Dost is not in the backups of the phone.
+- Dost uses the Accessibility service of Android to read the app in front and to tap in it. It does this only while it works on a task that you gave it. You can turn it off in the settings of the phone.
+- The microphone is on only while the square behind the bird is orange. A notification with a stop button shows that Dost is with you.
+
 **Models that you turn off**
 
 The settings have a switch for each model that works by itself. Document AI has none, because it gets only a file that you choose. A model that is off gets nothing: no sound, no text, no picture, and no sample of a voice. Without the risk check, Dost asks before every action that could matter, and only the Yes button gives permission.
@@ -69,6 +76,14 @@ When a step needs you, such as a sign-in, a code or a CAPTCHA, Dost waits and sa
 **How your Dost talks**
 
 When you describe how your own Dost talks, these words go to Sarvam 105B with each request. They change the style only. The checks before a risky action do not depend on them. A pat on the bird stays on this computer.
+
+**On Android (preview)**
+
+- The key is encrypted with a key in the secure hardware of the phone. Dost is not in the backups of the phone.
+- Dost uses the Accessibility service of Android to read the app in front and to tap in it. It does this only while it works on a task that you gave it. You can turn it off in the settings of the phone.
+- The token of GitHub is encrypted in the same way.
+- To read a website, Dost opens it in a web view that you do not see. It keeps no cookies, knows no account of yours, and does not open addresses in your home network.
+- The microphone is on only while its button is orange. A notification with a stop button shows that Dost is with you.
 
 **Refuses**
 

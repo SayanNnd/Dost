@@ -12,7 +12,6 @@ use dost_core::{
 };
 use dost_driver::rules::{parse_keys, writes};
 use serde_json::json;
-use tauri::AppHandle;
 
 const LINES: usize = 80;
 
@@ -108,13 +107,8 @@ impl Report {
         }
     }
 
-    pub fn text(&self, app: &AppHandle, settings: &Settings) -> String {
-        let displays: Vec<_> = app
-            .available_monitors()
-            .unwrap_or_default()
-            .iter()
-            .map(|m| format!("{}x{} at {},{} scale {} %", m.size().width, m.size().height, m.position().x, m.position().y, (m.scale_factor() * 100.0).round()))
-            .collect();
+    /// `displays` says how large the screens are.
+    pub fn text(&self, displays: &str, settings: &Settings) -> String {
         let on = json!({
             "language": settings.language, "reasoning": settings.reasoning, "planning": settings.planning, "memory": settings.memory, "pictures": settings.pictures,
             "riskCheck": settings.risk_check, "speechInput": settings.speech_input, "spokenReplies": settings.spoken_replies, "screens": settings.screens,
@@ -126,7 +120,7 @@ impl Report {
             env!("CARGO_PKG_VERSION"),
             std::env::consts::OS,
             std::env::consts::ARCH,
-            displays.join("; "),
+            displays,
             if self.lines.is_empty() { "Nothing happened since Dost started.".to_owned() } else { self.lines.iter().cloned().collect::<Vec<_>>().join("\n") }
         )
     }

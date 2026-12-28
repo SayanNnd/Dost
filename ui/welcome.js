@@ -4,7 +4,7 @@ import { micProblem, openMic } from './audio/mic.js';
 import { Speaker } from './audio/speaker.js';
 import { bird, looks, tint } from './bird.js';
 import { BIRDS } from './birds.js';
-import { ask, plain } from './bridge.js';
+import { ask, place, plain } from './bridge.js';
 import { HELLO } from './greetings.js';
 import { cookie } from './shape.js';
 
@@ -14,8 +14,8 @@ const make = (tag, props = {}, ...inside) => {
   el.append(...inside);
   return el;
 };
-// The colour of the page in each step. The bird that the user picks gives the colours.
-const WASH = { hello: 'accent', name: 'second', language: 'chest', key: 'accent', bird: 'second', talk: 'chest', boss: 'accent', done: 'second' };
+// The colour of the page in each step. The bird that the user picks gives the colours. Only the phone has the step `hands`.
+const WASH = { hello: 'accent', name: 'second', language: 'chest', key: 'accent', bird: 'second', talk: 'chest', hands: 'second', boss: 'accent', done: 'second' };
 const HELLOS = ['Namaste!', 'नमस्ते!', ...Object.entries(HELLO).filter(([code]) => code !== 'ur').map(([, word]) => word)];
 
 export function welcome(settings) {
@@ -228,7 +228,7 @@ export function welcome(settings) {
     } catch (error) {
       if (mine !== turn) return;
       endMic();
-      $('tour-mic-note').textContent = micProblem(error);
+      $('tour-mic-note').textContent = micProblem(error, place.microphone);
     }
   };
   addEventListener('pagehide', endMic);

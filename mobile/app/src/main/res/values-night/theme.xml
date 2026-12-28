@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="panel">#101010</color>
+    <color name="base">#090909</color>
+    <style name="Dost" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/panel</item>
+        <item name="android:colorAccent">@color/leaf</item>
+    </style>
+</resources>

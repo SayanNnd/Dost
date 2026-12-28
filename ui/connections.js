@@ -1,5 +1,5 @@
 // The connections to other services. The token goes to the app one time and never comes back to this page.
-import { plain } from './bridge.js';
+import { place, plain } from './bridge.js';
 
 /** `change(null)` gives what is connected, and `change({ repo, token })` or `change({ disconnect: true })` changes it. */
 export async function connections(change) {
@@ -50,7 +50,7 @@ export async function connections(change) {
     token.value = '';
     await attempt(connect, 'Asking GitHub…', work, 'Connected. Dost can read the issues now.');
   };
-  $('github-off').onclick = (event) => attempt(event.target, '', { disconnect: true }, 'Disconnected. The token is gone from this computer. You can also delete it on GitHub, under Settings, Developer settings.');
+  $('github-off').onclick = (event) => attempt(event.target, '', { disconnect: true }, `Disconnected. The token is gone from this ${place.device}. You can also delete it on GitHub, under Settings, Developer settings.`);
   // The requests come from the talk with Dost, in another window.
   addEventListener('focus', () => change(null).then(({ requests = [] }) => list(requests), () => {}));
   await change(null).then(show, (error) => say(plain(error)));

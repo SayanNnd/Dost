@@ -7,7 +7,7 @@ use std::{
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
-use dost_core::{Error, Result, agent::tool::cut};
+use dost_core::{Error, Result, agent::tool::cut, sarvam::http::trusted};
 use reqwest::{Client, Response, header::CONTENT_TYPE, redirect::Policy};
 use serde_json::{Value, json};
 
@@ -126,7 +126,7 @@ impl Server {
         uses: &'static [Uses],
         gate: Rc<McpGate>,
     ) -> Result<Self> {
-        let client = Client::builder().redirect(Policy::none()).connect_timeout(Duration::from_secs(10)).timeout(TIMEOUT).build();
+        let client = trusted(Client::builder().redirect(Policy::none()).connect_timeout(Duration::from_secs(10)).timeout(TIMEOUT)).build();
         let client = client.map_err(|_| Error::new("The TLS library did not start."))?;
         Ok(Self { client, url: url.into(), name, token, headers, uses, known: RefCell::default(), gate })
     }

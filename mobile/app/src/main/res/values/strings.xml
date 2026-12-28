@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app">Dost</string>
+    <string name="hands">Dost reads the app in front and taps and types in it, only while it does a task that you gave it. The text of that app goes to Sarvam. Dost never fills passwords, OTPs or card numbers, and it asks before it sends, buys or deletes.</string>
+    <string name="talk">Talk or stop</string>
+    <string name="close">Stop and close</string>
+    <string name="end_lesson">Stop the lesson</string>
+    <string name="go_on">Continue</string>
+    <string name="end_task">Stop the task</string>
+</resources>

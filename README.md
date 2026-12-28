@@ -102,6 +102,7 @@ Install [Rust via rustup](https://rustup.rs/). Use Windows for real desktop cont
 | `cargo test -p dost-extension` | Tests that extension in Chromium. Run `npx playwright install chromium` one time first, or set `DOST_CHROMIUM` to the path of a Chromium |
 | `cargo test -p dost-driver --test windows -- --ignored --test-threads=1` | Tests the real driver with Notepad, Edge and a terminal. Windows only |
 | `cargo test -p dost-app --test windows` | Tests everything together with Edge. Windows only |
+| `cargo xtask android` | Makes the Android preview. See [the Android app](docs/MOBILE.md) |
 | `cargo run -p dost-eval`, `cargo run -p dost-eval -- --extension` | Ten everyday tasks and nine harder ones with the real models. `--compare planning` does each task with and without the planner, and `--steam Hades` uses the real Steam. Needs `SARVAM_API_KEY`. On GitHub: Actions, **real-api**, **Run workflow** |
 | `cargo xtask dist` | Makes the installer for Windows, or the `.deb` and the AppImage for Linux, in `dist/`. Needs `cargo install tauri-cli` one time |
 
