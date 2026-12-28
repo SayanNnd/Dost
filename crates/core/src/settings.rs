@@ -121,6 +121,8 @@ pub struct Settings {
     pub job_worker: String,
     /// The most that one job may cost, in rupees.
     pub job_limit: f64,
+    /// Elder mode on a phone: more time to speak, a large panel, and repeats. See `agent::elder`.
+    pub elder: bool,
 }
 
 impl Default for Settings {
@@ -159,7 +161,11 @@ impl Default for Settings {
             screens: false,
             background_lookup: true,
             mcp_gate: "read".into(),
-            freefall: true,
+            freefall: false,
+            background_jobs: false,
+            job_worker: "dost".into(),
+            job_limit: 10.0,
+            elder: false,
         }
     }
 }

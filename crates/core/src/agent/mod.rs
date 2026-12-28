@@ -2,6 +2,7 @@ pub mod checklist;
 pub mod computer_tools;
 mod detour;
 mod doubt;
+pub mod elder;
 pub mod follow;
 pub mod fractions;
 pub mod guide;

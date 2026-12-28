@@ -503,6 +503,18 @@ Each decision has a number that never changes. To add one, copy the template at 
 - **Limit:** `hide_codes` hides the number near the words "pin", "code", "password" and "otp" in an answer. It can also hide a postal pin code.
 - **Proof:** `the_model_that_the_user_chose_does_the_whole_task`, the table of levels in `crates/core/tests/sarvam.rs`, `--compare glm` in `crates/eval`
 
+## D-60: Elder mode gives a sentence more time, and joins its parts
+
+- **Decision:** in elder mode Sarvam ends a sentence after 1400 ms of silence and not after 700 ms. After that Dost waits 0.9 s more for a next part, or 3.5 s when the last word is one that ends no request, such as "ko" or "aur". All parts become one request. A short answer to a question of Dost counts at once.
+- **Other choice:** one long silence for all sentences, or a model that says if a sentence is complete.
+- **Price:** each request starts about 1.6 s later. The list of words is short in the languages that join such a word to the one before it, such as Tamil.
+- **Gain:** "Ravi ko ... call karo" is one task, and Dost does not start with half of it.
+- **Limit:** the times are a first guess. Nobody of the right age has tried them yet.
+- **Proof:** `crates/core/tests/elder.rs` and `elder_mode_joins_the_parts_of_a_sentence` in `crates/android/tests/phone.rs`. Saaras accepted 1400 ms on 28 December 2026.
+
+## Template
+
+```
 ## D-58: In a call, Dost listens for one sentence, and only after a tap
 
 - **Decision:** in a call the microphone opens after a tap or the assistant gesture, and closes after one sentence. When Android gives silence, Dost offers a field for typing. Dost does not speak into the call and never touches its buttons.

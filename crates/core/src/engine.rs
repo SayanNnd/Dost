@@ -13,6 +13,7 @@ use crate::{
     LocalBoxFuture, Result, Signal,
     agent::{
         checklist::Checklist,
+        elder::wait_for_more,
         guide::Card,
         handoff::wait_for_user,
         later_tools::later_tools,
@@ -61,6 +62,8 @@ pub(crate) const TAIL_MS: u64 = 250;
 pub(crate) const TAP_BYTES: usize = 32 * 500;
 /// The system can lose the release of a key, so the microphone closes by itself.
 pub(crate) const HOLD_LIMIT_BYTES: usize = 32 * 60_000;
+/// Elder mode: the user speaks again, so the words that Dost already has wait at least this long for the next ones.
+const NEXT_WORDS_MS: i64 = 4000;
 /// Sarvam sends the last words well within this time.
 pub(crate) const LAST_WORDS_MS: i64 = 4000;
 
@@ -123,7 +126,17 @@ pub struct Engine {
     always_on: Cell<bool>,
     failures: Cell<u32>,
     hold: RefCell<Option<Hold>>,
+    parts: RefCell<Option<Parts>>,
     closed: Signal,
+}
+
+/// Elder mode: what the user said so far, while the next part of the sentence can still come.
+#[derive(Default)]
+struct Parts {
+    words: Vec<String>,
+    language: Option<String>,
+    /// When the sentence is over, on the clock of `now_ms`.
+    until: i64,
 }
 
 /// One sentence of push-to-talk, from the press of the key to the last word.
@@ -204,6 +217,7 @@ impl Engine {
             always_on: Cell::new(false),
             failures: Cell::new(0),
             hold: RefCell::new(None),
+            parts: RefCell::default(),
             closed: Signal::new(),
         });
         engine.session.set_style(style);
@@ -285,6 +299,7 @@ impl Engine {
 
     /// Everything at once: the voice, the microphone, the task and its question.
     pub async fn stop(&self) {
+        self.parts.take();
         self.stop_listening();
         self.session.stop().await;
     }
@@ -385,11 +400,20 @@ impl Engine {
         }
         let Some(heard) = self.keep(id, heard) else { return };
         match heard {
-            Heard::SpeechStart => self.active(),
+            Heard::SpeechStart => {
+                self.active();
+                self.still_speaks();
+            }
             Heard::Partial(text) => {
                 self.active();
-                self.emit(Event::Live(text.clone()));
+                self.still_speaks();
+                let before = self.parts.borrow().as_ref().map(|parts| parts.words.join(" ") + " ").unwrap_or_default();
+                self.emit(Event::Live(before + &text));
                 self.session.heard_partial(&text);
+            }
+            Heard::Final { text, language } if self.link.settings.elder => {
+                self.active();
+                self.join(text, language);
             }
             Heard::Final { text, language } => {
                 self.active();
@@ -401,6 +425,45 @@ impl Engine {
             Heard::Closed if self.always_on.get() => self.rest(),
             Heard::Closed => self.stop_listening(),
         }
+    }
+
+    /// The next part is on its way, so the words before it wait for it.
+    fn still_speaks(&self) {
+        if let Some(parts) = &mut *self.parts.borrow_mut() {
+            parts.until = parts.until.max(rt::now_ms() + NEXT_WORDS_MS);
+        }
+    }
+
+    /// Elder mode: "Ravi ko" and, after some seconds, "call karo" are one request. Dost begins when no next part comes.
+    fn join(self: &Rc<Self>, text: String, language: Option<String>) {
+        let (first, so_far) = {
+            let mut parts = self.parts.borrow_mut();
+            let first = parts.is_none();
+            let parts = parts.get_or_insert_default();
+            parts.words.push(text);
+            parts.language = language.or(parts.language.take());
+            let so_far = parts.words.join(" ");
+            parts.until = rt::now_ms() + wait_for_more(&so_far, self.session.asks()) as i64;
+            (first, so_far)
+        };
+        self.emit(Event::Live(so_far)); // The user sees that Dost heard them and waits.
+        if !first {
+            return;
+        }
+        let engine = self.clone();
+        rt::spawn(async move {
+            loop {
+                let until = engine.parts.borrow().as_ref().map(|parts| parts.until);
+                let Some(until) = until else { return }; // The user stopped Dost.
+                if until <= rt::now_ms() {
+                    break;
+                }
+                rt::sleep(rt::ms(50)).await;
+            }
+            let Some(parts) = engine.parts.take() else { return };
+            engine.emit(Event::Live(String::new()));
+            engine.session.heard(&parts.words.join(" "), parts.language.as_deref()).await;
+        });
     }
 
     /// During push-to-talk the words wait until the user lets go of the key. Returns what is not a word.
@@ -549,6 +612,10 @@ impl Engine {
 
     pub fn stop_listening(&self) {
         self.hold.take();
+        // The user closed the microphone, so no next part comes.
+        if let Some(parts) = &mut *self.parts.borrow_mut() {
+            parts.until = 0;
+        }
         let ears = self.ears.replace(Ears::Closed);
         if ears.id().is_some() {
             drop(ears);

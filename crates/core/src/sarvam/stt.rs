@@ -12,6 +12,10 @@ use crate::{
     usage::{self, Count},
 };
 
+/// The silence that ends a sentence, in ms. An older person often stops in the middle to find a word.
+const SILENCE: &str = "700";
+const ELDER_SILENCE: &str = "1400";
+
 const END: &str = r#"{"event":"end"}"#;
 
 /// 16-bit sound at 16 kHz: 32 bytes are one millisecond.
@@ -32,7 +36,7 @@ pub fn stt_url(settings: &Settings) -> Result<Url> {
         ("mode", "codemix"),
         ("stream_type", "fast"),
         ("endpointing", "vad"),
-        ("silence_duration_ms", "700"),
+        ("silence_duration_ms", if settings.elder { ELDER_SILENCE } else { SILENCE }),
         ("encoding", "linear16"),
         ("sample_rate", "16000"),
     ]);

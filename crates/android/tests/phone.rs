@@ -661,3 +661,25 @@ async fn without_its_file_the_trained_reader_is_off_and_prism_goes_on() {
     test.ask("remove_reader", Value::Null).await.unwrap();
     assert!(!test.folder.path().join("reply-reader.gguf").exists());
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn elder_mode_joins_the_parts_of_a_sentence() {
+    let (mock, folder) = (Mock::start().await, tempfile::tempdir().unwrap());
+    let fixed = json!({ "apiKey": "test-key", "language": "hi-IN", "apiBase": mock.url, "habits": { "verify": false }, "planning": false, "elder": true });
+    let test = Test::open(mock, folder, &fixed);
+    test.mock.plan(mail_plan());
+    test.tell("listen", "");
+    test.see("listening", "true").await;
+    test.microphone();
+    test.mock.hear("asha@example.in ko");
+    test.see("live", "asha@example.in ko").await;
+    dost_testkit::sleep(1500).await; // Without elder mode, Dost began with half of the sentence.
+    assert_eq!(times(&test, "user", &json!("asha@example.in ko")), 0);
+    test.mock.hear("mail karo");
+    test.see("user", "asha@example.in ko mail karo").await;
+    // A yes counts at once.
+    test.see("ask", "Send").await;
+    test.mock.hear("haan");
+    test.see("dost", "भेज").await;
+    assert_eq!(test.sent().len(), 1);
+}

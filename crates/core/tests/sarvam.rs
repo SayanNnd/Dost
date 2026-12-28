@@ -84,6 +84,11 @@ async fn stt_the_key_is_in_the_subprotocol_and_not_in_the_address() {
     assert!(!stt_url(&secret).unwrap().as_str().contains("secret"));
     assert_eq!(protocol(&settings()), "api-subscription-key.k");
 
+    // Elder mode waits longer for the end of a sentence.
+    let elder = Settings { elder: true, ..settings() };
+    let silence = |settings: &Settings| stt_url(settings).unwrap().query_pairs().find(|(name, _)| name == "silence_duration_ms").unwrap().1.into_owned();
+    assert_eq!((silence(&settings()), silence(&elder)), ("700".to_owned(), "1400".to_owned()));
+
     let (mut conversation, opened, heard) = listen();
     conversation.message(r#"{"event":"session.begin","request_id":"r"}"#);
     opened.await.unwrap().unwrap();

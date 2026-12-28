@@ -394,9 +394,9 @@ impl Session {
         self.s.borrow().run.is_some()
     }
 
-    /// The talk goes on, and the next answer has the new style.
-    pub fn set_style(&self, style: String) {
-        self.s.borrow_mut().style = style;
+    /// A question of Dost is open.
+    pub fn asks(&self) -> bool {
+        self.s.borrow().waiting.is_some()
     }
 
     /// Dost teaches now. Without the tool for it, such as in the extension, there are no lessons.
