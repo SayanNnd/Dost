@@ -8,7 +8,7 @@
 >
 > *Email Asha that we’ll meet tomorrow at five.*
 
-Say that in Hinglish with your inbox open. Dost reads the page, opens Compose, fills in the recipient and writes the message. You review the draft in your own inbox. Say **yes** to send or **no** to leave it there.
+Say that in Hinglish with your inbox open. Dost reads the page, opens Compose, fills in the recipient and writes the message. With **Ask me every time** on, you review the draft in your own inbox. Say **yes** to send or **no** to leave it there.
 
 [Try it](#try-it) · [Practice inbox demo](#practice-inbox-demo) · [How Sarvam runs the task](#how-sarvam-runs-the-task) · [Verify the results](#verify-the-results)
 
@@ -18,13 +18,13 @@ A two-line reply can sit for days when you have to switch apps, find the right w
 
 ## Try it
 
-Get a [Sarvam API key](https://indus.sarvam.ai/key-management) and choose one version. Leave confirmation prompts enabled for the demo.
+Get a [Sarvam API key](https://indus.sarvam.ai/key-management) and choose one version. A new install takes a request that names the action and its target as your permission. For the demo below, let Dost ask before each send.
 
 | | Windows 10 or 11 (Linux: [a preview](docs/LINUX.md)) | Chrome 116+ on desktop |
 |---|---|---|
 | Where it works | Desktop programs and websites | Websites in Chrome |
 | Install | Download **Dost-Setup** from [Releases](https://github.com/SayanNnd/Dost/releases) and open it. The installer is unsigned, so verify the source before running it. | Unzip **Dost-extension.zip** from [Releases](https://github.com/SayanNnd/Dost/releases). Open `chrome://extensions`, enable **Developer mode**, choose **Load unpacked** and select the folder containing `manifest.json`. |
-| Set up | Paste your key, choose a language and click **Save**. | Paste your key, allow microphone access and click **Save**. |
+| Set up | Paste your key and choose a language. In the welcome tour, turn on **Ask me every time**. | Paste your key, allow microphone access, turn off **Skip per-action prompts for authorized actions** and click **Save**. |
 | Talk | Press **Ctrl+Shift+Space**. Press again to stop. | Press **Ctrl+Shift+9** or open Dost from the toolbar. On Mac, check `chrome://extensions/shortcuts` for the assigned keys. |
 
 > [v0.3](https://github.com/SayanNnd/Dost/releases/tag/v0.3) is built from this branch. Its installer and app display **1.0.0**. An older Dost is updated in place and keeps its settings.
@@ -56,10 +56,12 @@ Dost understands speech in [23 languages](crates/core/src/languages.rs), includi
 |---|---|
 | [Saaras v4](crates/core/src/sarvam/stt.rs) | Streams the spoken request into text, including the switch between Hindi and English. |
 | [Sarvam 105B](crates/core/src/agent/run.rs) | Chooses one action at a time. After opening Compose, it reads the new fields before deciding where to type. |
-| [Sarvam Prism](crates/core/src/agent/safety.rs) | Scores how hard an action would be to undo. With default settings, a score above 0.35 triggers confirmation. Prism also distinguishes approval, refusal, a correction and an unclear spoken reply. |
+| [Sarvam Prism](crates/core/src/agent/safety.rs) | Scores how hard an action would be to undo. A score above 0.35 triggers confirmation. Without **Ask me every time**, your own words can be the permission, but only when Prism is at least 0.9 sure that they order exactly this action. Prism also distinguishes approval, refusal, a correction and an unclear spoken reply. |
 | [Mayura / Sarvam Translate](crates/core/src/sarvam/translate.rs) | Translates the permission question into the selected language, and an answer that the user wants in another one. |
 | [Bulbul v4 Flash](crates/core/src/sarvam/tts.rs) | Speaks the question and the result in supported languages. |
 | [Gemma 4 on Sarvam Token Factory](crates/core/src/sarvam/look.rs) | On desktop, interprets visual content when text alone is insufficient. A normal text inbox can skip this step. |
+
+**Stop or change it with words** · “Chor do” ends the task, the voice and everything that waits. “Pichhla wala mat karo” takes back only your last wish. “Dost, memory band karo” changes a setting of Dost.
 
 **Also in the Windows app** · Ask about a picture in the chat. Record or open a meeting and get notes, each with the line that proves it. Draft a LinkedIn post and publish it after you approve the exact text. Let a research report with prices and sources grow in the background. Link two computers, so chats and reminders are on both. This last one needs [a small server of your own](docs/SYNC.md) for now.
 

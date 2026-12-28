@@ -308,6 +308,36 @@ async fn the_settings_show_and_delete_what_dost_remembers() {
     dost.close().await;
 }
 
+#[tokio::test]
+async fn a_setting_changes_with_words_and_the_panel_starts_again_with_it() {
+    let mock = Mock::start().await;
+    let settings = json!({ "apiKey": "test-key", "apiBase": mock.url, "language": "hi-IN", "memory": true });
+    let dost = Extension::launch(settings, false).await;
+    dost.page("shop.html").await;
+    let panel = dost.open_dost().await;
+    mock.plan([
+        step(|_| Say::Tool("change_setting", json!({ "setting": "memory", "value": "off" }))),
+        step(|_| words("Yaad rakhna band hai.")),
+        step(|_| words("Naya engine.")),
+    ]);
+    panel.eval("globalThis.old = true").await.unwrap();
+    panel.ask("Dost, memory band karo").await;
+    panel.see(".dost", "Yaad rakhna band hai").await;
+    let again = "!globalThis.old && Boolean(document.getElementById('talk')?.onclick)";
+    wait_for("the new panel", 15_000, async || Ok((panel.eval(again).await? == true).then_some(()))).await;
+    // The answer stays on the screen, and no question came for a change that takes no care away.
+    panel.see(".dost", "Yaad rakhna band hai").await;
+    assert_eq!(panel.eval("chrome.storage.local.get('memory').then((s) => s.memory)").await.unwrap(), false);
+    panel.ask("kuch batao").await;
+    panel.see(".dost", "Naya engine").await;
+    // Only the new engine has no tool for the memory.
+    let bodies = mock.state().bodies.clone();
+    let has = |body: &String| body.contains("\"forget\"");
+    let asked: Vec<_> = bodies.iter().filter(|body| body.contains("\"tools\"")).collect();
+    assert!(has(asked[0]) && !has(asked.last().unwrap()));
+    dost.close().await;
+}
+
 /// Another device of the user. It keeps nothing after the test.
 struct Nowhere;
 
