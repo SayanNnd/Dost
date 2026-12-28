@@ -57,7 +57,7 @@ class TalkService : Service() {
         return Notification.Builder(this, "talk")
             .setSmallIcon(R.drawable.small)
             .setContentTitle("Dost is with you")
-            .setContentText(if (shown) "Its microphone is open." else "Its microphone is closed.")
+            .setContentText(if (Dost.guard == Dost.Guard.ON) "It listens to this call for signs of fraud." else if (shown) "Its microphone is open." else "Its microphone is closed.")
             .setContentIntent(open)
             .setOngoing(true)
             .addAction(Notification.Action.Builder(null, if (shown) "Mute" else "Unmute", microphone).build())

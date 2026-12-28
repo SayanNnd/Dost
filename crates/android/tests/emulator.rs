@@ -1,12 +1,17 @@
 //! The real app on an emulator, with an imitation of Sarvam on this computer.
 //! Start an emulator, run `cargo xtask android`, then: cargo test -p dost-android --test emulator -- --ignored --test-threads=1
 //! It never uses a real phone, because it changes the settings of Dost and of the phone.
-use std::{process::Command, sync::OnceLock};
+use std::{process::Command, rc::Rc, sync::OnceLock};
 
+use dost_core::{
+    later::{Later, Task},
+    sync::{Devices, Kind, list::SharedList},
+};
+use dost_desktop::{store::ListStore, sync::SyncFile};
 use dost_testkit::{
     root,
     sarvam::{Mock, Say, Step, step, words},
-    sleep, wait_for,
+    sleep, sync, wait_for,
 };
 use serde_json::{Value, json};
 
@@ -142,6 +147,7 @@ async fn start(mock: &Mock) -> Phone {
     phone.shell("am force-stop in.dost.practice; pm clear in.dost.mobile; pm grant in.dost.mobile android.permission.RECORD_AUDIO; pm grant in.dost.mobile android.permission.POST_NOTIFICATIONS");
     // Android turns the service of a cleared app off a moment later, so do not turn it on too early.
     sleep(2500).await;
+    phone.adb(&["logcat", "-G", "8M"]); // The log of a small buffer loses its first lines.
     phone.adb(&["logcat", "-c"]);
     let port = mock.url.rsplit(':').next().unwrap();
     phone.adb(&["reverse", &format!("tcp:{port}"), &format!("tcp:{port}")]);
@@ -230,7 +236,7 @@ async fn takes_a_task_that_the_user_types_in_the_pages() {
     phone.tap_page("#nav a[href='#chat']").await;
     phone.tap_page("#composer .tabs label:last-child").await;
     phone.tap_page("#message").await;
-    phone.shell("input text 'mail%sAsha'");
+    phone.shell("input text 'mail%sasha@example.in'");
     phone.picture("typed");
     phone.tap_page("#send").await;
     // Dost puts its own app behind, or it would only see itself.
@@ -534,6 +540,194 @@ async fn talks_back_and_forth_and_shows_words_only_without_a_voice() {
     assert!(phone.done().is_empty(), "the other app lost its sound: {:?}", phone.done());
 }
 
+/// The tab and the reel that the practice feed showed, one after the other.
+fn feed(phone: &Phone) -> Vec<(i64, i64)> {
+    phone.done().iter().map(|seen| (seen["tab"].as_i64().unwrap(), seen["reel"].as_i64().unwrap())).collect()
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "it needs an emulator"]
+async fn one_scroll_brings_the_next_reel_and_not_the_next_tab() {
+    let mock = Mock::start().await;
+    let phone = start(&mock).await;
+    phone.shell("am start -W -n in.dost.practice/.FeedActivity");
+    mock.plan([
+        step(|_| Say::Tool("scroll", json!({ "direction": "down" }))),
+        step(|_| Say::Tool("scroll", json!({ "direction": "up" }))),
+        step(|_| Say::Tool("scroll", json!({ "direction": "right" }))),
+        step(|v| words(if v.has("Messages") { "Ho gaya." } else { "Galat." })),
+    ]);
+    phone.dost("submit", "agli reel dikhao").unwrap();
+    phone.answer("Ho gaya").await;
+    assert_eq!(feed(&phone), [(0, 1), (0, 2), (0, 1), (1, 1)]);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "it needs an emulator"]
+async fn opens_a_chat_by_its_name_with_the_search_of_the_app() {
+    let mock = Mock::start().await;
+    let phone = start(&mock).await;
+    mock.plan([
+        step(|_| Say::Tool("open_app", json!({ "name": "Test Chat", "find": "Mummy" }))),
+        step(|v| if v.has("Found: ") { Say::Tool("click", json!({ "ref": v.item("\"Mummy, ") })) } else { words(&format!("Galat. {}", v.0)) }),
+        step(|v| words(if v.has("Chat with Mummy") { "Khul gaya." } else { "Galat." })),
+        // The app is open now, but not on its first page.
+        step(|_| Say::Tool("find", json!({ "name": "Friend 40" }))),
+        step(|v| if v.has("no search on this page") { Say::Tool("open_app", json!({ "name": "Test Chat", "find": "friend 40" })) } else { words("Galat.") }),
+        step(|v| Say::Tool("click", json!({ "ref": v.item("\"Friend 40") }))),
+        step(|v| words(if v.has("Chat with Friend 40") { "Yeh bhi." } else { "Galat." })),
+    ]);
+    phone.dost("submit", "whatsapp mein mummy kholo").unwrap();
+    phone.answer("Khul gaya").await;
+    phone.dost("submit", "ab friend 40 kholo").unwrap();
+    phone.answer("Yeh bhi").await;
+    let chats: Vec<_> = phone.done().iter().map(|seen| seen["chat"].as_str().unwrap().to_owned()).collect();
+    assert_eq!(chats, ["Friend 3", "Mummy", "Friend 40"]);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "it needs an emulator"]
+async fn finds_a_setting_with_the_search_of_the_phone() {
+    let mock = Mock::start().await;
+    let phone = start(&mock).await;
+    mock.plan([
+        step(|_| Say::Tool("open_app", json!({ "name": "Settings", "find": "Dark theme" }))),
+        step(|v| words(&format!("{} {}", if v.has("Found: ") { "Mil gaya." } else { "Galat." }, v.0.chars().take(300).collect::<String>()))),
+    ]);
+    phone.dost("submit", "settings mein dark theme dhoondo").unwrap();
+    phone.answer("Mil gaya").await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "it needs an emulator"]
+async fn shoots_a_slingshot_looks_and_corrects_the_shot() {
+    let mock = Mock::start().await;
+    let phone = start(&mock).await;
+    phone.shell("settings put secure immersive_mode_confirmations confirmed; am start -W -n in.dost.practice/.SlingActivity");
+    sleep(5000).await; // The phone turns.
+    mock.state().picture =
+        json!({ "shows": "A red bird on a slingshot and a green pig.", "things": [["red bird", 640, 230, 760, 270], ["green pig", 740, 720, 860, 780]] });
+    mock.plan([
+        step(|_| Say::Tool("read_screen", json!({}))),
+        // The view of an app without text comes with a picture.
+        step(|v| Say::Tool("sling", json!({ "from": format!("[{}] red bird", v.item("\"red bird\"")), "angle": 10, "power": 100 }))),
+        step(|v| {
+            if v.has("The picture changed") || v.has("looks the same") {
+                Say::Tool("sling", json!({ "from": format!("[{}] red bird", v.item("\"red bird\"")), "angle": 45, "power": 100 }))
+            } else {
+                words(&format!("Galat. {}", v.0))
+            }
+        }),
+        step(|_| words("Lag gaya.")),
+    ]);
+    phone.dost("submit", "suar ko maaro").unwrap();
+    phone.answer("Lag gaya").await;
+    let shots = phone.done();
+    println!("{shots:?}");
+    assert_eq!(shots.iter().map(|s| s["hit"] == true).collect::<Vec<_>>(), [false, true]);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "it needs an emulator"]
+async fn plays_chess_from_the_picture_with_moves_that_exist() {
+    use cozy_chess::Board;
+    use dost_android::chess::{after, moves, taps};
+    let mock = Mock::start().await;
+    let phone = start(&mock).await;
+    phone.shell("am start -W -n in.dost.practice/.ChessActivity");
+    sleep(1500).await;
+    mock.plan([
+        step(|_| Say::Tool("play_chess", json!({ "opponent": "stranger" }))),
+        step(|v| if v.has("cheating") { Say::Tool("play_chess", json!({ "opponent": "computer", "moves": 6 })) } else { words("Galat.") }),
+        step(|v| words(&format!("{} {}", if v.has("Dost played 6 moves") { "Khel liya." } else { "Galat." }, v.0))),
+    ]);
+    phone.dost("submit", "computer ke saath shatranj khelo").unwrap();
+    let mut board = Board::default();
+    let mut seed = 5;
+    for turn in 0..6 {
+        let made = wait_for("a move of Dost", 40_000, async || {
+            let done = phone.done();
+            if done.len() > turn { Ok(Some(done[turn]["move"].as_str().unwrap().to_owned())) } else { Err(phone.dost("state", "")?["lines"].to_string()) }
+        })
+        .await;
+        let name = |board: &Board, m| {
+            let (from, to) = taps(board, m);
+            format!("{from}{to}")
+        };
+        let step = moves(&board).into_iter().find(|m| name(&board, *m) == made);
+        board = after(&board, step.unwrap_or_else(|| panic!("{made} is no move in {board}")));
+        phone.picture(&format!("chess-{turn}"));
+        if turn == 5 {
+            break;
+        }
+        // The other side thinks for a moment and plays anything.
+        sleep(1200).await;
+        let all: Vec<_> = moves(&board).into_iter().filter(|m| m.promotion.is_none()).collect();
+        seed = seed * 31 % 10_007;
+        let reply = all[seed % all.len()];
+        println!("{made} {}", name(&board, reply));
+        phone.shell(&format!("am start -n in.dost.practice/.ChessActivity --es move {}", name(&board, reply)));
+        board = after(&board, reply);
+    }
+    phone.answer("Khel liya").await;
+}
+
+/// The names of the items in a view of the settings of the phone.
+fn items(view: &str) -> Vec<String> {
+    view.lines().filter(|line| line.starts_with('[')).filter_map(|line| line.split_once('"')).map(|(_, name)| name.to_owned()).collect()
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "it needs an emulator"]
+async fn a_scroll_in_a_list_skips_nothing() {
+    let mock = Mock::start().await;
+    let phone = start(&mock).await;
+    phone.shell("am force-stop com.android.settings; am start -W -a android.settings.SETTINGS");
+    sleep(4000).await; // Right after the start of the phone, its list comes late.
+    let views = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    let look = |say: fn() -> Say| {
+        let views = views.clone();
+        step(move |v| {
+            views.lock().unwrap().push(items(&v.0));
+            say()
+        })
+    };
+    let down = || Say::Tool("scroll", json!({ "direction": "down" }));
+    mock.plan([step(|_| Say::Tool("read_screen", json!({}))), look(down), look(down), look(|| words("Ho gaya."))]);
+    phone.dost("submit", "settings mein neeche jao").unwrap();
+    phone.answer("Ho gaya").await;
+    let views = views.lock().unwrap();
+    assert!(!views[0].is_empty(), "the settings did not open");
+    for pair in views.windows(2) {
+        assert_ne!(pair[0], pair[1], "nothing moved");
+        assert!(pair[0].iter().any(|name| pair[1].contains(name)), "it went past something: {pair:#?}");
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "it needs an emulator"]
+async fn goes_through_a_feed_until_the_user_says_stop() {
+    let mock = Mock::start().await;
+    let phone = start(&mock).await;
+    phone.shell("am start -W -n in.dost.practice/.FeedActivity");
+    mock.plan([step(|_| Say::Tool("scroll", json!({ "direction": "down", "times": 30, "seconds": 1 })))]);
+    mock.hear("reels scroll karo");
+    phone.shell("am start -n in.dost.mobile/.AssistActivity -a in.dost.mobile.TALK");
+    wait_for("the second reel", 30_000, async || Ok::<_, String>((feed(&phone).len() >= 2).then_some(()))).await;
+    phone.picture("feed");
+    // A person in a video talks. That is not the user.
+    mock.hear("dosto aaj hum banayenge ek nayi recipe");
+    wait_for("the words of the video", 15_000, async || Ok::<_, String>(mock.state().speech.is_empty().then_some(()))).await;
+    let then = feed(&phone).len();
+    wait_for("two more reels", 15_000, async || Ok::<_, String>((feed(&phone).len() >= then + 2).then_some(()))).await;
+    mock.hear("ruko");
+    phone.see("the end", 15_000, |s| s["state"] == "idle").await;
+    let seen = feed(&phone);
+    sleep(3500).await;
+    assert_eq!(feed(&phone), seen, "it went on after the stop");
+    assert!(seen.iter().all(|(tab, _)| *tab == 0) && seen.len() < 25, "{seen:?}");
+}
+
 /// The colours in the middle of the four quarters: r, g, b, y. `.` is something else.
 fn quarters(phone: &Phone) -> Result<(String, u32, u32), String> {
     let said = phone.dost("picture", "")?.to_string();
@@ -634,4 +828,133 @@ async fn the_trained_reader_runs_on_the_phone_or_says_why_not() {
         // The choice is still there after a new start of the app.
         note("This model runs").await;
     }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs an emulator"]
+async fn asks_in_a_call_then_warns_of_fraud_and_stops_with_the_call() {
+    let mock = Mock::start().await;
+    let phone = start(&mock).await;
+    let call = "pm grant in.dost.practice android.permission.RECORD_AUDIO; am start -n in.dost.practice/.CallActivity";
+    // Off until the user turns it on.
+    phone.shell(call);
+    phone.see("the call", 20_000, |s| s["call"] == true).await;
+    sleep(1500).await;
+    assert_eq!(phone.dost("state", "").unwrap()["guard"], "OFF");
+    phone.shell("am force-stop in.dost.practice");
+    phone.see("the end of the call", 10_000, |s| s["call"] == false).await;
+    phone.dost("ask", &json!({ "name": "save_settings", "value": { "callGuard": true } }).to_string()).unwrap();
+    sleep(2500).await;
+    let before = mock.state().audio_bytes;
+    phone.shell(call);
+    phone.see("the offer", 20_000, |s| s["guard"] == "ASKS" && s["listening"] == false).await;
+    phone.see("the words", 5000, |s| s["words"].as_str().unwrap().contains("loudspeaker") && s["yes"].is_array()).await;
+    phone.picture("guard-asks");
+    assert_eq!(mock.state().audio_bytes, before, "Nothing may leave the phone before the yes.");
+    mock.state().planner = [json!({ "risk": "danger", "why": "Usne OTP maanga aur arrest ki dhamki di." }).to_string()].into();
+    phone.tap("yes").await;
+    phone.see("the check", 10_000, |s| s["guard"] == "ON" && s["listening"] == true).await;
+    sleep(1500).await;
+    phone.picture("guard-on");
+    mock.hear("Main CBI se bol raha hoon jaldi OTP bataiye");
+    let state = phone.see("the warning", 20_000, |s| s["warned"] == true && s["words"].as_str().unwrap().contains("OTP maanga")).await;
+    assert!(state["words"].as_str().unwrap().contains("1930"), "{state}");
+    phone.picture("guard-warns");
+    // It goes on after the warning, and the words of the call are no request.
+    phone.tap("yes").await;
+    let state = phone.see("no warning", 10_000, |s| s["warned"] == false).await;
+    assert!(state["guard"] == "ON" && state["lines"].as_array().unwrap().is_empty(), "{state}");
+    // The call kept its microphone and its sound.
+    assert_eq!(phone.done(), Vec::<Value>::new());
+    phone.shell("am force-stop in.dost.practice");
+    phone.see("the end", 10_000, |s| s["guard"] == "OFF" && s["listening"] == false).await;
+    sleep(1000).await;
+    let after = mock.state().audio_bytes;
+    assert!(after > before);
+    sleep(1500).await;
+    assert_eq!(mock.state().audio_bytes, after);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs an emulator"]
+async fn does_everyday_things_with_android_itself() {
+    let mock = Mock::start().await;
+    let phone = start(&mock).await;
+    phone.shell("cmd media_session volume --stream 3 --set 2; settings put system screen_brightness 200; appops set in.dost.mobile WRITE_SETTINGS allow");
+    let setting = |what: &'static str, value: &'static str| step(move |_| Say::Tool("phone_setting", json!({ "what": what, "value": value })));
+    mock.plan([
+        step(|_| Say::Tool("alarm", json!({ "time": "06:35", "label": "Yoga" }))),
+        setting("volume", "100"),
+        setting("brightness", "50"),
+        setting("wifi", ""),
+        step(|v| words(&format!("Sab ho gaya. {}", v.0.replace('\n', " ")))),
+    ]);
+    phone.dost("submit", "alarm lagao, awaaz aur roshni theek karo").unwrap();
+    phone.answer("Sab ho gaya").await;
+    let bodies = mock.state().bodies.join("\n");
+    assert!(
+        bodies.contains("06:35") && bodies.contains("volume is 100%") && bodies.contains("brightness is 50%") && bodies.contains("page for wifi"),
+        "{bodies}"
+    );
+    assert_eq!(phone.shell("settings get system screen_brightness").trim(), "63");
+    assert!(bodies.contains("page for wifi") && bodies.contains("Program: Settings"), "The view is the page that opened.");
+    println!("alarm: {}", phone.shell("dumpsys alarm | grep -m1 -A3 'Next alarm clock'"));
+    phone.picture("wifi");
+    // A call to a contact: a question first, then the phone app.
+    phone.shell("pm grant in.dost.mobile android.permission.CALL_PHONE; pm grant in.dost.mobile android.permission.READ_CONTACTS");
+    let people = "content://com.android.contacts";
+    phone.shell(&format!("content insert --uri {people}/raw_contacts --bind account_type:s:dost.test --bind account_name:s:dost.test"));
+    let row = phone.shell(&format!("content query --uri {people}/raw_contacts --projection _id --where \"account_type='dost.test'\""));
+    let id: u32 = row.split("_id=").last().unwrap().trim().parse().unwrap();
+    let add = |kind: &str, text: &str| {
+        phone.shell(&format!(
+            "content insert --uri {people}/data --bind raw_contact_id:i:{id} --bind mimetype:s:vnd.android.cursor.item/{kind} --bind data1:s:{text}"
+        ));
+    };
+    add("name", "Testmummy");
+    add("phone_v2", "5551234");
+    mock.plan([step(|_| Say::Tool("call", json!({ "to": "testmummy" }))), step(|_| words("Call lag gaya."))]);
+    phone.dost("submit", "testmummy ko call karo").unwrap();
+    let asked = phone.see("the question", 30_000, |s| s["question"].as_str().unwrap().contains("call Testmummy, number ending in 1234")).await;
+    println!("{}", asked["question"]);
+    assert_eq!(phone.dost("state", "").unwrap()["call"], false);
+    phone.tap("yes").await;
+    phone.see("the call", 20_000, |s| s["call"] == true).await;
+    phone.shell(&format!("content delete --uri '{people}/raw_contacts?caller_is_syncadapter=true' --where \"account_type='dost.test'\""));
+    // The button that ends the call stays free.
+    let state = phone.see("the panel higher", 10_000, |s| s["bird"][1].as_i64().is_some_and(|y| y < 1750)).await;
+    println!("bird: {}", state["bird"]);
+    phone.picture("calls");
+    phone.shell("input keyevent KEYCODE_ENDCALL");
+    phone.see("the end of the call", 20_000, |s| s["call"] == false).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs an emulator"]
+async fn the_switch_for_calls_in_the_settings_works() {
+    let mock = Mock::start().await;
+    let phone = start(&mock).await;
+    phone.shell("am start -W -n in.dost.mobile/.MainActivity");
+    phone.tap_page("#nav a[href='#settings']").await;
+    sleep(1500).await;
+    phone.shell("input swipe 540 1600 540 600 400"); // The tile is the last one.
+    sleep(900).await;
+    phone.tap_page("#tile-can").await;
+    sleep(1200).await;
+    // The section is further down the page.
+    for _ in 0..6 {
+        let place = phone.dost("find", "#calls label").unwrap();
+        if place[1].as_i64().is_some_and(|y| (300..1900).contains(&y)) {
+            break;
+        }
+        phone.shell("input swipe 540 1600 540 900 400");
+        sleep(700).await;
+    }
+    phone.picture("settings-calls");
+    phone.tap_page("#calls label").await;
+    sleep(2500).await;
+    phone.picture("settings-calls-on");
+    phone.shell("pm grant in.dost.practice android.permission.RECORD_AUDIO; am start -n in.dost.practice/.CallActivity");
+    phone.see("the offer", 20_000, |s| s["guard"] == "ASKS").await;
+    phone.shell("am force-stop in.dost.practice");
 }

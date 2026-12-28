@@ -108,6 +108,12 @@ fn is_move_priced(action: &str) -> bool {
         return false;
     }
     let (name, shows) = thing.split_once(". The window shows: ").unwrap_or((thing, ""));
+    // The example in a search field can have a price, such as "Pizza under ₹400".
+    static SEARCH: LazyLock<Regex> = LazyLock::new(|| Regex::new(r#"(?i)^(the picture )?"?search (field|bar|box)\b"#).unwrap());
+    static BUY: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)\b(buy|purchase|pay)\b").unwrap());
+    if SEARCH.is_match(name) && !BUY.is_match(name) {
+        return false;
+    }
     // A number alone counts only for a click. A drag moves things such as "wheel 2", also in a game with a shop.
     let numbered = found.get(1).is_none() && name.chars().any(|c| c.is_ascii_digit());
     MONEY.is_match(name) || (numbered && SHOP.is_match(shows))
@@ -118,6 +124,24 @@ fn is_move_priced(action: &str) -> bool {
 pub(super) fn item(line: &str) -> Option<&str> {
     let (number, item) = line.strip_prefix('[')?.split_once("] ")?;
     (!number.is_empty() && number.bytes().all(|b| b.is_ascii_digit())).then_some(item)
+}
+
+/// Does this tell an app where the user is, or change where an order goes? A shop asks for it at its start, and a model that wants to go on just says yes.
+pub fn is_about_the_place(action: &str) -> bool {
+    static PLACE: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(r"(?i)\b(current|precise|device|exact) location\b|\b(use|allow|enable|grant|turn on|share|confirm|set|save|change|select|deliver (to|here)).{0,24}\b(location|address|here)\b|^(use )?location( access| services)?$|^to deliver to: ").unwrap()
+    });
+    // A whole address: with a PIN code or the country, and with commas. To tap it chooses it.
+    static ADDRESS: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)^(?:[^,]+,){2,}.*(\b[1-9]\d{5}\b|\bindia\W*$)").unwrap());
+    static YES: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)^\W*(confirm|proceed|continue|save|grant|allow|turn on|deliver|while using)\b").unwrap());
+    static ASKED: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"(?i)\b(delivery (address|location)|your (address|location)|current location|location pin|map pin)\b").unwrap());
+    let (thing, shows) = action.split_once(". The window shows: ").unwrap_or((action, ""));
+    let Some((does, name)) = thing.split_once('"') else { return false };
+    let name = name.trim_end_matches('"');
+    // Words in a text field or a message are no tap.
+    let taps = does.starts_with("tap ") || does.contains("click ");
+    taps && (ADDRESS.is_match(name) || name.chars().count() <= 90 && (PLACE.is_match(name) || YES.is_match(name) && ASKED.is_match(shows)))
 }
 
 /// The text fields on the screen that have nothing in them.
@@ -417,10 +441,14 @@ async fn read(decide: &dyn Decide, question: &str, reply: &str, ask: &str, yes: 
             "instructions": ask,
             "criteria": {
                 "yes": yes,
-                // Prism read "yes, but first ..." as a yes until these lines named it: training/results/bench.md on the training branch.
-                "no": "Refusal, stop, wait, later, or not now, and no new instruction. Also a yes that the user takes back.",
-                "change": "Any condition, correction, extra or different instruction, or another time, also when the reply starts with yes or no. Examples: yes but first change the subject; ok and send me a copy too; send it tomorrow.",
-                "unclear": "No decision: noise, maybe, as you like, a question back, another topic, talk to another person, only please or thank you, or a no and then a yes.",
+                // Prism read "yes, but first ..." and "thank you" as a yes until these lines named them: training/results/bench.md on the training branch,
+                // and 40 replies on 28 December 2026. "Wait" can begin a question, so it is no example of a no.
+                "no": "Refusal, stop, later or not now, such as \"mat bhejo\", \"rehne do\" or \"don't\". Also when they ask for something else after that, \
+                       and a yes that the user takes back.",
+                "change": "Any condition, correction, extra or different instruction, or another time, also when the reply starts with yes. \
+                           Examples: yes but first change the subject; ok and send me a copy too; send it tomorrow.",
+                "unclear": "No decision: only a question back, such as \"wait, what was the amount?\", noise, maybe, as you like, another topic, \
+                            talk to another person, only please or thank you, or a no and then a yes.",
             },
         } }),
     );
@@ -639,7 +667,7 @@ impl Gate for SafetyGate<'_> {
                 let request = self.user.request();
                 let view = if self.told.get() { String::new() } else { self.user.view() };
                 let (risky, incomplete) = part(RISK, judge(self.decide, &request, &facts, &view)).await;
-                if !risky && !is_priced(&facts.action) && !facts.action.ends_with(LEAVES) {
+                if !risky && !is_priced(&facts.action) && !is_about_the_place(&facts.action) && !facts.action.ends_with(LEAVES) {
                     return Ok(Verdict::Go);
                 }
                 // An order or a mail must not go out two times because the model did not see that the first one worked.

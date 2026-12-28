@@ -39,14 +39,20 @@ class PanelView(context: Context, private val inApp: Boolean) : LinearLayout(con
         press(R.id.send) { send() }
         find<EditText>(R.id.message).setOnEditorActionListener { _, action, _ -> (action == EditorInfo.IME_ACTION_SEND).also { if (it) send() } }
         press(R.id.close) { Talk.end(context) }
-        press(R.id.yes) { if (Dost.question == null && Dost.lesson != null) Dost.stopAll() else Dost.press("yes") }
-        press(R.id.no) { Dost.press("no") }
+        press(R.id.yes) {
+            if (guards()) return@press if (Dost.warning != null) Dost.dismiss() else Talk.guard(context)
+            if (Dost.question == null && Dost.lesson != null) Dost.stopAll() else Dost.press("yes")
+        }
+        press(R.id.no) { if (guards()) Dost.refuseGuard() else Dost.press("no") }
         press(R.id.source) {
             val url = Uri.parse(Dost.source?.url ?: return@press)
             if (url.scheme == "https" || url.scheme == "http") runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, url).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
         }
         press(R.id.caption) { context.startActivity(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
     }
+
+    /** A warning about a call, or the offer to listen to it. A question that waits comes first. */
+    private fun guards() = Dost.question == null && (Dost.warning != null || Dost.guard == Dost.Guard.ASKS)
 
     /** The user pulls the panel to another place: how far from the start, and if the finger is up now. Only over other apps. */
     var onPull: ((x: Float, y: Float, end: Boolean) -> Unit)? = null
@@ -218,8 +224,11 @@ class PanelView(context: Context, private val inApp: Boolean) : LinearLayout(con
             last?.kind == "error" -> last.text
             else -> answer.takeIf { last != null }
         }
-        val words = Dost.question ?: lesson?.getString("say") ?: Dost.paused ?: told
-        val asks = Dost.question != null || lesson != null || Dost.paused != null
+        val guards = guards()
+        val warning = Dost.warning.takeIf { guards }
+        val guarded = if (!guards) null else warning?.let { (sure, why) -> context.getString(if (sure) R.string.guard_danger else R.string.guard_careful, why) } ?: context.getString(R.string.guard_ask)
+        val words = Dost.question ?: guarded ?: lesson?.getString("say") ?: Dost.paused ?: told
+        val asks = guards || Dost.question != null || lesson != null || Dost.paused != null
         arrive(words)
         // On its side, a phone has room for the keyboard and the field, and not for the last answer too.
         val low = Dost.writing && !asks && resources.configuration.screenHeightDp < 500
@@ -228,18 +237,20 @@ class PanelView(context: Context, private val inApp: Boolean) : LinearLayout(con
         shown(R.id.scroll, !words.isNullOrEmpty())
         find<TextView>(R.id.words).apply {
             text = words
-            setTextColor(if (!asks && last?.kind == "error" && !last.text.startsWith("No sound:")) context.getColor(R.color.alarm) else cream)
+            setTextColor(if (warning != null || !asks && last?.kind == "error" && !last.text.startsWith("No sound:")) context.getColor(R.color.alarm) else cream)
         }
         size(!asks && words.isNullOrEmpty() && !opens && !Dost.writing && Dost.state == "idle" && Dost.live.isEmpty() && (Dost.listening || Dost.muted))
         write(Dost.writing && inApp == MainActivity.visible)
         color(find(R.id.type), if (Dost.writing) raised else Color.TRANSPARENT, cream)
         color(find(R.id.send), look.accent, look.onAccent)
-        shown(R.id.title, Dost.question == null && lesson != null)
+        shown(R.id.title, Dost.question == null && !guards && lesson != null)
         find<TextView>(R.id.title).text = lesson?.let { "Step ${it.getInt("step")} of ${it.getInt("steps")}" }
         shown(R.id.buttons, asks)
-        shown(R.id.no, Dost.question != null || lesson == null)
+        shown(R.id.no, warning == null && (guards || Dost.question != null || lesson == null))
         val (yes, no) = when {
             Dost.question != null -> Dost.buttons
+            warning != null -> context.getString(R.string.guard_seen) to ""
+            guards -> context.getString(R.string.guard_yes) to context.getString(R.string.guard_no)
             lesson != null -> context.getString(R.string.end_lesson) to ""
             else -> context.getString(R.string.go_on) to context.getString(R.string.end_task)
         }
@@ -248,7 +259,7 @@ class PanelView(context: Context, private val inApp: Boolean) : LinearLayout(con
             // A yes to a question is always green, whatever colour the bird has.
             when {
                 Dost.question != null -> color(this, 0xFF2F9560.toInt(), Color.WHITE)
-                lesson != null -> color(this, raised, cream)
+                lesson != null && !guards -> color(this, raised, cream)
                 else -> color(this, look.accent, look.onAccent)
             }
         }
@@ -270,6 +281,7 @@ class PanelView(context: Context, private val inApp: Boolean) : LinearLayout(con
             "paused" -> "Paused"
             "guiding" -> "Teaching you"
             else -> when {
+                Dost.guard == Dost.Guard.ON -> "Checking this call for fraud"
                 Dost.listening -> "Listening"
                 Dost.closedBy == Dost.Why.CALL -> "In a call. Tap the microphone to talk"
                 Dost.closedBy == Dost.Why.OTHER_APP -> "Another app uses the microphone"

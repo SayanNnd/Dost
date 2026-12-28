@@ -16,6 +16,15 @@
             </intent-filter>
         </activity>
         <activity android:name=".CallActivity" android:exported="true" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout" android:label="Test Call" />
+        <activity android:name=".ChatsActivity" android:exported="true" android:label="Test Chat">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <activity android:name=".ChessActivity" android:exported="true" android:launchMode="singleTop" android:label="Test Chess" />
+        <activity android:name=".SlingActivity" android:exported="true" android:screenOrientation="landscape" android:label="Test Birds" />
+        <activity android:name=".FeedActivity" android:exported="true" android:label="Test Reels" />
         <activity android:name=".PictureActivity" android:exported="true" android:label="Test Picture" />
     </application>
 </manifest>

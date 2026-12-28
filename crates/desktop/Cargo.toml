@@ -17,21 +17,20 @@ candle-core = { version = "0.11", default-features = false }
 candle-nn = { version = "0.11", default-features = false }
 dost-core.workspace = true
 dost-driver.workspace = true
-half = "2"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png"], optional = true }
 half = "2"
 regex-lite = "0.1"
 # The core has it too. Only the connections of the desktop app use it here.
-reqwest = { version = "0.13", default-features = false, features = ["native-tls", "system-proxy"] }
+reqwest = { version = "0.13", default-features = false }
 serde.workspace = true
 serde_json.workspace = true
 tokenizers = { version = "0.23", default-features = false, features = ["fancy-regex"] }
 tokio = { workspace = true, features = ["fs", "io-util", "process", "rt", "time"] }
 url.workspace = true
-xcap = { version = "0.11", optional = true }
 
 # Android has the TLS of the core.
 [target.'cfg(not(target_os = "android"))'.dependencies]
+xcap = { version = "0.11", optional = true }
 reqwest = { version = "0.13", default-features = false, features = ["native-tls", "system-proxy"] }
 
 [target.'cfg(windows)'.dependencies]
@@ -39,9 +38,6 @@ windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Security_Cr
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
-
-[target.'cfg(target_os = "linux")'.dependencies]
-dost-driver.workspace = true
 
 [dev-dependencies]
 dost-testkit.workspace = true

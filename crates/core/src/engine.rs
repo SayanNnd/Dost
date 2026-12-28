@@ -128,6 +128,12 @@ pub enum Event {
 pub type Emit = Rc<dyn Fn(Event)>;
 type Place = Box<dyn Fn() -> LocalBoxFuture<'static, Result<String>>>;
 
+/// How each view marks a field that only the user fills.
+pub const PRIVATE: &str = "(private field";
+
+/// A picture of the screen now, as a data URL. None when the phone gives none.
+pub type Eyes = Rc<dyn Fn() -> LocalBoxFuture<'static, Option<String>>>;
+
 /// What Dost can do in a place: the prompt, the tools, and a name for where the user is.
 pub struct Hands {
     pub system: &'static str,
@@ -234,7 +240,8 @@ impl Engine {
             tools.push(Checklist::tool());
         }
         let manner = if settings.elder { elder::MANNER } else { "" };
-        let system = system.to_owned() + &prompt::habits(settings.habits) + &settings.about_user() + &settings.style() + manner;
+        let system = system.to_owned() + &prompt::habits(settings.habits) + &settings.about_user() + manner;
+        let style = settings.style();
         let language = settings.language.clone();
         let conversation = crate::rt::unique();
         timing::listen(&emit);
@@ -251,8 +258,9 @@ impl Engine {
             slow: Cell::new(false),
             no_family: Cell::default(),
             reader: RefCell::default(),
+            eyes: RefCell::default(),
         });
-        Rc::new(Self {
+        let engine = Rc::new(Self {
             session: Session::new(link.clone(), &language, &system, tools),
             link,
             ears: RefCell::new(Ears::Closed),
@@ -279,6 +287,11 @@ impl Engine {
 
     pub fn set_reader(&self, reader: Reader) {
         self.link.reader.replace(Some(reader));
+    }
+
+    /// Without this, no model gets a picture of the screen with its steps.
+    pub fn set_eyes(&self, eyes: Eyes) {
+        self.link.eyes.replace(Some(eyes));
     }
 
     /// The microphone stays open until the user closes it. In a quiet time only the connection to Sarvam closes, and the first word opens it again.
@@ -315,6 +328,7 @@ impl Engine {
                         engine.remind_until_done(&task, &quiet).await;
                         continue;
                     }
+                    let answered = Cell::new(false);
                     let settled = async {
                         // Dost closes: nobody has answered, so the task stays for the next start.
                         if !engine.closed.is_cancelled() {
@@ -805,6 +819,11 @@ impl Engine {
         self.session.again(how).await;
     }
 
+    /// The same for words that the user typed.
+    pub async fn typed(&self, text: &str) {
+        self.session.typed(text).await;
+    }
+
     /// The Yes and No buttons. While the task is paused they are Continue and Stop.
     pub fn press(self: &Rc<Self>, answer: Answer) {
         if !self.session.paused() || self.session.busy() {
@@ -912,10 +931,15 @@ impl Engine {
         self.session.announce(&words).await;
     }
 
-    /// Only the button of the user saves this. `date` is the last date of the bill, as 2027-01-05.
-    pub async fn remind_bill(&self, issuer: &str, amount: &str, date: &str) -> Result<Task> {
-        let due = chrono::NaiveDate::parse_from_str(date, "%Y-%m-%d").map_err(|_| crate::Error::new("Choose the last date first."))?;
-        let task = self.link.later.remind(&reminder(issuer, amount, due), day_before(due, rt::now_ms())).await?;
+    /// Only the button of the user saves this. `detail` is the amount of a bill, the time of a visit or the subject of a letter, and
+    /// `date` is the day, as 2027-01-05.
+    pub async fn remind_paper(&self, kind: documents::Kind, issuer: &str, detail: &str, date: &str) -> Result<Task> {
+        let day = chrono::NaiveDate::parse_from_str(date, "%Y-%m-%d").map_err(|_| crate::Error::new("Choose the date first."))?;
+        self.save_reminder(&reminder(kind, issuer, detail, day), day).await
+    }
+
+    async fn save_reminder(&self, what: &str, day: chrono::NaiveDate) -> Result<Task> {
+        let task = self.link.later.remind(what, day_before(day, rt::now_ms())).await?;
         self.link.show_later().await;
         Ok(task)
     }
@@ -937,6 +961,7 @@ struct Link {
     /// The voice of the family member gave an error, so Bulbul talks until this time.
     no_family: Cell<f64>,
     reader: RefCell<Option<Reader>>,
+    eyes: RefCell<Option<Eyes>>,
 }
 
 /// How long Dost does not try the voice of a family member after an error, so that not every sentence waits for it.
@@ -1009,8 +1034,18 @@ impl Link {
 }
 
 impl Chat for Link {
-    fn chat<'a>(&'a self, request: ChatRequest<'a>) -> LocalBoxFuture<'a, Result<ChatReply>> {
-        Box::pin(chat(&self.settings, request, &self.conversation))
+    fn chat<'a>(&'a self, mut request: ChatRequest<'a>) -> LocalBoxFuture<'a, Result<ChatReply>> {
+        Box::pin(async move {
+            // After a step, a model that sees gets the screen too. Never while a password, a code or a card number can be on it.
+            let step = !request.tools.is_null() && request.messages.last().is_some_and(|m| m.role == "tool");
+            let private = || request.messages.iter().any(|m| m.role == "tool" && m.content.contains(PRIVATE));
+            request.several = self.eyes.borrow().is_some();
+            let eyes = self.eyes.borrow().clone().filter(|_| step && self.settings.sees() && !private());
+            if let Some(eyes) = eyes {
+                request.picture = eyes().await;
+            }
+            chat(&self.settings, request, &self.conversation).await
+        })
     }
 }
 

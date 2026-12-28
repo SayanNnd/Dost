@@ -1,12 +1,12 @@
 # The Android app
 
-**Status:** a preview. The code is in `mobile/` (Kotlin) and `crates/android` (Rust). It has the same pages as the desktop app. On 27 December all three gates below passed on an emulator with Android 17 and an imitation of Sarvam, before the merge with the newest `main`. **Nobody has tried it on a real phone, with a real voice or with the real models yet.** The desktop app is the product that we submit.
+**Status:** a preview. The code is in `mobile/` (Kotlin) and `crates/android` (Rust). It has the same pages as the desktop app. All three gates below pass on an emulator with Android 17 and an imitation of Sarvam. **On one real phone we also tried typed tasks with the real models: see "Tried on a real phone". That was not done with a real voice.** The desktop app is the product that we submit.
 
 ## What we can reuse
 
 Everything in `crates/core`: the Sarvam clients, the agent loop, the safety gate, the conversation and saved tasks. The desktop app and the browser extension share it. The stores, GitHub and the report come from `crates/desktop`, and the pages from `ui/`. It is Rust that also compiles to WebAssembly for a web view. A test keeps it that way (`crates/core/tests/core.rs`). The microphone and the speaker of the desktop are in `ui/audio`.
 
-The phone needs its own version of these things:
+The phone needs its own version of two things:
 
 | Part | Desktop | Android |
 |---|---|---|
@@ -27,19 +27,9 @@ Each gate is useful alone. We start the next one only when the present one works
 
 The rules of the desktop driver are the same here: no typing in password, OTP or card fields, and one button that stops everything.
 
-## The gates now
+## Build it and try it
 
-No gate has passed on a real phone. Before the merge with `main`, the team ran `crates/android/tests/emulator.rs`, and the three gates passed on an emulator with Android 17 and an imitation of Sarvam. Nobody ran that test after the merge.
-
-| Gate | What passes now, without a phone |
-|---|---|
-| 1. Talk | The app builds. The engine hears, thinks and speaks with an imitation of Sarvam (`crates/android/tests/phone.rs`) |
-| 2. Read | A private field never goes into the text for the model (`screen.rs`, `phone.rs`). The service never gives the engine what is in a password field (`HandsServiceTest`) |
-| 3. Act | A send, a payment and a deletion ask first, also when the risk check fails. A tap needs the name of the item. One stop ends the task and the microphone. The service never types into a password field (`HandsServiceTest`) |
-
-## Build it
-
-You need the Android SDK with an NDK (Android Studio, SDK Manager, SDK Tools), `ANDROID_HOME`, Java 17 or 21, and Rust.
+You need Android Studio with an SDK and an NDK (SDK Manager, SDK Tools), `ANDROID_HOME`, and Rust.
 
 | Command | What it does |
 |---|---|
@@ -48,10 +38,9 @@ You need the Android SDK with an NDK (Android Studio, SDK Manager, SDK Tools), `
 | `cargo xtask android` | Makes `dist/Dost-android-debug.apk`, for phones and for the emulator |
 | `cargo xtask android --release` | Makes the small one, for phones |
 | `cargo test -p dost-android` | Tests the engine and the rules with an imitation of a phone. No phone needed |
-| `./gradlew :app:testDebugUnitTest :app:lintDebug` in `mobile/` | Tests the Kotlin side on the computer, and runs Android lint |
 | `cargo test -p dost-android --test emulator -- --ignored --test-threads=1` | Tests the real app. Start an emulator and make the debug app first. It refuses real phones, because it deletes the settings of Dost |
 
-The tests workflow makes the debug app, and runs the tests and the lint, but not the emulator test. A tag also puts `dost-android-preview.apk` on the GitHub release. That job has not run yet.
+On the phone (Android 11 or later):
 
 1. Install the file, open Dost, and paste your Sarvam key.
 2. The tour shows how to let Dost use your apps: choose Dost in the list and turn it on. Later, the card "One more step" on Home opens the same list. For an app from a file, Android 13 and later first want: App info of Dost, three dots, "Allow restricted settings".
@@ -111,6 +100,74 @@ Android tells only that there is a call, for the phone app and for WhatsApp, Dis
 - On the loudspeaker, the microphone can also hear the other person during that sentence.
 - Dost does not speak, takes no audio focus, does not press the buttons for music, and refuses to tap "End call", "Mute" and the like. A spoken yes needs a tap on the microphone first.
 
+- A call has its own place for the panel, above the red button. Pull the bird to change it.
+
+### Check a call for fraud
+
+Settings, What Dost can do, "Check calls for fraud". It is off at first. When it is on:
+
+1. A call begins, and the panel asks. No answer in 20 seconds is a no. Nothing leaves the phone before the yes.
+2. After the yes, the microphone stays open until the call ends. Android gives no app the sound of a call, so the call must be on the loudspeaker. The echo canceller is off then, because it would take the other person out.
+3. The sound goes to Saaras on a connection of its own (`crates/android/src/guard.rs`), and Sarvam 105B checks the text after new sentences, every four seconds at most.
+4. A warning stays on the screen until the user takes it away, and the phone vibrates. Dost never speaks into the call and never ends it.
+
+When Dost cannot hear or loses Sarvam three times, it says that it does not listen any more. The microphone button ends the check too.
+
+## Everyday things
+
+`Daily.kt` uses the functions of Android, so these need one step and no tapping through apps: alarms and timers, calls, SMS, dates in the calendar, torch, brightness, volume, ringer and Do Not Disturb.
+
+- A call always needs a yes, with the name and the last four digits. When several contacts fit, Dost asks. An emergency number only goes into the phone app, because Android wants the user to press the button.
+- An SMS and a date are filled in, and not sent or saved. The next tap goes through the usual check.
+- Wi-Fi, Bluetooth, mobile data, airplane mode, hotspot and location: Android lets only a tap change them. Dost opens the page and taps the switch there.
+- Android asks one time for contacts, calls, brightness and Do Not Disturb, when the user first wants them.
+
+## Shops and food apps
+
+- Dost uses the search of the app itself, and presses Enter when it only sees suggestions. An address bar looks like a search bar, so a name with commas, digits or more than four words counts as no search.
+- When a shop does not deliver to the address, `brings_nothing` in `crates/android/src/screen.rs` finds that sentence, and Dost tells the user at once. It does not search on, and it does not change the address.
+- Dost asks before it turns on the location, or chooses, confirms or changes an address. The rule is `is_about_the_place` in `crates/core/src/agent/safety.rs`, and it works also when the model forgets it.
+- Dost stops before it pays. The gate in `safety.rs` asks first.
+
+## Several actions in one answer
+
+The model can send more than one action in one answer, for example "size L" and then "Add to cart". This saves a question to the model, which takes 2 to 5 seconds. Each action still goes through the gate alone. When one fails, the page changes, or an item has no name, Dost does not do the rest, and the model looks again.
+
+## Tried on a real phone
+
+On 28 December 2026, one time each, with typed words. Nothing was bought.
+
+| Task | Result |
+|---|---|
+| Flipkart: open a black Metallica T-shirt; put a T-shirt in the cart | Done |
+| Meesho: a black T-shirt under 300 rupees. Amazon: a USB-C cable under 300 rupees | Done, with needless steps in the search. The fix for those is tested only without the real model |
+| Blinkit, bigbasket, Instamart: milk | They do not deliver there, and Dost said so in 8 to 10 seconds |
+| Flipkart Minutes | It has no address, and Dost asked for one |
+| Swiggy: the cheapest veg biryani | Not finished: it wants an address, and Dost asks first |
+| Zomato: the same | Not finished in 45 seconds. Dost chose the saved address without a question, which is fixed now |
+| Alarm, timer, torch | Done, also to delete and cancel them |
+| Call customer care | No call: Dost found that the company has no phone line, and said that the numbers on the web can be a fraud |
+| YouTube: lofi music | The video opened, but Dost then tapped the player again and again |
+| Read a portfolio website and find internships | Done in 33 seconds. Some links went to a list and not to the job |
+| Maps: the way to the station | The way was on the screen, and then the Sarvam account had no credits left |
+
+## The model that sees
+
+On a phone, GLM 5.3 Flash does the tasks. After each step it gets the text of the screen and a picture of it, so it can see a result, an icon without a name, or a game. "Model for tasks" in the settings changes it to Sarvam 105B, which costs less and gets only text. A phone that already has settings keeps its model.
+
+- The picture has at most 1024 pixels on its long side, and only the newest one goes with a request. A grey box covers the panel of Dost.
+- No picture goes when a password, OTP or card field is on the screen, when the app is protected, or when "Seeing the screen" is off. Then the model works with the text.
+- We did not compare the two models on the same phone tasks.
+
+## Games
+
+`crates/android/src/play.rs` takes a picture, Gemma names what is in it, and Dost taps, drags, swipes or shoots a slingshot. Then it looks again and corrects itself. Chess has its own eyes on the phone (`chess.rs`): it finds the board, follows the moves from the first one, and never makes a move that the rules do not have. The moves come from the engine [chess-rs](https://github.com/harrowm/chess-rs) (MIT or Apache 2.0), which is inside the app and needs no internet.
+
+- One look and one move take some seconds. So games with turns or with time to think work: chess, Angry Birds, 2048, puzzles, cards. Dost cannot play games that need fast fingers, such as runners, shooters and racing.
+- A tap that can cost money needs a yes, also in a picture.
+- Chess against a person who does not know it is refused.
+- Tested on an emulator with a chess board and a slingshot of our own, and with an imitation of Gemma. How well it plays in real games depends on what the real Gemma sees.
+
 ## The trained reader
 
 The same file as on the computer: `reply-reader.gguf`, 250 MB, from the release `reply-reader-1` of the team. Copy it to the phone, then Settings, Sarvam, Fine-tuned, "Add the file". The page then tries it with one real answer. The other trained models need a server on a computer, so a phone does not show them.
@@ -158,5 +215,5 @@ iOS does not let an app use other apps. Dost on an iPhone could talk, save tasks
 ## After that
 
 - Try it on real phones and in real apps, and write down what fails.
-- A key of the team to sign the app, so that an update installs over the old version.
+- A key of the team to sign the app. Now each computer signs with its own test key, so an update from another computer needs a new install.
 - Say it on the phone, and the computer does it.

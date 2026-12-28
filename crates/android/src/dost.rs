@@ -19,7 +19,7 @@ use dost_core::{
     },
     engine::{Emit, Engine, Event},
     languages::{LANGUAGES, sample, voices},
-    later::{Later, Store, local},
+    later::{Later, Task, local},
     memory::Memory,
     rt,
     sarvam::{
@@ -42,6 +42,7 @@ use dost_desktop::{
     reply::{self, ReplyReader},
     report::Report,
     store::{ConnectionStore, GithubAccount, ListStore, MemoStore, SettingsStore, UsageStore, Vault},
+    sync::{Board, SyncFile},
 };
 use serde_json::{Value, json};
 use tokio::{
@@ -51,7 +52,8 @@ use tokio::{
 
 use crate::{
     bridge::{Ask, Config, Remote, Safe, Screen},
-    tools::hands,
+    guard,
+    tools::{glance, hands},
 };
 
 /// How often the numbers for the first page go to the disk.
@@ -81,7 +83,7 @@ fn fix(settings: Settings, fixed: &Value) -> Settings {
     serde_json::from_value(all).unwrap_or(settings)
 }
 
-/// The settings and the connections have one safe together.
+/// The settings, the connections and the keys for the other devices have one safe together.
 struct Shared(Safe);
 
 impl Vault for Shared {
@@ -98,6 +100,8 @@ struct Dost {
     folder: PathBuf,
     fixed: Value,
     display: String,
+    /// What the settings suggest as the name of this phone for the other devices.
+    device: String,
     store: SettingsStore,
     connections: ConnectionStore,
     mcp_gate: Rc<McpGate>,
@@ -105,6 +109,12 @@ struct Dost {
     usage: Rc<UsageStore>,
     /// One for the engine and the settings, so their changes cannot mix.
     memory: Rc<Memory>,
+    later: Rc<Later>,
+    /// The other devices of the user. They share what they know. They never start anything here.
+    devices: Rc<Devices>,
+    board: Board,
+    /// The question of the page that waits for news from the other devices. It never gets its last answer.
+    sync_watch: RefCell<Option<Value>>,
     remote: Rc<Remote>,
     screen: Screen,
     /// Stops the answer in the chat page.
@@ -123,10 +133,12 @@ struct Dost {
     report: RefCell<Report>,
     /// The trained reader of a yes or a no, while the user has chosen it, and the time of its file.
     reader: RefCell<Option<(SystemTime, Arc<ReplyReader>)>>,
+    /// The sound of a call goes here, and not to the engine, while Dost listens for fraud.
+    guard: RefCell<Option<mpsc::UnboundedSender<Vec<u8>>>>,
 }
 
 pub(crate) async fn run(config: Config, safe: Option<Safe>, mut inbox: mpsc::UnboundedReceiver<Ask>, screen: Screen) {
-    let Config { folder, fixed, display } = config;
+    let Config { folder, fixed, display, device } = config;
     let vault = || safe.clone().map(|safe| Box::new(Shared(safe)) as Box<dyn Vault>);
     let store = SettingsStore::new(&folder, vault());
     let connections = ConnectionStore::new(&folder, vault());
@@ -174,15 +186,23 @@ pub(crate) async fn run(config: Config, safe: Option<Safe>, mut inbox: mpsc::Unb
             listened: Cell::default(),
             report: RefCell::default(),
             reader: RefCell::default(),
+            guard: RefCell::default(),
         }
     });
     dost.show_choices();
+    dost.take_later(meet).await;
+    let devices = dost.devices.clone();
+    spawn_local(async move { devices.run().await });
     dost.start_engine().await;
 
     // Never waits for the work of a message, because the next one can be the user who stops it.
     while let Some(ask) = inbox.recv().await {
         match ask {
             Ask::Audio(pcm) => {
+                if let Some(guard) = &*dost.guard.borrow() {
+                    let _ = guard.send(pcm);
+                    continue;
+                }
                 if let Some(engine) = &*dost.engine.borrow() {
                     engine.audio(pcm);
                 }
@@ -243,6 +263,11 @@ impl Dost {
         let text = text(&message, "text");
         match message["do"].as_str().unwrap_or_default() {
             "answer" => return self.remote.answer(&mut message),
+            // The page gets the present state now, and then each change.
+            "ask" if text == "sync_watch" => {
+                self.sync_watch.replace(Some(message["id"].take()));
+                return self.tell_sync(&self.devices.chats_for_page());
+            }
             "ask" => {
                 // These two can start a new engine.
                 let changes = matches!(text.as_str(), "save_settings" | "connections");
@@ -275,7 +300,7 @@ impl Dost {
             "submit" => {
                 spawn_local(async move {
                     if let Some(engine) = self.ready().await {
-                        engine.submit(&text).await;
+                        engine.typed(&text).await;
                     }
                 });
             }
@@ -290,6 +315,15 @@ impl Dost {
         }
         let engine = self.engine.borrow().clone();
         match (what, engine) {
+            ("guard", _) if self.settings.borrow().call_guard => {
+                let (sound, ears) = mpsc::unbounded_channel();
+                self.guard.replace(Some(sound));
+                let (screen, settings) = (self.screen.clone(), self.settings.borrow().clone());
+                spawn_local(guard::watch(settings, ears, move |level, why| {
+                    screen.show(&json!({ "type": "guard", "payload": { "level": level, "why": why } }));
+                }));
+            }
+            ("guard_stop", _) => drop(self.guard.take()),
             ("press", Some(engine)) => engine.press(Answer::parse(&text)),
             ("stop", Some(engine)) => {
                 spawn_local(async move { engine.stop().await });
@@ -355,8 +389,13 @@ impl Dost {
             "voice" => self.with(&value).voice_shown(),
             "sample" => BASE64_STANDARD.encode(self.sample(&value).await?).into(),
             "home" => {
-                let tasks = ListStore::new(&self.folder, "later").load().await?;
-                json!({ "today": today(), "days": self.usage.show(), "tasks": tasks, "pricesFrom": usage::PRICES_FROM })
+                let waiting = self.engine.borrow().as_ref().map(|engine| engine.list()).unwrap_or_default();
+                json!({ "today": today(), "days": self.usage.show(), "tasks": self.later.list().await?, "waiting": waiting, "pricesFrom": usage::PRICES_FROM })
+            }
+            "sync" => self.sync(&value).await?,
+            "change_list" => {
+                engine()?.change_list(&value).await;
+                Value::Null
             }
             "reply_reader" => self.try_reader(value.as_str().unwrap_or_default().to_owned()).await,
             "remove_reader" => {
@@ -415,7 +454,10 @@ impl Dost {
                 });
                 Value::Null
             }
-            "save_reminder" => json!(engine()?.remind_bill(&text(&value, "issuer"), &text(&value, "amount"), &text(&value, "date")).await?),
+            "save_reminder" => {
+                let kind = serde_json::from_value(value["kind"].clone()).unwrap_or_default();
+                json!(engine()?.remind_paper(kind, &text(&value, "issuer"), &text(&value, "detail"), &text(&value, "date")).await?)
+            }
             _ => return Err(Error::new(format!("The app has no command {name}."))),
         })
     }
@@ -430,7 +472,7 @@ impl Dost {
         settings["apiKey"] = "".into();
         settings["hasKey"] = self.has_key().into();
         settings["hotkey"] = "".into();
-        settings["windows"] = false.into();
+        settings["system"] = "android".into();
         settings["languages"] = json!(LANGUAGES);
         settings["voices"] = json!(voices());
         settings
@@ -441,7 +483,7 @@ impl Dost {
     fn show_choices(&self) {
         let settings = self.settings.borrow();
         let look = json!({
-            "hasKey": self.has_key(), "voice": settings.allows(Model::Bulbul), "id": settings.mascot, "custom": settings.custom,
+            "hasKey": self.has_key(), "voice": settings.allows(Model::Bulbul), "guard": settings.call_guard, "id": settings.mascot, "custom": settings.custom,
             "elder": settings.elder, "language": settings.language, "size": settings.size, "trusted": settings.trusted,
         });
         self.screen.show(&json!({ "type": "choices", "payload": look }));
@@ -485,11 +527,13 @@ impl Dost {
         let turn = self.turn.get() + 1;
         self.turn.set(turn);
         let old = self.engine.take();
+        let mut waiting = Vec::new();
         if let Some(old) = old {
             if old.listening() {
                 self.listened.set(Some(self.stops.get()));
             }
             old.close().await;
+            waiting.extend(old.list().into_iter().map(|task| task.task));
         }
         let settings = self.settings.borrow().clone();
         let hears = settings.allows(Model::Saaras);
@@ -510,6 +554,11 @@ impl Dost {
         engine.set_reader(Rc::new(move |question, reply| {
             let reader = dost.upgrade().and_then(|dost| dost.reader.borrow().as_ref().map(|(_, reader)| reader.clone()));
             Box::pin(async move { spawn_blocking(move || reader?.read(&question, &reply).ok()).await.ok()? })
+        }));
+        let remote = self.remote.clone();
+        engine.set_eyes(Rc::new(move || {
+            let remote = remote.clone();
+            Box::pin(async move { glance(&*remote).await })
         }));
         // The file takes a moment. Until then Prism reads a reply alone.
         let dost = self.clone();
@@ -576,6 +625,7 @@ impl Dost {
 
     fn emit(&self, event: &Event) {
         self.screen.emit(event);
+        self.board.see(event);
         self.report.borrow_mut().add(event);
         // Only counts for the first page, never the words.
         match event {
@@ -586,6 +636,69 @@ impl Dost {
             Event::Step(step) if step.state == StepState::Done => self.usage.change(&today(), |day| day.steps += 1),
             _ => {}
         }
+    }
+
+    // ---------------------------------------------------------------- the other devices
+
+    /// News from the other devices. It changes lists and pages. It starts no task, and it answers a question here only by taking it away.
+    fn hear(self: &Rc<Self>, news: News) {
+        let dost = self.clone();
+        match news {
+            News::State => {
+                self.tell_sync(&[]);
+                spawn_local(async move { dost.take_later(meet).await });
+            }
+            News::Things(things) | News::Unlinked(things) => {
+                self.tell_sync(&things);
+                if things.iter().any(|thing| thing.kind == Kind::Reminder) {
+                    spawn_local(async move { dost.take_later(|devices, list| Ok(apply(devices, list, &things))).await });
+                }
+            }
+        }
+    }
+
+    /// Kotlin gets the new list too, and with it the alarms change.
+    async fn take_later(self: &Rc<Self>, change: impl FnOnce(&Devices, Vec<Task>) -> Result<Vec<Task>>) {
+        let changed = async {
+            self.later.set(|list| change(&self.devices, list)).await?;
+            self.later.list().await
+        };
+        match changed.await {
+            Ok(list) => self.screen.emit(&Event::Later(list)),
+            Err(error) => self.emit(&Event::Error(error.to_string())),
+        }
+    }
+
+    /// The page gets the state, the tasks of the other devices, and the chats that changed.
+    fn tell_sync(&self, things: &[Thing]) {
+        let Some(id) = self.sync_watch.borrow().clone() else { return };
+        let mut state = self.devices.state();
+        state["name"] = self.device.as_str().into();
+        let chats = things.iter().filter(|thing| thing.kind == Kind::Chat).map(|chat| json!({ "id": chat.id, "gone": chat.gone, "body": chat.body }));
+        let news = json!({ "state": state, "tasks": self.board.others(), "chats": chats.collect::<Vec<_>>() });
+        self.screen.show(&json!({ "type": "words", "payload": { "id": id, "text": news } }));
+    }
+
+    async fn sync(&self, change: &Value) -> Result<Value> {
+        let devices = &self.devices;
+        let ids = || change["ids"].as_array().into_iter().flatten().filter_map(Value::as_str);
+        match text(change, "do").as_str() {
+            "begin" => devices.begin(&text(change, "server"), &text(change, "name")).await?,
+            "join" => devices.join(&text(change, "server"), &text(change, "code"), &text(change, "name")).await?,
+            "code" => return devices.code().await.map(Value::from),
+            "unlink" => devices.unlink(&text(change, "id")).await?,
+            "leave" => devices.leave().await?,
+            "chats" => {
+                for chat in change["chats"].as_array().into_iter().flatten() {
+                    devices.put(Kind::Chat, &text(chat, "id"), chat["body"].clone())?;
+                }
+            }
+            "cleared" => devices.page_forgot(&ids().collect::<Vec<_>>())?,
+            "forget" => ids().try_for_each(|id| devices.remove(Kind::Chat, id))?,
+            "forget-all" => devices.list(Kind::Chat).iter().try_for_each(|chat| devices.remove(Kind::Chat, &chat.id))?,
+            _ => {}
+        }
+        Ok(Value::Null)
     }
 
     // ---------------------------------------------------------------- the pages

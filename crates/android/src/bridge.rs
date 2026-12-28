@@ -41,6 +41,9 @@ pub(crate) struct Config {
     /// The size of the screen, for the report of a problem.
     #[serde(default)]
     pub display: String,
+    /// The model of the phone.
+    #[serde(default)]
+    pub device: String,
 }
 
 /// Locks the API key and the token of GitHub. The keystore of the phone does it: see Vault.kt.
@@ -114,8 +117,12 @@ impl Screen {
             Event::Voice { id, block } => self.voice(*id, block),
             Event::Hush => self.show(&json!({ "type": "hush" })),
             Event::Soft(on) => self.show(&json!({ "type": "soft", "payload": on })),
-            Event::Halt => {} // It has no JSON. The phone does one short action at a time, and the engine asks for no other one after a stop.
-            event => self.show(&json!(event)),
+            // Some events are only for the engine itself, such as the one for a stop in the middle of an action. They have no form for the screen.
+            event => {
+                if let Ok(event) = serde_json::to_value(event) {
+                    self.show(&event);
+                }
+            }
         }
     }
 

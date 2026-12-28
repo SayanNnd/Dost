@@ -12,6 +12,7 @@ use image::{
     codecs::jpeg::JpegEncoder,
     imageops::{self, FilterType},
 };
+#[cfg(not(target_os = "android"))]
 use tokio::task::spawn_blocking;
 
 use crate::eyes::Shot;
@@ -20,12 +21,14 @@ const WIDTH: u32 = 1600;
 const HEIGHT: u32 = 1000;
 
 /// The screen with this place, as a data URL.
+#[cfg(not(target_os = "android"))]
 pub async fn screen(x: i32, y: i32) -> Result<String> {
     let taken = spawn_blocking(move || take(x, y)).await;
     taken.ok().flatten().ok_or_else(|| Error::new("The computer did not allow a picture of the screen."))
 }
 
 /// The part of the screen where this window is. The area is in real pixels.
+#[cfg(not(target_os = "android"))]
 pub async fn window(area: [i32; 4]) -> Result<Shot> {
     let taken = spawn_blocking(move || take_window(area)).await;
     taken.ok().flatten().ok_or_else(|| Error::new("The computer did not allow a picture of the window."))
@@ -68,6 +71,7 @@ fn whole_desk() -> Option<(DynamicImage, i32, i32)> {
 }
 
 /// The picture around this place, and where it starts.
+#[cfg(not(target_os = "android"))]
 fn picture_at(x: i32, y: i32) -> Option<(DynamicImage, i32, i32)> {
     #[cfg(target_os = "linux")]
     if dost_driver::is_wayland() {
@@ -78,6 +82,7 @@ fn picture_at(x: i32, y: i32) -> Option<(DynamicImage, i32, i32)> {
 }
 
 /// The display with this place, and where its picture starts. All in real pixels.
+#[cfg(not(target_os = "android"))]
 fn display_at(x: i32, y: i32) -> Option<(xcap::Monitor, i32, i32)> {
     #[cfg(target_os = "linux")]
     {
@@ -98,9 +103,11 @@ fn display_at(x: i32, y: i32) -> Option<(xcap::Monitor, i32, i32)> {
     }
 }
 
-fn take_window([x, y, width, height]: [i32; 4]) -> Option<Shot> {
+#[cfg(not(target_os = "android"))]
+fn take_window(area: [i32; 4]) -> Option<Shot> {
+    let [x, y, width, height] = area;
     let (picture, left, top) = picture_at(x + width / 2, y + height / 2)?;
-    cut_out(&picture.to_rgb8(), (left, top), [x, y, width, height])
+    cut_out(&picture.to_rgb8(), (left, top), area)
 }
 
 /// This area of the screen, from a picture with its corner at this place.
@@ -125,6 +132,7 @@ pub fn for_model(picture: DynamicImage) -> Result<String> {
     data_url(&if large { picture.resize(WIDTH, HEIGHT, FilterType::Triangle) } else { picture })
 }
 
+#[cfg(not(target_os = "android"))]
 fn take(x: i32, y: i32) -> Option<String> {
     #[cfg(target_os = "linux")]
     if dost_driver::is_wayland() {

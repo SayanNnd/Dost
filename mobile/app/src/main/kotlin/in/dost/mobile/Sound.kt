@@ -36,7 +36,8 @@ class Mic(private val context: Context) {
 
         override fun run() {
             // Keeps Dost from hearing its own voice, and in a call on the loudspeaker most of the other person.
-            val echo = if (AcousticEchoCanceler.isAvailable()) AcousticEchoCanceler.create(record.audioSessionId)?.apply { enabled = true } else null
+            // A check for fraud needs the other person too.
+            val echo = if (Dost.guard != Dost.Guard.ON && AcousticEchoCanceler.isAvailable()) AcousticEchoCanceler.create(record.audioSessionId)?.apply { enabled = true } else null
             val block = ByteArray(3200)
             var (blocks, quiet) = 0 to 0
             var calm = 0
@@ -50,7 +51,7 @@ class Mic(private val context: Context) {
                     if (++blocks % 5 == 0) quiet = if (record.activeRecordingConfiguration?.isClientSilenced == true) quiet + 1 else 0
                     if (quiet >= 2) throw IllegalStateException("silenced")
                     // Some phones cannot take the voice of Dost out of the sound. There the user interrupts with a tap, or wears headphones.
-                    if (echo == null && Dost.speaker.sounds && !headphones()) {
+                    if (echo == null && Dost.guard != Dost.Guard.ON && Dost.speaker.sounds && !headphones()) {
                         loud = 0f
                         continue
                     }

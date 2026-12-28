@@ -27,6 +27,10 @@ tokio-tungstenite = "0.30"
 tokio-util = "0.7"
 url = "2.5"
 
+# See the note at the top of its lib.rs.
+[patch.crates-io]
+pyrrhic-rs = { path = "vendor/pyrrhic-rs" }
+
 [profile.release]
 lto = "fat"
 codegen-units = 1
@@ -35,6 +39,10 @@ strip = true
 # The extension: small code loads faster than fast code runs.
 [profile.release.package.dost-extension]
 opt-level = "s"
+
+# Without this, the chess engine thinks too slowly in the tests.
+[profile.dev.package.chess-rs-uci]
+opt-level = 3
 
 # Tests start faster with less debug information to link.
 [profile.dev]

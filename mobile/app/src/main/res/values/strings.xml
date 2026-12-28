@@ -11,6 +11,12 @@
     <string name="write_call">You are in a call. Type here</string>
     <string name="shortcut_talk">Talk to Dost</string>
     <string name="shortcut_write">Type to Dost</string>
+    <string name="guard_ask">Should I listen to this call for signs of fraud? Put it on the loudspeaker, so that I hear both sides. The sound goes to Sarvam to become text, and nothing is saved.</string>
+    <string name="guard_yes">Yes, listen</string>
+    <string name="guard_no">No</string>
+    <string name="guard_careful">Be careful with this call. %1$s</string>
+    <string name="guard_danger">This looks like fraud. Hang up, pay nothing and tell no code. %1$s\n\nHelp in India: call 1930.</string>
+    <string name="guard_seen">OK</string>
     <string name="end_lesson">Stop the lesson</string>
     <string name="go_on">Continue</string>
     <string name="end_task">Stop the task</string>

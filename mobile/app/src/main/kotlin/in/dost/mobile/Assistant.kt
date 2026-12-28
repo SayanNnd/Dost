@@ -162,13 +162,14 @@ class AssistActivity : Activity() {
         when (intent.action) {
             MainActivity.TALK -> if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) go { Talk.toggle(this) }
                 else requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.POST_NOTIFICATIONS), 1)
+            GUARD -> go { Talk.guard(this) }
             WRITE -> go { if (Dost.hasKey && HandsService.now != null) Dost.write(true) else Talk.begin(this) }
             else -> go { Talk.begin(this) }
         }
     }
 
     override fun onRequestPermissionsResult(code: Int, permissions: Array<out String>, results: IntArray) {
-        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) go { Talk.toggle(this) }
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) go { if (intent.action == GUARD) Talk.guard(this) else Talk.toggle(this) }
         else go { Dost.micFailed(MainActivity.NO_MICROPHONE) }
     }
 
@@ -195,5 +196,6 @@ class AssistActivity : Activity() {
 
     companion object {
         const val WRITE = "in.dost.mobile.WRITE"
+        const val GUARD = "in.dost.mobile.GUARD"
     }
 }

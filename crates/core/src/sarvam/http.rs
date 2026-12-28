@@ -68,17 +68,22 @@ fn network(error: reqwest::Error) -> Error {
     Error::new("Dost cannot reach Sarvam. Check the internet connection.")
 }
 
-/// `_quiet`: how long the other side can say nothing.
-fn make_client(_quiet: Duration) -> reqwest::Client {
-    let builder = reqwest::Client::builder();
-    #[cfg(not(target_arch = "wasm32"))]
-    let builder = builder.connect_timeout(Duration::from_secs(10)).read_timeout(_quiet).tcp_nodelay(true);
+/// Android gives its TLS only to Java. There every client brings its own, with the authorities that Mozilla trusts.
+pub fn trusted(builder: reqwest::ClientBuilder) -> reqwest::ClientBuilder {
     #[cfg(target_os = "android")]
     let builder = {
         let _ = rustls::crypto::aws_lc_rs::default_provider().install_default(); // An error means that it is already there.
         builder.tls_certs_only(webpki_root_certs::TLS_SERVER_ROOT_CERTS.iter().filter_map(|c| reqwest::Certificate::from_der(c).ok()))
     };
-    builder.build().expect("the TLS library starts")
+    builder
+}
+
+/// `_quiet`: how long the other side can say nothing.
+fn make_client(_quiet: Duration) -> reqwest::Client {
+    let builder = reqwest::Client::builder();
+    #[cfg(not(target_arch = "wasm32"))]
+    let builder = builder.connect_timeout(Duration::from_secs(10)).read_timeout(_quiet).tcp_nodelay(true);
+    trusted(builder).build().expect("the TLS library starts")
 }
 
 pub(crate) fn client() -> reqwest::Client {
@@ -177,8 +182,9 @@ pub async fn post_with(settings: &Settings, mut send: impl AsyncFnMut() -> Resul
     loop {
         let reply = match send().await {
             // A connection that was open for a long time can be dead. The next attempt makes a new one.
-            Err(_) if attempt == 0 => {
-                wait(Duration::from_millis(100)).await;
+            // A phone also changes between networks, and that takes a moment.
+            Err(_) if attempt < 2 => {
+                wait(Duration::from_millis([100, 1500][attempt as usize])).await;
                 attempt += 1;
                 continue;
             }

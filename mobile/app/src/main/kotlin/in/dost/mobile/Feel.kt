@@ -1,6 +1,9 @@
 package `in`.dost.mobile
 
+import android.content.Context
 import android.os.Build
+import android.os.VibrationEffect
+import android.os.Vibrator
 import android.view.HapticFeedbackConstants
 import android.view.View
 import android.view.animation.PathInterpolator
@@ -28,11 +31,18 @@ object Feel {
         )
     }
 
+    /** A warning in a call. The phone can be far from the eyes, so this is stronger than a touch. */
+    fun warn(context: Context, strong: Boolean) {
+        val times = if (strong) longArrayOf(0, 500, 200, 500, 200, 500) else longArrayOf(0, 250)
+        context.getSystemService(Vibrator::class.java)?.vibrate(VibrationEffect.createWaveform(times, -1))
+    }
+
     /** Dost listens, asks, has an answer or has a problem. The user may look somewhere else, so each of these is felt once. */
     fun follow(view: View) {
         val line = Dost.lines.lastOrNull()
         val (what, now) = when {
             Dost.question != null -> "ask" to Dost.question
+            Dost.guard == Dost.Guard.ASKS -> "ask" to Dost.guard
             Dost.paused != null -> "ask" to Dost.paused
             Dost.lesson != null -> "ask" to Dost.lesson?.optInt("step")
             Dost.listening -> "listen" to true

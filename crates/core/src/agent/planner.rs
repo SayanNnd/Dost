@@ -147,7 +147,7 @@ impl Planner<'_> {
             ask.push_str(&stalled);
         }
         let messages = [Message::System(PROMPT.into()), Message::User(ask)];
-        let request = ChatRequest { messages: for_model(&messages), tools: &NO_TOOLS, signal: self.signal, think: Think::No };
+        let request = ChatRequest { messages: for_model(&messages), tools: &NO_TOOLS, signal: self.signal, think: Think::No, picture: None, several: false };
         Ok(self.chat.chat(request).await?.message.content.unwrap_or_default())
     }
 }

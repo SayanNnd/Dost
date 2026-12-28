@@ -29,6 +29,8 @@ pub enum Say {
     Lost,
     /// The model picks a tool.
     Tool(&'static str, Value),
+    /// The model picks several at once.
+    Tools(Vec<(&'static str, Value)>),
 }
 
 pub fn words(text: &str) -> Say {
@@ -97,6 +99,8 @@ pub struct State {
     pub audio_bytes: usize,
     /// Prism answers every question with an error.
     pub prism_down: bool,
+    /// The things in a picture of the screen. Null is a menu with a pig.
+    pub picture: Value,
     /// Prism is sure that the task did not work.
     pub task_failed: bool,
     /// What Document AI finds in a file: the whole answer with the results.
@@ -148,10 +152,10 @@ impl Mock {
         self.state().plan = steps.into_iter().collect();
     }
 
-    /// How many requests the planner sent: Sarvam 105B without tools.
+    /// How many requests the planner sent: the chat model without tools.
     pub fn planned(&self) -> usize {
         let bodies = self.state().bodies.iter().filter_map(|b| serde_json::from_str::<Value>(b).ok()).collect::<Vec<_>>();
-        bodies.iter().filter(|b| b["model"] == "glm5.3-flash" && b["tools"].is_null() && b["stream"] != true).count()
+        bodies.iter().filter(|b| (b["model"] == "sarvam-105b" || b["model"] == "glm5.3-flash") && b["tools"].is_null() && b["stream"] != true).count()
     }
 
     /// Sarvam does not answer any more.
@@ -207,7 +211,6 @@ fn answer(request: &Request, state: &mut State) -> Response {
     state.bodies.push(body.to_string());
     state.requests.push(body["model"].as_str().unwrap_or(&request.path).to_owned());
     match request.path.as_str() {
-        // What is in the picture? The game of the practice computer always has the same three things.
         // The real one refuses the whole request.
         "/v2/chat/completions"
             if body["model"].as_str().is_some_and(|m| m.starts_with("glm"))
@@ -215,6 +218,7 @@ fn answer(request: &Request, state: &mut State) -> Response {
         {
             reply(400, &json!({ "error": { "message": "'reasoning_effort' must be one of low, high, max." } }))
         }
+        // What is in the picture? The game of the practice computer always has the same three things.
         "/v2/chat/completions" if body["model"] == "gemma4" && body.to_string().contains("Never guess the name") => {
             let list = json!({ "shows": "A menu with a pig.", "things": [
                 { "name": "green play button", "box_2d": [500, 250, 600, 350] },
@@ -222,6 +226,7 @@ fn answer(request: &Request, state: &mut State) -> Response {
                 { "name": "empty grid square row 1 col 1", "box_2d": [800, 800, 900, 900] },
                 { "name": "nonsense", "box_2d": [900, 0, 100, 100] },
             ] });
+            let list = if state.picture.is_null() { list } else { state.picture.clone() };
             reply(200, &json!({ "choices": [{ "message": { "content": format!("```json\n{list}\n```") } }] }))
         }
         // Where is it? Always at the same place. A thing that is "missing" is nowhere.
@@ -260,6 +265,10 @@ fn answer(request: &Request, state: &mut State) -> Response {
             let (finish, message) = match say {
                 Say::Words(text) => ("stop", json!({ "role": "assistant", "content": text })),
                 Say::Lost => ("length", json!({ "role": "assistant", "content": "" })),
+                Say::Tools(all) => {
+                    let calls = all.iter().enumerate().map(|(i, (name, args))| json!({ "id": format!("call-{}-{i}", state.calls), "type": "function", "function": { "name": name, "arguments": args.to_string() } }));
+                    ("tool_calls", json!({ "role": "assistant", "content": null, "tool_calls": calls.collect::<Vec<_>>() }))
+                }
                 Say::Tool(name, args) => (
                     "tool_calls",
                     json!({ "role": "assistant", "content": null, "tool_calls": [{ "id": format!("call-{}", state.calls), "type": "function", "function": { "name": name, "arguments": args.to_string() } }] }),
@@ -298,7 +307,15 @@ fn answer(request: &Request, state: &mut State) -> Response {
             reply(200, &json!({ "answers": { "worked": { "type": "noul", "noul": if state.task_failed { 0.05 } else { 0.95 } } } }))
         }
         "/v2/systemone" => {
-            let choice = if YES.is_match(body["state"]["reply"].as_str().unwrap_or_default()) { "yes" } else { "no" };
+            let said = body["state"]["reply"].as_str().unwrap_or_default();
+            // "Who is it for?" is no answer, and the real one says so.
+            let choice = if YES.is_match(said) {
+                "yes"
+            } else if said.trim_end().ends_with('?') {
+                "unclear"
+            } else {
+                "no"
+            };
             reply(200, &json!({ "answers": { "answer": { "type": "choice", "choice": choice, "probabilities": { choice: 0.96 } } } }))
         }
         "/translate" => {

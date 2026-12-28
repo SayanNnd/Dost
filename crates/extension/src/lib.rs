@@ -123,6 +123,7 @@ impl OwnSettings for Own {
             "runCommands",
             "useTerminals",
             "mcpGate",
+            "callGuard",
             "holdToTalk",
             "dictation",
             "startWithComputer",
@@ -210,7 +211,7 @@ impl Dost {
 
     pub fn submit(&self, text: String) {
         let engine = self.0.clone();
-        wasm_bindgen_futures::spawn_local(async move { engine.submit(&text).await });
+        wasm_bindgen_futures::spawn_local(async move { engine.typed(&text).await });
     }
 
     pub fn press(&self, answer: &str) {

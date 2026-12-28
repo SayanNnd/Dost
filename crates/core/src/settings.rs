@@ -3,7 +3,11 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
-use crate::{Error, Result};
+use crate::{Error, Result, usage};
+
+/// The two models for tasks and Chat. All measurements of the safety rules are with the first one.
+pub const SARVAM_105B: &str = "sarvam-105b";
+pub const GLM: &str = "glm5.3-flash";
 
 /// How the user wants one bird to sound.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -91,8 +95,9 @@ pub struct Settings {
     pub size: String,
     pub start_with_computer: bool,
     pub api_base: String,
+    /// The model that does the tasks and talks in Chat: `SARVAM_105B` or `GLM`, both on the API of Sarvam.
     pub chat_model: String,
-    /// How long Sarvam 105B thinks: none, low, medium or high. Everything else counts as low. The settings do not offer "none".
+    /// How long that model thinks: none, low, medium or high. Everything else counts as low. The settings do not offer "none".
     pub reasoning: String,
     /// Who reads a spoken yes or no: prism, sarvam-1, sarvam-1-lora, muril, or version 2 of the last two with -v2.
     /// Everything else counts as prism, and so does a model that does not run on this computer. See `sarvam::local`.
@@ -122,6 +127,8 @@ pub struct Settings {
     pub screens: bool,
     /// Dost looks facts up where the user does not see it. When it is off, a search opens in the user's browser.
     pub background_lookup: bool,
+    /// On a phone: Dost offers in each call to listen for signs of fraud. See `guard` in the android crate.
+    pub call_guard: bool,
     /// What may go to a connected service such as GitHub: read, ask or closed. See `McpGate` in the desktop crate.
     pub mcp_gate: String,
     /// "Freefall": the screen goes with the first request, and Dost goes on as soon as a window is still.
@@ -160,7 +167,8 @@ impl Default for Settings {
             size: "medium".into(),
             start_with_computer: true,
             api_base: "https://api.sarvam.ai".into(),
-            chat_model: "glm5.3-flash".into(),
+            // On a phone much is not in the text of an app, so there the model must see.
+            chat_model: if cfg!(target_os = "android") { GLM } else { SARVAM_105B }.into(),
             reasoning: "low".into(),
             reply_reader: "sarvam-1-lora-v2".into(),
             planning: true,
@@ -180,6 +188,7 @@ impl Default for Settings {
             trust_requests: true,
             screens: true,
             background_lookup: true,
+            call_guard: false,
             mcp_gate: "read".into(),
             freefall: true,
             background_jobs: true,
@@ -208,7 +217,7 @@ impl Settings {
     /// What these switches were before they became a part of the start of a new user (D-81).
     pub fn earlier() -> Map<String, Value> {
         let old = json!({
-            "replyReader": "prism", "planning": false, "freefall": false, "trustRequests": false, "useTerminals": false, "screens": false,
+            "chatModel": SARVAM_105B, "replyReader": "prism", "planning": false, "freefall": false, "trustRequests": false, "useTerminals": false, "screens": false,
             "backgroundJobs": false,
         });
         if let Value::Object(old) = old { old } else { Map::new() }
@@ -225,21 +234,40 @@ impl Settings {
     /// The chat model as the user knows it.
     pub fn model_name(&self) -> &str {
         match self.chat_model.as_str() {
-            "glm5.3-flash" => "GLM 5.3 Flash",
-            "sarvam-105b" => "Sarvam 105B",
+            GLM => "GLM 5.3 Flash",
+            SARVAM_105B => "Sarvam 105B",
             other => other,
         }
     }
 
-    /// The `reasoning_effort` of a request. A step after a problem gets one level more. GLM refuses a request with "none" or "medium",
-    /// and without a level both models think for longer, so every request names one.
-    pub fn effort(&self, harder: bool) -> &'static str {
+    fn is_glm(&self) -> bool {
+        self.chat_model.starts_with("glm")
+    }
+
+    /// This model reads pictures and uses tools in the same request, so on a phone it gets the screen with each step.
+    pub fn sees(&self) -> bool {
+        self.is_glm() && self.allows(Model::Gemma)
+    }
+
+    /// The name of that model in the list of what Dost used. The two have different prices.
+    pub fn chat_usage(&self) -> &'static str {
+        if self.is_glm() { usage::GLM } else { usage::CHAT }
+    }
+
+    /// The least that the model can think. GLM refuses a request with "none", and with "low" it thinks nothing before a short text.
+    /// None asks for no thinking, and Sarvam 105B can still think then: see `no_thinking` in `sarvam::chat`.
+    pub fn least_effort(&self) -> Option<&'static str> {
+        self.is_glm().then_some("low")
+    }
+
+    /// The `reasoning_effort` of a request. A step after a problem gets one level more. GLM knows no "medium", so it takes "high".
+    pub fn effort(&self, harder: bool) -> Option<&'static str> {
         const LEVELS: [&str; 4] = ["none", "low", "medium", "high"];
         let at = LEVELS.iter().position(|level| *level == self.reasoning).unwrap_or(1);
         match LEVELS[(at + usize::from(harder)).min(3)] {
-            "none" if self.chat_model.starts_with("glm") => "low",
-            "medium" if self.chat_model.starts_with("glm") => "high",
-            level => level,
+            "none" => self.least_effort(),
+            "medium" if self.is_glm() => Some("high"),
+            level => Some(level),
         }
     }
 

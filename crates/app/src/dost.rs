@@ -77,9 +77,7 @@ use tokio::{
 };
 
 use crate::{
-    DICTATE, HOTKEY, paper, reader,
-    report::Report,
-    screen,
+    DICTATE, HOTKEY, paper, reader, screen,
     testing::{self, Test},
     windows,
 };
@@ -508,6 +506,11 @@ impl OwnSettings for Own {
             Ok(now)
         })
     }
+
+    /// Only a phone has calls.
+    fn lacks(&self) -> &'static [&'static str] {
+        &["callGuard"]
+    }
 }
 
 impl Dost {
@@ -592,7 +595,7 @@ impl Dost {
             }
             (Ask::Submit(text), Some(engine)) => {
                 self.closed.set(false);
-                spawn_local(async move { engine.submit(&text).await });
+                spawn_local(async move { engine.typed(&text).await });
             }
             (Ask::MicFailed(message), Some(engine)) => {
                 engine.stop_listening();

@@ -2,6 +2,7 @@
 use dost_driver::rules::{as_name, as_text, cut, is_secret_name, squash};
 use serde::Deserialize;
 
+const FEW: usize = 80;
 const LIMIT: usize = 9000;
 /// A box around many texts is a part of the page and not a button with a long name.
 const TEXTS_OF_ONE_ITEM: usize = 8;
@@ -34,6 +35,8 @@ pub struct Node {
     pub checked: bool,
     pub selected: bool,
     pub disabled: bool,
+    /// Left, top, right and bottom on the screen, for what can be tapped.
+    pub r#box: [i32; 4],
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -43,9 +46,28 @@ pub struct Screen {
     pub package: String,
     pub title: String,
     pub items: Vec<Node>,
+    pub width: i32,
+    pub height: i32,
 }
 
 /// "emailOtp_box" as "email Otp box".
+/// Small words without signs. A vowel sign of Hindi is a part of its word.
+fn words(text: &str) -> Vec<String> {
+    let sign = |c: char| c.is_whitespace() || c.is_ascii_punctuation() || "।…·•–—“”‘’".contains(c);
+    text.to_lowercase().split(sign).filter(|w| !w.is_empty()).map(str::to_owned).collect()
+}
+
+/// Where to bring something, and not what to look for.
+fn about_a_place(text: &str) -> bool {
+    const PLACE: [&str; 12] = ["address", "area", "street", "locality", "landmark", "pincode", "location", "deliver", "delivery", "delivering", "पता", "पते"];
+    words(text).iter().any(|w| PLACE.contains(&w.as_str()))
+}
+
+fn searches(text: &str) -> bool {
+    const SEARCH: [&str; 9] = ["search", "find", "khoj", "khojein", "खोज", "खोजें", "ढूंढें", "ढूँढें", "सर्च"];
+    words(text).iter().any(|w| SEARCH.contains(&w.as_str()))
+}
+
 fn id_words(id: &str) -> String {
     let id = id.rsplit('/').next().unwrap_or_default();
     let mut out = String::new();
@@ -61,8 +83,23 @@ fn id_words(id: &str) -> String {
 }
 
 impl Node {
+    /// Wide, low and near the top: so looks the search bar of a shop, in which only an example such as "watches" stands. The example changes each moment.
+    pub fn looks_like_search(&self, width: i32, height: i32) -> bool {
+        let [left, top, right, bottom] = self.r#box;
+        let (wide, high) = (right - left, bottom - top);
+        // An address stands in such a bar too, and it has commas, numbers and many words.
+        let name = self.own_words();
+        let example = words(&name).len() <= 4 && !name.contains(|c: char| c == ',' || c.is_ascii_digit()) && !about_a_place(&name);
+        let place = wide * 100 >= width * 50 && high * 200 >= height * 3 && high * 100 <= height * 8 && bottom * 100 <= height * 30;
+        self.clickable && !self.editable && !self.disabled && width > 0 && place && example
+    }
+
     fn is_item(&self) -> bool {
         self.editable || self.clickable || self.checkable
+    }
+
+    fn for_a_place(&self) -> bool {
+        [&self.hint, &self.label, &self.description].into_iter().any(|t| about_a_place(t))
     }
 
     fn own_words(&self) -> String {
@@ -99,6 +136,102 @@ impl Node {
 }
 
 impl Screen {
+    /// The field in which this app searches.
+    pub fn search_field(&self) -> Option<&Node> {
+        let named = |n: &&Node| [&n.hint, &n.label, &n.description].into_iter().any(|t| searches(t)) || searches(&id_words(&n.id));
+        self.items.iter().filter(|n| n.editable && !n.disabled && !n.is_private() && !n.for_a_place()).find(named)
+    }
+
+    /// The only field here. After a tap on "Search" it is the one, also when nothing on it says so.
+    pub fn only_field(&self) -> Option<&Node> {
+        let mut fields = self.items.iter().filter(|n| n.editable && !n.disabled);
+        fields.next().filter(|n| fields.next().is_none() && !n.is_private() && !n.for_a_place() && !self.asks_for_a_place())
+    }
+
+    /// What a shop says when it does not come to this address, or None.
+    pub fn brings_nothing(&self) -> Option<String> {
+        const SAYS: [&str; 10] = [
+            "unserviceable",
+            "not serviceable",
+            "dont deliver",
+            "do not deliver",
+            "not delivering",
+            "not deliver",
+            "unavailable in your",
+            "services in your area",
+            "not available in your",
+            "not in your area",
+        ];
+        let says = |text: &String| text.len() <= 160 && SAYS.iter().any(|s| words(&text.replace(['\'', '’'], "")).join(" ").contains(s));
+        self.items.iter().map(Node::own_words).find(says)
+    }
+
+    /// The one text field inside this item. A model often names the frame around it.
+    pub fn field_inside(&self, number: i64) -> Option<i64> {
+        let frame = self.items.iter().find(|n| n.number == number)?.r#box;
+        let inside = |b: [i32; 4]| b[2] > b[0] && b[0] >= frame[0] && b[1] >= frame[1] && b[2] <= frame[2] && b[3] <= frame[3];
+        let mut fields = self.items.iter().filter(|n| n.editable && !n.disabled && inside(n.r#box));
+        fields.next().filter(|n| fields.next().is_none() && !n.is_private()).map(|n| n.number)
+    }
+
+    /// A page such as "Select delivery address". Its field looks for places.
+    pub fn asks_for_a_place(&self) -> bool {
+        const ASKS: [&str; 8] = ["select", "choose", "enter", "change", "add", "confirm", "your", "search"];
+        let asks = |text: &str| text.len() <= 40 && about_a_place(text) && words(text).iter().any(|w| ASKS.contains(&w.as_str()));
+        self.items.iter().any(|n| !n.clickable && asks(&n.own_words()))
+    }
+
+    /// What opens the search, but not what searches with the voice or a picture.
+    pub fn search_button(&self, tried: &[i64]) -> Option<&Node> {
+        const OTHER: [&str; 17] = [
+            "voice", "image", "photo", "camera", "lens", "clear", "close", "back", "filter", "filters", "mic", "recent", "remove", "delete", "history",
+            "results", "scan",
+        ];
+        let owners = self.owners();
+        let fits = |(i, node): (usize, &'_ Node)| {
+            let name = self.name_with(&owners, i);
+            let all = format!("{name} {}", id_words(&node.id));
+            let ok = node.is_item() && !node.editable && !node.disabled && !tried.contains(&node.number) && name.len() <= 60 && searches(&all);
+            (ok && !words(&all).iter().any(|w| OTHER.contains(&w.as_str()))).then_some((name.len(), i))
+        };
+        self.items.iter().enumerate().filter_map(fits).min().map(|(_, i)| &self.items[i])
+    }
+
+    /// What can be a search bar without a name, the highest first.
+    pub fn search_bar(&self, tried: &[i64]) -> Option<&Node> {
+        let bars = self.items.iter().filter(|n| n.looks_like_search(self.width, self.height) && !tried.contains(&n.number));
+        bars.max_by_key(|n| n.r#box[3] - n.r#box[1])
+    }
+
+    /// The only item with exactly this name.
+    pub fn only_named(&self, name: &str) -> Option<i64> {
+        let wanted = words(name);
+        let owners = self.owners();
+        let mut all =
+            self.items.iter().enumerate().filter(|(i, n)| n.is_item() && !n.disabled && !wanted.is_empty() && words(&self.name_with(&owners, *i)) == wanted);
+        all.next().filter(|_| all.next().is_none()).map(|(_, n)| n.number)
+    }
+
+    /// The items with these words in their name, first those that begin with them. The second value says how many begin with them.
+    pub fn named(&self, wanted: &str) -> (Vec<String>, usize) {
+        let wanted = format!(" {} ", words(wanted).join(" "));
+        let owners = self.owners();
+        let (mut first, mut later) = (Vec::new(), Vec::new());
+        for (i, node) in self.items.iter().enumerate().filter(|(_, n)| n.is_item() && !n.editable && !n.disabled) {
+            let name = self.name_with(&owners, i);
+            let line = format!("[{}] {} \"{}\"", node.number, node.role(), cut(name.clone(), 80));
+            match format!(" {} ", words(&name).join(" ")).find(&wanted) {
+                _ if wanted.trim().is_empty() => {}
+                Some(0) => first.push(line),
+                Some(_) => later.push(line),
+                None => {}
+            }
+        }
+        let begin = first.len();
+        first.extend(later);
+        (first, begin)
+    }
+
     pub fn is_terminal(&self) -> bool {
         TERMINALS.iter().any(|t| self.package.starts_with(t))
     }
@@ -179,9 +312,7 @@ impl Screen {
                 } else if node.editable && node.text.is_empty() {
                     line.push_str(" (empty)");
                 } else if node.editable {
-                    // The gate reads "(empty)", as in the views of the computer and of the browser.
-                    let value = cut(squash(&node.text), 300);
-                    line.push_str(&if value.is_empty() { " (empty)".to_owned() } else { format!(" value=\"{value}\"") });
+                    line.push_str(&format!(" value=\"{}\"", cut(squash(&node.text), 300)));
                 }
                 if node.checkable {
                     line.push_str(if node.checked { " (checked)" } else { " (not checked)" });
@@ -211,8 +342,10 @@ impl Screen {
             out.push('\n');
             last = line;
         }
-        if out.len() == start {
-            out.push_str("This app gives no text. Use look_at_screen.\n");
+        // A game often gives only its name: a few words and nothing to tap.
+        let body = &out[start..];
+        if body.len() < FEW && !body.lines().any(|line| line.starts_with('[')) {
+            out.push_str("This app gives no text. Use see.\n");
         }
         out
     }
@@ -226,6 +359,34 @@ mod tests {
 
     fn screen(items: serde_json::Value) -> Screen {
         serde_json::from_value(json!({ "app": "Test", "package": "in.test", "title": "Inbox", "items": items })).unwrap()
+    }
+
+    #[test]
+    fn knows_the_search_of_an_app_and_who_is_meant() {
+        let s = screen(json!([
+            { "ref": 1, "class": "android.widget.ImageButton", "clickable": true, "description": "Voice search" },
+            { "ref": 2, "class": "android.view.ViewGroup", "clickable": true, "id": "com.whatsapp:id/my_search_bar" },
+            { "ref": 3, "parent": 1, "text": "Ask Meta AI or Search" },
+            { "ref": 4, "class": "android.view.ViewGroup", "clickable": true },
+            { "ref": 5, "parent": 3, "text": "Papa" },
+            { "ref": 6, "parent": 3, "text": "Mummy kahan hai?" },
+            { "ref": 7, "class": "android.view.ViewGroup", "clickable": true },
+            { "ref": 8, "parent": 6, "text": "Mummy ❤️" },
+            { "ref": 9, "parent": 6, "text": "Khana kha liya?" },
+            { "ref": 10, "class": "android.widget.EditText", "editable": true, "hint": "Message" },
+        ]));
+        assert_eq!(s.search_button(&[]).unwrap().number, 2);
+        assert!(s.search_button(&[2]).is_none() && s.search_field().is_none());
+        let (lines, begin) = s.named("mummy");
+        assert_eq!((lines.len(), begin), (2, 1));
+        assert!(lines[0].starts_with("[7] "), "{lines:?}");
+        assert!(s.named("Mum").0.is_empty() && s.named(" ").0.is_empty());
+        let s = screen(json!([
+            { "ref": 1, "class": "android.widget.ImageView", "clickable": true, "description": "खोजें" },
+            { "ref": 2, "class": "android.view.View", "clickable": true, "text": "मम्मी, नमस्ते" },
+            { "ref": 3, "class": "android.widget.EditText", "editable": true, "id": "in.test:id/search_src_text" },
+        ]));
+        assert_eq!((s.search_button(&[]).unwrap().number, s.search_field().unwrap().number, s.named("मम्मी").1), (1, 3, 1));
     }
 
     #[test]
@@ -295,5 +456,37 @@ mod tests {
     fn knows_terminals() {
         assert!(Screen { package: "com.termux".into(), ..Screen::default() }.is_terminal());
         assert!(!Screen { package: "com.whatsapp".into(), ..Screen::default() }.is_terminal());
+    }
+
+    #[test]
+    fn finds_a_search_bar_that_only_shows_an_example() {
+        let item = |number: i64, name: &str, r#box: [i32; 4]| Node { number, description: name.into(), clickable: true, r#box, ..Node::default() };
+        // As on the first page of a shop: the address, the bar, a banner.
+        let items = vec![item(1, "Hostel, Main Road", [44, 277, 805, 354]), item(2, "watches", [169, 428, 834, 478]), item(3, "", [45, 750, 1035, 1230])];
+        let screen = Screen { items, width: 1080, height: 2400, ..Screen::default() };
+        assert!(screen.search_button(&[]).is_none());
+        assert_eq!(screen.search_bar(&[]).unwrap().number, 2);
+        assert!(screen.search_bar(&[2]).is_none(), "the address is no search");
+        // What comes after a tap on an address.
+        let field = Node { number: 4, editable: true, hint: "Search by area, street name".into(), ..Node::default() };
+        let title = Node { number: 5, text: "Select delivery address".into(), ..Node::default() };
+        let place = Screen { items: vec![title, Node { hint: String::new(), ..field.clone() }], ..Screen::default() };
+        assert!(place.only_field().is_none());
+        for (text, says) in
+            [("Sorry! We don’t deliver here", true), ("We've temporarily shut down services in your area", true), ("Delivery in 10 minutes", false)]
+        {
+            let shop = Screen { items: vec![Node { text: text.into(), ..Node::default() }], ..Screen::default() };
+            assert_eq!(shop.brings_nothing().is_some(), says, "{text}");
+        }
+        assert!(Screen { items: vec![field], ..Screen::default() }.search_field().is_none());
+        assert_eq!((screen.only_named("Watches"), screen.only_named("shoes")), (Some(2), None));
+    }
+
+    #[test]
+    fn finds_the_field_in_a_frame_and_no_other_one() {
+        let item = |number, editable, place| Node { number, editable, r#box: place, ..Node::default() };
+        let screen = |field| Screen { items: vec![item(1, false, [40, 100, 900, 220]), item(2, true, field)], ..Screen::default() };
+        assert_eq!(screen([120, 110, 800, 210]).field_inside(1), Some(2));
+        assert_eq!(screen([40, 1900, 900, 2000]).field_inside(1), None, "a message field below is not in it");
     }
 }

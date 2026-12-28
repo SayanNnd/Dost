@@ -3,6 +3,7 @@ package `in`.dost.mobile
 import android.accessibilityservice.AccessibilityService
 import android.content.Context
 import android.content.Intent
+import android.graphics.Rect
 import android.media.AudioManager
 import android.net.Uri
 import android.view.KeyEvent
@@ -24,14 +25,22 @@ object Hands {
         "type" -> service().type(args.optInt("ref"), args.getString("text"), args.optBoolean("replace"))
         "enter" -> service().enter(args.optInt("ref"))
         "key" -> service().key(args.getString("key"))
-        "scroll" -> service().scroll(args.getString("direction") == "down")
+        "scroll" -> service().scroll(args.getString("direction"), args.optBoolean("quick"))
         "picture" -> service().picture()
+        "glance" -> service().glance()
+        "shot" -> service().shot(args.optJSONArray("only")?.let { Rect(it.getInt(0), it.getInt(1), it.getInt(2), it.getInt(3)) })
+        "stroke" -> {
+            fun at(key: String) = args.getDouble(key).toFloat()
+            service().stroke(at("x"), at("y"), at("to_x"), at("to_y"), args.getLong("ms"))
+        }
         "circle" -> service().circle(args.optInt("ref"), args.getLong("seconds"))
         "wipe" -> HandsService.now?.wipe() ?: "Done."
         "web" -> Reader.read(context, args.getString("url"), args.getString("script"))
         "apps" -> apps(context)
         "launch" -> {
             val intent = context.packageManager.getLaunchIntentForPackage(args.getString("package")) ?: throw Refused("This app cannot be opened.")
+            // Some apps have two icons.
+            args.optString("icon").takeIf { it.isNotEmpty() }?.let { intent.setClassName(args.getString("package"), it) }
             start(context, intent)
         }
         "url" -> {
@@ -39,13 +48,19 @@ object Hands {
             if (url.scheme != "https" && url.scheme != "http") throw Refused("Dost opens only http and https addresses.")
             start(context, Intent(Intent.ACTION_VIEW, url).addCategory(Intent.CATEGORY_BROWSABLE))
         }
-        "dial" -> dial(context, args.getString("number"))
+        "dialler" -> dialler(context, args.getString("number"))
+        "contacts" -> Daily.contacts(context, args.getString("name"))
+        "dial" -> Daily.dial(context, args.getString("number"))
+        "sms" -> Daily.sms(context, args.getString("number"), args.getString("text"))
+        "alarm" -> Daily.alarm(context, args)
+        "event" -> Daily.event(context, args)
+        "setting" -> Daily.setting(context, args.getString("what"), args.optString("value"))
         "media" -> media(context, args.getString("action"))
         else -> throw Refused("The phone has no command $name.")
     }
 
     /** Opens the dialler with a number, or an empty one. Only the user can start the call, so the panel leaves the green button free. */
-    fun dial(context: Context, number: String): String {
+    fun dialler(context: Context, number: String): String {
         val clean = number.mapNotNull { if (it == '+') "+" else it.digitToIntOrNull()?.toString() }.joinToString("")
         return start(context, Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", clean, null))).also { Dost.stepAside() }
     }
@@ -59,10 +74,15 @@ object Hands {
         return "Opened."
     }
 
+    /** Android reads each name from the file of its app, and for all of them that takes seconds. A new version or language has a new key. */
+    private val names = java.util.concurrent.ConcurrentHashMap<String, String>()
+
     private fun apps(context: Context): JSONArray {
         val packages = context.packageManager
         val all = packages.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
-        return JSONArray(all.map { JSONObject().put("name", it.loadLabel(packages).toString()).put("package", it.activityInfo.packageName) })
+        return JSONArray(all.map { val about = it.activityInfo
+            val key = "${about.packageName}/${about.name} ${about.applicationInfo.sourceDir} ${context.resources.configuration.locales}"
+            JSONObject().put("name", names.getOrPut(key) { it.loadLabel(packages).toString() }).put("package", it.activityInfo.packageName).put("icon", it.activityInfo.name) })
     }
 
     private fun media(context: Context, action: String): String {

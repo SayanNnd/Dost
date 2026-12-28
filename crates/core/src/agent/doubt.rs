@@ -180,7 +180,9 @@ fn box_gone(now: &str, before: &str, earlier: &str) -> bool {
 
 /// These actions can end in a message that they did not work. A page or a window that opens brings words about other things.
 fn can_fail(name: &str) -> bool {
-    !only_looks(name) && !["open_app", "open_website", "open_url", "open_folder", "switch_window", "scroll", "media", "draw"].contains(&name)
+    !only_looks(name)
+        && !["open_app", "open_website", "open_url", "open_folder", "switch_window", "scroll", "find", "drag", "swipe", "sling", "play_chess", "media", "draw"]
+            .contains(&name)
 }
 
 fn program(call: &ToolCall) -> String {

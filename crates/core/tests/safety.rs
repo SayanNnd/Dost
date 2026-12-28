@@ -4,7 +4,7 @@ use dost_core::{
     Error, LocalBoxFuture, Result,
     agent::{
         run::{Gate, Verdict},
-        safety::{Answer, Confirm, Decide, Reply, SafetyGate, agree, is_priced, is_risky, read_reply},
+        safety::{Answer, Confirm, Decide, Reply, SafetyGate, agree, is_about_the_place, is_priced, is_risky, read_reply},
         tool::{Args, Facts, Output, Tool},
     },
 };
@@ -399,4 +399,40 @@ async fn leaving_a_game_asks_also_when_prism_sees_no_risk_and_a_yes_lets_it_go()
     assert_eq!(calm.0.get(), 1);
     assert!(matches!(gate.check(&key("press delete"), &Args::new()).await, Ok(Verdict::Go)));
     assert_eq!(calm.0.get(), 1);
+}
+
+#[test]
+fn where_the_user_is_and_where_an_order_goes_needs_a_yes() {
+    for name in [
+        "Use Current Location, Use Current Location",
+        "Turn on location",
+        "Enable device location",
+        "Confirm location",
+        "Change Address",
+        "Location",
+        "Deliver to this address",
+        "Home, 12 Main Road, Guwahati, Assam 781015, India",
+        "to deliver to: Home, 12 Main Road, Assam",
+    ] {
+        assert!(is_about_the_place(&format!("tap the button \"{name}\"")), "{name}");
+    }
+    let picture = |name: &str, shows: &str| is_about_the_place(&format!("click \"{name}\". The window shows: {shows}"));
+    assert!(picture("Confirm & proceed", "a map with a pin, Select your location"));
+    assert!(!picture("Confirm & proceed", "a game with a board") && !picture("green Play button", "a map, your location"));
+    for action in [
+        "tap the button \"Add to cart\"",
+        "tap the button \"Address book\"",
+        "tap the button \"Men Shirt, ₹151, 185, 18% off, with COD\"",
+        "type \"use my location\"",
+        "tap the button \"Continue shopping\"",
+    ] {
+        assert!(!is_about_the_place(action), "{action}");
+    }
+}
+
+#[test]
+fn a_price_in_the_example_of_a_search_field_is_no_purchase() {
+    let click = |name: &str| is_priced(&format!("click \"{name}\". The window shows: food"));
+    assert!(!click("search field Try 'Eatright', which says Pizza under ₹400"));
+    assert!(click("search bar, Buy for ₹400") && click("Pizza ₹400"));
 }

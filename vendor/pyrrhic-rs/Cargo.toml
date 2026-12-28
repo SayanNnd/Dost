@@ -1,0 +1,7 @@
+[package]
+name = "pyrrhic-rs"
+version = "0.2.0"
+edition = "2024"
+license = "MIT"
+publish = false
+description = "Stands in for the endgame files of the chess engine, which Dost does not have. The real library does not compile for ARM phones."

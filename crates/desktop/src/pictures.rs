@@ -98,10 +98,10 @@ fn args(value: Value) -> Args {
 }
 
 /// The numbers of things in a picture begin here, far above the numbers of the driver.
-const FIRST: u64 = 90001;
+pub const FIRST: u64 = 90001;
 
 /// The number of a picture item, and the name behind it: 90004, "[90004]" or "[90004] green pig".
-fn numbered(target: &Value) -> Option<(u64, String)> {
+pub fn numbered(target: &Value) -> Option<(u64, String)> {
     let (number, name) = match target.as_str() {
         None => (target.as_u64()?, ""),
         Some(text) => {
@@ -246,6 +246,23 @@ fn hint(scene: &Scene) -> &'static str {
     if placed && empty { "No piece waits outside the squares any more.\n" } else { "" }
 }
 
+/// A picture for the model: what it shows, and its things with numbers.
+pub fn lines(scene: &Scene, area: &Value, note: &str) -> String {
+    let corner = |key: &str| (area[key].as_i64().unwrap_or(0), area[if key == "x" { "width" } else { "height" }].as_i64().unwrap_or(1).max(1));
+    let third = |at: i32, key: &str| ((i64::from(at) - corner(key).0) * 3 / corner(key).1).clamp(0, 2) as usize;
+    let mut text = format!("\nSeen in a picture of this window: {}\n{note}{}", scene.shows, hint(scene));
+    let over = is_over(&scene.shows);
+    for (number, thing) in (FIRST..).zip(&scene.things) {
+        // After the end, an empty square only invites the model to fill it.
+        if over && (is_empty_place(&thing.words) || thing.words.contains(IN_PLACE)) {
+            continue;
+        }
+        let (row, column) = (["top", "middle", "bottom"][third(thing.y, "y")], ["left", "center", "right"][third(thing.x, "x")]);
+        let _ = writeln!(text, "[{number}] picture \"{}\" ({row} {column})", cut(&thing.words, 80));
+    }
+    text
+}
+
 /// Dost's own window lets clicks through for a moment, also when a stop drops this work.
 pub(crate) struct Through<'a, W: World>(pub &'a W);
 
@@ -296,18 +313,7 @@ impl<W: World> Desktop<W> {
             (Ok(_), _) => return String::new(),
             (Err(error), _) => return format!("\n(A part of this window is a picture, but Dost could not look at it: {error})"),
         };
-        let corner = |key: &str| (area[key].as_i64().unwrap_or(0), area[if key == "x" { "width" } else { "height" }].as_i64().unwrap_or(1).max(1));
-        let third = |at: i32, key: &str| ((i64::from(at) - corner(key).0) * 3 / corner(key).1).clamp(0, 2) as usize;
-        let mut text = format!("\nSeen in a picture of this window: {}\n{note}{}", scene.shows, hint(&scene));
-        let over = is_over(&scene.shows);
-        for (number, thing) in (FIRST..).zip(&scene.things) {
-            // After the end, an empty square only invites the model to fill it.
-            if over && (is_empty_place(&thing.words) || thing.words.contains(IN_PLACE)) {
-                continue;
-            }
-            let (row, column) = (["top", "middle", "bottom"][third(thing.y, "y")], ["left", "center", "right"][third(thing.x, "x")]);
-            let _ = writeln!(text, "[{number}] picture \"{}\" ({row} {column})", cut(&thing.words, 80));
-        }
+        let text = lines(&scene, &area, note);
         self.scene.replace(Some(Known { scene, at: Instant::now(), area, place, squares }));
         text
     }

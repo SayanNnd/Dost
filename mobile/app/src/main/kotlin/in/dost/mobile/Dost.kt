@@ -64,6 +64,12 @@ object Dost {
     private var unheard = false
     val lines = mutableListOf<Line>()
 
+    /** Listening to a call for signs of fraud: Dost asks in each call, and only a yes starts it. */
+    enum class Guard { OFF, ASKS, ON }
+    var guard = Guard.OFF; private set
+    /** What Dost heard that is strange, and if it is surely dangerous. It stays until the user takes it away. */
+    var warning: Pair<Boolean, String>? = null; private set
+
     /** The panel is on the screen: from the first word until some seconds after the last one. */
     var open = false; private set
     var hasKey = false; private set
@@ -107,6 +113,7 @@ object Dost {
     }
     private val leave = Runnable {
         open = false
+        if (guard == Guard.ASKS) guard = Guard.OFF // No answer is a no.
         changed()
     }
 
@@ -144,7 +151,12 @@ object Dost {
             if (inCall) {
                 speaker.stop()
                 written = true
-            } else if (writing && !busy) {
+                offerGuard()
+            } else if (guard != Guard.OFF) {
+                endGuard()
+                stay()
+            }
+            if (!inCall && writing && !busy) {
                 writing = false // The voice works again.
                 stay()
             }
@@ -158,6 +170,7 @@ object Dost {
         app.registerReceiver(object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
                 locked = !power.isInteractive || Assistant.locked(context)
+                if (intent.action == Intent.ACTION_USER_PRESENT && offers) offerGuard()
                 again()
             }
         }, IntentFilter(Intent.ACTION_SCREEN_OFF).apply { addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_USER_PRESENT) })
@@ -173,13 +186,15 @@ object Dost {
         listening = false
         wanted = false
         closedBy = null
+        guard = Guard.OFF
+        warning = null
         state = "idle"
         live = ""
         question = null
         lesson = null
         help = false
         val size = context.resources.displayMetrics
-        val config = JSONObject().put("folder", context.filesDir.path).put("display", "${size.widthPixels}x${size.heightPixels} at ${size.densityDpi} dpi")
+        val config = JSONObject().put("folder", context.filesDir.path).put("display", "${size.widthPixels}x${size.heightPixels} at ${size.densityDpi} dpi").put("device", android.os.Build.MODEL)
         // Only the debug build can talk to another server than Sarvam, for the tests.
         if (BuildConfig.DEBUG) context.getSharedPreferences("test", Context.MODE_PRIVATE).getString("fixed", null)?.let { config.put("fixed", JSONObject(it)) }
         val now = Native.open(config.toString().toByteArray())
@@ -210,6 +225,11 @@ object Dost {
 
     /** Closes the microphone at once. Work and voice go on. */
     fun mute() {
+        if (guard == Guard.ON) { // The button closes what is open now.
+            endGuard()
+            stay()
+            return changed()
+        }
         muted = true
         stopListening()
         stay()
@@ -231,7 +251,7 @@ object Dost {
             mic.others || silent -> Why.OTHER_APP
             else -> null
         }
-        val open = wanted && closedBy == null
+        val open = guard == Guard.ON || wanted && closedBy == null
         if (open == listening) return
         listening = open
         if (open) return mic.start()
@@ -240,11 +260,89 @@ object Dost {
         if (wanted) tell("rest")
     }
 
+    /** This call has no offer yet, because the phone is locked. */
+    private var offers = false
+
+    private fun offerGuard() {
+        warning = null
+        offers = choice.optBoolean("guard") && hasKey && HandsService.now != null && Calls.active && guard == Guard.OFF
+        if (!offers || locked) return
+        offers = false
+        guard = Guard.ASKS
+        reveal()
+        changed()
+    }
+
+    fun refuseGuard() {
+        if (guard == Guard.ASKS) guard = Guard.OFF
+        stay()
+        changed()
+    }
+
+    /** After a yes, and with the service for the microphone: Talk.guard. */
+    fun startGuard() {
+        if (!Calls.active || guard == Guard.ON) return refuseGuard()
+        tapped = false
+        fresh {
+            tell("guard") // First, so that no sound of the call goes to the part that takes requests.
+            guard = Guard.ON
+        }
+        reveal()
+        changed()
+    }
+
+    private fun endGuard() {
+        offers = false
+        if (guard == Guard.ON) {
+            fresh {
+                tell("guard_stop")
+                guard = Guard.OFF
+            }
+        } else guard = Guard.OFF
+    }
+
+    /** The microphone for a call hears both sides, and the one for Dost only the user. So it starts again. */
+    private fun fresh(change: () -> Unit) {
+        if (listening) mic.stop()
+        listening = false
+        change()
+        ears()
+    }
+
+    fun dismiss() {
+        warning = null
+        stay()
+        changed()
+    }
+
+    /** What the engine heard in the call: `watch` in crates/android/src/guard.rs. */
+    private fun guarded(level: String, why: String) {
+        if (guard != Guard.ON) return
+        when (level) {
+            "careful", "danger" -> {
+                if (warning?.first == true && level == "careful") return
+                warning = (level == "danger") to why
+                Feel.warn(context, level == "danger")
+            }
+            "failed" -> guardFailed(why)
+            else -> return
+        }
+        reveal()
+    }
+
+    private fun guardFailed(why: String) {
+        endGuard()
+        add("error", "Dost does not listen to this call any more. $why")
+        reveal()
+        changed()
+    }
+
     /** Somebody makes a sound after a quiet time. From the thread of the microphone. */
     fun heardSound() { main.post(::changed) }
 
     /** The microphone runs, and Android gives only silence. */
     fun silenced() {
+        if (guard == Guard.ON) return guardFailed("Android gives it no sound, because the call has the microphone.")
         if (tapped) return micFailed(if (Calls.active) "The call has the microphone now. Type here what you need." else "Another app uses the microphone. You can type here.")
         silent = true
         again()
@@ -288,6 +386,7 @@ object Dost {
     }
 
     fun micFailed(why: String) {
+        if (guard != Guard.OFF) return guardFailed(why)
         writing = true
         wanted = false
         tapped = false
@@ -314,6 +413,8 @@ object Dost {
     fun stopAll() {
         speaker.stop() // At once. The engine needs a moment.
         muted = false
+        endGuard()
+        warning = null
         stopListening()
         tell("stop")
         writing = false
@@ -356,7 +457,11 @@ object Dost {
         }
     }
 
+    /** Only the test receiver of a debug build sets this, to see what Dost does and what comes back. */
+    var trace: ((String) -> Unit)? = null
+
     private fun call(from: Long, call: JSONObject) {
+        val began = android.os.SystemClock.uptimeMillis()
         val answer = JSONObject().put("do", "answer").put("id", call.getLong("id"))
         try {
             answer.put("value", Hands.run(context, call.getString("name"), call.getJSONObject("args")))
@@ -364,6 +469,7 @@ object Dost {
             answer.put("error", (error as? Hands.Refused)?.message ?: "Android refused this: ${error.javaClass.simpleName}.")
         }
         send(answer, from)
+        trace?.invoke("${android.os.SystemClock.uptimeMillis() - began} ms ${call.getString("name")} ${call.getJSONObject("args")} -> ${(answer.opt("error") ?: answer.opt("value")).toString().take(160)}")
     }
 
     /** The first sound of an answer is there, or there is no way to play it. */
@@ -386,6 +492,7 @@ object Dost {
         if (closed || aside) return
         folded = false
         open = true
+        if (warning != null) return
         // Slow readers need about a second for ten letters.
         val words = lines.lastOrNull()?.takeIf { it.kind == "dost" && written || it.kind == "error" }?.text?.length ?: 0
         if (state == "idle" && question == null && lesson == null && !writing) main.postDelayed(if (listening || wanted || muted) fold else leave, maxOf(if (elder) ELDER_SHOWN_FOR else SHOWN_FOR, words * 100L))
@@ -429,14 +536,18 @@ object Dost {
             "dost" -> {
                 add(type, event.getString("payload"))
                 // The user hears the answer, so its words stay out of sight. See `reply` in ui/overlay.js.
-                written = !voice || Calls.active
+                // Nobody can tap a link that they only hear.
+                written = !voice || Calls.active || "https://" in event.getString("payload")
                 unheard = true
             }
             "error" -> event.getString("payload").let {
                 add(type, it)
                 if (it.startsWith("No sound:")) written = true
             }
-            "step" -> step(event.getJSONObject("payload"))
+            "step" -> event.getJSONObject("payload").let {
+                trace?.invoke("STEP $it")
+                step(it)
+            }
             "buttons" -> buttons = event.getJSONArray("payload").let { it.getString(0) to it.getString(1) }
             "ask" -> {
                 question = words(event)
@@ -457,6 +568,7 @@ object Dost {
                 context.getSharedPreferences("dost", Context.MODE_PRIVATE).edit().putBoolean("hasKey", hasKey).putBoolean("elder", elder).putString("language", choice.optString("language")).putString("size", choice.optString("size")).apply()
                 return changed()
             }
+            "guard" -> return event.getJSONObject("payload").let { guarded(it.getString("level"), it.getString("why")) }
             "due" -> closed = false
             else -> return // Times, for a report.
         }
@@ -489,17 +601,28 @@ object Dost {
 
     private fun words(name: String, args: JSONObject) = when (name) {
         "read_screen" -> "Reading the screen"
-        "open_app" -> "Opening ${args.optString("name")}"
+        "open_app" -> "Opening ${args.optString("name")}" + args.optString("find").let { if (it.isBlank()) "" else " and finding $it" }
+        "find" -> "Finding ${args.optString("name")}"
         "look_up" -> "Looking it up"
         "read_website" -> "Reading ${site(args.optString("url"))}"
         "open_website" -> "Opening ${args.optString("url")}"
         "click" -> "Tapping"
         "type" -> "Typing \"${args.optString("text")}\""
         "press_key" -> "Pressing ${args.optString("key").replace('_', ' ')}"
-        "scroll" -> "Scrolling ${args.optString("direction")}"
-        "look_at_screen" -> "Looking at a picture of the screen"
         "check_fraud" -> "Looking for signs of a fraud"
         "call_family" -> "Opening the dialler"
+        "scroll" -> "Scrolling ${args.optString("direction")}" + if (args.optInt("times") > 1) ". Say \"stop\" to end it" else ""
+        "look_at_screen", "see" -> "Looking at a picture of the screen"
+        "tap_picture" -> "Tapping"
+        "drag" -> "Moving something"
+        "swipe" -> "Swiping"
+        "alarm" -> if (args.has("timer_seconds")) "Starting a timer" else "Setting an alarm for ${args.optString("time")}"
+        "call" -> "Calling ${args.optString("to")}"
+        "sms" -> "Writing an SMS to ${args.optString("to")}"
+        "event" -> "Writing in the calendar: ${args.optString("title")}"
+        "phone_setting" -> "Setting: ${args.optString("what").replace('_', ' ')} ${args.optString("value")}".trim()
+        "sling" -> "Shooting at ${args.optInt("angle")}°"
+        "play_chess" -> "Playing chess. Say \"stop\" to end it"
         "draw" -> "Showing it on your screen"
         "media" -> "Sound: ${args.optString("action").replace('_', ' ')}"
         "wait_for_user" -> "Continuing"

@@ -8,16 +8,26 @@ import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioRecord
 import android.media.MediaRecorder
+import android.os.Build
 import android.os.Bundle
+import android.text.Editable
 import android.text.InputType
+import android.text.TextWatcher
 import android.util.Log
+import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
+import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction
+import android.widget.FrameLayout
+import android.window.OnBackInvokedDispatcher
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import kotlin.concurrent.thread
+import kotlin.math.abs
 import org.json.JSONObject
 
 abstract class Page : Activity() {
@@ -113,5 +123,127 @@ class PictureActivity : Activity() {
         val column = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         for (row in colors.chunked(2)) column.addView(LinearLayout(this).apply { for (color in row) addView(View(context).apply { setBackgroundColor(color) }, LinearLayout.LayoutParams(0, -1, 1f)) }, LinearLayout.LayoutParams(-1, 0, 1f))
         setContentView(column)
+    }
+}
+
+/** Built like an app for short videos: pages that a finger moves up, inside a pager that goes sideways to the next tab. Both fill the screen. */
+class FeedActivity : Activity() {
+    private var reel = 1
+    private var tab = 0
+    private lateinit var name: TextView
+
+    private fun show() {
+        name.text = if (tab == 0) "Reel $reel" else "Messages"
+        Log.i("practice", JSONObject().put("tab", tab).put("reel", reel).toString())
+    }
+
+    private inner class Feed : FrameLayout(this) {
+        private var from = 0f
+
+        override fun getAccessibilityClassName() = "androidx.recyclerview.widget.RecyclerView"
+
+        override fun onInitializeAccessibilityNodeInfo(info: AccessibilityNodeInfo) {
+            super.onInitializeAccessibilityNodeInfo(info)
+            info.isScrollable = true
+            if (reel > 1) info.addAction(AccessibilityAction.ACTION_SCROLL_BACKWARD)
+            if (reel < 40) info.addAction(AccessibilityAction.ACTION_SCROLL_FORWARD)
+        }
+
+        @Suppress("ClickableViewAccessibility")
+        override fun onTouchEvent(event: MotionEvent): Boolean {
+            if (event.action == MotionEvent.ACTION_DOWN) from = event.y
+            val way = from - event.y
+            if (event.action == MotionEvent.ACTION_UP && abs(way) > height / 3) {
+                reel = (reel + if (way > 0) 1 else -1).coerceIn(1, 40)
+                show()
+            }
+            return true
+        }
+    }
+
+    private inner class Tabs : FrameLayout(this) {
+        override fun getAccessibilityClassName() = "androidx.viewpager.widget.ViewPager"
+
+        override fun onInitializeAccessibilityNodeInfo(info: AccessibilityNodeInfo) {
+            super.onInitializeAccessibilityNodeInfo(info)
+            info.isScrollable = true
+            info.addAction(if (tab == 0) AccessibilityAction.ACTION_SCROLL_FORWARD else AccessibilityAction.ACTION_SCROLL_BACKWARD)
+        }
+
+        override fun performAccessibilityAction(action: Int, args: Bundle?): Boolean {
+            val next = when (action) {
+                AccessibilityNodeInfo.ACTION_SCROLL_FORWARD -> 1
+                AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD -> 0
+                else -> return super.performAccessibilityAction(action, args)
+            }
+            if (next == tab) return false
+            tab = next
+            show()
+            return true
+        }
+    }
+
+    override fun onCreate(state: Bundle?) {
+        super.onCreate(state)
+        name = TextView(this).apply { textSize = 40f; setPadding(80, 400, 0, 0) }
+        setContentView(Tabs().apply {
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
+            addView(Feed().apply {
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
+                addView(name)
+            })
+        })
+        show()
+    }
+}
+
+/** Like an app for chats: a long list, a search bar that opens the real field, and a chat that covers the list. It begins in a chat, as after a pause. */
+class ChatsActivity : Page() {
+    private val people = (1..60).map { "Friend $it" } + listOf("Mummy", "Mummy Office")
+    private var home = false
+
+    override fun onCreate(state: Bundle?) {
+        super.onCreate(state)
+        if (Build.VERSION.SDK_INT >= 33) onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT) { if (home) finish() else home() }
+        chat("Friend 3")
+    }
+
+    private fun chat(name: String) {
+        home = false
+        page.removeAllViews()
+        tell(JSONObject().put("chat", name))
+        text("Chat with $name")
+        field("Message")
+    }
+
+    private fun rows(names: List<String>) = ScrollView(this).apply {
+        addView(LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            for (name in names) addView(LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                setOnClickListener { chat(name) }
+                addView(TextView(context).apply { text = name; textSize = 24f })
+                addView(TextView(context).apply { text = "Did you ask Mummy?" })
+            })
+        })
+    }.also(page::addView)
+
+    private fun home() {
+        home = true
+        page.removeAllViews()
+        button("Ask AI or Search") {
+            page.removeAllViews()
+            val field = field("Ask AI or Search")
+            var list = rows(people)
+            field.addTextChangedListener(object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+                override fun afterTextChanged(words: Editable) {
+                    page.removeView(list)
+                    list = rows(people.filter { it.contains(words.trim(), ignoreCase = true) })
+                }
+            })
+        }
+        rows(people)
     }
 }

@@ -27,7 +27,7 @@ use super::{
         read_follow, takes_back, writes,
     },
     fraud::{CHECK_FRAUD, Found, asks_if_fraud},
-    guide::{Card, GUIDE, Lesson, Screen, Taught, Voice, asks_to_do, asks_to_learn, teach},
+    guide::{Card, GUIDE, Help, KNOWS, Lesson, Screen, Taught, Voice, asks_to_do, asks_to_learn, teach},
     planner::{PLAN, Planner},
     prompt::user_message,
     read_back::{foreign, kept},
@@ -126,6 +126,29 @@ fn is_late_yes(text: &str, spoken: &str) -> bool {
     const YES: [&str; 12] = ["yes", "yeah", "yep", "haan", "han", "haa", "ji", "हाँ", "हां", "जी", "ஆமாம்", "అవును"];
     let said = words(text);
     (1..=2).contains(&said.len()) && said.iter().all(|word| YES.contains(&word.as_str())) && words(spoken).last() != said.last()
+}
+
+/// English, and not Hindi in English letters. With only a name or a doubt it says no.
+pub fn reads_english(text: &str) -> bool {
+    const ENGLISH: [&str; 40] = [
+        "the", "a", "an", "my", "me", "to", "on", "off", "in", "and", "of", "for", "is", "it", "this", "that", "with", "from", "please", "turn", "what",
+        "when", "how", "find", "tell", "add", "set", "send", "delete", "search", "show", "read", "at", "do", "not", "your", "you", "i", "up", "where",
+    ];
+    const HINDI: [&str; 40] = [
+        "karo", "kar", "kardo", "hai", "hain", "mein", "mai", "main", "ka", "ki", "ke", "ko", "se", "par", "pe", "aur", "nahi", "mat", "kya", "kaise", "kab",
+        "kahan", "dikhao", "batao", "kholo", "bhejo", "chalao", "lagao", "do", "mujhe", "mera", "meri", "mere", "yeh", "ye", "woh", "wala", "wali", "abhi",
+        "phir",
+    ];
+    let said = words(text);
+    let has = |list: &[&str], but: &str| said.iter().filter(|w| list.contains(&w.as_str()) && w.as_str() != but).count();
+    text.is_ascii() && has(&ENGLISH, "") >= 1 && said.len() >= 3 && has(&HINDI, "do") == 0
+}
+
+/// Out of a video come whole sentences, and none of them is a request. The user says a few words to end it, or begins with the name.
+pub fn is_for_dost(text: &str) -> bool {
+    const END: [&str; 16] = ["stop", "cancel", "enough", "pause", "ruko", "ruk", "roko", "band", "bas", "रुको", "रुक", "रुकिए", "रोको", "बंद", "बस", "रुकिये"];
+    let said = words(text);
+    said.len() <= 5 && said.iter().any(|word| END.contains(&word.as_str())) || said.iter().take(2).any(|word| ["dost", "दोस्त"].contains(&word.as_str()))
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -334,6 +357,8 @@ struct Inner {
     holds: usize,
     /// The action that runs now.
     running: Option<String>,
+    /// Dost swipes through videos now, and people talk in them.
+    feed: bool,
     /// The agent works on the request, and not only a question of Dost is open.
     working: bool,
     /// What this task did so far, also before a correction or a break.
@@ -368,6 +393,8 @@ struct Inner {
     /// Actions that already used the permission in the request.
     spent: HashSet<String>,
     view: String,
+    /// The language before the user typed English.
+    before_typing: Option<String>,
     language: String,
     /// The user asked to learn. It ends with the task, but not with a question of Dost.
     lesson: bool,
@@ -511,6 +538,7 @@ impl Session {
                 side: None,
                 holds: 0,
                 running: None,
+                feed: false,
                 working: false,
                 steps: Vec::new(),
                 unseen: false,
@@ -531,6 +559,7 @@ impl Session {
                 spent: HashSet::new(),
                 view: String::new(),
                 language: language.to_owned(),
+                before_typing: None,
                 lesson: false,
                 asked_at: f64::NEG_INFINITY,
             }),
@@ -635,9 +664,31 @@ impl Session {
         }
         {
             let mut s = self.s.borrow_mut();
+            // Out of a video come words too.
+            if s.feed && !is_for_dost(text) {
+                return;
+            }
             s.unasked = s.waiting.as_ref().map(|w| w.id).filter(|id| began.question != Some(*id));
             if let Some(language) = language.filter(|_| s.wanted.is_none()) {
                 s.language = language.to_owned();
+            }
+        }
+        self.submit(text).await;
+    }
+
+    /// A request that the user typed. No microphone says its language, so questions follow the words: English for English, and else as before.
+    pub async fn typed(&self, text: &str) {
+        {
+            let mut s = self.s.borrow_mut();
+            if s.wanted.is_none() && reads_english(text) {
+                if s.before_typing.is_none() {
+                    s.before_typing = Some(s.language.clone());
+                }
+                s.language = "en-IN".into();
+            } else if let Some(before) = s.before_typing.take()
+                && s.wanted.is_none()
+            {
+                s.language = before;
             }
         }
         self.submit(text).await;
@@ -989,7 +1040,8 @@ impl Session {
              Write each number with the same digits as the text. Write only the result."
         );
         let messages = [Message::System(order), Message::User(text.to_owned())];
-        let request = ChatRequest { messages: for_model(&messages), tools: &Value::Null, signal: &Signal::new(), think: Think::No };
+        let request =
+            ChatRequest { messages: for_model(&messages), tools: &Value::Null, signal: &Signal::new(), think: Think::No, picture: None, several: false };
         self.deps.chat(request).await.ok()?.message.content.filter(|told| !told.trim().is_empty())
     }
 
@@ -1200,7 +1252,9 @@ impl Session {
         let sentence = format!("It is time for this task: {task}. Should I start?");
         let ask = Question { buttons: YES_NO, sentence: &sentence, exact: "", message: false, step: false, task: false };
         let reply = self.confirm_until(ask, &run.abort, gone).await;
-        settled.await;
+        if !run.abort.is_cancelled() {
+            settled.await;
+        }
         drop(finish);
         if run.abort.is_cancelled() {
             return;
@@ -1374,7 +1428,7 @@ impl Session {
             return;
         }
         let (run, finish) = self.begin();
-        let ask = Question { buttons: YES_NO, sentence, exact: "", step: false, task: false };
+        let ask = Question { buttons: YES_NO, sentence, exact: "", message: false, step: false, task: false };
         let reply = self.confirm_with(ask, &run.abort).await;
         if matches!(reply, Ok(Reply { answer: Answer::Yes, .. })) {
             yes.await;
@@ -1558,7 +1612,10 @@ impl Session {
                 if step.state == StepState::Running {
                     mark("first action");
                 }
-                self.s.borrow_mut().running = (step.state == StepState::Running).then(|| step.name.clone());
+                let mut s = self.s.borrow_mut();
+                s.running = (step.state == StepState::Running).then(|| step.name.clone());
+                s.feed = s.running.is_some() && step.name == "scroll" && step.args.get("times").and_then(Value::as_u64) > Some(1);
+                drop(s);
                 self.moved.notify_waiters();
             }
             self.deps.show(Show::Step(step));
@@ -1587,6 +1644,7 @@ impl Session {
             let mut s = self.s.borrow_mut();
             // An action that a stop ended in the middle: the next request must know that nobody saw its result.
             close_open_calls(&mut messages, s.running.take().is_some());
+            s.feed = false;
             s.messages = messages;
             s.steps.clone_from(&trail.borrow().steps);
             s.unseen = trail.borrow().unseen;
@@ -1623,7 +1681,9 @@ impl Session {
         match answer {
             Ok(answer) => {
                 let answer = hide_codes(&answer);
-                {
+                // A question to the user is not the end, and the words that follow belong to it.
+                let over = !answer.trim_end().ends_with(['?', '？']);
+                let corrected = {
                     let mut s = self.s.borrow_mut();
                     let corrected = s.corrected;
                     s.end_task();

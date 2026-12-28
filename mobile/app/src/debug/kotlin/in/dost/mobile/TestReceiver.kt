@@ -10,6 +10,10 @@ import org.json.JSONObject
 
 /** Lets crates/android/tests/emulator.rs set up the app and see what it shows. The test taps the real buttons. xtask/src/phone.rs shows a changed page with it. */
 class TestReceiver : BroadcastReceiver() {
+    private companion object {
+        val log = mutableListOf<String>()
+    }
+
     override fun onReceive(context: Context, intent: Intent) {
         val text = intent.getStringExtra("text")?.let { String(Base64.decode(it, Base64.DEFAULT)) }.orEmpty()
         when (intent.getStringExtra("do")) {
@@ -20,6 +24,19 @@ class TestReceiver : BroadcastReceiver() {
                 Dost.ask(-1, "save_settings", JSONObject().put("apiKey", "test-key").put("language", "hi-IN"))
             }
             "submit" -> Dost.submit(text)
+            "trace" -> { // The first one begins it, and each next one gives what came since then.
+                val said = synchronized(log) { log.joinToString("\n").also { log.clear() } }
+                Dost.trace = { line -> synchronized(log) { log += "${android.os.SystemClock.uptimeMillis() / 100 % 100000 / 10.0} $line" } }
+                return setResult(0, Base64.encodeToString(said.takeLast(200_000).toByteArray(), Base64.NO_WRAP), null)
+            }
+            "items" -> { // What Dost reads from the app in front.
+                val later = goAsync()
+                return kotlin.concurrent.thread {
+                    val items = runCatching { HandsService.now!!.screen().toString() }.getOrElse { "error: ${it.message}" }
+                    later.setResult(0, Base64.encodeToString(items.toByteArray(), Base64.NO_WRAP), null)
+                    later.finish()
+                }.let { }
+            }
             "write" -> Dost.write(true)
             "show" -> Dost.show()
             "press" -> Dost.press(text)
@@ -59,6 +76,8 @@ class TestReceiver : BroadcastReceiver() {
             .put("small", panel?.small == true)
             .put("words", panel?.findViewById<android.widget.TextView>(R.id.words)?.takeIf { it.isShown }?.text ?: "")
             .put("call", Calls.active)
+            .put("guard", Dost.guard.name)
+            .put("warned", Dost.warning != null)
             .put("assistant", Assistant.chosen(context))
             .put("service", TalkService.running)
             .put("question", Dost.question.orEmpty())

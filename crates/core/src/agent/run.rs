@@ -210,7 +210,7 @@ fn only_opens(name: &str) -> bool {
 
 /// Tools that only look or remember. The same view after one of them is no problem.
 pub(super) fn only_looks(name: &str) -> bool {
-    ["note", CHECKLIST, CALCULATE].contains(&name) || ["read_", "look_", "list_"].iter().any(|start| name.starts_with(start))
+    ["note", CHECKLIST, CALCULATE, "see"].contains(&name) || ["read_", "look_", "list_"].iter().any(|start| name.starts_with(start))
 }
 
 /// A call that does more than look.
@@ -220,7 +220,20 @@ fn did_something(message: &Message) -> bool {
 
 /// The text of a window can stay the same after these, also when they worked: a game, a volume, a drawing.
 fn may_work_unseen(name: &str) -> bool {
-    ["press_key", "mouse", "drag", "moves", "media", "click_picture", "paint"].contains(&name)
+    ["press_key", "mouse", "drag", "moves", "media", "click_picture", "tap_picture", "swipe", "sling", "play_chess", "paint"].contains(&name)
+}
+
+/// An action on an item that only its number says. After another action that number can belong to something else.
+fn has_no_name(call: &ToolCall) -> bool {
+    let args: Value = serde_json::from_str(&call.function.arguments).unwrap_or_default();
+    // A text field does not change into another one, and "type" looks if it still is one.
+    call.function.name != "type" && !args["ref"].is_null() && args["name"].as_str().is_none_or(|name| name.trim().is_empty())
+}
+
+/// The first line of a view says which app or window it is. Dost puts what it did before that.
+fn same_place(before: &str, after: &str) -> bool {
+    let place = |view: &str| view_of(view).lines().next().map(str::to_owned);
+    place(before) == place(after)
 }
 
 /// The call itself was wrong, or the screen changed before the yes. So nothing ran.
@@ -352,6 +365,8 @@ fn way(call: &ToolCall) -> Option<String> {
         "choose" => "choose the option".into(),
         "open_app" => format!("open_app {}", word("name")),
         "open_website" | "open_url" => format!("{} {}", call.function.name, url::Url::parse(&text(&args, "url")).ok()?.host_str()?),
+        "find" => "search with find".into(),
+        "tap_picture" => format!("tap in the picture: {}", word("target")),
         // The tool of the phone has one key, and names it "enter".
         "press_key" => match Some(word("keys")).filter(|keys| !keys.is_empty()).unwrap_or_else(|| word("key")) {
             key if key.eq_ignore_ascii_case("enter") => "press Enter".into(),
@@ -505,7 +520,7 @@ impl Agent<'_> {
                 // New words can make this request useless.
                 self.ready().await?;
                 let think = if stuck && self.habits.think_harder { Think::Longer } else { Think::Usual };
-                let request = ChatRequest { messages: for_model(messages), tools: &schema, signal: self.signal, think };
+                let request = ChatRequest { messages: for_model(messages), tools: &schema, signal: self.signal, think, picture: None, several: false };
                 planning.beside(crate::until(self.signal, self.chat.chat(request))).await?
             };
             self.ready().await?;
@@ -667,8 +682,21 @@ impl Agent<'_> {
 
             messages.push(Message::Assistant { content, calls: calls.clone() });
             stuck = false;
-            for call in calls {
+            // Several actions in one answer: each next one happens only while all goes as the model thought.
+            let mut off = None;
+            for (nth, call) in calls.into_iter().enumerate() {
                 self.ready().await?;
+                if nth > 0 && off.is_none() && !only_looks(&call.function.name) && has_no_name(&call) {
+                    off = Some("this action has no name of its item, and the numbers can be old");
+                }
+                if let Some(why) = off {
+                    messages.push(Message::Tool {
+                        id: call.id,
+                        content: format!("Not done yet: {why}. Look at the newest view and decide again."),
+                        view: false,
+                    });
+                    continue;
+                }
                 // The order of the arguments does not matter.
                 let arguments = serde_json::from_str(&call.function.arguments).unwrap_or_else(|_| Value::String(call.function.arguments.clone()));
                 let signature = (call.function.name.clone(), arguments);
@@ -818,6 +846,20 @@ impl Agent<'_> {
                 if idle >= STALLED {
                     planning.again(&trace);
                 }
+                off = if failed
+                    || starts
+                    || late
+                    || closing
+                    || output.text.starts_with("Not done")
+                    || output.text.starts_with("Nothing was")
+                    || never_ran(&output.text)
+                {
+                    Some("the action before it did not go as planned")
+                } else if output.view && !before.is_empty() && !same_place(&before, &output.text) {
+                    Some("another place is in front now")
+                } else {
+                    None
+                };
                 messages.push(Message::Tool { id: call.id, content: output.text, view: output.view });
             }
         }

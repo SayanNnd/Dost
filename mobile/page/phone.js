@@ -73,8 +73,14 @@
     const said = data.replace(/\bcomputer\b/g, 'phone').replace(/\bclick\b/g, 'tap');
     if (said !== data) words.currentNode.data = said;
   }
+  const pair = $('devices').querySelector('p').firstChild;
+  pair.data = pair.data.replace('your phone or another phone', 'your computer or another phone');
 
   $('freefall').querySelector('small').textContent = 'Dost reads the app in front before its first request, and goes on as soon as the screen is still. The risk check, every question to you and the cross that stops Dost stay the same. With this on, the text of the app in front goes to Sarvam with every request, also when you only want to talk.';
+
+  const brain = document.querySelector('#form [name=chatModel]');
+  for (const choice of brain.options) choice.textContent = choice.value.startsWith('glm') ? 'GLM 5.3 Flash: sees your screen' : `${choice.textContent}: reads only text`;
+  brain.closest('label').after(make('<p>With GLM, a picture of the screen goes to Sarvam with each step of a task, so Dost understands games, pictures and apps that give no text. It sends no picture while a password, OTP or card field is on the screen, or when "Seeing the screen" is off.</p>'));
 
   // The trained reader runs on the phone itself. The other ones need a server on a computer.
   const reader = document.querySelector('#form [name=replyReader]');
@@ -116,6 +122,11 @@
     <p id="assistant-state" role="status"></p><button id="open-assistant" class="key go" type="button">Set Dost as default assistant</button>
     <details><summary>How to do it</summary><ol><li>Tap the button. The settings of the phone open.</li><li>Tap "Default digital assistant app", then choose Dost. On some phones this is under "Assist and voice input".</li><li>If the power button still opens something else, look for "Press and hold power button" or "Gesture shortcuts" in the settings of the phone, and choose the digital assistant.</li></ol></details>
     <p>In a call, tap the microphone and say one sentence. If the call keeps the microphone, Dost shows a field, and you type. Hold the bird and pull it to put it somewhere else.</p>
+    </div></section>`));
+  $('assistant').after(make(`<section id="calls" data-group="can"><h2>Calls</h2><div class="rows">
+    <label class="check"><input name="callGuard" type="checkbox"> <span>Check calls for fraud<small>When a call begins, Dost asks if it should listen. After your yes it listens until the call ends, and warns you on the screen when somebody asks for an OTP or money, or threatens you.</small></span></label>
+    <p>Android gives no app the sound of a call. Dost hears it only through the microphone, so put the call on the loudspeaker. The voices of both sides go to Sarvam as sound. Dost saves nothing of the call. Tell the other person that an assistant listens: in many places you must.</p>
+    <p>It can miss a fraud and it can be wrong. No warning does not mean that a call is safe.</p>
     </div></section>`));
   document.querySelector('#home .body').prepend(make('<section id="hands-off" hidden><h2>One more step</h2><p>Dost can talk to you, but it cannot use your apps yet.</p><button class="key go open-hands" type="button">Let Dost use my apps</button></section>'));
 

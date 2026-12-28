@@ -15,6 +15,7 @@ import android.graphics.Rect
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.hardware.display.DisplayManager
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -45,7 +46,8 @@ import org.json.JSONObject
  */
 class HandsService : AccessibilityService() {
     private val main = Handler(Looper.getMainLooper())
-    private val windows by lazy { getSystemService(WindowManager::class.java) }
+    /** Asked for each time: it holds the permission of the present connection, and Android can connect the same service again. */
+    private val windows get() = getSystemService(WindowManager::class.java)
 
     /** The numbers of the items. The same item keeps its number, so the model can use an older view. */
     private val numbers = HashMap<AccessibilityNodeInfo, Int>()
@@ -77,10 +79,18 @@ class HandsService : AccessibilityService() {
     }
 
     override fun onServiceConnected() {
-        now = this
-        Dost.watchers += watch
-        getSystemService(DisplayManager::class.java).registerDisplayListener(turn, main)
-        registerReceiver(lock, IntentFilter(Intent.ACTION_SCREEN_OFF).apply { addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_USER_PRESENT) })
+        if (now === this) {
+            // The same service again. Android took the windows of the old connection away.
+            panel?.let { runCatching { windows.removeViewImmediate(it) } }
+            panel = null
+            dropCircle()
+        } else {
+            now = this
+            kotlin.concurrent.thread { runCatching { Hands.run(this, "apps", JSONObject()) } } // The first task needs the names of the apps.
+            Dost.watchers += watch
+            getSystemService(DisplayManager::class.java).registerDisplayListener(turn, main)
+            registerReceiver(lock, IntentFilter(Intent.ACTION_SCREEN_OFF).apply { addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_USER_PRESENT) })
+        }
         Dost.changed()
     }
 
@@ -89,7 +99,7 @@ class HandsService : AccessibilityService() {
         Dost.watchers -= watch
         runCatching { unregisterReceiver(lock) }
         getSystemService(DisplayManager::class.java).unregisterDisplayListener(turn)
-        panel?.let { windows.removeView(it) }
+        panel?.let { runCatching { windows.removeView(it) } }
         panel = null
         dropCircle()
         // Over other apps nobody would see any more that Dost listens.
@@ -146,17 +156,21 @@ class HandsService : AccessibilityService() {
 
     private fun describe(start: AccessibilityNodeInfo, only: AccessibilityNodeInfo?): JSONObject {
         val items = JSONArray()
+        // Without this, each item is a question to the other app, and a full page needs half a second.
+        fun child(node: AccessibilityNodeInfo, i: Int) =
+            if (Build.VERSION.SDK_INT >= 33) node.getChild(i, AccessibilityNodeInfo.FLAG_PREFETCH_DESCENDANTS_HYBRID) else node.getChild(i)
         fun visit(node: AccessibilityNodeInfo, parent: Int, depth: Int) {
             if (!node.isVisibleToUser || items.length() >= 1500 || depth > 80) return
             val place = items.length()
             items.put(item(node, parent))
-            for (i in 0 until node.childCount) node.getChild(i)?.let { visit(it, place, depth + 1) }
+            for (i in 0 until node.childCount) child(node, i)?.let { visit(it, place, depth + 1) }
         }
         visit(start, -1, 0)
         val app = start.packageName?.toString().orEmpty()
         val name = runCatching { packageManager.getApplicationLabel(packageManager.getApplicationInfo(app, 0)).toString() }.getOrDefault(app)
         val title = getWindows().firstOrNull { it.id == start.windowId }?.title?.toString().orEmpty()
         return JSONObject().put("app", name).put("package", app).put("title", title).put("items", items)
+            .put("width", resources.displayMetrics.widthPixels).put("height", resources.displayMetrics.heightPixels)
     }
 
     private fun item(node: AccessibilityNodeInfo, parent: Int) = JSONObject().apply {
@@ -184,6 +198,7 @@ class HandsService : AccessibilityService() {
         @Suppress("DEPRECATION") flag("checked", node.isChecked)
         flag("selected", node.isSelected)
         flag("disabled", !node.isEnabled)
+        if (node.isClickable) Rect().also(node::getBoundsInScreen).let { put("box", JSONArray(listOf(it.left, it.top, it.right, it.bottom))) }
     }
 
     // ------------------------------------------------------------ using
@@ -198,14 +213,8 @@ class HandsService : AccessibilityService() {
         if (target?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true) return "Done."
         // Some apps accept only a real touch.
         val touch = Path().apply { moveTo(area.exactCenterX(), area.exactCenterY()) }
-        val done = CompletableFuture<Boolean>()
-        val answer = object : GestureResultCallback() {
-            override fun onCompleted(gesture: GestureDescription?) { done.complete(true) }
-            override fun onCancelled(gesture: GestureDescription?) { done.complete(false) }
-        }
         hidePanelFor {
-            dispatchGesture(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(touch, 0, 60)).build(), answer, main)
-            if (!runCatching { done.get(2, TimeUnit.SECONDS) }.getOrDefault(false)) throw Hands.Refused("The app did not accept the tap.")
+            if (!touch(GestureDescription.StrokeDescription(touch, 0, 60))) throw Hands.Refused("The app did not accept the tap.")
         }
         return "Done."
     }
@@ -241,37 +250,152 @@ class HandsService : AccessibilityService() {
         return "Pressed ${name.replace('_', ' ')}."
     }
 
-    fun scroll(down: Boolean): String {
-        var best: AccessibilityNodeInfo? = null
-        var size = 0
+    /**
+     * Up and down is a finger that moves over the screen, because apps for short videos turn their pages only for that. `quick` is a flick,
+     * for a feed. Otherwise the finger rests before it leaves, so a list does not run on past things that Dost did not read.
+     */
+    fun scroll(direction: String, quick: Boolean): String {
+        val root = front()
+        if (direction == "left" || direction == "right") return sideways(root, direction == "right")
+        val screen = Rect().also(root::getBoundsInScreen)
+        val lists = lists(root).filter { it.second.width() >= screen.width() / 2 && it.second.height() >= screen.height() / 4 }
+        // At the top, a finger that moves down loads the page again, and a form there would lose its text.
+        if (direction == "up" && lists.isNotEmpty() && lists.none { can(it.first, AccessibilityAction.ACTION_SCROLL_BACKWARD, AccessibilityAction.ACTION_SCROLL_UP, AccessibilityAction.ACTION_PAGE_UP) }) return "This is already the start."
+        val area = Rect(lists.maxByOrNull { it.second.width() * it.second.height() }?.second ?: screen)
+        // A finger on the keyboard would write.
+        getWindows().firstOrNull { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }?.let { keys ->
+            val top = Rect().also(keys::getBoundsInScreen).top
+            if (top > area.top) area.bottom = minOf(area.bottom, top)
+        }
+        val (low, high) = area.top + area.height() * .78f to area.top + area.height() * .2f
+        val before = print(root)
+        if (direction == "down") drag(area.exactCenterX(), low, high, quick) else drag(area.exactCenterX(), high, low, quick)
+        Thread.sleep(if (quick) 700 else 250)
+        return if (print(front()) == before) "$STILL This can be the ${if (direction == "down") "end" else "start"}." else "Scrolled $direction."
+    }
+
+    private fun lists(root: AccessibilityNodeInfo) = buildList {
         fun visit(node: AccessibilityNodeInfo, depth: Int) {
             if (!node.isVisibleToUser || depth > 80) return
-            if (node.isScrollable) {
-                val area = Rect().also(node::getBoundsInScreen)
-                if (area.width() * area.height() > size) {
-                    size = area.width() * area.height()
-                    best = node
-                }
-            }
+            if (node.isScrollable) add(node to Rect().also(node::getBoundsInScreen))
             for (i in 0 until node.childCount) node.getChild(i)?.let { visit(it, depth + 1) }
         }
-        visit(front(), 0)
-        val list = best ?: throw Hands.Refused("Nothing on this screen scrolls.")
-        val done = list.performAction(if (down) AccessibilityNodeInfo.ACTION_SCROLL_FORWARD else AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)
-        return if (done) "Scrolled ${if (down) "down" else "up"}." else "This is already the ${if (down) "end" else "start"}."
+        visit(root, 0)
+    }
+
+    private fun can(node: AccessibilityNodeInfo, vararg actions: AccessibilityAction) = actions.any(node.actionList::contains)
+
+    /** The app itself moves here. A finger that goes sideways over a list can delete a mail. */
+    private fun sideways(root: AccessibilityNodeInfo, right: Boolean): String {
+        val exact = if (right) listOf(AccessibilityAction.ACTION_PAGE_RIGHT, AccessibilityAction.ACTION_SCROLL_RIGHT) else listOf(AccessibilityAction.ACTION_PAGE_LEFT, AccessibilityAction.ACTION_SCROLL_LEFT)
+        val next = if (right) AccessibilityAction.ACTION_SCROLL_FORWARD else AccessibilityAction.ACTION_SCROLL_BACKWARD
+        for ((node, _) in lists(root).sortedByDescending { it.second.width() * it.second.height() }) {
+            val flat = node.className?.let { "ViewPager" in it || "HorizontalScrollView" in it } == true
+            val action = exact.firstOrNull { can(node, it) } ?: next.takeIf { flat && can(node, it) } ?: continue
+            if (node.performAction(action.id)) return "Scrolled ${if (right) "right" else "left"}."
+        }
+        throw Hands.Refused("Nothing on this screen moves ${if (right) "right" else "left"}. Look for a tab or a button.")
+    }
+
+    /** All texts and their places. It is the same only when nothing moved. */
+    private fun print(root: AccessibilityNodeInfo): Int {
+        var hash = 1
+        fun visit(node: AccessibilityNodeInfo, depth: Int) {
+            if (!node.isVisibleToUser || depth > 80) return
+            hash = 31 * hash + listOf(node.text?.toString(), node.contentDescription?.toString(), Rect().also(node::getBoundsInScreen)).hashCode()
+            for (i in 0 until node.childCount) node.getChild(i)?.let { visit(it, depth + 1) }
+        }
+        visit(root, 0)
+        return hash
+    }
+
+    private fun drag(x: Float, from: Float, to: Float, quick: Boolean) {
+        val way = Path().apply { moveTo(x, from); lineTo(x, to) }
+        val move = GestureDescription.StrokeDescription(way, 0, if (quick) 160 else 320, !quick)
+        val work = {
+            val done = touch(move) && (quick || touch(move.continueStroke(Path().apply { moveTo(x, to) }, 0, 120, false)))
+            if (!done) throw Hands.Refused("The app did not accept the finger. Perhaps the user touched the screen.")
+        }
+        // In a feed the panel must not blink at every turn, so it goes only when it is in the way.
+        if (panelIn(Rect(x.toInt() - 1, minOf(from, to).toInt(), x.toInt() + 1, maxOf(from, to).toInt()))) hidePanelFor(work) else work()
+    }
+
+    /** A finger in a picture, for example in a game: a tap, or it takes a thing, moves it and lets go. A game needs a moment to see each of the three. */
+    fun stroke(x: Float, y: Float, toX: Float, toY: Float, ms: Long): String {
+        // A picture has no names, so look at what is under the finger.
+        if (Calls.active && ends(front(), Rect(minOf(x, toX).toInt() - 2, minOf(y, toY).toInt() - 2, maxOf(x, toX).toInt() + 2, maxOf(y, toY).toInt() + 2))) throw Hands.Refused("The user is in a call, and Dost never ends, mutes or holds a call. The user must tap this.")
+        fun path(fromX: Float, fromY: Float, x: Float, y: Float) = Path().apply { moveTo(fromX, fromY); if (fromX != x || fromY != y) lineTo(x, y) }
+        val work = {
+            val done = if (x == toX && y == toY) {
+                touch(GestureDescription.StrokeDescription(path(x, y, x, y), 0, ms.coerceIn(40, 10_000)))
+            } else {
+                val down = GestureDescription.StrokeDescription(path(x, y, x, y), 0, 120, true)
+                touch(down) && down.continueStroke(path(x, y, toX, toY), 0, ms.coerceIn(100, 5000), true).let { move -> touch(move) && touch(move.continueStroke(path(toX, toY, toX, toY), 0, 200, false)) }
+            }
+            if (!done) throw Hands.Refused("The app did not accept the finger. Perhaps the user touched the screen.")
+        }
+        if (panelIn(Rect(minOf(x, toX).toInt() - 1, minOf(y, toY).toInt() - 1, maxOf(x, toX).toInt() + 1, maxOf(y, toY).toInt() + 1))) hidePanelFor(work) else work()
+        return "Done."
+    }
+
+    private fun ends(node: AccessibilityNodeInfo, area: Rect): Boolean {
+        if (!node.isVisibleToUser || !Rect.intersects(area, Rect().also(node::getBoundsInScreen))) return false
+        return node.isClickable && changesCall(node) || (0 until node.childCount).any { i -> node.getChild(i)?.let { ends(it, area) } == true }
+    }
+
+    /** False when the phone or a finger of the user stopped it. */
+    private fun touch(stroke: GestureDescription.StrokeDescription): Boolean {
+        val done = CompletableFuture<Boolean>()
+        val answer = object : GestureResultCallback() {
+            override fun onCompleted(gesture: GestureDescription?) { done.complete(true) }
+            override fun onCancelled(gesture: GestureDescription?) { done.complete(false) }
+        }
+        dispatchGesture(GestureDescription.Builder().addStroke(stroke).build(), answer, main)
+        return runCatching { done.get(2, TimeUnit.SECONDS) }.getOrDefault(false)
     }
 
     // ------------------------------------------------------------ pictures
 
     /** The screen without Dost, as a data URL. It is the app that is in front now: when another one comes or the phone turns, Dost looks again. */
     fun picture(): String {
+        val picture = capture(null)
+        val scale = minOf(1f, 1600f / maxOf(picture.width, picture.height))
+        return "data:image/jpeg;base64," + jpeg(Bitmap.createScaledBitmap(picture, (picture.width * scale).toInt(), (picture.height * scale).toInt(), true), 75)
+    }
+
+    /** The screen for the model that chooses the next step. It comes with each step, so the panel does not blink for it: a grey box covers it. */
+    fun glance(): String {
+        val picture = capture(null, cover = true)
+        val scale = minOf(1f, 1024f / maxOf(picture.width, picture.height))
+        return "data:image/jpeg;base64," + jpeg(Bitmap.createScaledBitmap(picture, (picture.width * scale).toInt(), (picture.height * scale).toInt(), true), 70)
+    }
+
+    /** The screen in its full size, so that a place in the picture is a place for the finger. With `only`, that part of it: then the panel stays when it is not in there, and does not blink in each turn of a game. */
+    fun shot(only: Rect?): JSONObject {
+        val picture = capture(only)
+        val part = Rect(0, 0, picture.width, picture.height)
+        if (only != null && !part.intersect(only)) throw Hands.Refused("This part is not on the screen any more.")
+        val cut = Bitmap.createBitmap(picture, part.left, part.top, part.width(), part.height())
+        return JSONObject().put("image", jpeg(cut, 88)).put("left", part.left).put("top", part.top)
+    }
+
+    private fun jpeg(picture: Bitmap, quality: Int): String =
+        Base64.encodeToString(ByteArrayOutputStream().also { picture.compress(Bitmap.CompressFormat.JPEG, quality, it) }.toByteArray(), Base64.NO_WRAP)
+
+    private fun panelIn(area: Rect): Boolean {
+        val view = panel ?: return false
+        val place = IntArray(2).also(view::getLocationOnScreen)
+        return Rect.intersects(area, Rect(place[0], place[1], place[0] + view.width, place[1] + view.height))
+    }
+
+    private fun capture(only: Rect?, cover: Boolean = false): Bitmap {
         var why = "The phone did not allow a picture of the screen."
         for (turn in 0 until 5) {
             settle()
             val app = front()
             val area = Rect().also(app::getBoundsInScreen)
             val (began, turned) = SystemClock.uptimeMillis() to display().rotation
-            val (picture, problem) = withoutPanel(::take)
+            val (picture, problem) = if (!cover && (only == null || circle != null || panelIn(only))) withoutPanel(::take) else take()
             if (picture == null) {
                 when (problem) {
                     ERROR_TAKE_SCREENSHOT_NO_ACCESSIBILITY_ACCESS -> throw Hands.Refused("Android does not let Dost take pictures of the screen any more. The user must turn Dost off and on again in the Accessibility settings.")
@@ -286,12 +410,18 @@ class HandsService : AccessibilityService() {
                 continue
             }
             if (black(picture, area)) throw Hands.Refused(PROTECTED)
-            val scale = minOf(1f, 1600f / maxOf(picture.width, picture.height))
-            val small = Bitmap.createScaledBitmap(picture, (picture.width * scale).toInt(), (picture.height * scale).toInt(), true)
-            val jpeg = ByteArrayOutputStream().also { small.compress(Bitmap.CompressFormat.JPEG, 75, it) }
-            return "data:image/jpeg;base64," + Base64.encodeToString(jpeg.toByteArray(), Base64.NO_WRAP)
+            return if (cover) covered(picture) else picture
         }
         throw Hands.Refused(why)
+    }
+
+    private fun covered(picture: Bitmap): Bitmap {
+        val view = panel ?: return picture
+        val place = IntArray(2).also(view::getLocationOnScreen)
+        val copy = picture.copy(Bitmap.Config.ARGB_8888, true)
+        val grey = android.graphics.Paint().apply { color = android.graphics.Color.GRAY }
+        android.graphics.Canvas(copy).drawRect(place[0].toFloat(), place[1].toFloat(), (place[0] + view.width).toFloat(), (place[1] + view.height).toFloat(), grey)
+        return copy
     }
 
     private fun display() = getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY)
@@ -361,7 +491,6 @@ class HandsService : AccessibilityService() {
     )
 
     /** Draws a frame around a place on the screen. It lets every touch through. On the main thread. */
-    @SuppressLint("RtlHardcoded") // The place on the screen counts from the left, also in Urdu.
     private fun frame(area: Rect, space: Int, look: Drawable?): View {
         val edge = (space * resources.displayMetrics.density).toInt()
         val frame = View(this).apply { background = look }
@@ -465,7 +594,7 @@ class HandsService : AccessibilityService() {
                 wide(view, now, right)
                 windows.updateViewLayout(view, now)
                 // As a part of the screen, because the phone can turn.
-                places.edit().putFloat("high", now.y.toFloat() / resources.displayMetrics.heightPixels).putBoolean("right", right).apply()
+                places.edit().putFloat(high(), now.y.toFloat() / resources.displayMetrics.heightPixels).putBoolean("right", right).apply()
             }
             view.onSmall = {
                 val now = view.layoutParams as? LayoutParams
@@ -475,8 +604,12 @@ class HandsService : AccessibilityService() {
                 }
             }
             wide(view, place)
+            try {
+                windows.addView(view, place)
+            } catch (error: WindowManager.BadTokenException) {
+                return // The connection just ended. The next one shows the panel.
+            }
             panel = view
-            windows.addView(view, place)
             typing = false
             view.enter()
         } else if (!wanted && old != null) {
@@ -485,6 +618,10 @@ class HandsService : AccessibilityService() {
             if (MainActivity.visible) windows.removeView(old) else old.leave { runCatching { windows.removeView(old) } }
         }
         followTyping()
+        if (inCall == Calls.active) return
+        inCall = Calls.active
+        val view = panel?.takeIf { !typing && it.isAttachedToWindow } ?: return
+        windows.updateViewLayout(view, (view.layoutParams as LayoutParams).apply { y = height() })
     }
 
     /** The small panel stands at the side of the bird. The other one takes the whole width. */
@@ -498,9 +635,13 @@ class HandsService : AccessibilityService() {
     /** Where the user put the bird. */
     private val places by lazy { getSharedPreferences("panel", MODE_PRIVATE) }
 
+    /** Every app for calls has its red button at the bottom, and the panel must not cover it. So a call has a place of its own. */
+    private fun high() = if (Calls.active) "highInCall" else "high"
+    private var inCall = false
+
     private fun height(): Int {
         val margin = (16 * resources.displayMetrics.density).toInt()
-        return (places.getFloat("high", 0f) * resources.displayMetrics.heightPixels).toInt().coerceIn(margin, resources.displayMetrics.heightPixels * 4 / 5)
+        return (places.getFloat(high(), if (Calls.active) .32f else 0f) * resources.displayMetrics.heightPixels).toInt().coerceIn(margin, resources.displayMetrics.heightPixels * 4 / 5)
     }
 
     /** The phone turned. */
@@ -530,6 +671,7 @@ class HandsService : AccessibilityService() {
     companion object {
         /** ERROR_TAKE_SCREENSHOT_SECURE_WINDOW. The name is only in Android 14 and newer. */
         private const val ERROR_SECURE = 6
+        private const val STILL = "Nothing moved on the screen."
         private const val PROTECTED = "This app protects its screen, so Android gives no picture of it. Use read_screen, or ask the user what they see."
         private val CALL = Regex("\\b(end|leave|hang|decline|reject|disconnect|mute|unmute|hold|hangup|endcall|microphone|mic)\\b", RegexOption.IGNORE_CASE)
 

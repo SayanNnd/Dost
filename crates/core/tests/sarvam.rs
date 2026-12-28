@@ -12,7 +12,7 @@ use dost_core::{
         translate,
         tts::{self, PcmBlocks, speakable},
     },
-    settings::{Habits, Settings},
+    settings::{GLM, Habits, SARVAM_105B, Settings},
 };
 use futures_util::{StreamExt, stream};
 use serde_json::json;
@@ -44,7 +44,7 @@ async fn http_does_not_retry_when_credits_are_finished_and_says_so_plainly() {
 }
 
 #[tokio::test]
-async fn http_tries_a_dead_connection_one_more_time() {
+async fn http_tries_a_dead_connection_two_more_times() {
     let mut answers = vec![Ok(Reply::new(200, "{}")), Err(Error::new("dead"))];
     assert!(post_with(&settings(), async || answers.pop().unwrap(), async |_| {}).await.is_ok());
     let mut calls = 0;
@@ -53,7 +53,7 @@ async fn http_tries_a_dead_connection_one_more_time() {
         Err(Error::new("no network"))
     };
     assert!(post_with(&settings(), send, async |_| {}).await.is_err());
-    assert_eq!(calls, 2);
+    assert_eq!(calls, 3);
 }
 
 #[tokio::test]
@@ -133,20 +133,21 @@ fn languages_the_script_picks_the_voice_language() {
 #[test]
 fn a_step_after_a_problem_thinks_one_level_longer() {
     for (model, chosen, normal, harder) in [
-        ("sarvam-105b", "none", "none", "low"),
-        ("sarvam-105b", "low", "low", "medium"),
-        ("sarvam-105b", "medium", "medium", "high"),
-        ("sarvam-105b", "high", "high", "high"),
-        ("sarvam-105b", "", "low", "medium"),
+        (SARVAM_105B, "none", None, "low"),
+        (SARVAM_105B, "low", Some("low"), "medium"),
+        (SARVAM_105B, "medium", Some("medium"), "high"),
+        (SARVAM_105B, "high", Some("high"), "high"),
+        (SARVAM_105B, "", Some("low"), "medium"),
         // GLM knows only low, high and max.
-        ("glm5.3-flash", "none", "low", "low"),
-        ("glm5.3-flash", "low", "low", "high"),
-        ("glm5.3-flash", "medium", "high", "high"),
-        ("glm5.3-flash", "high", "high", "high"),
+        (GLM, "none", Some("low"), "low"),
+        (GLM, "low", Some("low"), "high"),
+        (GLM, "medium", Some("high"), "high"),
+        (GLM, "high", Some("high"), "high"),
     ] {
         let settings = Settings { chat_model: model.into(), reasoning: chosen.into(), ..settings() };
-        assert_eq!((settings.effort(false), settings.effort(true)), (normal, harder), "{model} {chosen}");
+        assert_eq!((settings.effort(false), settings.effort(true)), (normal, Some(harder)), "{model} {chosen}");
     }
+    assert_eq!(Settings::default().chat_model, SARVAM_105B);
 }
 
 #[test]
@@ -176,7 +177,7 @@ async fn a_model_that_is_off_gets_no_request() {
     let on = Settings { api_base: "http://127.0.0.1:9".into(), ..settings() };
     let off = Settings { speech_input: false, spoken_replies: false, pictures: false, translation: false, risk_check: false, tasks: false, ..on };
     let signal = Default::default();
-    let request = chat::ChatRequest { messages: vec![], tools: &json!([]), signal: &signal, think: chat::Think::Usual };
+    let request = chat::ChatRequest { messages: vec![], tools: &json!([]), signal: &signal, think: chat::Think::Usual, picture: None, several: false };
     let errors = [
         chat::chat(&off, request, "").await.err(),
         decide::decide(&off, json!({}), json!({})).await.err(),

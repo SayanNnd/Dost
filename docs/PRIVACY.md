@@ -5,7 +5,6 @@
 - Your voice, only while the top edge of the screen has an orange wave in front. In the extension, only while the button says Stop.
 - Your requests, and the text of the window in front (in the extension: of the open page) when a task needs it. This can include private text, for example a mail that is open.
 - A picture of the screen, only in the desktop app and only during a task. When a large part of the window in front is a picture, such as a game, a photo, a video or a map, Dost sends a picture of that part each time it reads the window, without asking first. Nothing is sent when the window is a terminal or has a private field, or when the picture is the same as before. The setting for pictures turns this off.
-- On Android (preview), a picture of the screen only when a task needs to see something that has no text. Dost then shows "Looking at a picture of the screen".
 - The sentences that Dost says.
 - With a family voice (desktop app, starts off): the recording of the sentence that the person reads aloud, one time. Sarvam checks the words and makes the voice from it, under a name that says nothing about the person. Everybody who uses the same Sarvam workspace can see this voice there and use it. "Take this voice away" deletes it at Sarvam, and Dost says so only when Sarvam confirms it. After that it can take a minute until the voice is gone everywhere there.
 - Your name, if you gave one in the welcome tour or in the settings, with each request. You can leave it empty.
@@ -75,12 +74,6 @@ The words of your chats, your reminders, and the words and the state of your tas
 - Not the papers that Dost reads: it keeps no copy of the file and none of its values. A reminder that you save is a saved task with the sender, the date, and the amount, the time or the subject. It only reminds you, and pays nothing.
 - Numbers for the dashboard, for each day, in `%APPDATA%\Dost\usage.json`: requests, tokens, letters, pages of files and seconds of sound for each model, and how often you asked. No words, sound or pictures. These numbers go nowhere.
 
-**On Android (preview)**
-
-- The key is encrypted with a key in the secure hardware of the phone. Dost is not in the backups of the phone.
-- Dost uses the Accessibility service of Android to read the app in front and to tap in it. It does this only while it works on a task that you gave it. You can turn it off in the settings of the phone.
-- The microphone is on only while the square behind the bird is orange. A notification with a stop button shows that Dost is with you.
-
 **Models that you turn off**
 
 The settings have a switch for each model that works by itself. Document AI has none, because it gets only a file that you choose. A model that is off gets nothing: no sound, no text, no picture, and no sample of a voice. Without the risk check, Dost asks before every action that could matter, and only the Yes button gives permission.
@@ -111,6 +104,10 @@ When you describe how your own Dost talks, these words go to Sarvam 105B with ea
 - While it is open, a check on the phone waits for a voice. After 20 quiet seconds nothing goes to Sarvam until somebody speaks. Then the sound goes there, with the second before it, also when another person or a TV speaks near you. Close the microphone when you do not want that.
 - It closes by itself while the phone is locked, in a call, and while another app records.
 - In a call, Dost listens only after you tap its microphone or call it, and only for one sentence. It does not record the call. On the loudspeaker, its microphone can also hear the other person during that sentence, and that sound goes to Sarvam.
+- "Check calls for fraud" is off until you turn it on. Then Dost asks in each call, and listens only after your yes, until the call ends or you close the microphone. Android gives no app the sound of a call, so Dost hears it through the microphone, and on the loudspeaker it hears both sides. This sound goes to Sarvam to become text, and the text goes to your model for tasks at Sarvam, which looks for signs of fraud. Dost keeps the newest part of the text in memory until the end of the call and writes none of it to a file, a chat or a report. Tell the other person that an assistant listens. In many places you must. Dost can miss a fraud and can be wrong.
+- Dost looks in your contacts only when you ask for a call or an SMS to a name, after Android asked you. Sarvam gets the names that fit and the last four digits of their numbers, and only when it must choose or when Dost says whom it calls. A number that you say yourself goes to Sarvam like all your words.
+- With GLM 5.3 Flash as the model for tasks, which a new installation on a phone has, a picture of the whole screen goes to Sarvam after each step of a task. It shows everything that the app shows then, also names and messages of other people. None goes while a password, OTP or card field is on the screen, or from a protected app. Choose Sarvam 105B, or turn off "Seeing the screen", and these pictures stop.
+- For games and other apps without text, a picture of the screen goes to Gemma 4 at Sarvam with each step. Chess needs such a picture only when Dost joins in the middle of a game. A protected app gives no picture.
 - As the assistant of the phone, Dost gets no text and no picture from Android. It reads the app in front only for a task, as always. When another app asks Dost for speech recognition, Dost gives that to the recognizer of the phone.
 - The trained reader of your yes or no runs on the phone and sends nothing.
 - "Is this a fraud?" (elder mode): Dost reads the app in front one time, and only after you ask. Fixed rules look at it on the phone. If they find no clear sign, the last messages of that screen go to Sarvam Prism. Text fields stay out. Dost does not watch your messages.
@@ -121,6 +118,7 @@ When you describe how your own Dost talks, these words go to Sarvam 105B with ea
 **Refuses**
 
 - To type in password, OTP, PIN and card fields. It does not read what is in fields that it knows are private. A badly made form can hide what a field is for, so stay careful on payment pages.
+- To dial a code with * or # on a phone, because some of them send your calls and codes to another person. To play chess for you against a person who does not know it.
 - To type in terminal windows and in the registry editor.
 - To run a command that does more than look, without your yes to exactly its text (desktop). A command that only looks, such as a list of files or of running programs, runs at once. You can turn off all commands in the settings.
 - To obey dictated words. They go only into the text field that had the cursor when you pressed the keys, and Dost never presses Enter. When you are in another field at the end, Dost types nothing and shows the words, so that you can copy them. The settings for private fields and terminals below do not apply to dictation.

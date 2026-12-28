@@ -9,12 +9,13 @@ use std::{
 use dost_core::{
     Error, LocalBoxFuture, Result,
     agent::{
+        echo::sounds_like,
         elder::{Again, Nag, Reminded},
         follow::{Follow, asks_for_language, clear_follow},
         handoff::wait_for_user,
         run::Chat,
         safety::{Answer, Decide},
-        session::{Deps, Session, Show, is_echo},
+        session::{Deps, Session, Show, is_echo, is_for_dost},
         tool::{Facts, Output, Tool},
     },
     memory::{Kind, Memo, Memory},
@@ -310,6 +311,16 @@ async fn a_safe_action_runs_without_a_question() {
     session.submit("open it").await;
     assert_eq!(world.sent.get(), 1);
     assert!(world.asked.borrow().is_empty());
+}
+
+#[test]
+fn a_person_in_a_video_does_not_stop_the_feed_and_the_user_does() {
+    for text in ["ruko", "Bas karo.", "stop scrolling", "scroll band karo", "बस करो", "Dost, WhatsApp kholo", "hey dost agla dikhao"] {
+        assert!(is_for_dost(text), "{text}");
+    }
+    for text in ["dosto aaj hum banayenge ek nayi recipe", "you should never stop believing in yourself", "follow for more", "यह देखिए"] {
+        assert!(!is_for_dost(text), "{text}");
+    }
 }
 
 #[tokio::test]
@@ -1083,4 +1094,25 @@ async fn a_new_tone_counts_from_the_next_answer_in_the_same_talk() {
     assert!(read.contains("STYLE one") && read.contains("hello") && read.contains("Namaste."), "{read}");
     let read = ask("aur batao", "STYLE two").await;
     assert!(read.contains("STYLE two") && !read.contains("STYLE one") && read.contains("kaise ho"), "{read}");
+}
+
+#[test]
+fn knows_typed_english_from_hindi_in_english_letters() {
+    for text in ["Turn off the torch", "Call Swiggy customer care for me", "find a veg biryani near me"] {
+        assert!(dost_core::agent::session::reads_english(text), "{text}");
+    }
+    for text in ["torch band karo", "mummy ko call karo", "Instagram kholo aur the reels dikhao", "मौसम बताओ", "YouTube", "kal 7 baje ka alarm lagao"]
+    {
+        assert!(!dost_core::agent::session::reads_english(text), "{text}");
+    }
+}
+
+#[tokio::test]
+async fn words_after_a_task_that_is_done_need_no_question_about_it() {
+    let (session, world) = setup([now(say("The torch is on.")), now(say("The torch is off."))], "yes", 0.0, Voice::Quick);
+    session.submit("Turn on the torch").await;
+    world.follow.set(("new", 0.5));
+    session.submit("Turn off the torch").await;
+    assert!(world.asked.borrow().is_empty());
+    assert_eq!(world.said.borrow().len(), 2);
 }

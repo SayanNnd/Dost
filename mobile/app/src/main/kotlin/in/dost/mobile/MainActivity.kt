@@ -1,7 +1,6 @@
 package `in`.dost.mobile
 
 import android.Manifest
-import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
@@ -105,7 +104,6 @@ class MainActivity : Activity() {
 
     private fun goBack() = pages.back { moveTaskToBack(true) }
 
-    @SuppressLint("GestureBackNavigation") // Lint does not see the callback in onCreate.
     @Deprecated("Android 13 and newer use the callback in onCreate.")
     override fun onBackPressed() = goBack()
 
@@ -182,21 +180,31 @@ object Talk {
         if (!Dost.hasKey) return open(context, Intent(context, MainActivity::class.java)) // The pages ask for the key.
         starting = false
         if (Dost.listening) return Dost.mute()
+        withMicrophone(context, MainActivity.TALK, Dost::listen)
+    }
+
+    /** The user said yes to a check of this call. */
+    fun guard(context: Context) {
+        starting = false
+        withMicrophone(context, AssistActivity.GUARD, Dost::startGuard)
+    }
+
+    private fun withMicrophone(context: Context, action: String, work: () -> Unit) {
         if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             val ask = arrayOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.POST_NOTIFICATIONS)
-            return if (context is Activity) context.requestPermissions(ask, MainActivity.ASK) else open(context, over(context))
+            return if (context is Activity) context.requestPermissions(ask, MainActivity.ASK) else open(context, over(context, action))
         }
         // Android allows the microphone only to a service that started while the user saw the app, or to the assistant of the phone.
         if (!TalkService.running) {
             val may = MainActivity.visible || context is Activity || Assistant.chosen(context)
-            if (!may || runCatching { context.startForegroundService(Intent(context, TalkService::class.java)) }.isFailure) return open(context, over(context))
+            if (!may || runCatching { context.startForegroundService(Intent(context, TalkService::class.java)) }.isFailure) return open(context, over(context, action))
             starting = true
         }
-        Dost.listen()
+        work()
     }
 
     /** Dost stays over the app in front, except when it has no panel there. */
-    private fun over(context: Context) = Intent(context, if (HandsService.now == null) MainActivity::class.java else AssistActivity::class.java).setAction(MainActivity.TALK)
+    private fun over(context: Context, action: String) = Intent(context, if (HandsService.now == null) MainActivity::class.java else AssistActivity::class.java).setAction(action)
 
     /** The panel goes away, and Dost stops everything. */
     fun end(context: Context) {

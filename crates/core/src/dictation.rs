@@ -16,7 +16,7 @@ use crate::{
         chat::{ChatRequest, Outgoing, Think, chat},
         stt::{Heard, Stt, open_stt},
     },
-    settings::{Model, Settings},
+    settings::{Model, SARVAM_105B, Settings},
 };
 
 /// The words as heard are good enough, so Dost does not wait long for a cleaner text.
@@ -304,14 +304,14 @@ impl Dictation {
 
     /// One request to Sarvam 105B without tools and without thinking. Any problem gives the words as heard.
     async fn clean(&self, heard: &str, signal: &Signal) -> String {
-        let quick = Settings { chat_model: "sarvam-105b".into(), reasoning: "none".into(), ..self.settings.clone() };
+        let quick = Settings { chat_model: SARVAM_105B.into(), ..self.settings.clone() };
         let messages = vec![
             Outgoing { role: "system", content: PROMPT.into(), tool_calls: &[], tool_call_id: None },
             Outgoing { role: "user", content: format!("<dictation>{heard}</dictation>").into(), tool_calls: &[], tool_call_id: None },
         ];
         let no_tools = Value::Null;
-        let request = ChatRequest { messages, tools: &no_tools, signal, think: Think::No };
-        match rt::within(rt::ms(CLEAN_LIMIT_MS), chat(&self.settings, request, &self.conversation)).await {
+        let request = ChatRequest { messages, tools: &no_tools, signal, think: Think::No, picture: None, several: false };
+        match rt::within(rt::ms(CLEAN_LIMIT_MS), chat(&quick, request, &self.conversation)).await {
             Some(Ok(reply)) if reply.finish.as_deref() != Some("length") => checked(heard, reply.message.content.as_deref().unwrap_or_default()),
             _ => one_line(heard),
         }

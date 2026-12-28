@@ -84,8 +84,9 @@ pub(crate) fn put(file: &Path, value: &impl serde::Serialize) -> io::Result<()> 
 }
 
 /// What the settings window can change. Everything else stays as it is in the file.
-const CHANGES: [&str; 33] = [
+const CHANGES: [&str; 36] = [
     "chatModel",
+    "callGuard",
     "mcpGate",
     "freefall",
     "dictation",
@@ -216,7 +217,7 @@ impl ConnectionStore {
 
     async fn put(&self, service: &str, mut about: Value, token: &str) -> Result<()> {
         about["token"] = match &self.vault {
-            Some(vault) => BASE64_STANDARD.encode(vault.lock(token).ok_or_else(|| Error::new("Windows could not encrypt the token."))?),
+            Some(vault) => BASE64_STANDARD.encode(vault.lock(token).ok_or_else(|| Error::new("Dost could not encrypt the token."))?),
             None => token.to_owned(),
         }
         .into();
@@ -474,6 +475,6 @@ mod tests {
         store.save().await;
         let shown = UsageStore::load(place.path()).await.show();
         assert_eq!((&shown["2026-12-25"]["models"]["chat"]["requests"], &shown["2026-12-26"]["asked"]), (&json!(2), &json!(1)));
-        assert_eq!(shown["2026-12-25"]["models"]["chat"]["rupees"], 27.0);
+        assert_eq!(shown["2026-12-25"]["models"]["chat"]["rupees"], 20.0);
     }
 }
