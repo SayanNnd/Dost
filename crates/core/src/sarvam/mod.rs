@@ -10,3 +10,4 @@ pub mod recording;
 pub mod stt;
 pub mod translate;
 pub mod tts;
+pub mod voices;

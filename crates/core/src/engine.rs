@@ -40,6 +40,7 @@ use crate::{
         stt::{Heard, Stt, open_stt},
         translate::{retell, translate},
         tts::{SAMPLE_RATE, open_speech, speakable},
+        voices::open_family,
     },
     settings::{Habits, Model, Settings},
     timing, until,
@@ -242,6 +243,7 @@ impl Engine {
             voice_id: Cell::new(0),
             soft: Cell::default(),
             slow: Cell::new(false),
+            no_family: Cell::default(),
             reader: RefCell::default(),
         });
         Rc::new(Self {
@@ -900,8 +902,13 @@ struct Link {
     soft: Cell<bool>,
     /// The user asked for a slower voice.
     slow: Cell<bool>,
+    /// The voice of the family member gave an error, so Bulbul talks until this time.
+    no_family: Cell<f64>,
     reader: RefCell<Option<Reader>>,
 }
+
+/// How long Dost does not try the voice of a family member after an error, so that not every sentence waits for it.
+const FAMILY_REST_MS: f64 = 60_000.0;
 
 impl Link {
     async fn show_later(&self) {
@@ -912,7 +919,8 @@ impl Link {
     }
 
     /// Sends sound to the window while Bulbul still produces it. Resolves when it has been heard, or was stopped.
-    async fn say(&self, text: &str, hint: &str, on_start: &dyn Fn()) -> Result<()> {
+    /// `family`: in the voice of the family member, when one is on. After an error there, Bulbul says the same sentence.
+    async fn say(&self, text: &str, hint: &str, family: bool, on_start: &dyn Fn()) -> Result<()> {
         self.hush();
         let clean = speakable(text);
         if clean.is_empty() || speech_language(&clean, hint).is_none() {
@@ -923,24 +931,31 @@ impl Link {
         let stop = Signal::new();
         *self.voice.borrow_mut() = Some((id, stop.clone()));
 
-        let work = async {
-            let mut speech = if self.slow.get() {
-                open_speech(&Settings { slow: true, ..self.settings.clone() }, &clean, hint).await?
-            } else {
-                open_speech(&self.settings, &clean, hint).await?
-            };
-            let mut started = None;
-            let mut samples = 0;
+        let family = family && !self.settings.family.is_empty() && rt::clock() >= self.no_family.get();
+        let settings = Settings { slow: self.slow.get(), ..self.settings.clone() };
+        let started = Cell::new(None::<f64>);
+        let samples = Cell::new(0_usize);
+        let play = async |family: bool| {
+            let mut speech = if family { open_family(&settings, &clean, hint).await? } else { open_speech(&settings, &clean, hint).await? };
             while let Some(block) = speech.next().await? {
-                if started.is_none() {
-                    started = Some(rt::clock());
+                if started.get().is_none() {
+                    started.set(Some(rt::clock()));
                     on_start();
                 }
-                samples += block.len() / 2;
+                samples.set(samples.get() + block.len() / 2);
                 (self.emit)(Event::Voice { id, block });
             }
-            if let Some(started) = started {
-                let left = started + samples as f64 / f64::from(SAMPLE_RATE) * 1000.0 + 150.0 - rt::clock();
+            Ok::<_, crate::Error>(())
+        };
+        let work = async {
+            if !family {
+                play(false).await?;
+            } else if play(true).await.is_err() || started.get().is_none() {
+                self.no_family.set(rt::clock() + FAMILY_REST_MS);
+                play(false).await?;
+            }
+            if let Some(started) = started.get() {
+                let left = started + samples.get() as f64 / f64::from(SAMPLE_RATE) * 1000.0 + 150.0 - rt::clock();
                 if left > 0.0 {
                     rt::sleep(rt::ms(left as u64)).await;
                 }
@@ -988,7 +1003,11 @@ impl Deps for Link {
     }
 
     fn speak<'a>(&'a self, text: &'a str, hint: &'a str, on_start: &'a dyn Fn()) -> LocalBoxFuture<'a, Result<()>> {
-        Box::pin(self.say(text, hint, on_start))
+        Box::pin(self.say(text, hint, false, on_start))
+    }
+
+    fn speak_family<'a>(&'a self, text: &'a str, hint: &'a str, on_start: &'a dyn Fn()) -> LocalBoxFuture<'a, Result<()>> {
+        Box::pin(self.say(text, hint, true, on_start))
     }
 
     fn allows(&self, model: Model) -> bool {

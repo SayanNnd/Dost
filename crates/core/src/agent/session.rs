@@ -35,6 +35,7 @@ use super::{
     safety::{Answer, Confirm, Decide, Done, FIELD_LETTERS, Reply, SafetyGate, did_work, read_reminder_reply, read_reply, read_step_reply, sends},
     seen::Seen,
     tool::{Args, Output, Tool, cut},
+    voice::{Talk, may_be_family},
 };
 use crate::{
     Error, LocalBoxFuture, Result, Signal,
@@ -167,6 +168,10 @@ pub trait Deps: Chat + Decide {
     }
     /// Says the text. Resolves when the user has heard it, or when `hush` stops it.
     fn speak<'a>(&'a self, text: &'a str, hint: &'a str, on_start: &'a dyn Fn()) -> LocalBoxFuture<'a, Result<()>>;
+    /// The same in the voice of a family member, when the user has one and it is on.
+    fn speak_family<'a>(&'a self, text: &'a str, hint: &'a str, on_start: &'a dyn Fn()) -> LocalBoxFuture<'a, Result<()>> {
+        self.speak(text, hint, on_start)
+    }
     fn hush(&self);
     /// A name for the place where the user is, or an empty text.
     fn place(&self) -> LocalBoxFuture<'_, String>;
@@ -229,6 +234,13 @@ struct Waiting {
 }
 
 const YES_NO: (&str, &str) = ("Yes, do it", "No");
+/// Under a reminder that only wants to be seen.
+const SEEN: (&str, &str) = ("OK", "Close");
+
+/// Only the words of a reminder ask for nothing. All other words with buttons are a question.
+fn talk_of(buttons: (&str, &str)) -> Talk {
+    if buttons == SEEN || buttons == REMINDER { Talk::Reminder } else { Talk::Rest }
+}
 
 /// A question in the language of the user.
 #[derive(Clone)]
@@ -311,8 +323,9 @@ struct Inner {
     seen: Seen,
     /// Questions beside the task and their answers. They go into the history when the task does not use it.
     talk: Vec<Message>,
-    /// The last answer of a task, for "say that in Hindi".
+    /// The last answer of a task, for "say that in Hindi", and what it was.
     answer: String,
+    answer_talk: Talk,
     /// What the check for a fraud found in this task. Its fixed words take the place of the answer.
     verdict: Option<Found>,
     /// The language that the user asked for in words. It stays until they ask for another one.
@@ -468,6 +481,7 @@ impl Session {
                 seen: Seen::default(),
                 talk: Vec::new(),
                 answer: String::new(),
+                answer_talk: Talk::Rest,
                 verdict: None,
                 wanted: None,
                 paused: false,
@@ -660,6 +674,7 @@ impl Session {
             })
         };
         let Ok(words) = crate::until(&run.abort, words).await else { return };
+        let talk = if answer.is_empty() { Talk::Rest } else { self.s.borrow().answer_talk };
         if !answer.is_empty() {
             let mut s = self.s.borrow_mut();
             s.messages.push(Message::User(text.to_owned()));
@@ -667,7 +682,7 @@ impl Session {
             s.answer.clone_from(&words);
         }
         self.deps.show(Show::Dost(words.clone()));
-        self.say(&words, &|| {}).await;
+        self.say(talk, &words, &|| {}).await;
         if !run.abort.is_cancelled() {
             self.state(if self.paused() { State::Paused } else { State::Idle });
         }
@@ -678,19 +693,19 @@ impl Session {
         if how != Again::Same {
             self.deps.slow(how == Again::Slower);
         }
-        let open = self.s.borrow().waiting.as_ref().map(|w| (w.id, w.asked.spoken.clone()));
-        if let Some((id, question)) = open {
+        let open = self.s.borrow().waiting.as_ref().map(|w| (w.id, w.asked.spoken.clone(), talk_of(w.buttons)));
+        if let Some((id, question, talk)) = open {
             self.deps.hush();
-            self.say(&question, &|| {}).await;
+            self.say(talk, &question, &|| {}).await;
             if self.is_waiting(id) {
                 self.state(State::Asking);
             }
             return true;
         }
-        let answer = {
+        let (answer, talk) = {
             let s = self.s.borrow();
             // While a task runs, the old answer would only confuse.
-            if s.request.is_empty() { s.answer.clone() } else { String::new() }
+            (if s.request.is_empty() { s.answer.clone() } else { String::new() }, s.answer_talk)
         };
         if answer.is_empty() {
             // The new pace counts from the next words, and the task goes on.
@@ -701,7 +716,7 @@ impl Session {
             let (run, _finish) = self.begin();
             self.deps.show(Show::Dost(answer.clone()));
             let said = async {
-                self.say(&answer, &|| {}).await;
+                self.say(talk, &answer, &|| {}).await;
                 Ok(())
             };
             if crate::until(&run.abort, said).await.is_ok() {
@@ -732,6 +747,7 @@ impl Session {
                 s.talk.extend([Message::User(text.to_owned()), Message::Assistant { content: words.clone(), calls: Vec::new() }]);
                 if s.request.is_empty() {
                     s.answer.clone_from(&words);
+                    s.answer_talk = Talk::Rest;
                 }
             }
             self.deps.show(Show::Help);
@@ -779,7 +795,7 @@ impl Session {
         }
         self.deps.show(Show::Buttons(buttons.0, buttons.1));
         self.deps.show(Show::Ask(Some(asked.question.to_string())));
-        self.say(&asked.spoken, &|| {}).await;
+        self.say(talk_of(buttons), &asked.spoken, &|| {}).await;
         if self.is_waiting(id) {
             self.state(State::Asking);
         }
@@ -1127,7 +1143,7 @@ impl Session {
             }
             None
         };
-        self.tell(("OK", "Close"), &format!("Reminder: {what}."), gone, seen).await;
+        self.tell(SEEN, &format!("Reminder: {what}."), gone, seen).await;
     }
 
     /// The time of a task has come that only another device can start. "OK" leaves it to that device.
@@ -1276,10 +1292,12 @@ impl Session {
             return;
         }
         if self.deps.elder() {
-            words.clone_into(&mut self.s.borrow_mut().answer); // "Phir se bolo" is about the last words.
+            let mut s = self.s.borrow_mut();
+            words.clone_into(&mut s.answer); // "Phir se bolo" is about the last words.
+            s.answer_talk = Talk::Rest;
         }
         self.deps.show(Show::Dost(words.to_owned()));
-        self.say(words, &|| {}).await;
+        self.say(Talk::Rest, words, &|| {}).await;
         if !self.busy() {
             self.state(if self.paused() { State::Paused } else { State::Idle });
         }
@@ -1454,6 +1472,8 @@ impl Session {
         }
         self.moved.notify_waiters();
         let verdict = self.s.borrow_mut().verdict.take();
+        // A warning about fraud and a task that did not work are nothing for the voice of a family member.
+        let talk = if verdict.is_some() || trail.borrow().stuck { Talk::Rest } else { Talk::Answer };
         let answer = match (answer, verdict) {
             // A model could say "this is safe". So its words stay away.
             (Ok(_), Some(found)) => {
@@ -1488,6 +1508,7 @@ impl Session {
                     s.end_task();
                     s.working = false;
                     s.answer.clone_from(&answer);
+                    s.answer_talk = talk;
                     // The reply to a question of a lesson must not make Dost do the task.
                     if lesson && !over {
                         (s.lesson, s.asked_at) = (true, self.deps.clock());
@@ -1502,7 +1523,7 @@ impl Session {
                     }
                 };
                 let heard = || mark("first sound");
-                tokio::join!(self.say(&answer, &heard), learn);
+                tokio::join!(self.say(talk, &answer, &heard), learn);
                 if !signal.is_cancelled() {
                     self.state(State::Idle);
                 }
@@ -1519,12 +1540,12 @@ impl Session {
         }
     }
 
-    async fn say(&self, text: &str, on_start: &dyn Fn()) {
-        self.voice(text, true, on_start).await;
+    async fn say(&self, talk: Talk, text: &str, on_start: &dyn Fn()) {
+        self.voice(talk, text, true, on_start).await;
     }
 
     /// `alone`: nothing else happens. Beside a task, the state of the task stays on the screen, and Dost keeps its hands.
-    async fn voice(&self, text: &str, alone: bool, on_start: &dyn Fn()) {
+    async fn voice(&self, talk: Talk, text: &str, alone: bool, on_start: &dyn Fn()) {
         if !self.deps.allows(Model::Bulbul) {
             return; // The text is on the screen.
         }
@@ -1544,7 +1565,8 @@ impl Session {
         if alone {
             self.state(State::Speaking);
         }
-        if let Err(error) = self.deps.speak(text, &language, on_start).await {
+        let said = if may_be_family(talk, text) { self.deps.speak_family(text, &language, on_start) } else { self.deps.speak(text, &language, on_start) };
+        if let Err(error) = said.await {
             // The answer is on the screen already. A missing voice must not undo a finished task.
             self.deps.show(Show::Error(format!("No sound: {error}")));
         }
@@ -1619,7 +1641,7 @@ impl Session {
         // Do not wait for the voice: the user can answer before Dost has finished the sentence.
         let result = {
             let ask = async {
-                self.say(&asked.spoken, &|| {}).await;
+                self.say(talk_of((yes, no)), &asked.spoken, &|| {}).await;
                 if self.is_waiting(id) {
                     self.state(State::Asking);
                 }
@@ -1812,7 +1834,7 @@ impl Session {
             if !sure || !self.deps.allows(Model::Bulbul) {
                 self.deps.show(Show::Ask(Some(format!("{}\n{again}", waits.question))));
             }
-            self.say(&again, &|| {}).await;
+            self.say(Talk::Rest, &again, &|| {}).await;
             if self.is_waiting(id) {
                 self.state(State::Asking);
             }
@@ -1872,7 +1894,7 @@ impl Voice for Teacher<'_> {
             if self.card.is_some() {
                 self.session.deps.show(Show::Guide(self.card.clone()));
             }
-            self.session.say(text, &|| {}).await;
+            self.session.say(Talk::Lesson, text, &|| {}).await;
             self.session.state(State::Guiding);
         })
     }
@@ -1880,7 +1902,7 @@ impl Voice for Teacher<'_> {
     fn cheer(&self) -> LocalBoxFuture<'_, ()> {
         Box::pin(async {
             if !self.cheer.is_empty() {
-                self.session.say(&self.cheer, &|| {}).await;
+                self.session.say(Talk::Lesson, &self.cheer, &|| {}).await;
                 self.session.state(State::Guiding);
             }
         })

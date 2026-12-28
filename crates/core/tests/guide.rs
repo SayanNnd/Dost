@@ -63,6 +63,8 @@ struct World {
     /// All that the model read.
     read: RefCell<String>,
     spoken: RefCell<Vec<String>>,
+    /// How many sentences could have the voice of a family member.
+    family: Cell<u32>,
     answered: RefCell<Vec<String>>,
     cards: RefCell<Vec<Option<Card>>>,
     asked: Cell<u32>,
@@ -96,6 +98,11 @@ impl Deps for World {
     fn speak<'a>(&'a self, text: &'a str, _: &'a str, _: &'a dyn Fn()) -> LocalBoxFuture<'a, Result<()>> {
         self.spoken.borrow_mut().push(text.to_owned());
         Box::pin(async { Ok(()) })
+    }
+
+    fn speak_family<'a>(&'a self, text: &'a str, language: &'a str, on_start: &'a dyn Fn()) -> LocalBoxFuture<'a, Result<()>> {
+        self.family.set(self.family.get() + 1);
+        self.speak(text, language, on_start)
     }
 
     fn hush(&self) {}
@@ -202,7 +209,7 @@ async fn goes_on_only_when_the_user_has_done_the_step() {
     let Lesson { session, world, screen, clicks } = &lesson;
     join!(session.submit("mujhe sikhao mail"), async {
         a_while().await;
-        assert!(world.spoken.borrow().iter().any(|s| s == SENTENCE));
+        assert!(world.spoken.borrow().iter().any(|s| s == SENTENCE) && world.family.get() > 0, "a lesson can have the voice of the family");
         for view in [ELSEWHERE, STRAY] {
             screen.view.replace(view.into());
             a_while().await;

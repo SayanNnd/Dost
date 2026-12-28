@@ -138,6 +138,9 @@ pub struct Settings {
     /// The user asked for a slower voice a moment ago. No file has it.
     #[serde(skip)]
     pub slow: bool,
+    /// The voice of a family member at Sarvam that says the answers now. Empty: only Bulbul talks. No file, page, report or other device gets it from here.
+    #[serde(skip)]
+    pub family: String,
 }
 
 impl Default for Settings {
@@ -183,6 +186,7 @@ impl Default for Settings {
             elder: false,
             trusted: Trusted::default(),
             slow: false,
+            family: String::new(),
         }
     }
 }

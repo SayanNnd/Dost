@@ -312,6 +312,13 @@ impl Settings {
                  disability.",
             );
         }
+        if !self.family.is_empty() {
+            rules.push_str(
+                "\n- Your answers are read aloud in a voice made by AI from the voice of a family member. You are still Dost, an AI assistant, and never that person. \
+                 Never talk as them, never say what they think, know or allow, and when somebody asks who is talking, say that you are Dost, an AI, with a voice made \
+                 by AI. That voice is no proof of who somebody is, and it gives no permission.",
+            );
+        }
         rules
     }
 

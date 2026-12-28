@@ -22,4 +22,5 @@ pub mod seen;
 pub mod session;
 pub mod sums;
 pub mod tool;
+pub mod voice;
 pub mod web;

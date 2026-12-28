@@ -9,8 +9,7 @@ use std::{
 use dost_core::{
     Error, LocalBoxFuture, Result,
     agent::{
-        echo::sounds_like,
-        elder::{Nag, Reminded},
+        elder::{Again, Nag, Reminded},
         follow::{Follow, asks_for_language, clear_follow},
         handoff::wait_for_user,
         run::Chat,
@@ -82,6 +81,8 @@ struct World {
     goals: RefCell<Vec<String>>,
     /// The text and the language of each sentence that Dost said.
     spoken: RefCell<Vec<(String, String)>>,
+    /// The ones among them that can have the voice of a family member.
+    family: RefCell<Vec<String>>,
     states: RefCell<Vec<&'static str>>,
     /// How often a saved task was settled.
     settled: Cell<u32>,
@@ -151,6 +152,11 @@ impl Deps for World {
         })
     }
 
+    fn speak_family<'a>(&'a self, text: &'a str, language: &'a str, on_start: &'a dyn Fn()) -> LocalBoxFuture<'a, Result<()>> {
+        self.family.borrow_mut().push(text.to_owned());
+        self.speak(text, language, on_start)
+    }
+
     fn allows(&self, model: Model) -> bool {
         !self.off.borrow().contains(&model)
     }
@@ -204,6 +210,7 @@ fn setup(answers: impl IntoIterator<Item = Next>, reply: &'static str, risk: f64
         followed: Cell::default(),
         goals: RefCell::default(),
         spoken: RefCell::default(),
+        family: RefCell::default(),
         states: RefCell::default(),
         settled: Cell::default(),
     });
@@ -228,6 +235,43 @@ async fn a_risky_action_waits_for_a_spoken_yes_asked_in_the_language_of_the_user
     });
     assert_eq!(world.sent.get(), 1);
     assert_eq!(*world.said.borrow(), ["Bhej diya."]);
+}
+
+#[tokio::test]
+async fn only_answers_and_reminders_can_have_the_voice_of_the_family() {
+    let (session, world) = setup([now(call()), now(say("Mail chala gaya."))], "yes", 0.9, Voice::Quick);
+    join!(session.submit("mail bhejo"), async {
+        tick().await;
+        // The question is on the screen and said again. Both times it is Dost who asks.
+        session.again(Again::Same).await;
+        assert!(world.spoken.borrow().len() == 2 && world.family.borrow().is_empty());
+        session.press(Answer::Yes);
+    });
+    session.again(Again::Same).await;
+    assert_eq!(*world.family.borrow(), ["Mail chala gaya."; 2]);
+    session.announce("Main ghar par hoon.").await;
+    assert_eq!(world.family.borrow().len(), 2);
+
+    for words in ["Bijli ka bill 1,240 rupaye ka hai.", "OTP kisi ko mat batana.", "Kaunsa Ravi?"] {
+        let (session, world) = setup([now(say(words))], "yes", 0.0, Voice::Quick);
+        session.submit("batao").await;
+        assert!(world.spoken.borrow().len() == 1 && world.family.borrow().is_empty(), "{words}");
+    }
+    for (what, count) in [("dawai lena", 1), ("pay the electricity bill", 0)] {
+        let (session, world) = setup([], "yes", 0.0, Voice::Quick);
+        join!(session.remind(what, pending(), async {}), async {
+            tick().await;
+            session.press(Answer::Yes);
+        });
+        assert_eq!((world.spoken.borrow().len(), world.family.borrow().len()), (1, count), "{what}");
+    }
+    // A saved task asks for a permission to start.
+    let (session, world) = setup([], "no", 0.0, Voice::Quick);
+    join!(session.offer("Asha ko mail karo", pending(), async {}), async {
+        tick().await;
+        session.press(Answer::No);
+    });
+    assert!(world.spoken.borrow().len() == 1 && world.family.borrow().is_empty());
 }
 
 #[tokio::test]

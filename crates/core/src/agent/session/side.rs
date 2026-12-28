@@ -2,7 +2,7 @@
 //! open question stays open. Nothing here has a tool, so nothing here can act or give a permission.
 use serde_json::Value;
 
-use super::{Finally, Inner, Message, Run, Session, Show, State, for_model, language_name};
+use super::{Finally, Inner, Message, Run, Session, Show, State, Talk, for_model, language_name};
 use crate::{
     Error, Result, Signal,
     rt::{ms, within},
@@ -54,7 +54,8 @@ impl Session {
         match crate::until(&run.abort, work(&run.abort)).await {
             Ok(words) => {
                 self.deps.show(Show::Dost(words.clone()));
-                self.voice(&words, false, &|| {}).await;
+                // It can be about the question that is open, so it has the standard voice.
+                self.voice(Talk::Rest, &words, false, &|| {}).await;
             }
             Err(_) if run.abort.is_cancelled() => return,
             Err(error) => self.deps.show(Show::Error(error.to_string())),

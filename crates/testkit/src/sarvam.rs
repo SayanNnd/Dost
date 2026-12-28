@@ -78,6 +78,16 @@ pub struct State {
     pub voice_loud: bool,
     /// Bulbul answers with an error.
     pub voice_fails: bool,
+    /// The voice library: the id and the name of each voice.
+    pub voices: Vec<(String, String)>,
+    /// Sarvam does not delete a voice.
+    pub voice_stays: bool,
+    /// A voice of the library answers with an error.
+    pub clone_fails: bool,
+    /// What the voices of the library said.
+    pub cloned: Vec<String>,
+    /// The words in a short recording.
+    pub heard: String,
     /// How long every answer takes, in milliseconds.
     pub delay_ms: u64,
     /// The model or the address of every request, in order.
@@ -299,6 +309,36 @@ fn answer(request: &Request, state: &mut State) -> Response {
             let size = if state.voice_seconds == 0 { 4800 } else { 48_000 * state.voice_seconds };
             Response { status: 200, kind: "audio/pcm", body: if state.voice_loud { tone(size) } else { vec![0; size] } }
         }
+        "/speech-to-text" => reply(200, &json!({ "transcript": state.heard, "language_code": "hi-IN" })),
+        "/voices/create" => {
+            state.uploads.push((request.headers.get("content-type").cloned().unwrap_or_default(), request.body.clone()));
+            let id = format!("svc-{}", state.uploads.len());
+            state.voices.push((id.clone(), part(&request.body, "name")));
+            reply(201, &json!({ "data": { "voice_id": id, "status": "ready" } }))
+        }
+        "/voices" => {
+            let voices: Vec<_> = state.voices.iter().map(|(id, name)| json!({ "id": id, "name": name, "status": "ready" })).collect();
+            reply(200, &json!({ "data": { "voices": voices } }))
+        }
+        path if path.starts_with("/voices/delete/") && request.method == "DELETE" => {
+            if state.voice_stays {
+                return reply(500, &json!({ "error": { "message": "not now" } }));
+            }
+            let before = state.voices.len();
+            state.voices.retain(|(id, _)| !path.ends_with(&format!("/{id}")));
+            if state.voices.len() == before {
+                return reply(404, &json!({ "error": { "message": "Voice not found." } }));
+            }
+            Response { status: 204, kind: "text/plain", body: vec![] }
+        }
+        "/voices/clone/stream" => {
+            let id = part(&request.body, "voice_id");
+            if state.clone_fails || !state.voices.iter().any(|(known, _)| *known == id) {
+                return reply(400, &json!({ "error": { "message": "Voice not found." } }));
+            }
+            state.cloned.push(part(&request.body, "text"));
+            Response { status: 200, kind: "audio/pcm", body: vec![0; 4800] }
+        }
         "/doc-ai/v1/job/extract" => {
             state.uploads.push((request.headers.get("content-type").cloned().unwrap_or_default(), request.body.clone()));
             reply(200, &json!({ "job_id": "job-1" }))
@@ -344,6 +384,13 @@ fn answer(request: &Request, state: &mut State) -> Response {
         "/v2/dictate/jobs/note-1" => reply(200, &state.note),
         _ => reply(404, &json!({ "error": { "message": "no route" } })),
     }
+}
+
+/// A short part of a form.
+fn part(form: &[u8], name: &str) -> String {
+    let form = String::from_utf8_lossy(form);
+    let value = form.split_once(&format!("name=\"{name}\"\r\n\r\n")).and_then(|(_, rest)| rest.split_once("\r\n--"));
+    value.map(|(value, _)| value.to_owned()).unwrap_or_default()
 }
 
 /// Loud and quiet in turns, two times each second, as speech is.
