@@ -1,0 +1,64 @@
+/* No window and no box: a small bird on a branch at the top of the screen. Words come only when they are needed. */
+html, body { background: transparent; overflow: hidden; }
+body { padding: 0 8px 6px; font-size: 15px; user-select: none; }
+/* The bird is on the left. On its right is the line for typing, or the words. The branch is under both and never moves, so the first row has one height, and all the rest goes under the branch.
+   The app draws the page larger or smaller: see windows.rs. */
+#card { display: grid; grid-template: 52px auto auto auto / auto minmax(0, 1fr); align-items: end; width: 260px; }
+
+#pat { grid-area: 1 / 1; position: relative; margin: 0 6px 0 14px; padding: 0; border: 0; background: none; line-height: 0; }
+#pat:focus-visible { outline-offset: -3px; }
+.bird { width: 60px; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .35)); }
+#toast { display: contents; }
+/* The feet are on the wood. */
+#branch { grid-area: 2 / 1 / auto / -1; width: 100%; height: 28px; margin-top: -10px; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .35)); }
+
+/* The line for typing and the buttons show when the mouse or the cursor is here. While the user types, the line gets the room of two buttons. */
+#dock { grid-area: 1 / 2; align-self: center; margin-top: 3px; display: flex; align-items: center; padding: 3px 4px; }
+#typed:focus-within ~ :is(#settings, #hide) { display: none; }
+#dock, #caption, #bubble { background: rgba(38, 27, 20, .92); color: #fff6e0; border-radius: 16px; }
+#typed { flex: 1; min-width: 0; }
+#typed input { display: block; width: 100%; height: 28px; padding: 0 2px 0 9px; border: 0; outline: 0; background: none; font-size: 14px; }
+#typed input::placeholder { color: #cbbfae; }
+.icon { flex: none; background: none; border: 0; padding: 5px; line-height: 0; border-radius: 50%; }
+.icon:hover { background: rgba(255, 255, 255, .18); }
+.icon[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+.icon svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+
+/* At most two lines. The last words of the user stay in view. */
+#caption { grid-area: 1 / 2; place-self: center start; margin: 3px 0 0; padding: 2px 13px; }
+/* An error can be long. */
+#caption:has([data-kind="error"]) { grid-area: 3 / 1 / auto / -1; justify-self: stretch; margin: 4px 0 0; padding: 8px 16px; }
+#status { display: block; max-height: 36px; overflow: hidden; font-size: 13.5px; line-height: 18px; overflow-wrap: anywhere; }
+#status[data-kind="error"] { color: #ffb4ad; max-height: none; }
+
+/* The panel is there only when it has something to show. */
+#bubble { grid-area: 4 / 1 / auto / -1; margin-top: 4px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 12px 16px; border-radius: 20px;
+  --soft: #cbbfae; --line: #6b5444; --card: #fff6e0; --raised: #4a382c; --edge: transparent; }
+/* Out of sight, but a screen reader still reads it. */
+.unseen, .heard, body:not(.over) #dock:not(:focus-within), body.words #dock:not(:focus-within), body.over:not(.words) #caption:not(:has([data-kind="error"])), body:has(#dock:focus-within) #caption:not(:has([data-kind="error"])), body:not(.near) .quiet, #caption.quiet, body:not(.near) #bubble:not(:has(> :not([hidden], .quiet, .heard))), #bubble:not(:has(> :not([hidden], .heard))) {
+  position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%);
+}
+#bubble:not(:has(> :not([hidden]))) { display: none; }
+#reply:not(.heard) { margin: 0; font-size: 15px; line-height: 1.5; max-height: 220px; overflow-y: auto; overflow-wrap: anywhere; user-select: text; }
+/* A written answer comes in phrases. A click shows the rest at once. */
+@media (prefers-reduced-motion: no-preference) {
+  #reply.telling span { position: relative; opacity: 0; animation: tell .4s ease-out forwards; }
+}
+@keyframes tell { from { opacity: 0; top: 4px; } to { opacity: 1; top: 0; } }
+#later { max-height: 130px; overflow-y: auto; }
+#later h2 { margin: 0 0 2px; font: 400 21px/1 var(--title); }
+#later ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 5px; }
+#later li { display: flex; gap: 10px; font-size: 13px; }
+#later li span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+#later button { background: none; border: 0; padding: 0; color: var(--soft); text-decoration: underline; }
+
+/* Each button is as wide as its words need, and the first one gets the rest. */
+#bubble .two { display: flex; gap: 8px; }
+#bubble .two .key { flex: 1 0 auto; font-size: 14px; }
+#bubble .two .key:first-child { flex-grow: 4; }
+#bubble .key { border-radius: 999px; box-shadow: none; margin: 0; padding: 8px 9px; }
+#bubble .key.go { background: var(--accent); color: var(--on-accent); }
+#bubble .key:not(.go):not(.yes) { background: #4a382c; color: #fff6e0; }
+#ask p, #secret p { margin: 0 0 10px; font-weight: 600; overflow-wrap: anywhere; white-space: pre-line; max-height: 260px; overflow-y: auto; }
+#secret .field { display: block; width: 100%; margin: 0 0 12px; border-radius: 12px; box-shadow: none; color: #fff6e0; }
+#secret small { display: block; margin-top: 8px; color: var(--soft); }
