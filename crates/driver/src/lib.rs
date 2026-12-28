@@ -13,6 +13,10 @@ use std::{
 
 use serde_json::{Map, Value, json};
 
+#[cfg(target_os = "linux")]
+mod linux;
+#[cfg(target_os = "linux")]
+pub mod outside;
 pub mod practice;
 pub mod rules;
 pub mod space;
@@ -23,6 +27,10 @@ mod windows;
 /// For a program that takes pictures itself: its places are then the same as the ones of the driver, also on a screen with a scale.
 #[cfg(windows)]
 pub use self::windows::use_real_pixels;
+
+/// What the app needs on Linux besides the driver.
+#[cfg(target_os = "linux")]
+pub use self::linux::{displays, hear_shortcuts, is_wayland, picture};
 
 pub type Result<T, E = String> = std::result::Result<T, E>;
 
@@ -66,6 +74,8 @@ pub fn main(args: &[String]) -> bool {
         Some("--practice-driver") => serve(&mut practice::Practice::default(), |_| {}),
         #[cfg(windows)]
         Some("--driver") => serve(&mut windows::Desk::new(args.get(1).and_then(|pid| pid.parse().ok()).unwrap_or(0)), windows::watch),
+        #[cfg(target_os = "linux")]
+        Some("--driver") => serve(&mut linux::Lazy::new(args.get(1).and_then(|pid| pid.parse().ok()).unwrap_or(0)), linux::watch),
         _ => return false,
     }
     true

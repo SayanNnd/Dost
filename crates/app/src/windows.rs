@@ -280,7 +280,16 @@ pub fn is_typing(app: &AppHandle) -> bool {
 
 pub fn keep_out_of_pictures(app: &AppHandle, on: bool) {
     for window in ["overlay", "glow", "ring", "cursor", "drawing"].into_iter().filter_map(|label| app.get_webview_window(label)) {
+        #[cfg(not(target_os = "linux"))]
         let _ = window.set_content_protected(on);
+        // X11 cannot keep a window out of pictures, so the window is not drawn for that moment.
+        #[cfg(target_os = "linux")]
+        let _ = window.clone().run_on_main_thread(move || {
+            use gtk::prelude::WidgetExt;
+            if let Ok(window) = window.gtk_window() {
+                window.set_opacity(if on { 0.0 } else { 1.0 });
+            }
+        });
     }
 }
 
@@ -449,8 +458,15 @@ pub fn open_app(app: &AppHandle, page: &'static str) {
     let built = window(app, "app", &format!("app.html#{page}")).title("Dost").inner_size(1240.0, 820.0).min_inner_size(800.0, 600.0);
     // On a small screen the window is smaller, or its title bar would be above the screen.
     let built = built.prevent_overflow_with_margin(LogicalSize::new(24.0, 24.0)).center().decorations(false);
-    if let Err(error) = built.visible(true).build() {
-        eprintln!("The app window did not open: {error}");
+    match built.visible(true).build() {
+        // The test of the microphone in the settings needs it too.
+        #[cfg(target_os = "linux")]
+        Ok(main) => {
+            let _ = hear_on_linux(&main, place.test.is_some());
+        }
+        #[cfg(not(target_os = "linux"))]
+        Ok(_) => {}
+        Err(error) => eprintln!("The app window did not open: {error}"),
     }
 }
 

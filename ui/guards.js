@@ -2,7 +2,7 @@
 // and is saved only after the user confirms. The words are the same as in docs/PRIVACY.md.
 const WARNING = {
   fillPrivate: 'A fake form or the wrong field can expose your credentials or payment details. Check the site or app and the field before you approve.',
-  useTerminals: 'Commands and registry changes can expose files, cause data loss or make Windows unusable. Check the exact command or change and its destination.',
+  useTerminals: 'Commands and changes of the system can expose files, cause data loss or make the computer unusable. Check the exact command or change and its destination.',
   screens: 'Dost can then work on your other displays too. It can send more pictures, which can cost more, and they can show other things from your screens to Sarvam. Each picture is of one display.',
   trustRequests: 'A message, charge, deletion or submission can happen without another prompt and may be impossible to undo.',
 };

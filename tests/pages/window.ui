@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- A practice window for the Linux driver: a native GTK 3 program with no code. Show it with: gtk-builder-tool preview window.ui -->
+<interface>
+  <requires lib="gtk+" version="3.20"/>
+  <object class="GtkWindow" id="window">
+    <property name="title">Test Window</property>
+    <property name="default-width">520</property>
+    <property name="default-height">560</property>
+    <child>
+      <object class="GtkBox">
+        <property name="visible">True</property>
+        <property name="orientation">vertical</property>
+        <property name="spacing">8</property>
+        <property name="margin">16</property>
+        <child>
+          <object class="GtkLabel">
+            <property name="visible">True</property>
+            <property name="xalign">0</property>
+            <property name="label">Hostel office: The mess is closed on 26 December.</property>
+          </object>
+        </child>
+        <child>
+          <object class="GtkLabel">
+            <property name="visible">True</property>
+            <property name="xalign">0</property>
+            <property name="label">_Full name</property>
+            <property name="use-underline">True</property>
+            <property name="mnemonic-widget">name</property>
+          </object>
+        </child>
+        <child>
+          <object class="GtkEntry" id="name">
+            <property name="visible">True</property>
+          </object>
+        </child>
+        <child>
+          <object class="GtkLabel">
+            <property name="visible">True</property>
+            <property name="xalign">0</property>
+            <property name="label">Portal _password</property>
+            <property name="use-underline">True</property>
+            <property name="mnemonic-widget">password</property>
+          </object>
+        </child>
+        <child>
+          <object class="GtkEntry" id="password">
+            <property name="visible">True</property>
+            <property name="visibility">False</property>
+            <property name="input-purpose">password</property>
+          </object>
+        </child>
+        <child>
+          <object class="GtkLabel">
+            <property name="visible">True</property>
+            <property name="xalign">0</property>
+            <property name="label">Enter _OTP</property>
+            <property name="use-underline">True</property>
+            <property name="mnemonic-widget">otp</property>
+          </object>
+        </child>
+        <child>
+          <object class="GtkEntry" id="otp">
+            <property name="visible">True</property>
+          </object>
+        </child>
+        <child>
+          <object class="GtkCheckButton" id="student">
+            <property name="visible">True</property>
+            <property name="label">I am a student</property>
+          </object>
+        </child>
+        <child>
+          <object class="GtkLabel">
+            <property name="visible">True</property>
+            <property name="xalign">0</property>
+            <property name="label">_Message</property>
+            <property name="use-underline">True</property>
+            <property name="mnemonic-widget">message</property>
+          </object>
+        </child>
+        <child>
+          <object class="GtkScrolledWindow">
+            <property name="visible">True</property>
+            <property name="shadow-type">in</property>
+            <property name="min-content-height">90</property>
+            <child>
+              <object class="GtkTextView" id="message">
+                <property name="visible">True</property>
+                <property name="wrap-mode">word</property>
+              </object>
+            </child>
+          </object>
+        </child>
+        <child>
+          <object class="GtkToggleButton" id="more">
+            <property name="visible">True</property>
+            <property name="label">Show the fees</property>
+          </object>
+        </child>
+        <child>
+          <object class="GtkLabel">
+            <property name="xalign">0</property>
+            <property name="label">The fees are Rs 1,240 for one term.</property>
+            <property name="visible" bind-source="more" bind-property="active"/>
+          </object>
+        </child>
+      </object>
+    </child>
+  </object>
+</interface>

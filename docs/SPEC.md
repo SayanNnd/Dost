@@ -67,7 +67,7 @@ The commands for the tests are in [ARCHITECTURE.md](ARCHITECTURE.md#tests).
 
 ## What it does not do
 
-- The desktop app works on Windows 10 and 11. On Mac and Linux it starts with a practice computer, for development only. Use the extension there.
+- The desktop app works on Windows 10 and 11, and there is a version for Linux with Wayland or X11 that is not tried yet. On Mac it starts with a practice computer, for development only. Use the extension there.
 - It cannot use programs that run as administrator, because Windows does not allow it.
 - Some programs, mostly games and old ones, do not describe their controls. There Dost looks at a picture by itself, gives numbers to the things in it, clicks and drags. Each move takes a few seconds, so it cannot play fast games.
 - It does not run saved tasks while nobody is there. It always asks first.

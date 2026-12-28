@@ -61,7 +61,7 @@
         <li>Paste it here.</li>
       </ol>
       <input id="tour-key" class="line" type="password" autocomplete="off" placeholder="Paste your key" aria-label="Your Sarvam API key">
-      <p id="tour-key-note" role="status">Dost keeps it encrypted on this computer and sends it only to Sarvam.</p>
+      <p id="tour-key-note" role="status">Dost keeps it <span data-windows>encrypted </span>on this computer and sends it only to Sarvam.</p>
       <div class="go-row"><button class="big" type="submit">Check my key</button></div>
     </form>
     <form data-step="bird" hidden>
@@ -219,8 +219,8 @@
       <section id="commands" data-group="can">
         <h2>Terminal</h2>
         <div class="rows">
-        <label class="check"><input name="runCommands" type="checkbox"> <span>Run commands<small>Dost runs PowerShell commands for you, without a window, and reads what they write. A command that only looks, such as a list of files, runs at once. For every other command you see the exact text, and it runs only after your yes. Your mouse and keyboard stay free.</small></span></label>
-        <label id="terminals" class="check guard"><input name="useTerminals" type="checkbox"> <span><b>Type in open terminals and Registry Editor</b><small>Dost may enter commands in a terminal window that you opened, or registry changes. It asks each time with the exact text.</small></span></label>
+        <label class="check"><input name="runCommands" type="checkbox"> <span>Run commands<small>Dost runs commands for you, without a window, and reads what they write. A command that only looks, such as a list of files, runs at once. For every other command you see the exact text, and it runs only after your yes. Your mouse and keyboard stay free.</small></span></label>
+        <label id="terminals" class="check guard"><input name="useTerminals" type="checkbox"> <span><b>Type in open terminals<span data-windows> and Registry Editor</span></b><small>Dost may enter commands in a terminal window that you opened<span data-windows>, or registry changes</span>. It asks each time with the exact text.</small></span></label>
         <p class="guards-note" role="status"></p>
         </div>
       </section>
@@ -251,7 +251,7 @@
       <section id="key" data-group="sarvam">
         <h2>API key</h2>
         <div class="rows">
-        <p>Create a key on <a href="https://indus.sarvam.ai/key-management" target="_blank" rel="noreferrer">Indus</a> and paste it here. Dost keeps it encrypted on this computer and sends it only to Sarvam.</p>
+        <p>Create a key on <a href="https://indus.sarvam.ai/key-management" target="_blank" rel="noreferrer">Indus</a> and paste it here. Dost keeps it <span data-windows>encrypted </span>on this computer and sends it only to Sarvam.</p>
         <label><span>Your key<small id="key-state"></small></span> <input class="field" name="apiKey" type="password" autocomplete="off"></label>
         </div>
       </section>
@@ -305,7 +305,7 @@
       </div>
       <form id="github">
         <label><span>Repository<small>For example asha/shop</small></span> <input class="field" name="repo" autocomplete="off" spellcheck="false" required></label>
-        <label><span>GitHub token<small><a href="https://github.com/settings/personal-access-tokens/new?name=Dost&amp;description=Dost%20reads%20issues&amp;issues=read" target="_blank" rel="noreferrer">Make one</a> only for this repository, with "Issues: Read-only". Dost keeps it encrypted on this computer and sends it only to GitHub.</small></span> <input class="field" name="token" type="password" autocomplete="off"></label>
+        <label><span>GitHub token<small><a href="https://github.com/settings/personal-access-tokens/new?name=Dost&amp;description=Dost%20reads%20issues&amp;issues=read" target="_blank" rel="noreferrer">Make one</a> only for this repository, with "Issues: Read-only". Dost keeps it <span data-windows>encrypted </span>on this computer and sends it only to GitHub.</small></span> <input class="field" name="token" type="password" autocomplete="off"></label>
         <button class="key go" type="submit">Connect GitHub</button>
       </form>
       <p id="github-note" role="status"></p>

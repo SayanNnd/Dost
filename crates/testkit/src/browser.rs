@@ -266,6 +266,43 @@ impl Drop for Edge {
     }
 }
 
+/// A practice page in a Chromium window of its own, with an empty profile. On Linux Chromium shows its pages to
+/// screen readers only when the accessibility switch of the desktop was on at its start, as the driver turns it on.
+#[cfg(target_os = "linux")]
+pub struct ChromiumWindow {
+    child: Child,
+    _profile: TempDir,
+}
+
+#[cfg(target_os = "linux")]
+impl ChromiumWindow {
+    pub fn open(url: &str) -> Self {
+        let profile = tempfile::Builder::new().prefix("dost-chromium-").tempdir().unwrap();
+        let mut command = Command::new(chromium());
+        command.arg(format!("--app={url}")).arg(format!("--user-data-dir={}", profile.path().display())).args([
+            "--no-first-run",
+            "--no-default-browser-check",
+            "--password-store=basic",
+            "--window-size=1000,800",
+        ]);
+        if std::env::var_os("CI").is_some() {
+            command.arg("--no-sandbox");
+        }
+        // A group of its own, so that the end of the test ends all of its processes.
+        let child = command.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).process_group(0).spawn().expect("Chromium starts");
+        Self { child, _profile: profile }
+    }
+}
+
+#[cfg(target_os = "linux")]
+impl Drop for ChromiumWindow {
+    fn drop(&mut self) {
+        if let Some(pid) = self.child.id() {
+            let _ = std::process::Command::new("kill").args(["-KILL", "--", &format!("-{pid}")]).status();
+        }
+    }
+}
+
 pub fn taskkill(args: &[&str]) {
     let _ = std::process::Command::new("taskkill").args(args).stdout(Stdio::null()).stderr(Stdio::null()).status();
 }

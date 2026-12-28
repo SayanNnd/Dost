@@ -53,7 +53,11 @@ pub fn enter_command<W: World + 'static>(desk: &Rc<Desktop<W>>) -> Tool {
     let desk = desk.clone();
     Tool::new(
         "enter_command",
-        "Enter one command in the terminal in front, or one value in a field of the Registry Editor in front, and press Enter. The user sees the exact text and must agree each time. Only for what the user asked for.",
+        if cfg!(windows) {
+            "Enter one command in the terminal in front, or one value in a field of the Registry Editor in front, and press Enter. The user sees the exact text and must agree each time. Only for what the user asked for."
+        } else {
+            "Enter one command in the terminal in front and press Enter. The user sees the exact text and must agree each time. Only for what the user asked for."
+        },
         json!({
             "text": { "type": "string", "description": "The exact command or value, on one line." },
             "ref": { "type": "integer", "description": "Only for the Registry Editor: the number of the field." },

@@ -160,10 +160,10 @@ impl<W: World + 'static> Desktop<W> {
         if settings.fill_private {
             tools.push(fill_private_field(self));
         }
-        if settings.run_commands && cfg!(windows) {
+        if settings.run_commands && cfg!(any(windows, target_os = "linux")) {
             tools.push(run_command(self));
         }
-        if settings.use_terminals && cfg!(windows) {
+        if settings.use_terminals && cfg!(any(windows, target_os = "linux")) {
             tools.push(enter_command(self));
         }
         Hands {

@@ -25,7 +25,7 @@ export async function openMic(onFrame, deviceId = '', ignoreSound = true) {
 }
 
 /** Says what is wrong with the microphone and what helps. `where` is the place in which the user can allow it. */
-export function micProblem(error, where = 'the Windows privacy settings') {
+export function micProblem(error, where = navigator.userAgent.includes('Windows') ? 'the Windows privacy settings' : 'the sound settings of the system') {
   const helps = {
     NotFoundError: 'No microphone found. Connect one.',
     NotAllowedError: `Dost may not use the microphone. Allow it in ${where}.`,

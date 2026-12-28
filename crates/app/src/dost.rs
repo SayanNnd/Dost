@@ -76,6 +76,9 @@ pub enum Ask {
     Key(bool),
     /// The shortcut for dictation goes down (true) or up.
     DictateKey(bool),
+    /// The desktop does not give Dost its shortcut.
+    #[cfg(target_os = "linux")]
+    NoShortcut,
     /// The user closed the words that Dost did not type.
     DictationDone,
     Audio(Vec<u8>),
@@ -182,7 +185,7 @@ struct Dost {
 
 fn make_driver() -> Driver {
     let program = std::env::current_exe().unwrap_or_default();
-    if cfg!(windows) && std::env::var("DOST_DRIVER").as_deref() != Ok("practice") {
+    if cfg!(any(windows, target_os = "linux")) && std::env::var("DOST_DRIVER").as_deref() != Ok("practice") {
         Driver::new(program, &["--driver", &std::process::id().to_string()])
     } else {
         // No driver for this system yet: a small imitation of a computer, for work on the rest of Dost.
@@ -311,6 +314,13 @@ impl Dost {
                 }
                 return;
             }
+            #[cfg(target_os = "linux")]
+            Ask::NoShortcut => {
+                return self.show(&Event::Error(format!(
+                    "This desktop does not give Dost a shortcut. In its settings, make one for the command \"Dost {}\", or use the tray icon.",
+                    crate::TALK
+                )));
+            }
             Ask::Key(down) if self.settings.borrow().hold_to_talk && self.has_key() => {
                 if let Some(engine) = self.engine.borrow().clone() {
                     if down {
@@ -428,7 +438,7 @@ impl Dost {
                 settings["apiKey"] = "".into();
                 settings["hasKey"] = self.has_key().into();
                 settings["hotkey"] = HOTKEY.into();
-                settings["windows"] = cfg!(windows).into();
+                settings["system"] = std::env::consts::OS.into();
                 settings["languages"] = json!(LANGUAGES);
                 settings["voices"] = json!(voices());
                 let _ = reply.send(settings);
@@ -500,6 +510,8 @@ impl Dost {
                     });
                 });
             }
+            #[cfg(target_os = "linux")]
+            (Ask::NoShortcut, _) => {}
             (Ask::Key(_) | Ask::DictateKey(_), _) | (_, None) => {} // Dost still starts.
         }
     }
@@ -508,6 +520,9 @@ impl Dost {
     fn dictate(self: &Rc<Self>, dictation: Rc<Dictation>, down: bool) {
         if !down {
             spawn_local(async move { dictation.release().await });
+            return;
+        }
+        if !self.settings.borrow().dictation {
             return;
         }
         if !self.has_key() {
@@ -530,6 +545,11 @@ impl Dost {
     fn set_dictation_key(&self) {
         // Tests run many copies of the app, and only one of them can have the key.
         if self.testing {
+            return;
+        }
+        // There the desktop hears it: see `hear_shortcuts` in main.rs.
+        #[cfg(target_os = "linux")]
+        if dost_driver::is_wayland() {
             return;
         }
         let wanted = self.settings.borrow().dictation;

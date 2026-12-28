@@ -1,0 +1,35 @@
+# Builds the .deb and the AppImage, and tries the driver on a screen that nobody sees.
+name: linux
+on:
+  push:
+    branches: [linux]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: { group: linux, cancel-in-progress: true }
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libpipewire-0.3-dev libclang-dev libssl-dev \
+            libdbus-1-dev libgbm-dev libegl-dev libwayland-dev libxcb1-dev libxcb-randr0-dev libxcb-shm0-dev libxdo-dev patchelf \
+            gstreamer1.0-plugins-good
+      - uses: ./.github/actions/tauri
+      - run: cargo xtask dist
+      - uses: actions/upload-artifact@v5
+        with: { name: linux, path: "dist/Dost-*-linux-x86_64.*", if-no-files-found: error }
+  driver:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb openbox xdotool sakura libgtk-3-dev libgtk-3-bin at-spi2-core libssl-dev
+      - run: npx --yes playwright install --with-deps --no-shell chromium
+      - run: cargo test -p dost-desktop -p dost-driver
+      - run: xvfb-run -a -s "-screen 0 1280x800x24" dbus-run-session -- cargo test -p dost-driver --test linux -- --ignored --test-threads=1

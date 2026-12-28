@@ -55,11 +55,52 @@ pub fn again(area: [i32; 4]) -> Option<Shot> {
     }
 }
 
-fn take_window(area: [i32; 4]) -> Option<Shot> {
-    let [x, y, width, height] = area;
-    let monitor = xcap::Monitor::from_point(x + width / 2, y + height / 2).ok()?;
-    let corner = (monitor.x().ok()?, monitor.y().ok()?);
-    cut_out(&DynamicImage::from(monitor.capture_image().ok()?).to_rgb8(), corner, area)
+/// Wayland gives one picture of all displays. It gets the size that the places of the windows have, because a display with a scale has more pixels.
+#[cfg(target_os = "linux")]
+fn whole_desk() -> Option<(DynamicImage, i32, i32)> {
+    let displays = dost_driver::displays();
+    let (left, top) = (displays.iter().map(|d| d.0).min()?, displays.iter().map(|d| d.1).min()?);
+    let (right, bottom) = (displays.iter().map(|d| d.0 + d.2).max()?, displays.iter().map(|d| d.1 + d.3).max()?);
+    let (width, height) = (u32::try_from(right - left).ok()?, u32::try_from(bottom - top).ok()?);
+    let picture = image::load_from_memory(&dost_driver::picture().ok()?).ok()?;
+    let same = picture.width() == width && picture.height() == height;
+    Some((if same { picture } else { picture.resize_exact(width, height, FilterType::Triangle) }, left, top))
+}
+
+/// The picture around this place, and where it starts.
+fn picture_at(x: i32, y: i32) -> Option<(DynamicImage, i32, i32)> {
+    #[cfg(target_os = "linux")]
+    if dost_driver::is_wayland() {
+        return whole_desk();
+    }
+    let (monitor, left, top) = display_at(x, y)?;
+    Some((DynamicImage::from(monitor.capture_image().ok()?), left, top))
+}
+
+/// The display with this place, and where its picture starts. All in real pixels.
+fn display_at(x: i32, y: i32) -> Option<(xcap::Monitor, i32, i32)> {
+    #[cfg(target_os = "linux")]
+    {
+        // Here xcap divides all places by the scale of the desktop, and the driver counts in real pixels.
+        xcap::Monitor::all().ok()?.into_iter().find_map(|monitor| {
+            let scale = f64::from(monitor.scale_factor().ok()?);
+            let real = |at: f64| (at * scale).round() as i32;
+            let (left, top) = (real(monitor.x().ok()?.into()), real(monitor.y().ok()?.into()));
+            let (width, height) = (real(monitor.width().ok()?.into()), real(monitor.height().ok()?.into()));
+            ((left..left + width).contains(&x) && (top..top + height).contains(&y)).then_some((monitor, left, top))
+        })
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        let monitor = xcap::Monitor::from_point(x, y).ok()?;
+        let (left, top) = (monitor.x().ok()?, monitor.y().ok()?);
+        Some((monitor, left, top))
+    }
+}
+
+fn take_window([x, y, width, height]: [i32; 4]) -> Option<Shot> {
+    let (picture, left, top) = picture_at(x + width / 2, y + height / 2)?;
+    cut_out(&picture.to_rgb8(), (left, top), [x, y, width, height])
 }
 
 /// This area of the screen, from a picture with its corner at this place.
@@ -85,7 +126,15 @@ pub fn for_model(picture: DynamicImage) -> Result<String> {
 }
 
 fn take(x: i32, y: i32) -> Option<String> {
-    let monitor = xcap::Monitor::from_point(x, y).ok().or_else(|| xcap::Monitor::all().ok()?.into_iter().next())?;
+    #[cfg(target_os = "linux")]
+    if dost_driver::is_wayland() {
+        let (picture, left, top) = whole_desk()?;
+        let displays = dost_driver::displays();
+        let holds = |d: &&(i32, i32, i32, i32)| (d.0..d.0 + d.2).contains(&x) && (d.1..d.1 + d.3).contains(&y);
+        let (from_x, from_y, width, height) = *displays.iter().find(holds).or(displays.first())?;
+        return for_model(picture.crop_imm((from_x - left) as u32, (from_y - top) as u32, width as u32, height as u32)).ok();
+    }
+    let monitor = display_at(x, y).map(|(monitor, ..)| monitor).or_else(|| xcap::Monitor::all().ok()?.into_iter().next())?;
     let picture = DynamicImage::from(monitor.capture_image().ok()?);
     if picture.width() == 0 || picture.height() == 0 {
         return None;

@@ -20,7 +20,7 @@ A two-line reply can sit for days when you have to switch apps, find the right w
 
 Get a [Sarvam API key](https://indus.sarvam.ai/key-management) and choose one version. Leave confirmation prompts enabled for the demo.
 
-| | Windows 10 or 11 | Chrome 116+ on desktop |
+| | Windows 10 or 11 (Linux: [a preview](docs/LINUX.md)) | Chrome 116+ on desktop |
 |---|---|---|
 | Where it works | Desktop programs and websites | Websites in Chrome |
 | Install | Download **Dost-Setup** from [Releases](https://github.com/SayanNnd/Dost/releases) and open it. The installer is unsigned, so verify the source before running it. | Unzip **Dost-extension.zip** from [Releases](https://github.com/SayanNnd/Dost/releases). Open `chrome://extensions`, enable **Developer mode**, choose **Load unpacked** and select the folder containing `manifest.json`. |
@@ -91,7 +91,7 @@ The desktop suite covers 28 scenarios. Chrome skips the drawing, game and lookup
 <details>
 <summary>Build and test from source</summary>
 
-Install [Rust via rustup](https://rustup.rs/). Use Windows for real desktop control. Linux builds also need WebKitGTK 4.1, libayatana-appindicator, PipeWire and GStreamer good plugins.
+Install [Rust via rustup](https://rustup.rs/). Use Windows for real desktop control. The Linux version is a preview: its driver tests pass with X11, and nobody has tried it on a real desktop or on Wayland. [docs/LINUX.md](docs/LINUX.md) lists what a Linux build needs.
 
 | Command | Purpose |
 |---|---|
@@ -103,7 +103,7 @@ Install [Rust via rustup](https://rustup.rs/). Use Windows for real desktop cont
 | `cargo test -p dost-driver --test windows -- --ignored --test-threads=1` | Tests the real driver with Notepad, Edge and a terminal. Windows only |
 | `cargo test -p dost-app --test windows` | Tests everything together with Edge. Windows only |
 | `cargo run -p dost-eval`, `cargo run -p dost-eval -- --extension` | Ten everyday tasks and nine harder ones with the real models. `--compare planning` does each task with and without the planner, and `--steam Hades` uses the real Steam. Needs `SARVAM_API_KEY`. On GitHub: Actions, **real-api**, **Run workflow** |
-| `cargo xtask dist` | Makes the installer in `dist/`. Windows only, and needs `cargo install tauri-cli` one time |
+| `cargo xtask dist` | Makes the installer for Windows, or the `.deb` and the AppImage for Linux, in `dist/`. Needs `cargo install tauri-cli` one time |
 
 </details>
 

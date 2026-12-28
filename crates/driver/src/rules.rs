@@ -6,7 +6,7 @@ use regex_lite::Regex;
 use crate::Result;
 
 /// Dost never types here: text plus Enter in a terminal is a command.
-const TERMINALS: [&str; 13] = [
+const TERMINALS: &[&str] = &[
     "cmd",
     "powershell",
     "pwsh",
@@ -20,6 +20,41 @@ const TERMINALS: [&str; 13] = [
     "wezterm-gui",
     "alacritty",
     "regedit",
+    // Linux, by the program file or the class of the window. Terminals that screen readers can read are also known by their role.
+    "gnome-terminal",
+    "gnome-terminal-server",
+    "kgx",
+    "gnome-console",
+    "ptyxis",
+    "konsole",
+    "yakuake",
+    "xfce4-terminal",
+    "mate-terminal",
+    "lxterminal",
+    "qterminal",
+    "terminator",
+    "tilix",
+    "guake",
+    "tilda",
+    "sakura",
+    "terminology",
+    "deepin-terminal",
+    "io.elementary.terminal",
+    "cool-retro-term",
+    "x-terminal-emulator",
+    "xterm",
+    "uxterm",
+    "lxterm",
+    "rxvt",
+    "urxvt",
+    "kitty",
+    "foot",
+    "footclient",
+    "st",
+    "wezterm",
+    "ghostty",
+    // It changes the settings of the system, as regedit does.
+    "dconf-editor",
 ];
 
 pub const PRIVATE: &str = "This is a password, OTP or card field. Dost never fills these. Call wait_for_user, so that the user can type it.";
@@ -249,7 +284,8 @@ mod tests {
             assert!(!is_secret_name(name, ""), "{name}");
         }
         assert!(is_terminal("WindowsTerminal") && is_terminal("PowerShell") && is_terminal("regedit"));
-        assert!(!is_terminal("notepad"));
+        assert!(is_terminal("gnome-terminal-server") && is_terminal("Konsole") && is_terminal("XTerm") && is_terminal("kitty"));
+        assert!(!is_terminal("notepad") && !is_terminal("gedit") && !is_terminal("chrome"));
     }
 
     #[test]

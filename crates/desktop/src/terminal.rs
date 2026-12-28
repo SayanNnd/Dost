@@ -1,4 +1,4 @@
-//! Runs one PowerShell command out of sight and gives its result to the agent. Nothing is typed into a terminal window.
+//! Runs one command of PowerShell, or of bash on Linux, out of sight and gives its result to the agent. Nothing is typed into a terminal window.
 //! A command that only looks runs at once. Every other command waits for a yes to exactly its text. Code decides which one it is, not a model.
 use std::{
     cell::RefCell,
@@ -46,6 +46,25 @@ pub struct Shell {
     wrap: fn(&str) -> String,
 }
 
+/// The names that the user and the model read.
+const SHELL: &str = if cfg!(windows) { "PowerShell" } else { "bash" };
+const NEW_WINDOW: &str = if cfg!(windows) { "a new PowerShell window" } else { "a new terminal window" };
+
+/// Opens a window that shows the command in `DOST_COMMAND` and stays open after it. The first terminal program that is there gets it.
+/// The command is an argument of its own, so no quote in it can end the line of this script.
+const OPEN_WINDOW: &str = if cfg!(windows) {
+    "Start-Process powershell.exe -ArgumentList '-NoLogo','-NoExit','-ExecutionPolicy','RemoteSigned','-Command','Invoke-Expression $env:DOST_COMMAND'"
+} else {
+    r#"for t in x-terminal-emulator gnome-terminal ptyxis kgx konsole xfce4-terminal mate-terminal tilix kitty alacritty xterm; do
+  command -v "$t" > /dev/null || continue
+  case $t in gnome-terminal|ptyxis|kgx) at=--;; xfce4-terminal|mate-terminal) at=-x;; *) at=-e;; esac
+  setsid -f "$t" "$at" bash -c 'eval "$1"; exec bash -i' bash "$DOST_COMMAND" < /dev/null > /dev/null 2>&1
+  exit
+done
+echo "There is no terminal program on this computer." >&2
+exit 1"#
+};
+
 /// UTF-8 for Indian names, no progress bars, and the real exit code. The command has lines of its own, so a comment at its end hides nothing.
 fn for_powershell(command: &str) -> String {
     format!(
@@ -56,10 +75,11 @@ fn for_powershell(command: &str) -> String {
 }
 
 impl Shell {
-    /// PowerShell is part of Windows, and its full path cannot be another program with the same name. Other systems are only for work on Dost.
+    /// PowerShell is part of Windows, and its full path cannot be another program with the same name. The same is true for bash on Linux.
     pub fn system() -> Self {
         if !cfg!(windows) {
-            return Self { program: "sh".into(), args: &["-c"], wrap: str::to_owned };
+            let bash = PathBuf::from("/bin/bash");
+            return Self { program: if bash.exists() { bash } else { "bash".into() }, args: &["-c"], wrap: str::to_owned };
         }
         let windows = std::env::var_os("SystemRoot").map_or_else(|| PathBuf::from(r"C:\Windows"), PathBuf::from);
         Self {
@@ -136,12 +156,12 @@ impl Order {
         if !self.window && only_looks(&self.command) {
             return None;
         }
-        let place = if self.window { "a new PowerShell window" } else { "PowerShell" };
-        Some(Facts { action: self.line(), app: "PowerShell".into(), place: place.into() })
+        let place = if self.window { NEW_WINDOW } else { SHELL };
+        Some(Facts { action: self.line(), app: SHELL.into(), place: place.into() })
     }
 }
 
-/// Commands that change nothing with any argument from `SWITCHES`. What reads the inside of a file is not here, because that text goes to Sarvam.
+/// Commands of PowerShell that change nothing with any argument from `SWITCHES`. What reads the inside of a file is not here, because that text goes to Sarvam.
 const LOOKS: &[&str] = &[
     "get-childitem",
     "gci",
@@ -219,17 +239,8 @@ const SWITCHES: &[&str] = &[
 
 /// Programs that only look, with exactly these words. Many of them can do more with others: `ipconfig /release`, `git branch new`.
 const EXACT: &[&str] = &[
-    "ipconfig",
-    "ipconfig /all",
     "whoami",
     "hostname",
-    "systeminfo",
-    "tasklist",
-    "netstat -ano",
-    "get-computerinfo",
-    "$psversiontable",
-    "ping google.com",
-    "ping 8.8.8.8",
     "git status",
     "git status -s",
     "git branch",
@@ -252,12 +263,37 @@ const EXACT: &[&str] = &[
     "code --version",
 ];
 
+const EXACT_WINDOWS: &[&str] =
+    &["ipconfig", "ipconfig /all", "systeminfo", "tasklist", "netstat -ano", "get-computerinfo", "$psversiontable", "ping google.com", "ping 8.8.8.8"];
+
+const EXACT_LINUX: &[&str] = &[
+    "ip addr",
+    "ip a",
+    "ip route",
+    "ss -tlnp",
+    "ss -tulnp",
+    "ping -c 4 google.com",
+    "ping -c 4 8.8.8.8",
+    "cat /etc/os-release",
+    "lsb_release -a",
+    "systemctl --failed",
+    "systemctl --user --failed",
+    "flatpak list",
+    "snap list",
+    "python3 --version",
+    "pip3 --version",
+];
+
 /// True only when code can see that the command changes nothing, sends nothing and starts nothing else.
 /// It knows a few signs and words. Everything that it does not know is a no, and then the user decides.
 pub fn only_looks(command: &str) -> bool {
+    if cfg!(windows) { looks_in_powershell(command) } else { looks_in_bash(command) }
+}
+
+fn looks_in_powershell(command: &str) -> bool {
     let command = command.trim();
     let plain = command.to_ascii_lowercase();
-    if EXACT.contains(&plain.as_str()) {
+    if EXACT.contains(&plain.as_str()) || EXACT_WINDOWS.contains(&plain.as_str()) {
         return true;
     }
     // No ; & $ ( { > < @ ` % #, so there is one pipe of simple commands. No ?, because \?? starts the address of a device.
@@ -265,8 +301,66 @@ pub fn only_looks(command: &str) -> bool {
     command.chars().all(known) && plain.split('|').all(looks_simply)
 }
 
+fn looks_in_bash(command: &str) -> bool {
+    let command = command.trim();
+    // Also no = and no \: the first can set a variable for the program, and the second changes the sign after it.
+    let known = |c: char| c.is_alphanumeric() || " |-_.,:/\"'*~+".contains(c);
+    EXACT.contains(&command) || EXACT_LINUX.contains(&command) || command.chars().all(known) && command.split('|').all(looks_simply_in_bash)
+}
+
+/// One command of bash. A * outside quotes can become the name of a file that looks like a switch, so it is only for commands
+/// without a switch that does harm.
+fn looks_simply_in_bash(part: &str) -> bool {
+    const FIND: [&str; 11] = ["-name", "-iname", "-path", "-ipath", "-type", "-size", "-mtime", "-mmin", "-maxdepth", "-mindepth", "-empty"];
+    let Some(words) = split(part, &[' ']) else { return false };
+    let Some((name, rest)) = words.split_first() else { return false };
+    let mut quote = None;
+    let star = part.chars().any(|c| {
+        match quote {
+            Some(open) if c == open => quote = None,
+            None if matches!(c, '"' | '\'') => quote = Some(c),
+            _ => {}
+        }
+        c == '*' && quote.is_none()
+    });
+    let digits = |word: &str| !word.is_empty() && word.bytes().all(|b| b.is_ascii_digit());
+    // Only short switches, such as -lah or -d1.
+    let short = |word: &str, letters: &str| {
+        let fits = |c: char| c.is_ascii_digit() || letters.contains(c);
+        word.strip_prefix('-').is_some_and(|switches| !switches.is_empty() && switches.chars().all(fits))
+    };
+    let switches = |letters: &str| rest.iter().all(|word| short(word, letters));
+    let paths = |letters: &str| rest.iter().all(|word| !word.starts_with('-') || short(word, letters));
+    match name.as_str() {
+        "ls" => paths("aAdFghiklmnopqrRsStuUvxX"),
+        "du" => paths("abchHkmsSxd"),
+        "df" => paths("ahHikTl"),
+        "stat" => paths("Lft"),
+        "wc" => paths("lwcmL"),
+        "which" => paths("a"),
+        "pwd" | "date" | "id" | "who" | "w" | "lscpu" | "lsusb" | "lspci" => rest.is_empty(),
+        "free" => switches("bkmghtw"),
+        "uptime" => switches("ps"),
+        "uname" => switches("asnrvmpio"),
+        "lsblk" => switches("afmp"),
+        // Not every form: `ps auxe` also shows the variables of programs, and they can have keys in them.
+        "ps" => matches!(rest.join(" ").as_str(), "" | "aux" | "ax" | "x" | "u" | "-e" | "-A" | "-ef"),
+        "find" => !star && rest.iter().all(|word| !word.starts_with('-') || FIND.contains(&word.as_str()) || short(word, "")),
+        // After a |. A file name here would mean the inside of a file, and that text goes to Sarvam.
+        "head" | "tail" => match rest {
+            [] => true,
+            [one] => short(one, "n"),
+            [n, lines] => n == "-n" && digits(lines),
+            _ => false,
+        },
+        "sort" => switches("nrhufbVk"),
+        "grep" => !star && paths("icvnwxEF") && rest.iter().filter(|word| !word.starts_with('-')).count() == 1,
+        _ => false,
+    }
+}
+
 fn looks_simply(part: &str) -> bool {
-    let Some(words) = split(part) else { return false };
+    let Some(words) = split(part, &[' ', ',']) else { return false };
     let Some((name, rest)) = words.split_first() else { return false };
     LOOKS.contains(&name.as_str())
         && rest.iter().all(|word| {
@@ -279,27 +373,28 @@ fn looks_simply(part: &str) -> bool {
         })
 }
 
-/// The words of a simple command, or None when a quote is not around a whole word: PowerShell reads those in ways that are easy to get wrong.
-fn split(part: &str) -> Option<Vec<String>> {
+/// The words of a simple command, or None when a quote is not around a whole word: a shell reads those in ways that are easy to get wrong.
+/// `gaps` are the signs between words.
+fn split(part: &str, gaps: &[char]) -> Option<Vec<String>> {
     let mut words = Vec::new();
-    let mut rest = part.trim_start_matches([' ', ',']);
+    let mut rest = part.trim_start_matches(gaps);
     while let Some(first) = rest.chars().next() {
         let (word, after) = if matches!(first, '"' | '\'') {
             let (word, after) = rest[1..].split_once(first)?;
             // A quoted word is never a switch, but this treats it like one, so it can only ask too often.
-            if !after.is_empty() && !after.starts_with([' ', ',']) {
+            if !after.is_empty() && !after.starts_with(gaps) {
                 return None;
             }
             (word, after)
         } else {
-            let end = rest.find([' ', ',']).unwrap_or(rest.len());
+            let end = rest.find(gaps).unwrap_or(rest.len());
             (&rest[..end], &rest[end..])
         };
         if word.contains(['"', '\'']) {
             return None;
         }
         words.push(word.to_owned());
-        rest = after.trim_start_matches([' ', ',']);
+        rest = after.trim_start_matches(gaps);
     }
     Some(words)
 }
@@ -390,12 +485,19 @@ impl Drop for Running {
         if let Some(job) = &self.job {
             job.end();
         }
+        #[cfg(unix)]
+        if let Some(pid) = self.child.id().and_then(|pid| i32::try_from(pid).ok()) {
+            // SAFETY: only a call to the system. The child leads a group of its own, and it was not collected yet, so the number is still its own.
+            let _ = unsafe { libc::kill(-pid, libc::SIGKILL) };
+        }
         let _ = self.child.start_kill();
     }
 }
 
 async fn run(shell: &Shell, order: &Order) -> Result<String> {
     let mut command = Command::new(&shell.program);
+    #[cfg(target_os = "linux")]
+    dost_driver::outside::clean(command.as_std_mut());
     command.args(shell.args).current_dir(&order.folder).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
     // Nobody can answer a question or turn a page there.
     command.env("NO_COLOR", "1").env("GIT_TERMINAL_PROMPT", "0").env("GIT_PAGER", "cat");
@@ -404,9 +506,7 @@ async fn run(shell: &Shell, order: &Order) -> Result<String> {
         command.env("GIT_CONFIG_COUNT", "1").env("GIT_CONFIG_KEY_0", "core.fsmonitor").env("GIT_CONFIG_VALUE_0", "false");
     }
     if order.window {
-        command.arg((shell.wrap)(
-            "Start-Process powershell.exe -ArgumentList '-NoLogo','-NoExit','-ExecutionPolicy','RemoteSigned','-Command','Invoke-Expression $env:DOST_COMMAND'",
-        ));
+        command.arg((shell.wrap)(OPEN_WINDOW));
         command.env("DOST_COMMAND", &order.command);
     } else {
         command.arg((shell.wrap)(&order.command));
@@ -416,6 +516,8 @@ async fn run(shell: &Shell, order: &Order) -> Result<String> {
         command.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
         command.env_remove("PSModulePath"); // From a newer PowerShell that started Dost. The modules there do not work in this one.
     }
+    #[cfg(unix)]
+    command.process_group(0);
     let child = command.spawn().map_err(|e| Error::new(format!("The command did not start: {e}")))?;
     let mut running = Running {
         #[cfg(windows)]
@@ -460,7 +562,7 @@ async fn run(shell: &Shell, order: &Order) -> Result<String> {
     let status = status.map_err(|e| Error::new(format!("Dost does not know how the command ended: {e}")))?;
     if status.success() {
         return Ok(if order.window {
-            format!("Opened a PowerShell window with this command. Dost does not see how it ends.\n{}", order.line())
+            format!("Opened {NEW_WINDOW} with this command. Dost does not see how it ends.\n{}", order.line())
         } else {
             format!("The command ended without an error.\n{output}")
         });
@@ -477,13 +579,22 @@ pub fn command_tool(shell: Shell, running: impl Fn(bool) + 'static) -> Tool {
     let running = Rc::new(running);
     Tool::new(
         RUN_COMMAND,
-        "Run one PowerShell command out of sight and get what it writes. Use it for files, folders, programs, settings of Windows, the network, git, and the projects of the user, when a command is shorter than clicks. \
-         The user sees the exact text and must agree, unless the command only looks. Never open a terminal window to type there.",
+        if cfg!(windows) {
+            "Run one PowerShell command out of sight and get what it writes. Use it for files, folders, programs, settings of Windows, the network, git, and the projects of the user, when a command is shorter than clicks. \
+             The user sees the exact text and must agree, unless the command only looks. Never open a terminal window to type there."
+        } else {
+            "Run one bash command on this Linux computer out of sight and get what it writes. Use it for files, folders, programs, settings of the system, the network, git, and the projects of the user, when a command is shorter than clicks. \
+             The user sees the exact text and must agree, unless the command only looks. Never open a terminal window to type there."
+        },
         json!({
-            "command": { "type": "string", "description": "The command, for Windows PowerShell 5.1: no && and no ||. It cannot ask questions, so give all answers as arguments, such as -y." },
+            "command": { "type": "string", "description": if cfg!(windows) {
+                "The command, for Windows PowerShell 5.1: no && and no ||. It cannot ask questions, so give all answers as arguments, such as -y."
+            } else {
+                "The command, for bash. It cannot ask questions, so give all answers as arguments, such as -y. A command with sudo needs the password of the user, so use window for it."
+            } },
             "folder": { "type": "string", "description": "The full path of the folder where it runs. Without it: the folder of the last command, and at first the home folder. cd does not last." },
             "seconds": { "type": "integer", "description": "How long it can take: 60 without this, at most 900. An installation or a build needs more." },
-            "window": { "type": "boolean", "description": "true for a program that keeps running or needs the user, such as a server: it opens in a PowerShell window, and you do not get what it writes." },
+            "window": { "type": "boolean", "description": "true for a program that keeps running or needs the user, such as a server: it opens in a terminal window, and you do not get what it writes." },
         }),
         &["command"],
         move |args| {
@@ -562,7 +673,7 @@ mod tests {
             "GIT STATUS",
             "ipconfig /all",
         ] {
-            assert!(only_looks(command), "{command}");
+            assert!(looks_in_powershell(command), "{command}");
         }
     }
 
@@ -603,7 +714,79 @@ mod tests {
             "powershell Get-Date",
             ".\\ls",
         ] {
-            assert!(!only_looks(command), "{command}");
+            assert!(!looks_in_powershell(command), "{command}");
+        }
+    }
+
+    #[test]
+    fn a_command_of_bash_that_only_looks_needs_no_yes() {
+        for command in [
+            "ls",
+            "ls -lah ~/Documents",
+            r#"ls -1 "/home/asha/My Bills" *.pdf"#,
+            "ls घर",
+            "du -sh * | sort -rh | head -n 5",
+            "df -h",
+            "ps aux | grep -i firefox | wc -l",
+            "find . -maxdepth 2 -iname '*bill*' -type f",
+            "find ~ -mtime -7",
+            "git status",
+            "ping -c 4 google.com",
+            "free -m",
+        ] {
+            assert!(looks_in_bash(command), "{command}");
+        }
+    }
+
+    #[test]
+    fn everything_else_in_bash_asks() {
+        for command in [
+            "",
+            "|",
+            "rm a.txt",
+            "ls; rm a",
+            "ls\nrm a",
+            "ls & rm a",
+            "ls && rm a",
+            "ls || rm a",
+            "ls > list.txt",
+            "ls $(rm a)",
+            "ls `rm a`",
+            "ls | xargs rm",
+            "ls | tee a",
+            r"l\s",
+            "LD_PRELOAD=./x.so ls",
+            "ls --hyperlink",
+            "GIT STATUS",
+            "git status -s; rm a",
+            "git branch new",
+            "find . -delete",
+            "find . -exec rm a",
+            "find . '-delete'",
+            "find *",
+            "find . -fprint a",
+            "sort -oa",
+            "sort a.txt",
+            "sort -k 1",
+            "head .env",
+            "head -n 5 .env",
+            "tail 5",
+            "grep key .env",
+            "grep -r key",
+            "grep *",
+            "grep -f a b",
+            "ps auxe",
+            "ps e",
+            "date -s 2020",
+            "hostname new",
+            "cat .env",
+            "ls \"a\"b",
+            "ls 'a",
+            "./ls",
+            "sudo ls",
+            "env",
+        ] {
+            assert!(!looks_in_bash(command), "{command}");
         }
     }
 

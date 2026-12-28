@@ -304,6 +304,15 @@ Each decision has a number that never changes. To add one, copy the template at 
 - **Limit:** word lists find the wish for a language, so an unusual sentence goes to the model as before. In a small check with 36 sentences on 27 Dec 2026, Prism sorted 31 correctly, 2 wrongly, and was not sure of 3. Those 5 only pointed to something ("pehla kholo"), so a word list reads such words now. Whole tasks with a real voice were not compared.
 - **Proof:** `crates/core/src/agent/follow.rs`, and the tests from `a_wish_for_a_language_is_only_about_the_words_of_dost` on in `crates/core/tests/session.rs`
 
+## D-33: Linux gets the same app, with its own hands
+
+- **Decision:** the driver for Linux knows every command of the one for Windows, so the agent and the pages are the same. It reads with AT-SPI 2. On Wayland it uses the mouse and the keyboard through the portals, and on X11 directly. Trideep wrote the first version, for X11.
+- **Other choice:** only X11. But Ubuntu and Fedora start Wayland, and new versions remove X11. Or an extension for each desktop, which every user has to install.
+- **Price:** on Wayland the desktop asks for permission, and Dost makes the window of the task fill the screen.
+- **Gain:** one more system without a second product.
+- **Limit:** on Wayland a click of the user does not pause Dost, only a change of the window does. The API key is not encrypted on Linux. The commands that only look are another list, for bash, and it is shorter. On 27 Dec 2026 it builds and its driver tests pass with X11. **Wayland and a real desktop are not tried yet.**
+- **Proof:** `crates/driver/src/linux`, `crates/driver/tests/linux.rs`, `docs/LINUX.md`
+
 ## D-34: Several moves from one look, and the view says what the picture means
 
 - **Decision:** the tool `moves` does two to four moves in a picture without a new look between them. Dost also works out by itself in which square a piece stands, that no piece waits any more, and that the game ended, and writes that in the view.
