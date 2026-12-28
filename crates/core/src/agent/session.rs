@@ -20,7 +20,7 @@ pub use list::{Change, Waits};
 use list::Queued;
 
 use super::{
-    elder::{Again, asks_again, asks_for_home},
+    elder::{Again, CALL_FAMILY, asks_again, asks_for_home, wants_to_ask},
     follow::{
         Follow, When, Wish, asks_about, asks_for_language, asks_to_queue, clear_follow, ends_all, guess_follow, is_question, language_name, opening,
         read_follow, writes,
@@ -1512,8 +1512,20 @@ impl Session {
         Ok(if times >= KNOWS { Taught::Knows } else { taught })
     }
 
+    /// Opens the dialler with the number of the trusted person. The user calls, and Dost tells this person nothing. False when there is none.
+    async fn call_family(&self) -> bool {
+        let Some(tool) = self.tools.iter().find(|tool| tool.name == CALL_FAMILY) else { return false };
+        let opened = tool.run(Args::new()).await.is_ok();
+        self.mention(if opened { "Press the green button to call. My question waits for you." } else { "This phone cannot open the dialler." }).await;
+        true
+    }
+
     async fn reply(&self, text: &str) {
         let Some((id, question, step, task)) = self.s.borrow().waiting.as_ref().map(|w| (w.id, w.question.clone(), w.step, w.task)) else { return };
+        // "Pehle beti se pooch loon" is no yes and no no. The dialler opens, and the question waits.
+        if self.deps.elder() && !step && wants_to_ask(text) && self.call_family().await {
+            return;
+        }
         // Only the own sentence of Dost says what a reply means. The exact words under it can come from a page, and "yes" can stand there too.
         let asked = self.s.borrow().waiting.as_ref().and_then(|w| Some(w.question.strip_suffix(&*w.exact)?.trim_end().to_owned())).unwrap_or_default();
         let decide: &dyn Decide = &*self.deps;

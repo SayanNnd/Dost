@@ -539,6 +539,15 @@ Each decision has a number that never changes. To add one, copy the template at 
 - **Limit:** the list has only the risky actions that Prism found. If Prism takes a "Send" for harmless and the button has another name, the list does not know it. What the user sent with their own hand is not in it.
 - **Proof:** `ghar_wapas_stops_everything_and_says_only_what_the_list_proves` in `crates/android/tests/phone.rs`, and `ghar_wapas_is_the_button_and_not_a_wish_for_a_taxi` in `crates/core/tests/elder.rs`
 
+## D-64: One trusted person, whom only the user can call
+
+- **Decision:** the settings of elder mode have one name and one number. The user can change or remove them at any time. The panel offers this person after "Is this a fraud?" and under each question for permission ("Ask Asha first"). The button opens the dialler with the number, and the user presses the green button. The question of Dost stays open and comes back when the call ends, or after 20 seconds without a call. "Pehle beti se pooch loon" does the same and is no yes. "Ghar walon ko phone lagao" works too, through a tool that tells the model neither the name nor the number.
+- **Other choice:** Dost calls or writes to this person by itself, or a list of several persons.
+- **Price:** two taps more for a call. The voice of Dost says "someone you trust" and never the name.
+- **Gain:** nobody gets a report about the user in secret. The name and the number are in no request to Sarvam.
+- **Limit:** when the user lets Dost read the screen of the dialler or of the contacts, the text of that screen goes to Sarvam as always, and the number can be in it. The offer is only a button: Dost does not say it, because then a "haan" could mean two things.
+- **Proof:** `the_user_can_ask_the_trusted_person_and_the_question_waits` in `crates/android/tests/phone.rs`, and `who_wants_to_ask_somebody_first_says_no_yes` in `crates/core/tests/elder.rs`
+
 ## Template
 
 ```

@@ -8,6 +8,7 @@ use std::{
 use dost_core::{
     Error, LocalBoxFuture, Result,
     agent::{
+        elder::CALL_FAMILY,
         fraud::{self, CHECK_FRAUD},
         guide::{self, guide_tool},
         links::link_acts,
@@ -27,7 +28,7 @@ use serde_json::{Value, json};
 
 use crate::screen::Screen;
 
-/// The commands of the Kotlin side: screen, node, click, type, enter, key, scroll, apps, launch, url, media, picture, circle, wipe, web.
+/// The commands of the Kotlin side: screen, node, click, type, enter, key, scroll, apps, launch, url, media, picture, circle, wipe, web, dial.
 pub trait Phone {
     fn call(&self, name: &'static str, args: Value) -> LocalBoxFuture<'_, Result<Value>>;
     /// For a command without an answer.
@@ -242,6 +243,9 @@ pub fn hands(phone: Rc<dyn Phone>, settings: Settings) -> Hands {
     }
     if elder {
         tools.push(fraud_tool(hand.clone()));
+        if !hand.settings.trusted.number.is_empty() {
+            tools.push(family_tool(hand.clone()));
+        }
     }
     Hands {
         system: PHONE,
@@ -265,6 +269,23 @@ fn fraud_tool(hand: Rc<Hand>) -> Tool {
         move |args| {
             let hand = hand.clone();
             async move { hand.check_fraud(text(&args, "told")).await }
+        },
+    )
+}
+
+/// The number goes from the settings to the dialler of the same phone. The model never learns it, and not the name either.
+fn family_tool(hand: Rc<Hand>) -> Tool {
+    Tool::new(
+        CALL_FAMILY,
+        "Open the dialler with the number of the one person whom the user trusts, chosen in the settings. Use it only when the user wants to call or ask \"my family\", \"ghar walon ko\" or \"someone I trust\", and names nobody else. The user presses the green button. It sends nothing to this person.",
+        json!({}),
+        &[],
+        move |_| {
+            let hand = hand.clone();
+            async move {
+                hand.phone.call("dial", json!({ "number": hand.settings.trusted.number })).await?;
+                Ok(Output::text("The dialler is open with the number. No call began: tell the user to press the green button. Do nothing else there."))
+            }
         },
     )
 }

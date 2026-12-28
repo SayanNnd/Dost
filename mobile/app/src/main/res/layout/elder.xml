@@ -11,13 +11,13 @@
         </in.dost.mobile.LowScroll>
         <Button android:id="@+id/elder_yes" style="@style/Large" android:layout_marginTop="14dp" android:filterTouchesWhenObscured="true" />
         <Button android:id="@+id/elder_no" style="@style/Large.Square" android:layout_marginTop="14dp" />
+        <Button android:id="@+id/elder_family" style="@style/Large" android:layout_marginTop="12dp" android:drawableStart="@drawable/call" android:drawablePadding="12dp" />
+        <Button android:id="@+id/elder_police" style="@style/Large" android:layout_marginTop="12dp" android:drawableStart="@drawable/call" android:drawablePadding="12dp" />
         <Button android:id="@+id/elder_talk" style="@style/Large" android:layout_marginTop="14dp" android:drawableTop="@drawable/talk" android:minHeight="88dp" android:textSize="26sp" />
         <LinearLayout android:id="@+id/elder_row" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:baselineAligned="false">
             <Button android:id="@+id/elder_again" style="@style/Large" android:paddingHorizontal="12dp" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" />
             <Button android:id="@+id/elder_slower" style="@style/Large" android:paddingHorizontal="12dp" android:layout_width="0dp" android:layout_height="match_parent" android:layout_marginStart="12dp" android:layout_weight="1" />
         </LinearLayout>
-        <Button android:id="@+id/elder_family" style="@style/Large" android:layout_marginTop="12dp" android:drawableStart="@drawable/call" android:drawablePadding="12dp" />
-        <Button android:id="@+id/elder_police" style="@style/Large" android:layout_marginTop="12dp" android:drawableStart="@drawable/call" android:drawablePadding="12dp" />
         <Button android:id="@+id/elder_fraud" style="@style/Large" android:layout_marginTop="12dp" />
         <LinearLayout android:id="@+id/elder_last" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:baselineAligned="false">
             <Button android:id="@+id/elder_home" style="@style/Large.Square" android:paddingHorizontal="12dp" android:layout_width="0dp" android:layout_height="match_parent" android:layout_marginEnd="12dp" android:layout_weight="1" />

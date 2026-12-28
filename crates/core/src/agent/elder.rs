@@ -114,6 +114,24 @@ pub fn asks_for_home(text: &str) -> bool {
     HOME.contains(&bare.join(" ").as_str())
 }
 
+/// The tool that opens the dialler with the number of the trusted person. It is there only when the user chose one.
+pub const CALL_FAMILY: &str = "call_family";
+
+/// "Pehle beti se pooch loon": the user wants to ask somebody before they answer a question of Dost. Each word is the beginning of one.
+pub fn wants_to_ask(text: &str) -> bool {
+    const ASK: &str = "pooch puch पूछ জিজ্ঞ கேட்டுட்டு கேட்கணும் கேட்கிறேன் అడగ అడిగ అడుగ विचार પૂછ ಕೇಳಬೇಕ ಕೇಳುತ್ತ ಕೇಳ್ತ ചോദിക്ക ചോദിച്ച ਪੁੱਛ ପଚାର ask";
+    // In some languages the same word means "listen", so "first" must be there too.
+    const HEAR: &str = "கேளு கேட்டு ಕೇಳಿ";
+    const FIRST: &str = "முதல ಮೊದಲ";
+    // "Mujhse mat poocho", "don't ask me", "kya pooch rahe ho".
+    const NOT: &str = "mat nahi na mujhse kya phir dobara raha rahe rahi मत नहीं ना मुझसे क्या फिर दोबारा रहे रहा रही not don dont never what again why \
+        না কী வேண்டாம் என்ன వద్దు ఏమి नको काय નહીં શું ಬೇಡ ಏನು വേണ്ട എന്ത് ਨਾ ਕੀ ନାହିଁ କଣ";
+    let all = words(text);
+    let any = |list: &str| all.iter().any(|w| list.split_whitespace().any(|start| w.starts_with(start)));
+    let refused = all.iter().any(|w| has(NOT, w)) || all.windows(2).any(|two| two == ["ask", "me"]);
+    all.len() <= 10 && (any(ASK) || any(HEAR) && any(FIRST)) && !refused
+}
+
 /// The end of the prompt in elder mode. It is about the words only, and gives no permission.
 pub const MANNER: &str = "\n\nWho you talk to\n\
     - The user is an older person who may not see or hear well, and who may not know the words of a phone. \

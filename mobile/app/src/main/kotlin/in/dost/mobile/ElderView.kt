@@ -134,8 +134,15 @@ class ElderView(context: Context) : ScrollView(context) {
         find<View>(R.id.elder_row).visibility = if (repeats) VISIBLE else GONE
         // These two open the dialler, and the user calls. Dost calls nobody.
         val (name, number) = Dost.trusted
-        val family = if (name.isEmpty() || number.isEmpty()) Words.of("Call my family") else Words.of("Call {name}", name)
-        button(R.id.elder_family, family.takeIf { Dost.help }, raised, cream)
+        val known = name.isNotEmpty() && number.isNotEmpty()
+        val family = when {
+            // Before a risky step. The question stays open.
+            known && Dost.question != null && Dost.buttons.first == PERMISSION -> Words.of("Ask {name} first", name)
+            !Dost.help -> null
+            known -> Words.of("Call {name}", name)
+            else -> Words.of("Call my family")
+        }
+        button(R.id.elder_family, family, raised, cream)
         button(R.id.elder_police, Words.of("Call 1930").takeIf { Dost.help }, raised, cream)
         // Dost looks only after this button or the same question by voice, and only at the app that is under the panel.
         button(R.id.elder_fraud, Words.of("Is this a fraud?").takeIf { !asks && !Dost.help && Dost.state == "idle" && !MainActivity.visible }, raised, cream)
@@ -147,5 +154,9 @@ class ElderView(context: Context) : ScrollView(context) {
 
     private val halves by lazy { listOf(R.id.elder_again, R.id.elder_slower, R.id.elder_home, R.id.elder_end).map { find<TextView>(it) } }
 
-    private companion object { const val GREEN = 0xFF2F9560.toInt() }
+    private companion object {
+        const val GREEN = 0xFF2F9560.toInt()
+        /** The yes of a question for permission: `YES_NO` in crates/core/src/agent/session.rs. */
+        const val PERMISSION = "Yes, do it"
+    }
 }

@@ -87,6 +87,7 @@ object Dost {
     private val YES_NO get() = "Yes, do it" to "No"
     private const val SHOWN_FOR = 20_000L
     private const val ELDER_SHOWN_FOR = 60_000L
+    private const val ASIDE_FOR = 20_000L
     private const val TAP_COUNTS_FOR = 45_000L
 
     private lateinit var context: Context
@@ -108,6 +109,28 @@ object Dost {
         changed()
     }
 
+    /** The dialler is open, and its green button is under the panel. */
+    private var aside = false
+    private val back = Runnable {
+        if (!aside || Calls.active) return@Runnable
+        aside = false
+        if (question == null) return@Runnable
+        stay()
+        changed()
+    }
+
+    /** The panel goes away for the dialler. An open question comes back when the call ends, or after some seconds without a call. From any thread. */
+    fun stepAside() {
+        main.post {
+            aside = true
+            main.removeCallbacks(fold)
+            main.removeCallbacks(leave)
+            leave.run()
+            main.removeCallbacks(back)
+            main.postDelayed(back, ASIDE_FOR)
+        }
+    }
+
     fun begin(app: Context) {
         context = app
         // The user already has a key: the first page must not wait for the engine to know it.
@@ -124,6 +147,7 @@ object Dost {
                 writing = false // The voice works again.
                 stay()
             }
+            if (!inCall) back.run()
             ears()
             changed()
         }
@@ -345,13 +369,14 @@ object Dost {
     /** For what the user starts, and for a saved task whose time has come. */
     private fun reveal() {
         closed = false
+        aside = false
         stay()
     }
 
     private fun stay() {
         main.removeCallbacks(leave)
         main.removeCallbacks(fold)
-        if (closed) return
+        if (closed || aside) return
         folded = false
         open = true
         // Slow readers need about a second for ten letters.
@@ -464,6 +489,7 @@ object Dost {
         "scroll" -> "Scrolling ${args.optString("direction")}"
         "look_at_screen" -> "Looking at a picture of the screen"
         "check_fraud" -> "Looking for signs of a fraud"
+        "call_family" -> "Opening the dialler"
         "draw" -> "Showing it on your screen"
         "media" -> "Sound: ${args.optString("action").replace('_', ' ')}"
         "wait_for_user" -> "Continuing"

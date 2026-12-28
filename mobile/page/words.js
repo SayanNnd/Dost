@@ -33,7 +33,8 @@ window.DOST_WORDS = {
     "Call my family": "घर वालों को फ़ोन",
     "Call {name}": "{name} को फ़ोन",
     "Call 1930": "1930 पर फ़ोन (साइबर पुलिस)",
-    "Go home": "घर वापस"
+    "Go home": "घर वापस",
+    "Ask {name} first": "पहले {name} से पूछें"
   },
   "bn": {
     "Tap and talk": "টিপুন আর বলুন",
@@ -65,7 +66,8 @@ window.DOST_WORDS = {
     "Call my family": "বাড়ির লোককে ফোন",
     "Call {name}": "{name}-কে ফোন",
     "Call 1930": "1930-এ ফোন (সাইবার পুলিশ)",
-    "Go home": "শুরুতে ফিরুন"
+    "Go home": "শুরুতে ফিরুন",
+    "Ask {name} first": "আগে {name}-কে জিজ্ঞেস করুন"
   },
   "ta": {
     "Tap and talk": "அழுத்திப் பேசுங்க",
@@ -97,7 +99,8 @@ window.DOST_WORDS = {
     "Call my family": "குடும்பத்துக்கு போன்",
     "Call {name}": "{name}-க்கு போன்",
     "Call 1930": "1930-க்கு போன் (சைபர் போலீஸ்)",
-    "Go home": "முதல் திரைக்கு"
+    "Go home": "முதல் திரைக்கு",
+    "Ask {name} first": "முதலில் {name}-கிட்ட கேளுங்க"
   },
   "te": {
     "Tap and talk": "నొక్కి మాట్లాడండి",
@@ -129,7 +132,8 @@ window.DOST_WORDS = {
     "Call my family": "కుటుంబానికి ఫోన్",
     "Call {name}": "{name}కి ఫోన్",
     "Call 1930": "1930కి ఫోన్ (సైబర్ పోలీసు)",
-    "Go home": "మొదటికి వెళ్ళండి"
+    "Go home": "మొదటికి వెళ్ళండి",
+    "Ask {name} first": "ముందు {name}ని అడగండి"
   },
   "mr": {
     "Tap and talk": "दाबा आणि बोला",
@@ -161,7 +165,8 @@ window.DOST_WORDS = {
     "Call my family": "घरच्यांना फोन",
     "Call {name}": "{name} ला फोन",
     "Call 1930": "1930 वर फोन (सायबर पोलीस)",
-    "Go home": "सुरुवातीला परत"
+    "Go home": "सुरुवातीला परत",
+    "Ask {name} first": "आधी {name} ला विचारा"
   },
   "gu": {
     "Tap and talk": "દબાવો અને બોલો",
@@ -193,7 +198,8 @@ window.DOST_WORDS = {
     "Call my family": "ઘરનાને ફોન",
     "Call {name}": "{name} ને ફોન",
     "Call 1930": "1930 પર ફોન (સાયબર પોલીસ)",
-    "Go home": "શરૂઆતમાં પાછા"
+    "Go home": "શરૂઆતમાં પાછા",
+    "Ask {name} first": "પહેલાં {name} ને પૂછો"
   },
   "kn": {
     "Tap and talk": "ಒತ್ತಿ ಮಾತಾಡಿ",
@@ -225,7 +231,8 @@ window.DOST_WORDS = {
     "Call my family": "ಮನೆಯವರಿಗೆ ಫೋನ್",
     "Call {name}": "{name} ಗೆ ಫೋನ್",
     "Call 1930": "1930 ಗೆ ಫೋನ್ (ಸೈಬರ್ ಪೊಲೀಸ್)",
-    "Go home": "ಮೊದಲಿಗೆ ಹೋಗಿ"
+    "Go home": "ಮೊದಲಿಗೆ ಹೋಗಿ",
+    "Ask {name} first": "ಮೊದಲು {name} ಅವರನ್ನು ಕೇಳಿ"
   },
   "ml": {
     "Tap and talk": "അമർത്തി സംസാരിക്കൂ",
@@ -257,7 +264,8 @@ window.DOST_WORDS = {
     "Call my family": "വീട്ടുകാരെ വിളിക്കൂ",
     "Call {name}": "{name}-നെ വിളിക്കൂ",
     "Call 1930": "1930-ലേക്ക് വിളിക്കൂ (സൈബർ പോലീസ്)",
-    "Go home": "തുടക്കത്തിലേക്ക്"
+    "Go home": "തുടക്കത്തിലേക്ക്",
+    "Ask {name} first": "ആദ്യം {name}-നോട് ചോദിക്കൂ"
   },
   "pa": {
     "Tap and talk": "ਦਬਾਓ ਤੇ ਬੋਲੋ",
@@ -289,7 +297,8 @@ window.DOST_WORDS = {
     "Call my family": "ਘਰ ਦਿਆਂ ਨੂੰ ਫ਼ੋਨ",
     "Call {name}": "{name} ਨੂੰ ਫ਼ੋਨ",
     "Call 1930": "1930 'ਤੇ ਫ਼ੋਨ (ਸਾਈਬਰ ਪੁਲਿਸ)",
-    "Go home": "ਘਰ ਵਾਪਸ"
+    "Go home": "ਘਰ ਵਾਪਸ",
+    "Ask {name} first": "ਪਹਿਲਾਂ {name} ਨੂੰ ਪੁੱਛੋ"
   },
   "or": {
     "Tap and talk": "ଦବାନ୍ତୁ ଏବଂ କୁହନ୍ତୁ",
@@ -321,6 +330,7 @@ window.DOST_WORDS = {
     "Call my family": "ଘର ଲୋକଙ୍କୁ ଫୋନ୍",
     "Call {name}": "{name}ଙ୍କୁ ଫୋନ୍",
     "Call 1930": "1930କୁ ଫୋନ୍ (ସାଇବର ପୋଲିସ)",
-    "Go home": "ଆରମ୍ଭକୁ ଫେରନ୍ତୁ"
+    "Go home": "ଆରମ୍ଭକୁ ଫେରନ୍ତୁ",
+    "Ask {name} first": "ଆଗ {name}ଙ୍କୁ ପଚାରନ୍ତୁ"
   }
 };

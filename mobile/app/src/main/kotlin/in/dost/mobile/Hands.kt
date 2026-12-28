@@ -39,14 +39,15 @@ object Hands {
             if (url.scheme != "https" && url.scheme != "http") throw Refused("Dost opens only http and https addresses.")
             start(context, Intent(Intent.ACTION_VIEW, url).addCategory(Intent.CATEGORY_BROWSABLE))
         }
+        "dial" -> dial(context, args.getString("number"))
         "media" -> media(context, args.getString("action"))
         else -> throw Refused("The phone has no command $name.")
     }
 
-    /** Opens the dialler with a number, or an empty one. Only the user can start the call. */
+    /** Opens the dialler with a number, or an empty one. Only the user can start the call, so the panel leaves the green button free. */
     fun dial(context: Context, number: String): String {
         val clean = number.mapNotNull { if (it == '+') "+" else it.digitToIntOrNull()?.toString() }.joinToString("")
-        return start(context, Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", clean, null)))
+        return start(context, Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", clean, null))).also { Dost.stepAside() }
     }
 
     /** The first screen of the phone, also while Dost cannot use other apps. */

@@ -34,6 +34,7 @@ struct Practice {
     /// The messages of the app "chat".
     chat: Vec<&'static str>,
     keys: Vec<Value>,
+    dialled: Vec<Value>,
 }
 
 /// In place of the keystore of a phone.
@@ -126,6 +127,10 @@ impl Practice {
                 self.keys.push(args["key"].clone());
                 self.app = "home";
                 Ok("Done.".into())
+            }
+            "dial" => {
+                self.dialled.push(args["number"].clone());
+                Ok("Opened.".into())
             }
             "circle" => {
                 self.circled.push(args.clone());
@@ -816,4 +821,31 @@ async fn ghar_wapas_stops_everything_and_says_only_what_the_list_proves() {
 
 fn times_with(t: &Test, kind: &str, words: &str) -> usize {
     t.phone.lock().unwrap().shown.iter().filter(|e| e["type"] == kind && e["payload"].to_string().contains(words)).count()
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_user_can_ask_the_trusted_person_and_the_question_waits() {
+    let test = elder(json!({ "trusted": { "name": "Beti Asha", "number": "9876543210" } })).await;
+    test.mock.plan(mail_plan());
+    test.tell("submit", "asha@example.in ko mail karo");
+    test.see("ask", "Send").await;
+    test.tell("submit", "Pehle beti se pooch leti hoon");
+    test.see("dost", "My question waits").await;
+    assert_eq!(test.phone.lock().unwrap().dialled, [json!("9876543210")]);
+    assert!(test.sent().is_empty() && times(&test, "ask", &Value::Null) == 0, "these words are no yes and no no");
+    test.tell("submit", "haan");
+    test.see("dost", "भेज").await;
+    assert_eq!(test.sent().len(), 1);
+    // By the model, for "ghar walon ko phone lagao". It gets no name and no number.
+    test.mock.plan([step(|_| Say::Tool("call_family", json!({}))), step(|_| words("Hara button dabaiye."))]);
+    test.tell("submit", "ghar walon ko phone lagao");
+    test.see("dost", "Hara button").await;
+    assert_eq!(test.phone.lock().unwrap().dialled.len(), 2);
+    assert!(!test.mock.state().bodies.iter().any(|body| body.contains("9876543210") || body.contains("Beti Asha")));
+    // The user takes this person away in the settings. Then there is no tool and no button.
+    let gone = elder(json!({})).await;
+    gone.mock.plan([step(|_| words("Theek hai."))]);
+    gone.tell("submit", "ghar walon ko phone lagao");
+    gone.see("dost", "Theek hai").await;
+    assert!(!gone.mock.state().bodies.iter().any(|body| body.contains("call_family")));
 }

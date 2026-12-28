@@ -1,5 +1,5 @@
 //! Elder mode: the fixed rules, and a conversation with them. No network.
-use dost_core::agent::elder::{Again, asks_again, asks_for_home, wait_for_more};
+use dost_core::agent::elder::{Again, asks_again, asks_for_home, wait_for_more, wants_to_ask};
 
 #[test]
 fn a_sentence_with_an_open_end_gets_more_time_and_a_plain_answer_gets_none() {
@@ -43,5 +43,21 @@ fn ghar_wapas_is_the_button_and_not_a_wish_for_a_taxi() {
     }
     for other in ["ghar wapas jaana hai", "ghar jaana hai", "Asha ko bolo ghar wapas aa jao", "go home", "ghar ka rasta dikhao", "wapas"] {
         assert!(!asks_for_home(other), "{other}");
+    }
+}
+
+#[test]
+fn who_wants_to_ask_somebody_first_says_no_yes() {
+    let labels = include_str!("../../../mobile/page/words.js");
+    let labels: serde_json::Value = serde_json::from_str(&labels[labels.find('{').unwrap()..=labels.rfind('}').unwrap()]).unwrap();
+    for language in ["hi", "bn", "ta", "te", "mr", "gu", "kn", "ml", "pa", "or"] {
+        let label = labels[language]["Ask {name} first"].as_str().unwrap().replace("{name}", "Asha");
+        assert!(wants_to_ask(&label), "{label}");
+    }
+    for wish in ["Pehle beti se pooch loon", "mujhe Asha se poochna hai", "ruko, bete se pooch ke batati hoon", "पहले बेटी से पूछ लूँ", "Let me ask my son", "அண்ணாகிட்ட கேட்டுட்டு சொல்றேன்"] {
+        assert!(wants_to_ask(wish), "{wish}");
+    }
+    for other in ["haan", "haan bhej do", "mujhse mat poocho", "kya pooch rahe ho", "dobara poocho", "don't ask me", "ask me again", "ಕೇಳಿಸ್ತಿಲ್ಲ", "கேட்கல", "beti ko bhejo"] {
+        assert!(!wants_to_ask(other), "{other}");
     }
 }
