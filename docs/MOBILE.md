@@ -66,6 +66,16 @@ The tests workflow makes the debug app, and runs the tests and the lint, but not
 - Dost looks at the screen only when the engine asks. It does not follow what you do.
 - An alarm of the phone rings for saved tasks, also when Dost is closed. Android can delay it by some minutes.
 
+## Elder mode
+
+One switch in Settings, "Bird and voice". It is off by default, and without it nothing of this is there. It makes Dost simple for a person who does not see, hear or type well.
+
+- **Time to speak.** Dost waits longer for the end of a sentence, and joins its parts (`crates/core/src/agent/elder.rs`, D-60).
+- **The panel** (`ElderView.kt`): one large button to talk, words from 22sp and buttons from 72dp. Yes is round, green and above. No has corners and a frame, and is below. The words of the answer stay for a minute, also when Dost speaks. Yes and No can never leave the screen: long words scroll, and at the largest letters of Android the whole panel scrolls.
+- **The labels** are in Hindi, Bengali, Tamil, Telugu, Marathi, Gujarati, Kannada, Malayalam, Punjabi and Odia. The panel and the page read one table, `mobile/page/words.js`. In other languages they are in English. An error of Dost is still in English too.
+- **"Phir se bolo" and "dheere bolo"**, or the buttons "Say it again" and "Slower", repeat the open question or the last answer at once, without a model. "Thoda tez bolo" brings the normal pace back.
+- **The first page** has one large button and a link to the settings, for the family.
+
 ## Dost as the assistant of the phone
 
 Settings, What Dost can do, "Set Dost as default assistant" opens the page of Android for it. Android does not let an app ask for this role. Then a long press on the power button, or a swipe from a lower corner, brings Dost over the app in front, also when Dost was closed. `Assistant.kt` has it all:

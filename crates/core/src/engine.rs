@@ -13,7 +13,7 @@ use crate::{
     LocalBoxFuture, Result, Signal,
     agent::{
         checklist::Checklist,
-        elder::wait_for_more,
+        elder::{self, Again, wait_for_more},
         guide::Card,
         handoff::wait_for_user,
         later_tools::later_tools,
@@ -201,14 +201,24 @@ impl Engine {
         if settings.habits.checklist {
             tools.push(Checklist::tool());
         }
-        let system = system.to_owned() + &prompt::habits(settings.habits) + &settings.about_user();
-        let style = settings.style();
+        let manner = if settings.elder { elder::MANNER } else { "" };
+        let system = system.to_owned() + &prompt::habits(settings.habits) + &settings.about_user() + &settings.style() + manner;
         let language = settings.language.clone();
         let conversation = crate::rt::unique();
         timing::listen(&emit);
-        let link =
-            Rc::new(Link { settings, conversation, place, later, memory, emit, voice: RefCell::new(None), voice_id: Cell::new(0), reader: RefCell::default() });
-        let engine = Rc::new(Self {
+        let link = Rc::new(Link {
+            settings,
+            conversation,
+            place,
+            later,
+            memory,
+            emit,
+            voice: RefCell::new(None),
+            voice_id: Cell::new(0),
+            slow: Cell::new(false),
+            reader: RefCell::default(),
+        });
+        Rc::new(Self {
             session: Session::new(link.clone(), &language, &system, tools),
             link,
             ears: RefCell::new(Ears::Closed),
@@ -639,6 +649,11 @@ impl Engine {
         self.session.submit(text).await;
     }
 
+    /// The buttons "Say it again" and "Slower".
+    pub async fn again(&self, how: Again) {
+        self.session.again(how).await;
+    }
+
     /// The Yes and No buttons. While the task is paused they are Continue and Stop.
     pub fn press(self: &Rc<Self>, answer: Answer) {
         if !self.session.paused() || self.session.busy() {
@@ -714,6 +729,8 @@ struct Link {
     emit: Emit,
     voice: RefCell<Option<(u32, Signal)>>,
     voice_id: Cell<u32>,
+    /// The user asked for a slower voice.
+    slow: Cell<bool>,
     reader: RefCell<Option<Reader>>,
 }
 
@@ -738,7 +755,11 @@ impl Link {
         *self.voice.borrow_mut() = Some((id, stop.clone()));
 
         let work = async {
-            let mut speech = open_speech(&self.settings, &clean, hint).await?;
+            let mut speech = if self.slow.get() {
+                open_speech(&Settings { slow: true, ..self.settings.clone() }, &clean, hint).await?
+            } else {
+                open_speech(&self.settings, &clean, hint).await?
+            };
             let mut started = None;
             let mut samples = 0;
             while let Some(block) = speech.next().await? {
@@ -815,6 +836,14 @@ impl Deps for Link {
 
     fn freefall(&self) -> bool {
         self.settings.freefall
+    }
+
+    fn elder(&self) -> bool {
+        self.settings.elder
+    }
+
+    fn slow(&self, on: bool) {
+        self.slow.set(on);
     }
 
     fn hush(&self) {

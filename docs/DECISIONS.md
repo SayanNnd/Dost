@@ -512,6 +512,15 @@ Each decision has a number that never changes. To add one, copy the template at 
 - **Limit:** the times are a first guess. Nobody of the right age has tried them yet.
 - **Proof:** `crates/core/tests/elder.rs` and `elder_mode_joins_the_parts_of_a_sentence` in `crates/android/tests/phone.rs`. Saaras accepted 1400 ms on 28 December 2026.
 
+## D-61: Elder mode is one switch with its own panel, and a table has its labels
+
+- **Decision:** the switch is in the settings of the phone and starts off. The panel of elder mode is a view of its own (`ElderView`) inside the panel that was there. Its labels come from a fixed table in ten languages (`mobile/page/words.js`) that the pages read too. "Phir se bolo" and "dheere bolo" are fixed phrases: the whole sentence must be this wish. Then Dost says the open question or the last answer again, without a request to the model.
+- **Other choice:** larger letters in the usual panel, or a translation of each label by Mayura.
+- **Price:** two layouts to keep, and a table that somebody must check for each language.
+- **Gain:** the usual panel does not change. The labels are there at once, also without a connection, and the same word is always at the same place.
+- **Limit:** no person who speaks these languages at home has checked the table. Nobody has seen the panel on a real phone yet. Errors stay in English.
+- **Proof:** `again_and_slower_are_the_whole_sentence_and_nothing_else` in `crates/core/tests/elder.rs`, `elder_mode_says_the_last_words_again_without_a_model` in `crates/android/tests/phone.rs`, and pictures of the page at 100, 130 and 200 percent of the letter size
+
 ## Template
 
 ```

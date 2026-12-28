@@ -351,6 +351,7 @@ impl Settings {
         let (speaker, woman) =
             *fixed.or_else(|| VOICES.iter().filter(|(id, _)| id.split('_').nth(1) == Some(tag)).max_by_key(|v| score(v))).unwrap_or(&VOICES[0]);
 
+        let slower = if self.slow { 0.2 } else { 0.0 };
         let near = |value: f64| (value * 100.0).round() / 100.0;
         let note = if !words.trim().is_empty() && !wish.understood {
             "Dost did not understand these words, so this is the normal voice. Try calm, warm, clear, cheerful, deep, high, slow, fast, freaky, spooky, man or woman."
@@ -367,7 +368,7 @@ impl Settings {
             speaker,
             name: languages::voice_name(speaker),
             pitch: near((mascot.pitch + wish.pitch).clamp(-0.3, 0.3)),
-            pace: near((mascot.pace + wish.pace).clamp(0.75, 1.3)),
+            pace: near((mascot.pace + wish.pace - slower).clamp(0.75, 1.3)),
             note,
         }
     }

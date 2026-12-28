@@ -29,3 +29,71 @@ pub fn wait_for_more(text: &str, asked: bool) -> u64 {
         (false, false) => NEXT_PART_MS,
     }
 }
+
+/// What the user wants to hear again.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Again {
+    Same,
+    Slower,
+    /// The normal pace again.
+    Faster,
+}
+
+/// Small words around a wish. They change nothing in it.
+const SMALL: &str = "dost please karo karna kar do kijiye aapne tumne zara ek baar thoda thodi sa na ji haan arey are acha accha beta mujhe mujhko phir fir \
+     aap tum isko isse ise ye yeh wo woh \
+     दोस्त ज़रा जरा एक बार थोड़ा थोड़ी सा ना जी हाँ अच्छा बेटा मुझे फिर आप तुम इसे यह वह \
+     hey ok okay it that me to a bit little more can you could will";
+const SPEAK: &str = "bolo boliye boliyega bolna bol batao bataiye batana kaho kahiye kehna sunao sunaiye बोलो बोलिए बोलिये बोलना बताओ बताइए कहो कहिए सुनाओ सुनाइए \
+     say speak talk tell বলো বলুন বল சொல்லு சொல்லுங்க பேசு பேசுங்க చెప్పు చెప్పండి మాట్లాడు మాట్లాడండి सांग सांगा बोला બોલો કહો બોલજો \
+     ಹೇಳಿ ಹೇಳು ಮಾತಾಡಿ പറയൂ പറയു പറ സംസാരിക്കൂ ਬੋਲੋ ਦੱਸੋ ਕਹੋ କୁହ କୁହନ୍ତୁ";
+const REPEAT: &str = "phir fir dobara dubara wapas फिर फ़िर दोबारा दुबारा वापस again আবার மறுபடி மறுபடியும் திரும்ப மீண்டும் మళ్ళీ మళ్లీ पुन्हा परत ફરી ફરીથી \
+     ಮತ್ತೆ ഒന്നുകൂടി വീണ്ടും ਫਿਰ ਦੁਬਾਰਾ ପୁଣି";
+const SLOW: &str = "dheere dhire ahista aahista slowly slower slow धीरे आहिस्ता আস্তে ধীরে மெதுவா மெதுவாக నెమ్మదిగా మెల్లగా हळू हळूहळू ધીમે ધીમેથી ನಿಧಾನವಾಗಿ ನಿಧಾನ \
+     പതുക്കെ മെല്ലെ ਹੌਲੀ ଧୀରେ";
+const FAST: &str = "tez jaldi normal faster तेज़ तेज जल्दी নরমাল জোরে வேகமா వేగంగా लवकर ઝડપથી ಬೇಗ വേഗം ਤੇਜ਼ ଶୀଘ୍ର";
+/// The same wish as a question.
+const WHAT: [&str; 12] = [
+    "kya kaha",
+    "kya bola",
+    "kya boli",
+    "kya bole",
+    "suna nahi",
+    "nahi suna",
+    "sunai nahi diya",
+    "क्या कहा",
+    "क्या बोला",
+    "सुनाई नहीं दिया",
+    "what did you say",
+    "say that again",
+];
+
+/// "Phir se bolo", "dheere bolo", "kya kaha?": the whole sentence is this wish and nothing else.
+pub fn asks_again(text: &str) -> Option<Again> {
+    let all: Vec<_> = words(text).into_iter().filter(|w| !["se", "से", "aur", "और"].contains(&w.as_str())).collect();
+    let bare: Vec<_> = all.iter().map(String::as_str).filter(|w| !has(SMALL, w) || has(REPEAT, w)).collect();
+    if WHAT.contains(&bare.join(" ").as_str()) || WHAT.contains(&all.join(" ").as_str()) || bare == ["repeat"] {
+        return Some(Again::Same);
+    }
+    let known = |w: &str| [SPEAK, REPEAT, SLOW, FAST, SMALL].iter().any(|list| has(list, w));
+    let any = |list: &str| all.iter().any(|w| has(list, w));
+    if all.len() > 7 || !any(SPEAK) || !all.iter().all(|w| known(w)) {
+        return None;
+    }
+    if any(SLOW) {
+        Some(Again::Slower)
+    } else if any(FAST) {
+        Some(Again::Faster)
+    } else {
+        any(REPEAT).then_some(Again::Same)
+    }
+}
+
+/// The end of the prompt in elder mode. It is about the words only, and gives no permission.
+pub const MANNER: &str = "\n\nWho you talk to\n\
+    - The user is an older person who may not see or hear well, and who may not know the words of a phone. \
+    Use short sentences and everyday words. Say one thing at a time.\n\
+    - Before a task with several steps, say in one short question what you understood, for example \"Aap Ravi ko call karna chahte hain, sahi?\", \
+    and wait for the answer. After a yes, do the task and do not ask this again. A task with one step needs no such question.\n\
+    - When you read a message in another language, say it in the language of the user. Keep every name, number, date and time as it is.\n\
+    - Never give advice about an illness or a medicine. Say that a doctor must answer this.";

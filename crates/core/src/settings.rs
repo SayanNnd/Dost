@@ -123,6 +123,9 @@ pub struct Settings {
     pub job_limit: f64,
     /// Elder mode on a phone: more time to speak, a large panel, and repeats. See `agent::elder`.
     pub elder: bool,
+    /// The user asked for a slower voice a moment ago. No file has it.
+    #[serde(skip)]
+    pub slow: bool,
 }
 
 impl Default for Settings {
@@ -166,6 +169,7 @@ impl Default for Settings {
             job_worker: "dost".into(),
             job_limit: 10.0,
             elder: false,
+            slow: false,
         }
     }
 }

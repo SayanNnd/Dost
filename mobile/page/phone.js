@@ -118,6 +118,48 @@
     </div></section>`));
   document.querySelector('#home .body').prepend(make('<section id="hands-off" hidden><h2>One more step</h2><p>Dost can talk to you, but it cannot use your apps yet.</p><button class="key go open-hands" type="button">Let Dost use my apps</button></section>'));
 
+  // ---------------------------------------------------------------- elder mode: one switch, and a first page with large buttons
+
+  $('speech').after(make(`<section id="elder" data-group="you"><h2>Elder mode</h2><div class="rows">
+    <label class="check"><input name="elder" type="checkbox"> <span>A simple Dost with large buttons<small>For a parent or a grandparent. One large button to talk, large letters, labels in the language that you chose above, and more time to finish a sentence. "Phir se bolo" and "dheere bolo" repeat the last answer at once.</small></span></label>
+    </div></section>`));
+  document.querySelector('#home .body').prepend(make(`<section id="elder-home">
+    <button id="elder-talk" class="wide" type="button"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="7.5" y="2.5" width="5" height="9" rx="2.5"/><path d="M4.5 9.5a5.5 5.5 0 0 0 11 0M10 15v3"/></svg><span data-label="Tap and talk"></span></button>
+    <a id="elder-settings" href="#settings" data-label="Settings, for the family"></a>
+    </section>`));
+  $('elder-talk').onclick = call('talk');
+  const labels = window.DOST_WORDS ?? {};
+  let speaks = 'auto';
+  /** The label in the language of the user: Words.kt has the same rules. */
+  const label = (name) => {
+    const chosen = (speaks || 'auto').split('-')[0];
+    const code = chosen === 'auto' ? navigator.language.split('-')[0] : chosen;
+    return labels[labels.near?.[code] ?? code]?.[name] ?? name;
+  };
+  const showElder = (on, language, listening) => {
+    speaks = language;
+    document.body.toggleAttribute('data-elder', Boolean(on));
+    $('elder-talk').lastElementChild.dataset.label = listening ? 'Listening' : 'Tap and talk';
+    $('elder-talk').classList.toggle('hears', Boolean(listening));
+    for (const part of document.querySelectorAll('[data-label]')) part.textContent = label(part.dataset.label);
+    fitWords();
+  };
+  /** At the largest letters of Android, one long word can be wider than the phone. It gets smaller and never breaks in the middle. */
+  const fitWords = () => {
+    for (const words of document.querySelectorAll('.wide span')) {
+      words.style.fontSize = '';
+      if (words.scrollWidth > words.clientWidth) words.style.fontSize = `${(0.98 * words.clientWidth) / words.scrollWidth}em`;
+    }
+  };
+  addEventListener('resize', fitWords);
+  addEventListener('hashchange', () => requestAnimationFrame(fitWords));
+  // The preview has no Kotlin that tells this.
+  const chosen = $('form').elements;
+  if (!native) {
+    window.__TAURI__.core.invoke('settings', { value: null }).then(({ elder, language }) => showElder(elder, language));
+    $('form').addEventListener('change', () => showElder(chosen.elder.checked, chosen.language.value));
+  }
+
   // ---------------------------------------------------------------- the tour
 
   const talk = document.querySelector('[data-step=talk]');
@@ -177,7 +219,8 @@
   // ---------------------------------------------------------------- what Kotlin tells
 
   /** `hands`: the accessibility service runs. `busy` and `listening`: what Dost does now. */
-  window.dostState = ({ hands, busy, listening, muted, assistant }) => {
+  window.dostState = ({ hands, busy, listening, muted, assistant, elder, language }) => {
+    if (native) showElder(elder, language, listening);
     $('assistant-state').textContent = assistant ? 'Dost is your assistant.' : 'Dost is not your assistant yet.';
     $('open-assistant').textContent = assistant ? 'Change the default assistant' : 'Set Dost as default assistant';
     $('hands-off').hidden = hands;

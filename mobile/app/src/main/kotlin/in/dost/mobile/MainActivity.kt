@@ -29,6 +29,11 @@ class MainActivity : Activity() {
     private lateinit var bottom: View
     private var shown = false
     private val watch: () -> Unit = {
+        // Over the bar at the bottom of the pages. The first page of elder mode has no bar.
+        val under = ((if (Dost.elder) 8 else 84) * resources.displayMetrics.density).toInt()
+        (panel.layoutParams as FrameLayout.LayoutParams).let { place ->
+            if (place.bottomMargin != under) panel.layoutParams = place.apply { bottomMargin = under }
+        }
         if (shown != Dost.open) {
             shown = Dost.open
             if (shown) panel.enter() else panel.leave { panel.visibility = View.GONE }
@@ -52,7 +57,6 @@ class MainActivity : Activity() {
         val middle = FrameLayout(this)
         middle.addView(pages, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         val dp = resources.displayMetrics.density
-        // Over the bar at the bottom of the pages.
         middle.addView(panel, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT, Gravity.BOTTOM).apply { setMargins((8 * dp).toInt(), 0, (8 * dp).toInt(), (84 * dp).toInt()) })
         val all = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         all.addView(top, LinearLayout.LayoutParams(MATCH_PARENT, 0))

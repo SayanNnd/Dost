@@ -67,6 +67,8 @@ object Dost {
     var hasKey = false; private set
     /** The bird that the user chose, and the one that the user made. */
     var choice = JSONObject(); private set
+    /** The settings say that an older person uses this phone: see ElderView. */
+    val elder get() = choice.optBoolean("elder")
 
     /** Called after every change. */
     val watchers = mutableSetOf<() -> Unit>()
@@ -80,6 +82,7 @@ object Dost {
 
     private val YES_NO get() = "Yes, do it" to "No"
     private const val SHOWN_FOR = 20_000L
+    private const val ELDER_SHOWN_FOR = 60_000L
     private const val TAP_COUNTS_FOR = 45_000L
 
     private lateinit var context: Context
@@ -104,7 +107,10 @@ object Dost {
     fun begin(app: Context) {
         context = app
         // The user already has a key: the first page must not wait for the engine to know it.
-        hasKey = app.getSharedPreferences("dost", Context.MODE_PRIVATE).getBoolean("hasKey", false)
+        app.getSharedPreferences("dost", Context.MODE_PRIVATE).run {
+            hasKey = getBoolean("hasKey", false)
+            choice = JSONObject().put("elder", getBoolean("elder", false)).put("language", getString("language", ""))
+        }
         Calls.follow(app) { inCall ->
             tapped = false
             if (inCall) {
@@ -237,6 +243,13 @@ object Dost {
     }
 
     fun press(answer: String) = tell("press", answer)
+
+    /** The open question or the last answer once more, at once and without a model. */
+    fun again(slow: Boolean = false) {
+        reveal()
+        tell("again", if (slow) "slow" else "")
+    }
+
     fun stopListening() {
         wanted = false
         tapped = false
@@ -325,7 +338,7 @@ object Dost {
         open = true
         // Slow readers need about a second for ten letters.
         val words = lines.lastOrNull()?.takeIf { it.kind == "dost" && written || it.kind == "error" }?.text?.length ?: 0
-        if (state == "idle" && question == null && lesson == null && !writing) main.postDelayed(if (listening || wanted || muted) fold else leave, maxOf(SHOWN_FOR, words * 100L))
+        if (state == "idle" && question == null && lesson == null && !writing) main.postDelayed(if (listening || wanted || muted) fold else leave, maxOf(if (elder) ELDER_SHOWN_FOR else SHOWN_FOR, words * 100L))
     }
 
     private fun add(kind: String, text: String) = Line(kind, text).also {
@@ -386,7 +399,7 @@ object Dost {
                 hasKey = choice.getBoolean("hasKey")
                 voice = choice.getBoolean("voice")
                 if (!voice) written = true
-                context.getSharedPreferences("dost", Context.MODE_PRIVATE).edit().putBoolean("hasKey", hasKey).apply()
+                context.getSharedPreferences("dost", Context.MODE_PRIVATE).edit().putBoolean("hasKey", hasKey).putBoolean("elder", elder).putString("language", choice.optString("language")).apply()
                 return changed()
             }
             "due" -> closed = false

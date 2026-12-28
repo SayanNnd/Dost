@@ -10,7 +10,7 @@ use std::{
 use base64::{Engine as _, prelude::BASE64_STANDARD};
 use dost_core::{
     Error, Result, Signal,
-    agent::{prompt::conversation, run::StepState, safety::Answer},
+    agent::{elder::Again, prompt::conversation, run::StepState, safety::Answer},
     engine::{Emit, Engine, Event},
     languages::{LANGUAGES, sample, voices},
     later::{Later, Store, local},
@@ -248,6 +248,10 @@ impl Dost {
                     engine.stop_listening();
                 }
             }
+            ("again", Some(engine)) => {
+                let how = if text == "slow" { Again::Slower } else { Again::Same };
+                spawn_local(async move { engine.again(how).await });
+            }
             ("rest", Some(engine)) => engine.rest(),
             ("mic_failed", engine) => {
                 if let Some(engine) = engine {
@@ -354,10 +358,14 @@ impl Dost {
         settings
     }
 
-    /// The panel has the bird that the user chose, and Kotlin must know if there is a key.
+    /// The panel has the bird that the user chose, and Kotlin must know if there is a key. In elder mode it has another panel, with labels in
+    /// the language of the user.
     fn show_choices(&self) {
         let settings = self.settings.borrow();
-        let look = json!({ "hasKey": self.has_key(), "voice": settings.allows(Model::Bulbul), "id": settings.mascot, "custom": settings.custom });
+        let look = json!({
+            "hasKey": self.has_key(), "voice": settings.allows(Model::Bulbul), "id": settings.mascot, "custom": settings.custom,
+            "elder": settings.elder, "language": settings.language,
+        });
         self.screen.show(&json!({ "type": "choices", "payload": look }));
     }
 

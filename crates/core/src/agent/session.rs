@@ -20,6 +20,7 @@ pub use list::{Change, Waits};
 use list::Queued;
 
 use super::{
+    elder::{Again, asks_again},
     follow::{
         Follow, When, Wish, asks_about, asks_for_language, asks_to_queue, clear_follow, ends_all, guess_follow, is_question, language_name, opening,
         read_follow, writes,
@@ -174,6 +175,12 @@ pub trait Deps: Chat + Decide {
     fn freefall(&self) -> bool {
         false
     }
+    /// Elder mode in the settings.
+    fn elder(&self) -> bool {
+        false
+    }
+    /// The user wants a slower voice from now on, or the normal one again.
+    fn slow(&self, _: bool) {}
     /// Milliseconds on any clock.
     fn clock(&self) -> f64 {
         crate::rt::clock()
@@ -460,6 +467,11 @@ impl Session {
 
     async fn take(&self, text: &str) {
         self.deps.show(Show::User(text.to_owned()));
+        if let Some(how) = asks_again(text)
+            && self.again(how).await
+        {
+            return;
+        }
         let wish = asks_for_language(text).filter(|wish| wish.sure || !self.can_mean_a_text());
         let goal = match &wish {
             Some(wish) => {
@@ -542,6 +554,44 @@ impl Session {
         if !run.abort.is_cancelled() {
             self.state(if self.paused() { State::Paused } else { State::Idle });
         }
+    }
+
+    /// Says the open question or the last answer again, at once and without a model. False when there is nothing to say again.
+    pub async fn again(&self, how: Again) -> bool {
+        if how != Again::Same {
+            self.deps.slow(how == Again::Slower);
+        }
+        let open = self.s.borrow().waiting.as_ref().map(|w| (w.id, w.question.clone()));
+        if let Some((id, question)) = open {
+            self.deps.hush();
+            self.say(&question, &|| {}).await;
+            if self.is_waiting(id) {
+                self.state(State::Asking);
+            }
+            return true;
+        }
+        let answer = {
+            let s = self.s.borrow();
+            // While a task runs, the old answer would only confuse.
+            if s.request.is_empty() { s.answer.clone() } else { String::new() }
+        };
+        if answer.is_empty() {
+            // The new pace counts from the next words, and the task goes on.
+            return how != Again::Same && self.busy();
+        }
+        self.deps.hush();
+        if self.turn().await {
+            let (run, _finish) = self.begin();
+            self.deps.show(Show::Dost(answer.clone()));
+            let said = async {
+                self.say(&answer, &|| {}).await;
+                Ok(())
+            };
+            if crate::until(&run.abort, said).await.is_ok() {
+                self.state(if self.paused() { State::Paused } else { State::Idle });
+            }
+        }
+        true
     }
 
     /// The open question again, in the language that the user wants now, or after something in between. It stays open.
@@ -915,6 +965,9 @@ impl Session {
     pub async fn announce(&self, words: &str) {
         if self.busy() {
             return;
+        }
+        if self.deps.elder() {
+            words.clone_into(&mut self.s.borrow_mut().answer); // "Phir se bolo" is about the last words.
         }
         self.deps.show(Show::Dost(words.to_owned()));
         self.say(words, &|| {}).await;

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The panel of elder mode: text from 22sp, buttons from 72dp, and every label can take more than one line. ElderView fills it. -->
+<merge xmlns:android="http://schemas.android.com/apk/res/android">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:background="@drawable/wood" android:filterTouchesWhenObscured="true" android:orientation="vertical" android:padding="16dp">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
+            <in.dost.mobile.BirdView android:id="@+id/elder_bird" android:layout_width="68dp" android:layout_height="60dp" android:importantForAccessibility="no" />
+            <TextView android:id="@+id/elder_state" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginStart="14dp" android:layout_weight="1" android:ellipsize="start" android:maxLines="3" android:minHeight="60dp" android:gravity="center_vertical" android:textSize="22sp" />
+        </LinearLayout>
+        <in.dost.mobile.LowScroll android:id="@+id/elder_scroll" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp">
+            <TextView android:id="@+id/elder_words" android:layout_width="match_parent" android:layout_height="wrap_content" android:accessibilityLiveRegion="polite" android:lineSpacingMultiplier="1.15" android:textSize="24sp" />
+        </in.dost.mobile.LowScroll>
+        <Button android:id="@+id/elder_yes" style="@style/Large" android:layout_marginTop="14dp" android:filterTouchesWhenObscured="true" />
+        <Button android:id="@+id/elder_no" style="@style/Large.Square" android:layout_marginTop="14dp" />
+        <Button android:id="@+id/elder_talk" style="@style/Large" android:layout_marginTop="14dp" android:drawableTop="@drawable/talk" android:minHeight="88dp" android:textSize="26sp" />
+        <LinearLayout android:id="@+id/elder_row" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:baselineAligned="false">
+            <Button android:id="@+id/elder_again" style="@style/Large" android:paddingHorizontal="12dp" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" />
+            <Button android:id="@+id/elder_slower" style="@style/Large" android:paddingHorizontal="12dp" android:layout_width="0dp" android:layout_height="match_parent" android:layout_marginStart="12dp" android:layout_weight="1" />
+        </LinearLayout>
+        <Button android:id="@+id/elder_end" style="@style/Large.Square" android:layout_marginTop="12dp" />
+    </LinearLayout>
+</merge>

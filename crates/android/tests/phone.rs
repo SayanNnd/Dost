@@ -662,11 +662,17 @@ async fn without_its_file_the_trained_reader_is_off_and_prism_goes_on() {
     assert!(!test.folder.path().join("reply-reader.gguf").exists());
 }
 
+/// A phone with elder mode, and with more settings.
+async fn elder(more: Value) -> Test {
+    let (mock, folder) = (Mock::start().await, tempfile::tempdir().unwrap());
+    let mut fixed = json!({ "apiKey": "test-key", "language": "hi-IN", "apiBase": mock.url, "habits": { "verify": false }, "planning": false, "elder": true });
+    fixed.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+    Test::open(mock, folder, &fixed)
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn elder_mode_joins_the_parts_of_a_sentence() {
-    let (mock, folder) = (Mock::start().await, tempfile::tempdir().unwrap());
-    let fixed = json!({ "apiKey": "test-key", "language": "hi-IN", "apiBase": mock.url, "habits": { "verify": false }, "planning": false, "elder": true });
-    let test = Test::open(mock, folder, &fixed);
+    let test = elder(json!({})).await;
     test.mock.plan(mail_plan());
     test.tell("listen", "");
     test.see("listening", "true").await;
@@ -680,6 +686,46 @@ async fn elder_mode_joins_the_parts_of_a_sentence() {
     // A yes counts at once.
     test.see("ask", "Send").await;
     test.mock.hear("haan");
+    test.see("dost", "भेज").await;
+    assert_eq!(test.sent().len(), 1);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn elder_mode_says_the_last_words_again_without_a_model() {
+    let test = elder(json!({})).await;
+    test.see("choices", "\"elder\":true").await;
+    test.see("choices", "hi-IN").await;
+    test.mock.plan([step(|_| words("Bank das baje khulega."))]);
+    test.tell("submit", "bank kab khulega");
+    test.see("dost", "das baje").await;
+    let spoken = async |count: usize| {
+        let there = async || Ok((test.mock.state().spoken.len() >= count).then_some(()));
+        wait_for(&format!("{count} sentences of the voice"), 10_000, there).await;
+        dost_testkit::sleep(300).await;
+        let all = test.mock.state().spoken.clone();
+        (all.len(), all.last().unwrap().clone())
+    };
+    let (_, first) = spoken(1).await;
+    let asked = test.mock.state().requests.iter().filter(|r| r.starts_with("sarvam-105b")).count();
+    test.tell("submit", "phir se boliye");
+    let (_, second) = spoken(2).await;
+    assert_eq!(second, first, "the same words with the same voice");
+    // By voice or with the button, and it stays slow.
+    test.tell("again", "slow");
+    let (_, third) = spoken(3).await;
+    assert!(third["pace"].as_f64() < first["pace"].as_f64() && third["text"] == first["text"], "{third}");
+    test.tell("submit", "thoda tez bolo");
+    assert_eq!(spoken(4).await.1, first);
+    assert_eq!(test.mock.state().requests.iter().filter(|r| r.starts_with("sarvam-105b")).count(), asked, "no model");
+    // An open question comes again too, and stays open.
+    test.mock.plan(mail_plan());
+    test.tell("submit", "asha@example.in ko mail karo");
+    test.see("ask", "Send").await;
+    let before = test.mock.state().spoken.len();
+    test.tell("again", "");
+    let (_, question) = spoken(before + 1).await;
+    assert!(question["text"].as_str().unwrap().contains("Send"), "{question}");
+    test.tell("press", "yes");
     test.see("dost", "भेज").await;
     assert_eq!(test.sent().len(), 1);
 }

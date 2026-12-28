@@ -43,6 +43,22 @@
         <item name="android:maxLines">1</item>
         <item name="android:stateListAnimator">@animator/press</item>
     </style>
+    <!-- Elder mode. The height follows the words, so the largest letters of Android have room. -->
+    <style name="Large">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:minHeight">72dp</item>
+        <item name="android:background">@drawable/pill</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:textSize">22sp</item>
+        <item name="android:minWidth">0dp</item>
+        <item name="android:paddingHorizontal">18dp</item>
+        <item name="android:paddingVertical">12dp</item>
+        <item name="android:stateListAnimator">@animator/press</item>
+    </style>
+    <style name="Large.Square">
+        <item name="android:background">@drawable/square</item>
+    </style>
     <style name="Round">
         <item name="android:layout_width">44dp</item>
         <item name="android:layout_height">44dp</item>

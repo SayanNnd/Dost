@@ -26,11 +26,14 @@ import kotlin.math.hypot
 @SuppressLint("ViewConstructor")
 class PanelView(context: Context, private val inApp: Boolean) : LinearLayout(context) {
     private val watch: () -> Unit = ::draw
+    /** What elder mode shows in place of the bubble and the branch. */
+    private val elder = ElderView(context)
 
     init {
         orientation = VERTICAL
         Birds.load(context)
         inflate(context, R.layout.panel, this)
+        addView(elder, 0, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { bottomMargin = (6 * resources.displayMetrics.density).toInt() })
         press(R.id.talk) { Talk.toggle(context) }
         press(R.id.type) { Dost.write(!Dost.writing) }
         press(R.id.send) { send() }
@@ -56,6 +59,7 @@ class PanelView(context: Context, private val inApp: Boolean) : LinearLayout(con
             val hand = OnTouchListener { view, event ->
                 when (event.actionMasked) {
                     MotionEvent.ACTION_DOWN -> {
+                        view.parent.requestDisallowInterceptTouchEvent(true) // Elder mode can scroll.
                         x = event.rawX
                         y = event.rawY
                         pulls = false
@@ -75,7 +79,7 @@ class PanelView(context: Context, private val inApp: Boolean) : LinearLayout(con
                 }
                 true
             }
-            for (id in listOf(R.id.bird, R.id.branch, R.id.caption)) find<View>(id).setOnTouchListener(hand)
+            for (id in listOf(R.id.bird, R.id.branch, R.id.caption, R.id.elder_bird, R.id.elder_state)) find<View>(id).setOnTouchListener(hand)
         }
 
     /** The bird sits at the left or at the right end of its branch, and looks at the words. */
@@ -127,7 +131,8 @@ class PanelView(context: Context, private val inApp: Boolean) : LinearLayout(con
     private fun write(on: Boolean) {
         shown(R.id.write, on)
         val field = find<EditText>(R.id.message)
-        field.setHint(if (Calls.active) R.string.write_call else R.string.write_hint)
+        field.hint = if (Dost.elder) Words.of("Type here") else context.getString(if (Calls.active) R.string.write_call else R.string.write_hint)
+        field.textSize = if (Dost.elder) 22f else 16f
         if (on == typing) return
         typing = on
         val keys = context.getSystemService(InputMethodManager::class.java)
@@ -185,7 +190,20 @@ class PanelView(context: Context, private val inApp: Boolean) : LinearLayout(con
 
     private fun shown(id: Int, on: Boolean) = find<View>(id).apply { visibility = if (on) VISIBLE else GONE }
 
+    /** The panel of elder mode, with the field for typing under it when the microphone does not work. */
+    private fun drawElder() {
+        shown(R.id.bubble, false)
+        size(false)
+        write(Dost.writing && inApp == MainActivity.visible)
+        elder.draw()
+        keepScreenOn = Dost.state != "idle"
+        if (inApp == MainActivity.visible) Feel.follow(this)
+    }
+
     private fun draw() {
+        elder.visibility = if (Dost.elder) VISIBLE else GONE
+        shown(R.id.perch, !Dost.elder)
+        if (Dost.elder) return drawElder()
         val look = Birds.look(Dost.choice)
         val (cream, raised) = context.getColor(R.color.cream) to context.getColor(R.color.raised)
         find<BirdView>(R.id.bird).show(look, Dost.state, Dost.listening)
@@ -296,6 +314,9 @@ class PanelView(context: Context, private val inApp: Boolean) : LinearLayout(con
 
 /** Long words scroll, and the app under the panel stays in view. */
 class LowScroll(context: Context, attributes: AttributeSet?) : ScrollView(context, attributes) {
+    /** The part of the screen that it takes at most. */
+    var share = .28
+
     override fun onMeasure(width: Int, height: Int) =
-        super.onMeasure(width, MeasureSpec.makeMeasureSpec((resources.displayMetrics.heightPixels * .28).toInt(), MeasureSpec.AT_MOST))
+        super.onMeasure(width, MeasureSpec.makeMeasureSpec((resources.displayMetrics.heightPixels * share).toInt(), MeasureSpec.AT_MOST))
 }
