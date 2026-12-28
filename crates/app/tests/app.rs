@@ -811,7 +811,21 @@ async fn a_new_user_starts_with_everything_on_and_a_guard_needs_its_warning() {
     settings.see("select[name=language]", "தமிழ்").await; // The page is ready.
     // The table of issue 44: in the app that runs, and on its page.
     let all = settings.eval("window.__TAURI__.core.invoke('settings')").await.unwrap();
-    let on = ["tasks", "planning", "translation", "freefall", "riskCheck", "trustRequests", "memory", "pictures", "screens", "backgroundLookup", "backgroundJobs", "runCommands", "useTerminals"];
+    let on = [
+        "tasks",
+        "planning",
+        "translation",
+        "freefall",
+        "riskCheck",
+        "trustRequests",
+        "memory",
+        "pictures",
+        "screens",
+        "backgroundLookup",
+        "backgroundJobs",
+        "runCommands",
+        "useTerminals",
+    ];
     for name in on {
         assert_eq!(all[name], true, "{name}");
         assert_eq!(settings.eval(&format!("document.querySelector('.field[name={name}], input[name={name}]').checked")).await.unwrap(), true, "{name}");

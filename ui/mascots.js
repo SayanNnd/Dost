@@ -129,6 +129,13 @@ export function mascots(settings, { resolve, hear, language, voice }) {
 
   return {
     choice,
+    /** The user asked Dost itself for another bird. */
+    wear(key) {
+      if (!birds[key] || key === id) return;
+      id = key;
+      cards.querySelector(`[value=${key}]`).checked = true;
+      show();
+    },
     /** After a change of the language, or of the switch for spoken replies. */
     update(on = spoken) { spoken = on; ready(); showVoice(); },
   };

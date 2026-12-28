@@ -12,6 +12,7 @@ pub mod handoff;
 pub mod later_tools;
 pub mod links;
 pub mod memory_tools;
+pub mod own_settings;
 pub mod planner;
 pub mod prompt;
 pub mod read_back;

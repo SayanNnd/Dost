@@ -445,6 +445,13 @@ pub fn hide_drawing(app: &AppHandle) {
     }
 }
 
+/// The settings changed without the app window. When it is open, its page reads them again.
+pub fn show_settings(app: &AppHandle) {
+    if let Some(main) = app.get_webview_window("app") {
+        let _ = main.eval("dispatchEvent(new Event('settings'))");
+    }
+}
+
 /// Opens the app window at a page: "welcome", "home", "chat" or "settings". Its page draws the title bar, so the system draws none.
 pub fn open_app(app: &AppHandle, page: &'static str) {
     let place = app.state::<Place>();

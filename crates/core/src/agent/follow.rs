@@ -2,16 +2,18 @@
 //! now or after this one. The clear cases need no model. None of these words is ever a yes to something that Dost asked.
 use serde_json::json;
 
-use super::{guide::asks_to_do, safety::Decide, session::words};
+use super::{guide::asks_to_do, own_settings::about_setting, safety::Decide, session::words};
 use crate::{Error, Result};
 
 /// Prism must be this sure. Below that, only the words themselves say what they mean: see `guess_follow`.
 const SURE: f64 = 0.7;
+/// For a setting of Dost this is enough, when the words also name one.
+const MAYBE: f64 = 0.3;
 /// The answers of Prism that mean another task, now or later.
-const ANOTHER: [&str; 3] = ["new", "after", "interrupt"];
+const ANOTHER: [&str; 4] = ["new", "after", "interrupt", "setting"];
 
 /// The language, its English name, and how people call it. A word in an Indian script can have an ending, such as "in".
-const NAMES: [(&str, &str, &str); 23] = [
+pub(super) const NAMES: [(&str, &str, &str); 23] = [
     ("hi-IN", "Hindi", "hindi हिंदी हिन्दी"),
     ("en-IN", "English", "english angrezi angreji inglish अंग्रेजी अंग्रेज़ी अँग्रेजी इंग्लिश ইংরেজি ইংলিশ ஆங்கில இங்கிலீஷ் ఇంగ్లీష్ ఇంగ్లీషు ಇಂಗ್ಲಿಷ್ ഇംഗ്ലീഷ് અંગ્રેજી ਅੰਗਰੇਜ਼ੀ इंग्रजी"),
     ("bn-IN", "Bengali", "bengali bangla banglay banglate बंगाली बांग्ला বাংলা"),
@@ -579,13 +581,103 @@ pub fn ends_all(text: &str) -> bool {
          jao jaao ab abhi yaar kaam the task tasks work जाओ जा करो कर करा दो दे सब कुछ ये यह इसे इसको उसे उसको बस नहीं नही अब अभी यार काम";
     /// The whole sentence, in the other languages of India and in their Latin letters.
     const WHOLE: &[&str] = &[
-        "that s enough", "enough", "cut it out", "நிறுத்து", "நிறுத்துங்கள்", "நிறுத்துங்க", "எல்லாத்தையும் நிறுத்து", "எல்லாவற்றையும் நிறுத்து", "விடு", "விட்டுடு",
-        "விட்டுவிடு", "போதும்", "niruthu", "niruththu", "niruthunga", "podhum", "ఆపు", "ఆపండి", "ఆపెయ్", "ఆపేయ్", "అన్నీ ఆపు", "అన్నీ ఆపండి", "వదిలెయ్", "వదిలేయ్",
-        "వదిలేయండి", "చాలు", "aapu", "aapandi", "aapey", "vadiley", "থামো", "থামুন", "থামাও", "বন্ধ করো", "বন্ধ কর", "বন্ধ করুন", "সব বন্ধ করো", "সব থামাও", "ছেডে দাও",
-        "ছেডে দিন", "ছাডো", "বাদ দাও", "thamo", "thamun", "bondho koro", "chhere dao", "chere dao", "baad dao", "थांब", "थांबा", "थांबव", "थांबवा", "सोड", "सोडून दे", "सोडून द्या",
-        "पुरे", "thamb", "thamba", "sodun de", "રોકો", "થોભો", "બંધ કરો", "બંધ કર", "બધું બંધ કરો", "છોડો", "છોડી દો", "છોડી દે", "બસ કરો", "chhodi do", "ನಿಲ್ಲಿಸು", "ನಿಲ್ಲಿಸಿ", "ನಿಲ್ಲು",
-        "ಎಲ್ಲಾ ನಿಲ್ಲಿಸಿ", "ಬಿಡು", "ಬಿಟ್ಟುಬಿಡು", "ಸಾಕು", "nillisu", "nillisi", "നിർത്തൂ", "നിർത്തു", "നിർത്തുക", "എല്ലാം നിർത്തൂ", "വിടൂ", "മതി", "nirthu", "ਰੁਕੋ", "ਬੰਦ ਕਰੋ", "ਛੱਡੋ", "ਛੱਡ ਦਿਓ", "ବନ୍ଦ କର",
-        "ବନ୍ଦ କରନ୍ତୁ", "ଛାଡିଦିଅ", "چھوڑ دو", "بس کرو", "بند کرو", "رکو", "رک جاؤ",
+        "that s enough",
+        "enough",
+        "cut it out",
+        "நிறுத்து",
+        "நிறுத்துங்கள்",
+        "நிறுத்துங்க",
+        "எல்லாத்தையும் நிறுத்து",
+        "எல்லாவற்றையும் நிறுத்து",
+        "விடு",
+        "விட்டுடு",
+        "விட்டுவிடு",
+        "போதும்",
+        "niruthu",
+        "niruththu",
+        "niruthunga",
+        "podhum",
+        "ఆపు",
+        "ఆపండి",
+        "ఆపెయ్",
+        "ఆపేయ్",
+        "అన్నీ ఆపు",
+        "అన్నీ ఆపండి",
+        "వదిలెయ్",
+        "వదిలేయ్",
+        "వదిలేయండి",
+        "చాలు",
+        "aapu",
+        "aapandi",
+        "aapey",
+        "vadiley",
+        "থামো",
+        "থামুন",
+        "থামাও",
+        "বন্ধ করো",
+        "বন্ধ কর",
+        "বন্ধ করুন",
+        "সব বন্ধ করো",
+        "সব থামাও",
+        "ছেডে দাও",
+        "ছেডে দিন",
+        "ছাডো",
+        "বাদ দাও",
+        "thamo",
+        "thamun",
+        "bondho koro",
+        "chhere dao",
+        "chere dao",
+        "baad dao",
+        "थांब",
+        "थांबा",
+        "थांबव",
+        "थांबवा",
+        "सोड",
+        "सोडून दे",
+        "सोडून द्या",
+        "पुरे",
+        "thamb",
+        "thamba",
+        "sodun de",
+        "રોકો",
+        "થોભો",
+        "બંધ કરો",
+        "બંધ કર",
+        "બધું બંધ કરો",
+        "છોડો",
+        "છોડી દો",
+        "છોડી દે",
+        "બસ કરો",
+        "chhodi do",
+        "ನಿಲ್ಲಿಸು",
+        "ನಿಲ್ಲಿಸಿ",
+        "ನಿಲ್ಲು",
+        "ಎಲ್ಲಾ ನಿಲ್ಲಿಸಿ",
+        "ಬಿಡು",
+        "ಬಿಟ್ಟುಬಿಡು",
+        "ಸಾಕು",
+        "nillisu",
+        "nillisi",
+        "നിർത്തൂ",
+        "നിർത്തു",
+        "നിർത്തുക",
+        "എല്ലാം നിർത്തൂ",
+        "വിടൂ",
+        "മതി",
+        "nirthu",
+        "ਰੁਕੋ",
+        "ਬੰਦ ਕਰੋ",
+        "ਛੱਡੋ",
+        "ਛੱਡ ਦਿਓ",
+        "ବନ୍ଦ କର",
+        "ବନ୍ଦ କରନ୍ତୁ",
+        "ଛାଡିଦିଅ",
+        "چھوڑ دو",
+        "بس کرو",
+        "بند کرو",
+        "رکو",
+        "رک جاؤ",
     ];
     if is_quoted(text) {
         return false;
@@ -624,7 +716,8 @@ pub fn takes_back(text: &str) -> Option<bool> {
     let all = bare_words(text);
     let some = |list: &str| all.iter().any(|w| has(list, w));
     let last = some(LAST);
-    let refuses = some(REFUSE) || last && some(LET_GO) || all.windows(2).any(|two| two[0] == "do" && two[1] == "not") || some("nahi nahin नहीं नही") && some(WANT);
+    let refuses =
+        some(REFUSE) || last && some(LET_GO) || all.windows(2).any(|two| two[0] == "do" && two[1] == "not") || some("nahi nahin नहीं नही") && some(WANT);
     // "Mat" and "don't" alone can be the start of a longer sentence.
     let clear = last || some("cancel") || all.len() >= 2 && some("do karo karna kijiye want chahiye करो करना कीजिए चाहिए");
     (refuses && clear && all.iter().all(|w| [REFUSE, LAST, SMALL, LET_GO].iter().any(|list| has(list, w)))).then_some(last)
@@ -701,14 +794,15 @@ pub async fn read_follow(decide: &dyn Decide, task: &str, question: &str, text: 
             "type": "choice",
             "instructions": "An assistant works on open_task on the user's computer, and it is not finished. Now the user says new_words. How do they belong to open_task? They can be in any Indian language or in English.",
             "criteria": {
-                "change": "They keep open_task and correct it, add to it, give a detail or a hint for it, answer assistant_question, or point to something without its name, such as \"make it for Asha\", \"open the second one\" or \"dusra wala\".",
+                "change": "They keep open_task and correct it, add to it, give a detail or a hint for it, answer assistant_question, or point to something without its name, such as \"make it for Asha\", \"open the second one\" or \"dusra wala\". Also when they refuse one step and say what to do with open_task instead, such as \"don't send it, just save the draft\" or \"mat bhejo, bas draft rakho\".",
                 "question": "They ask for a fact about open_task and want no action: what it found, saw, wrote, sent or did, who it is for, or how far it is, such as \"what was the amount?\", \"kitna tha?\", \"have you sent it?\" or \"kahan tak hua?\".",
                 "after": "They ask for another, separate task that comes later or on top, when open_task is done, such as \"when that is done, also open Calendar\", \"also open Calculator\", \"aur haan, gaana bhi chala dena\" or \"iske baad gaana chala dena\". Not a detail that belongs in open_task, such as \"also add the date\".",
                 "interrupt": "They ask for another task first, and their words also say that open_task goes on after that, such as \"open Calculator, then come back to this\" or \"pehle volume kam karo, phir isko karte raho\". Not when they say nothing about going on.",
-                "new": "They ask for another, complete task or ask a question about something else, such as \"open Calculator\", \"gaana chalao\" or \"how is the weather?\", and the user does not wait for open_task any more. Also when they first drop open_task and then ask for the other thing, such as \"leave the mail, show me my photos instead\" or \"ye rehne do, uski jagah gaana chalao\".",
+                "new": "They ask for another, complete task or ask a question about something else, such as \"open Calculator\", \"gaana chalao\", \"volume kam karo\" or \"how is the weather?\", and the user does not wait for open_task any more. Also when they first drop open_task and then ask for the other thing, such as \"leave the mail, show me my photos instead\" or \"ye rehne do, uski jagah gaana chalao\".",
+                "setting": "They tell the assistant how it should be from now on, or change a setting of the assistant itself: its memory, its planning, its limits and permissions, if it speaks aloud, the language it speaks, how it talks, its bird, or what it calls them. Such as \"memory band karo\", \"don't remember what I say\", \"turn off multi-agent planning\", \"set the limit for one job to 5 rupees\", \"stop reading your answers aloud\", \"gaali dena band karo\", \"call me Asha\", \"मुझे रवि बुलाओ\" or \"mithu ban jao\". Not a setting of the computer, the phone, an app or a page, such as the volume, the brightness, dark mode or notifications.",
                 "continue": "They only say to go on, and add nothing.",
-                "cancel_last": "They only take back the last thing that they asked for, and want nothing in its place, such as \"don't do the last thing I said\", \"woh jo abhi bola tha woh mat karna\". Not when they say what to do instead, and not when they refuse only one step, such as sending.",
-                "stop": "They only want that all work ends now, and nothing in its place, such as \"please stop doing this\", \"bas ab kuch mat karo\" or \"I changed my mind, leave all of it\". Not when they say what to do instead, and not when they refuse only one step, such as \"don't send it\".",
+                "cancel_last": "They only take back the last thing that they asked for, and want nothing in its place, such as \"don't do the last thing I said\", \"woh jo abhi bola tha woh mat karna\". Not when they say what to do instead, such as saving a draft, and not when they refuse only one step, such as sending.",
+                "stop": "They only want that all work ends now, and nothing in its place, such as \"please stop doing this\", \"bas ab kuch mat karo\" or \"I changed my mind, leave all of it\". Not when any part of their words says what to do instead, and not when they refuse only one step, such as \"don't send it\".",
             },
         } }),
     );
@@ -717,7 +811,8 @@ pub async fn read_follow(decide: &dyn Decide, task: &str, question: &str, text: 
     let follow = match choice {
         "new" => Follow::New,
         "question" => Follow::Ask,
-        "after" => Follow::Queue(When::After),
+        // A new setting needs a new start of the engine, so it waits for the end of this task. The task keeps the settings that it began with.
+        "after" | "setting" => Follow::Queue(When::After),
         "interrupt" => Follow::Queue(When::Now),
         "continue" => Follow::Continue,
         "change" => Follow::Change,
@@ -726,6 +821,10 @@ pub async fn read_follow(decide: &dyn Decide, task: &str, question: &str, text: 
         _ => return Ok(None),
     };
     let sure = |name: &str| answer["probabilities"][name].as_f64().unwrap_or_default();
+    // "Set the research limit to ten rupees" divides itself between "new" and "setting". The words themselves then say which one it is, so the open task stays.
+    if ANOTHER.contains(&choice) && sure("setting") >= MAYBE && about_setting(&text.to_lowercase()) {
+        return Ok(Some(Follow::Queue(When::After)));
+    }
     // "Open Calculator" divides itself between three options that all say "another task". Then more than half for one of them is enough.
     let another = ANOTHER.contains(&choice) && sure(choice) >= 0.5 && ANOTHER.iter().map(|name| sure(name)).sum::<f64>() >= 0.8;
     Ok((sure(choice) >= SURE || another).then_some(follow))

@@ -289,6 +289,11 @@ fn answer(request: &Request, state: &mut State) -> Response {
         "/v2/systemone" if body["questions"]["multistep"].is_object() => {
             reply(200, &json!({ "answers": { "multistep": { "type": "noul", "noul": if state.planner.is_empty() { 0.03 } else { 0.98 } } } }))
         }
+        "/v2/systemone" if body["questions"]["ordered"].is_object() => {
+            // "Write to Asha: memory band karo" has the same words, and orders nothing.
+            let text = body["state"]["user_request"].as_str().unwrap_or_default().contains("likho");
+            reply(200, &json!({ "answers": { "ordered": { "type": "noul", "noul": if text { 0.04 } else { 0.97 } } } }))
+        }
         "/v2/systemone" if body["questions"]["worked"].is_object() => {
             reply(200, &json!({ "answers": { "worked": { "type": "noul", "noul": if state.task_failed { 0.05 } else { 0.95 } } } }))
         }

@@ -746,6 +746,23 @@ Replaced by D-81.
 - **Price:** a task that waited is lost after a stop. The user says it again.
 - **Proof:** `a_stop_in_any_words_ends_the_task_its_question_and_the_list`, `the_last_wish_goes_off_the_list_and_the_open_question_stays` in `crates/core/tests/controls.rs`
 
+## D-83: The user changes the settings of Dost with words
+
+- **Decision** (issue #44): one tool for all settings, `change_setting`. A change that takes no care away needs no question when the user ordered it. All others always ask, with the warning, also when "Skip per-action prompts" is on.
+- **Other choice:** a question before every change. It is safe too, but "memory band karo" followed by "should I?" is one question too many.
+- **Other choice:** Dost clicks through its own settings page. It is slow, it needs the window, and the driver does not touch the windows of Dost.
+- **Price:** the new setting counts after the present task, because the engine starts again. The conversation before it is gone then, as after a change on the settings page.
+- **Measured** (28 Dec, the real Prism, 34 requests in Hindi, Hinglish, English, Tamil and Bengali, each with a change beside it): 18 of 19 orders were clear, and the other one only gets a question. 14 of 15 texts, questions, orders for other apps and opposite orders gave no permission. The one that did was "Asha ka naam likho" for the name of the user.
+- **Proof:** `words_of_a_page_change_no_setting_without_a_question`, `less_care_more_access_and_more_money_always_get_a_question_with_the_warning` in `crates/core/tests/controls.rs`, `a_setting_changes_with_words_and_the_next_engine_has_it` in `crates/android/tests/phone.rs`
+
+## D-84: Dost has a taste, and none for serious decisions
+
+- **Decision** (issue #45): each bird has fixed tastes in the code, so the answer to "what is your favourite colour?" is always the same. For everyday questions Dost picks one thing and says why. For medicine, law, money and danger it never picks.
+- **Other choice:** the model invents a taste each time. Then Bulbul likes green today and blue tomorrow.
+- **Other choice:** a check of each answer by Prism. It costs a request for every talk, and the rule in the prompt comes first.
+- **Price:** about 350 tokens more in each request. They are at the end of the prompt and stay the same, so Sarvam can keep them in its cache.
+- **Proof:** `every_bird_has_its_own_taste_and_none_for_a_serious_decision` in `crates/core/tests/mascots.rs`
+
 ## Template
 
 ```

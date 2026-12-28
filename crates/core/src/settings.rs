@@ -219,9 +219,7 @@ impl Settings {
     pub fn from_saved(saved: Map<String, Value>) -> Self {
         let mut all = Self::earlier();
         all.extend(saved);
-        serde_json::from_value(Value::Object(all))
-            .or_else(|_| serde_json::from_value(Value::Object(Self::earlier())))
-            .unwrap_or_default()
+        serde_json::from_value(Value::Object(all)).or_else(|_| serde_json::from_value(Value::Object(Self::earlier()))).unwrap_or_default()
     }
 
     /// The chat model as the user knows it.

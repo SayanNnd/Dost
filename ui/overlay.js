@@ -72,6 +72,7 @@ const STEP = {
   cancel_later: () => 'Removing a saved task',
   remember: () => 'Remembering it',
   forget: () => 'Forgetting it',
+  change_setting: () => 'Looking at the settings of Dost',
 };
 
 let listening = false;

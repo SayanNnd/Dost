@@ -22,8 +22,6 @@ export const onSaved = (callback) => { saved = callback; };
 document.body.classList.toggle('new', !settings.hasKey);
 
 fields.language.replaceChildren(...settings.languages.map(([code, name]) => new Option(name, code)));
-fields.language.value = settings.language;
-fields.userName.value = settings.userName ?? '';
 guards(settings, (change) => ask('save_settings', change));
 memory(settings, (change) => ask('save_settings', change), (change) => ask('memory', change));
 connections((change) => ask('connections', change));
@@ -33,7 +31,6 @@ for (const words of document.querySelectorAll('[data-windows]')) words.hidden = 
 
 // The switches with a warning save themselves.
 const switches = [...form.querySelectorAll('input[type=checkbox][name]')].filter((box) => !isGuard(box.name));
-for (const box of switches) box.checked = settings[box.name];
 const showKey = (saved) => {
   fields.apiKey.required = !saved;
   fields.apiKey.placeholder = saved ? 'Paste a new key to change it' : 'Paste your key';
@@ -42,20 +39,19 @@ const showKey = (saved) => {
 showKey(settings.hasKey);
 const hotkey = settings.hotkey.replace('Control', 'Ctrl');
 for (const key of document.querySelectorAll('.hotkey')) key.textContent = hotkey;
-fields.size.value = settings.size;
-if (!fields.size.value) fields.size.value = 'medium';
-fields.chatModel.value = settings.chatModel;
-if (!fields.chatModel.value) fields.chatModel.value = 'glm5.3-flash';
-fields.reasoning.value = settings.reasoning;
-if (!fields.reasoning.value) fields.reasoning.value = 'low';
-fields.replyReader.value = settings.replyReader;
-if (!fields.replyReader.value) fields.replyReader.value = 'prism';
-fields.mcpGate.value = settings.mcpGate;
-if (!fields.mcpGate.value) fields.mcpGate.value = 'ask';
-fields.jobWorker.value = settings.jobWorker;
-if (!fields.jobWorker.value) fields.jobWorker.value = 'dost';
-fields.jobLimit.value = String(settings.jobLimit);
-if (!fields.jobLimit.value) fields.jobLimit.value = '10';
+/** Each list, and the choice that a value from another version counts as. */
+const LISTS = { size: 'medium', chatModel: 'sarvam-105b', reasoning: 'low', replyReader: 'prism', mcpGate: 'ask', jobWorker: 'dost', jobLimit: '10' };
+function fill() {
+  fields.language.value = settings.language;
+  fields.userName.value = settings.userName ?? '';
+  fields.holdToTalk.value = settings.holdToTalk ? 'yes' : '';
+  for (const box of switches) box.checked = settings[box.name];
+  for (const [name, normal] of Object.entries(LISTS)) {
+    fields[name].value = String(settings[name]);
+    if (!fields[name].value) fields[name].value = normal;
+  }
+}
+fill();
 const tryReader = async () => {
   const note = document.getElementById('reader-note');
   const model = fields.replyReader.value;
@@ -70,7 +66,6 @@ const tryReader = async () => {
 };
 fields.replyReader.onchange = tryReader;
 tryReader();
-fields.holdToTalk.value = settings.holdToTalk ? 'yes' : '';
 const showHow = () => {
   document.getElementById('how-toggle').hidden = Boolean(fields.holdToTalk.value);
   document.getElementById('how-hold').hidden = !fields.holdToTalk.value;
@@ -168,7 +163,7 @@ addEventListener('pagehide', endTest);
 const route = async () => speaker.route(await find('audiooutput', picked(fields.speaker)));
 
 // Two soft notes, made here. No request to Sarvam.
-document.getElementById('tone').onclick = async () => {
+document.getElementById('test-sound').onclick = async () => {
   await route();
   const block = Int16Array.from({ length: 16800 }, (_, i) => {
     const at = (i % 8400) / 8400;
@@ -194,6 +189,16 @@ async function hear(choice) {
 
 if (settings.system !== 'android') relative(settings.language, { hear, hush: () => speaker.stop() });
 
+const values = () => ({
+  userName: fields.userName.value.trim(), language: fields.language.value, ...picker.choice(), holdToTalk: Boolean(fields.holdToTalk.value),
+  ...Object.fromEntries(Object.keys(LISTS).map((name) => [name, fields[name].value])), jobLimit: Number(fields.jobLimit.value),
+  ...Object.fromEntries(switches.map((box) => [box.name, box.checked])),
+});
+const copy = () => structuredClone(values());
+/** What the page showed after the last look or save. Only what differs from it is a change of the user here. */
+let known = copy();
+const changes = () => Object.entries(values()).filter(([key, value]) => JSON.stringify(value) !== JSON.stringify(known[key]));
+
 /** After the first key, each change is saved at once. */
 let soon = 0;
 function saveSoon() {
@@ -201,6 +206,27 @@ function saveSoon() {
   clearTimeout(soon);
   soon = setTimeout(() => form.requestSubmit(), 300);
 }
+
+/** "Dost, memory band karo": the user changed a setting with words, and the page shows it at once. A change on this page that is not saved yet stays. */
+let seen = JSON.stringify(settings);
+async function look() {
+  if (!settings.hasKey) return;
+  const now = await ask('settings');
+  if (changes().length || JSON.stringify(now) === seen) return;
+  seen = JSON.stringify(now);
+  Object.assign(settings, now);
+  const reader = fields.replyReader.value;
+  fill();
+  if (fields.replyReader.value !== reader) tryReader();
+  showHow();
+  picker.wear(settings.mascot);
+  showHear();
+  for (const box of document.querySelectorAll('input[type=checkbox]')) if (isGuard(box.name)) box.checked = settings[box.name] === true;
+  $('memory-on').checked = settings.memory !== false;
+  known = copy();
+  saved();
+}
+for (const name of ['settings', 'focus']) addEventListener(name, () => look().catch(() => {}));
 form.addEventListener('change', ({ target }) => { if (!isGuard(target.name)) saveSoon(); });
 form.addEventListener('click', ({ target }) => { if (target.closest('.chips button, #voice-reset, #manner-clear')) saveSoon(); });
 
@@ -209,18 +235,15 @@ form.onsubmit = async (event) => {
   clearTimeout(soon);
   const first = !settings.hasKey;
   document.getElementById('save').classList.remove('done');
-  const jobs = { backgroundJobs: fields.backgroundJobs.checked, jobWorker: fields.jobWorker.value, jobLimit: Number(fields.jobLimit.value) };
+  const now = copy();
   try {
-    await ask('save_settings', {
-      apiKey: fields.apiKey.value.trim(), userName: fields.userName.value.trim(), language: fields.language.value, ...picker.choice(), size: fields.size.value,
-      holdToTalk: Boolean(fields.holdToTalk.value), chatModel: fields.chatModel.value, reasoning: fields.reasoning.value, replyReader: fields.replyReader.value, mcpGate: fields.mcpGate.value,
-      ...Object.fromEntries(switches.map((box) => [box.name, box.checked])),
-      ...jobs,
-    });
+    // Only the changes go. The page can be older than what the user said to Dost in the meantime.
+    await ask('save_settings', { apiKey: fields.apiKey.value.trim(), ...(first ? now : Object.fromEntries(changes())) });
+    known = now;
     choose({ ...chosen(), ...(offered && { mic: picked(fields.mic), speaker: picked(fields.speaker) }), ignoreSound: ignoreSound.checked });
     fields.apiKey.value = '';
     showKey(true); // The page can save again without the key.
-    Object.assign(settings, picker.choice(), jobs, { hasKey: true });
+    Object.assign(settings, now, { hasKey: true });
     document.body.classList.remove('new');
     saved();
     say(first ? `Saved. ${hotkey ? `${fields.holdToTalk.value ? 'Hold' : 'Press'} ${hotkey}` : 'Tap the microphone'} and talk.` : 'Saved');

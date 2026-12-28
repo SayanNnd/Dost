@@ -6,11 +6,14 @@ mod devices;
 mod tools;
 mod web;
 
-use std::rc::Rc;
+use std::{cell::RefCell, rc::Rc};
 
 use dost_core::{
     Error, LocalBoxFuture, Result,
-    agent::safety::Answer,
+    agent::{
+        own_settings::{OwnSettings, setting_tool},
+        safety::Answer,
+    },
     engine::{Engine, Event},
     languages,
     later::{Later, Store, Task},
@@ -81,8 +84,56 @@ impl memory::Store for ChromeStore {
     }
 }
 
+/// For "Dost, memory band karo". `emit` tells the panel about it first, because the panel starts again after a change of the storage.
+struct Own {
+    settings: RefCell<Settings>,
+    emit: Function,
+}
+
+impl OwnSettings for Own {
+    fn now(&self) -> Settings {
+        self.settings.borrow().clone()
+    }
+
+    fn change(&self, change: Value) -> LocalBoxFuture<'_, Result<Settings>> {
+        Box::pin(async move {
+            let mut all = serde_json::to_value(self.now())?;
+            for (key, value) in change.as_object().into_iter().flatten() {
+                all[key.as_str()] = value.clone();
+            }
+            let next: Settings = serde_json::from_value(all)?;
+            let _ = self.emit.call2(&JsValue::NULL, &"own".into(), &JsValue::NULL);
+            storage_set(&to_js(&change)).await.map_err(problem)?;
+            self.settings.replace(next.clone());
+            Ok(next)
+        })
+    }
+
+    /// The settings page of the extension does not show these.
+    fn lacks(&self) -> &'static [&'static str] {
+        &[
+            "chatModel",
+            "freefall",
+            "replyReader",
+            "pictures",
+            "screens",
+            "backgroundJobs",
+            "jobWorker",
+            "jobLimit",
+            "runCommands",
+            "useTerminals",
+            "mcpGate",
+            "holdToTalk",
+            "dictation",
+            "startWithComputer",
+            "size",
+            "userName",
+        ]
+    }
+}
+
 #[wasm_bindgen]
-pub struct Dost(Rc<Engine>, Rc<Later>);
+pub struct Dost(Rc<Engine>, Rc<Later>, Rc<Own>);
 
 #[wasm_bindgen]
 impl Dost {
@@ -96,6 +147,7 @@ impl Dost {
         let tasks = Tasks::new(move |id, body| {
             let _ = tell.call2(&JsValue::NULL, &"task".into(), &to_js(&json!({ "id": id, "body": body })));
         });
+        let own = Rc::new(Own { settings: settings.clone().into(), emit: emit.clone() });
         let show = move |event: Event| {
             tasks.see(&event);
             let voice = |payload: js_sys::Object| ("voice".into(), payload.into());
@@ -128,9 +180,10 @@ impl Dost {
             };
             let _ = emit.call2(&JsValue::NULL, &kind, &payload);
         };
-        let hands = Browser::hands(in_page, &settings);
+        let mut hands = Browser::hands(in_page, &settings);
+        hands.tools.push(setting_tool(own.clone()));
         let later = Rc::new(Later::new(ChromeStore));
-        Self(Engine::new(settings, hands, later.clone(), Rc::new(Memory::new(ChromeStore)), Rc::new(show)), later)
+        Self(Engine::new(settings, hands, later.clone(), Rc::new(Memory::new(ChromeStore)), Rc::new(show)), later, own)
     }
 
     /// Call one time when the page is ready to show things.
@@ -142,6 +195,7 @@ impl Dost {
     pub fn restyle(&self, settings: JsValue) {
         let settings = Settings::from_saved(serde_wasm_bindgen::from_value(settings).unwrap_or_default());
         self.0.restyle(&settings);
+        self.2.settings.replace(settings);
     }
 
     pub fn talk(&self) {
@@ -169,6 +223,21 @@ impl Dost {
         let change: Value = serde_wasm_bindgen::from_value(change).unwrap_or_default();
         let engine = self.0.clone();
         wasm_bindgen_futures::spawn_local(async move { engine.change_list(&change).await });
+    }
+
+    /// The user changed a setting with words. This ends when their task and its answer are over, and gives what waits in the list. `goes`: it may go on.
+    #[wasm_bindgen(js_name = windDown)]
+    pub async fn wind_down(&self) -> JsValue {
+        let engine = self.0.clone();
+        let goes = engine.wind_down().await;
+        let tasks: Vec<_> = engine.list().into_iter().map(|task| task.task).collect();
+        to_js(&json!({ "tasks": tasks, "goes": goes }))
+    }
+
+    /// What waited before the panel started again.
+    #[wasm_bindgen(js_name = keepList)]
+    pub fn keep_list(&self, tasks: Vec<String>) {
+        self.0.keep_list(tasks);
     }
 
     pub fn audio(&self, pcm: Vec<u8>) {

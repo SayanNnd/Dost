@@ -25,9 +25,9 @@ There is no server. Dost talks to Sarvam directly with the user's own key. Only 
 | `crates/desktop` | The tools for a computer, the client of the driver, the files with the settings, and with the feature `eyes` the pictures of the screen | The engine and the driver's commands |
 | `crates/driver` | Reads and uses other programs through UI Automation | Windows, and Linux through AT-SPI 2 (`docs/LINUX.md`). `practice.rs` is an imitation for tests and for work on Mac |
 | `crates/extension` | The engine and the browser tools for Chrome, as WebAssembly | The engine and Chrome |
-| `crates/android` | The tools for a phone, the text of its screen, and the bridge to Kotlin | The engine |
-| `mobile/` | The Android app in Kotlin. See [MOBILE.md](MOBILE.md) | The messages of `crates/android` and Android |
-| `ui/` | The pages of the app, the microphone and the speaker | The commands of the app. The extension uses `ui/audio` too |
+| `crates/android` | The tools for a phone, the text of its screen, and the bridge to Kotlin | The engine, and the stores of `crates/desktop` |
+| `mobile/` | The Android app in Kotlin, and in `mobile/page/` what a phone changes in the pages. See [MOBILE.md](MOBILE.md) | The messages of `crates/android`, the pages of `ui/`, and Android |
+| `ui/` | The pages of the app, the microphone and the speaker | The commands of the app. The Android app has the same pages, and the extension uses `ui/audio` too |
 | `extension/` | The pages of the extension, its service worker, and `page.js`, which reads and uses a page | Chrome |
 | `crates/testkit`, `crates/eval`, `xtask` | The imitation of Sarvam, the evaluation, the build scripts | Everything |
 
@@ -323,6 +323,22 @@ An answer that does not say that something failed goes back to the model one tim
 2. `remember` and `forget` are tools that always ask, with the exact words. So the text of a page cannot write to the memory.
 3. When a task ends well, Prism looks at the request, the steps and the last view. Only a clear yes saves the steps, and a clear no or a stuck task counts against the way that was used. After a no from the user nothing is counted.
 
+## Settings with words
+
+"Dost, memory band karo" changes a setting of Dost. The tool is `change_setting` (`own_settings.rs`), and its table has each setting with its name on the settings page, its values and its warning.
+
+1. The model gets the tool only when the words of the user can be about a setting (`about_setting`).
+2. More access, less care or a higher limit always gets a question, with the warning of that setting. For every other change Prism sees only the words of the user and the change (`is_ordered`). When it is sure that the user ordered it, Dost makes the change at once. Else Dost asks. So a page, a mail or a saved task changes nothing without a yes.
+3. The app saves it in the same way as the settings page (`OwnSettings`). The answer comes from what is saved, not from what the model wanted. An open settings page reads the settings again, and it saves only what the user changed on it.
+4. The task that changed the setting runs in the engine with the old settings. `wind_down` waits for the end of the task and its voice. Then a new engine starts, with the list of tasks and the open microphone.
+5. While another task is open, the change goes to the list, and that task keeps the settings that it began with.
+
+"Tasks and chat", "Listening" and the API key change only on the settings page. Without the first two, Dost could not turn them on again by voice.
+
+## Taste and opinions
+
+Each bird has its own taste in `mascots.rs`: a colour, a food, a season and so on. `opinions` puts it in the prompt of the tasks and of Chat. It also has the rule for medicine, law, money and danger: there Dost picks nothing, also after "just pick one", and names the person who can decide it with the user. This part stands after the style, so the words of the user for their own bird do not change it.
+
 ## New words while a task is open
 
 `session.rs` keeps two things apart: the task (what the user wants) and the language in which Dost talks. `follow.rs` reads new words.
@@ -335,6 +351,7 @@ An answer that does not say that something failed goes back to the model one tim
 2. **All other words** hold the task: the present action comes to its end, and no new one begins until Dost knows what the words are. "Continue", "open that one", "after this, ..." and "forget it" need no model. For the rest Prism chooses.
    - *A question about the task* ("kitna tha?"): Dost answers beside the task (`session/side.rs`), from what the tools showed. That request has no tools. An open question to the user stays open, and an answer never counts as a yes. When Dost has not seen it, it says so.
    - *A task for later* ("after this, open Calendar"): it goes to the list (`session/list.rs`), and the present task goes on.
+   - *A setting of Dost* ("memory band karo"): it goes to the list too, because a new setting needs a new engine.
    - *An urgent task* ("open Calculator now, then go on with this"): the present task goes back to the front of the list at a safe place. When it comes again, Dost reads the screen first, has no old permission, and knows which risky actions are done.
    - *"Forget that"*: the present task ends, and the next one of the list begins.
    - *"Don't do the last thing"* ("pichhla wala mat karo", "cancel that"): the newest wish that is not done goes away. When it waits in the list, it goes off the list. When it is the open task, that task ends. What is done stays done, and Dost says so.
@@ -384,9 +401,9 @@ The logo is the bulbul itself, with nothing behind it. After a change to that bi
 | `cargo test -p dost-extension` | The real extension in Chromium, with an imitation of Sarvam | Everywhere |
 | `cargo test -p dost-driver --test windows -- --ignored --test-threads=1` | The real driver with Notepad, Edge and a terminal | Windows |
 | `cargo test -p dost-app --test windows` | The whole app together, with Edge | Windows |
-| The command in `docs/LINUX.md` | The real driver with a GTK window, Chromium and a terminal | Linux with X11 or Xvfb |
 | `cargo test -p dost-android` | The engine with an imitation of a phone. The real app needs an emulator, see [MOBILE.md](MOBILE.md) | Everywhere |
+| The command in `docs/LINUX.md` | The real driver with a GTK window, Chromium and a terminal | Linux with X11 or Xvfb |
 | `cargo run -p dost-eval` | How often the real models finish everyday tasks, harder ones, two in a drawn game, two lookups in a small fixed web and three where a "done" comes easily, how often they say "done" when it is not, and what they did that nobody asked for | Windows, needs a key |
 | `cargo run -p dost-eval -- --extension` | The same tasks in the extension, without the drawings, the game and the lookups | Everywhere, needs a key |
 
-GitHub runs the first five for every push, with the desktop app on a real Windows computer. That computer has one display. `.github/second-display.ps1` adds a virtual one with a scale of 150 %, and then two tests with "two displays" in their names move a window to it and back. They look at the numbers of the items, a click in a picture, Dost's own cursor, Hindi text and the mouse of the user.
+GitHub runs the first six for every push, with the desktop app on a real Windows computer. That computer has one display. `.github/second-display.ps1` adds a virtual one with a scale of 150 %, and then two tests with "two displays" in their names move a window to it and back. They look at the numbers of the items, a click in a picture, Dost's own cursor, Hindi text and the mouse of the user.

@@ -9,8 +9,14 @@ use std::{
 
 use base64::{Engine as _, prelude::BASE64_STANDARD};
 use dost_core::{
-    Error, Result, Signal,
-    agent::{elder::Again, prompt::conversation, run::StepState, safety::Answer},
+    Error, LocalBoxFuture, Result, Signal,
+    agent::{
+        elder::Again,
+        own_settings::{OwnSettings, setting_tool},
+        prompt::conversation,
+        run::StepState,
+        safety::Answer,
+    },
     engine::{Emit, Engine, Event},
     languages::{LANGUAGES, sample, voices},
     later::{Later, Store, local},
@@ -193,6 +199,45 @@ pub(crate) async fn run(config: Config, safe: Option<Safe>, mut inbox: mpsc::Unb
     dost.usage.save().await;
 }
 
+/// For "Dost, memory band karo". The tool lives in the engine, and the engine in `Dost`.
+struct Own(Weak<Dost>);
+
+impl OwnSettings for Own {
+    fn now(&self) -> Settings {
+        self.0.upgrade().map(|dost| dost.settings.borrow().clone()).unwrap_or_default()
+    }
+
+    fn change(&self, change: Value) -> LocalBoxFuture<'_, Result<Settings>> {
+        Box::pin(async move {
+            let dost = self.0.upgrade().ok_or_else(|| Error::new("Dost closes now, so nothing was changed."))?;
+            if dost.take_in(&change).await? {
+                dost.renew_engine();
+            }
+            dost.screen.show(&json!({ "type": "settings" })); // An open page reads them again.
+            let now = dost.settings.borrow().clone();
+            Ok(now)
+        })
+    }
+
+    /// Only a computer has these. The trained reader needs a file, which the user adds on the settings page.
+    fn lacks(&self) -> &'static [&'static str] {
+        &[
+            "fillPrivate",
+            "screens",
+            "backgroundJobs",
+            "jobWorker",
+            "jobLimit",
+            "runCommands",
+            "useTerminals",
+            "holdToTalk",
+            "dictation",
+            "startWithComputer",
+            "size",
+            "replyReader",
+        ]
+    }
+}
+
 impl Dost {
     fn handle(self: Rc<Self>, mut message: Value) {
         let text = text(&message, "text");
@@ -300,15 +345,9 @@ impl Dost {
         Ok(match name {
             "settings" => self.shown(),
             "save_settings" => {
-                let saved = self.store.save(&value).await?;
-                let old = self.settings.replace(fix(saved, &self.fixed));
-                let engine = self.engine.borrow().clone().filter(|_| old.only_tone_changed(&self.settings.borrow()));
-                if let Some(engine) = engine {
-                    engine.restyle(&self.settings.borrow());
-                    return Ok(Value::Null);
+                if self.take_in(&value).await? {
+                    self.start_engine().await;
                 }
-                self.show_choices();
-                self.start_engine().await;
                 Value::Null
             }
             "memory" => json!(self.memory.change(&value).await?),
@@ -408,6 +447,40 @@ impl Dost {
         self.screen.show(&json!({ "type": "choices", "payload": look }));
     }
 
+    /// Saves a change of the settings. True when it needs a new engine.
+    async fn take_in(&self, change: &Value) -> Result<bool> {
+        let saved = self.store.save(change).await?;
+        let old = self.settings.replace(fix(saved, &self.fixed));
+        let engine = self.engine.borrow().clone().filter(|_| old.only_tone_changed(&self.settings.borrow()));
+        if let Some(engine) = engine {
+            engine.restyle(&self.settings.borrow());
+            return Ok(false);
+        }
+        self.show_choices();
+        Ok(true)
+    }
+
+    /// The user changed a setting with words. The task that did it runs in the present engine, so the next one waits for its end.
+    fn renew_engine(self: &Rc<Self>) {
+        let Some(engine) = self.engine.borrow().clone() else { return };
+        let dost = self.clone();
+        spawn_local(async move {
+            let goes_on = engine.wind_down().await;
+            // The settings page was faster, or a second change in the same task.
+            if !dost.engine.borrow().as_ref().is_some_and(|now| Rc::ptr_eq(now, &engine)) {
+                return;
+            }
+            drop(engine);
+            dost.changing.set(dost.changing.get() + 1);
+            dost.start_engine().await;
+            dost.changing.set(dost.changing.get() - 1);
+            let engine = dost.engine.borrow().clone().filter(|_| goes_on);
+            if let Some(engine) = engine {
+                engine.change_list(&json!({ "start": true })).await;
+            }
+        });
+    }
+
     async fn start_engine(self: &Rc<Self>) {
         let turn = self.turn.get() + 1;
         self.turn.set(turn);
@@ -422,6 +495,7 @@ impl Dost {
         let hears = settings.allows(Model::Saaras);
         self.mcp_gate.set(settings.mcp_gate.as_str().into());
         let mut hands = hands(self.remote.clone(), settings.clone());
+        hands.tools.push(setting_tool(Rc::new(Own(Rc::downgrade(self)))));
         // Without a connection there is no tool, and nothing goes to GitHub.
         if let Some(github) = self.github().await {
             hands.tools.extend(github_tools(&Rc::new(github)));

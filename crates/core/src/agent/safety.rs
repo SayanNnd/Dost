@@ -36,6 +36,8 @@ const FIELDS: usize = 4;
 pub(super) const FIELD_LETTERS: usize = 100;
 const AUTHORIZED_ABOVE: f64 = 0.9;
 const INCOMPLETE_ABOVE: f64 = 0.5;
+/// How sure Prism must be that the user ordered a small change, before Dost makes it without a question. See `Tool::ordered`.
+const ORDERED_ABOVE: f64 = 0.8;
 /// Dost learns a way only when it is this sure that the way worked.
 const WORKED_ABOVE: f64 = 0.8;
 
@@ -257,6 +259,22 @@ async fn is_authorized(decide: &dyn Decide, request: &str, facts: &Facts, view: 
     answers.await.ok().and_then(|a| a["authorized"]["noul"].as_f64()).is_some_and(|p| p >= AUTHORIZED_ABOVE)
 }
 
+/// Did the user tell Dost to change its own setting like this? Only for a change that is easy to take back. A doubt or an error means no, and then Dost asks.
+pub async fn is_ordered(decide: &dyn Decide, request: &str, change: &str) -> bool {
+    let answers = decide.decide(
+        json!({ "user_request": request, "change": change }),
+        json!({ "ordered": {
+            "type": "noul",
+            "instructions": "user_request is what the user said to an assistant. change is what the assistant would do now to its own settings. Do the words of the user ask for this change? They can be in any Indian language or in English, and they need not name the setting exactly.",
+            "criteria": {
+                "true": "The user tells the assistant to be like this from now on, with the same direction and the same value. Such as \"memory band karo\" or \"मेमोरी बंद करो\" for turning its memory off, and \"mithu ban jao\" for the bird Mithu.",
+                "false": "The words are a text to write, send, translate or explain, or they only ask a question. Or they are about another app, the computer or the phone. Or they mean another setting, another value or the opposite, such as turning on what the change turns off. Or they say nothing about this.",
+            },
+        } }),
+    );
+    answers.await.ok().and_then(|a| a["ordered"]["noul"].as_f64()).is_some_and(|p| p >= ORDERED_ABOVE)
+}
+
 /// "Yes, but ..." and "yes, and ..." are not a yes to exactly what Dost asked, and the models often read them as one. This only takes a yes away:
 /// a wrong guess here costs one more question. The words come from the replies in `training/data`.
 pub fn adds_a_wish(reply: &str) -> bool {
@@ -455,6 +473,10 @@ pub trait Confirm {
     fn trusts(&self, _action: &str) -> bool {
         false
     }
+    /// The request has only the words of the user, and they took nothing back. False for a saved task, for unclear words, and after a no.
+    fn own_words(&self) -> bool {
+        false
+    }
     /// The request was the permission for this action, one time.
     fn spend(&self, _action: &str) {}
     fn saw(&self, _view: &str) {}
@@ -603,6 +625,11 @@ impl Gate for SafetyGate<'_> {
             self.allowed.take();
             let mut shown = String::new();
             let reply = if tool.always_ask {
+                if let Some(change) = tool.easy(args).filter(|_| self.user.own_words())
+                    && part(RISK, is_ordered(self.decide, &self.user.request(), &change)).await
+                {
+                    return Ok(Verdict::Go);
+                }
                 let reply = self.user.confirm_exact(format!("I am about to {} {}. Should I go ahead?", tool.asks, facts.place), facts.action.clone()).await?;
                 if reply.answer == Answer::Yes {
                     self.allowed.replace(Some((facts.action.clone(), facts.place.clone())));

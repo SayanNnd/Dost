@@ -114,6 +114,7 @@ impl Screen {
             Event::Voice { id, block } => self.voice(*id, block),
             Event::Hush => self.show(&json!({ "type": "hush" })),
             Event::Soft(on) => self.show(&json!({ "type": "soft", "payload": on })),
+            Event::Halt => {} // It has no JSON. The phone does one short action at a time, and the engine asks for no other one after a stop.
             event => self.show(&json!(event)),
         }
     }

@@ -73,6 +73,8 @@ const SOFT_MS: u64 = 4500;
 const MOST_ECHOES: u32 = 3;
 /// How long the parts of one request can wait for each other, all together.
 const LONGEST_WAIT_MS: i64 = 20_000;
+/// A new engine takes the place of this one only after so much time without a word of the user.
+const QUIET_BEFORE_NEW_MS: i64 = 1500;
 /// "Baad mein": the reminder of elder mode comes again after this time.
 const SNOOZE_MS: i64 = 600_000;
 /// Sarvam sends the last words well within this time.
@@ -386,6 +388,18 @@ impl Engine {
         self.parts.take();
         self.stop_listening();
         self.session.close().await;
+    }
+
+    /// The user changed a setting with words, and the task that did it still runs here. This waits for the end of it and of its answer, and no task from
+    /// the list begins in that time. True when the list may go on in the next engine: a task that began already, or that waits for the user, does not.
+    pub async fn wind_down(&self) -> bool {
+        self.session.is_last();
+        let talks = || self.hold.borrow().is_some() || self.parts.borrow().is_some() || rt::now_ms() - self.last_active.get() < QUIET_BEFORE_NEW_MS;
+        while !self.closed.is_cancelled() && (self.busy() || self.session.asks() || talks()) {
+            rt::sleep(rt::ms(100)).await;
+        }
+        let list = self.list();
+        !list.is_empty() && list.iter().all(|task| !(task.held || task.begun))
     }
 
     /// Everything at once: the voice, the microphone, the task and its question.

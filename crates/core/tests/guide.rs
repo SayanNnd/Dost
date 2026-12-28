@@ -333,8 +333,7 @@ async fn help_comes_when_the_user_waits() {
     lesson.world.memory.replace(Some(memory.clone()));
     lesson.session.submit("mail sikhao").await;
     assert!(lesson.world.spoken.borrow().iter().any(|s| s == SENTENCE) && lesson.screen.circled.get() > 0);
-    let cards = lesson.world.cards.borrow();
-    let said: Vec<_> = cards.iter().flatten().map(|card| card.say.as_str()).collect();
+    let said: Vec<_> = lesson.world.cards.borrow().iter().flatten().map(|card| card.say.clone()).collect();
     assert!(said[0].starts_with("You know this.") && said[1] == SENTENCE, "{said:?}");
     assert_eq!(memory.lessons("mail sikhao").await, 2, "a lesson without its end does not count");
 }

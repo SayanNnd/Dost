@@ -283,6 +283,9 @@ impl Session {
 
     /// Makes the first task of the list the open one. Returns what the model reads.
     pub(super) fn take_next(&self) -> Option<String> {
+        if self.last.get() {
+            return None; // The next session does it, with the new settings.
+        }
         let (task, text) = {
             let mut s = self.s.borrow_mut();
             let at = s.list.iter().position(|q| !q.held)?;

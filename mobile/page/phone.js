@@ -32,6 +32,7 @@
 
   /** Kotlin calls this with each answer. */
   window.dostReply = ({ type, payload }) => {
+    if (type === 'settings') return dispatchEvent(new Event('settings')); // The user changed one with words.
     const question = waiting.get(payload.id);
     if (type === 'words') return question?.channel?.onmessage(payload.text);
     waiting.delete(payload.id);

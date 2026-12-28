@@ -350,7 +350,7 @@ object Dost {
                 "hush" -> speaker.stop()
                 "soft" -> speaker.soften(event.getBoolean("payload"))
                 "call" -> hands.execute { call(from, event.getJSONObject("payload")) }
-                "reply", "words" -> main.post { onReply?.invoke(event) }
+                "reply", "words", "settings" -> main.post { onReply?.invoke(event) }
                 else -> main.post { if (from == session) show(event.getString("type"), event) }
             }
         }
@@ -514,6 +514,7 @@ object Dost {
         "cancel_later" -> "Removing a saved task"
         "remember" -> "Remembering it"
         "forget" -> "Forgetting it"
+        "change_setting" -> "Looking at the settings of Dost"
         else -> name
     }
 

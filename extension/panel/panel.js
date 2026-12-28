@@ -40,12 +40,15 @@ const STEP = {
   cancel_later: () => 'Removing a saved task',
   remember: () => 'Remembering it',
   forget: () => 'Forgetting it',
+  change_setting: () => 'Looking at the settings of Dost',
 };
 
 let listening = false;
 let busy = false;
 let lastStep = null;
 let mic = null;
+let own = false; // The user changed a setting with words, and that task still runs.
+let last = '';
 
 function add(className, text) {
   $('welcome')?.remove();
@@ -96,7 +99,8 @@ const show = {
   },
   live(text) { $('live').textContent = text; },
   user: (text) => add('said user', text),
-  dost: (text) => add('said dost', text),
+  dost: (text) => add('said dost', last = text),
+  own() { own = true; },
   error: (message) => add('error', message),
   step({ name, args, state, text }) {
     if (state === 'running' || state === 'refused') {
@@ -207,6 +211,12 @@ $('typed').onsubmit = (event) => {
 $('examples').onclick = ({ target }) => target.closest('button') && type(target.closest('button').textContent);
 
 chrome.runtime.onMessage.addListener(({ type: kind }) => { if (kind === 'talk') talk(); });
+/** The answer of the task that changed the setting comes first, and stays on the screen. What waits in the list goes on after it. */
+async function startAgain() {
+  const { tasks, goes } = await engine.windDown();
+  sessionStorage.setItem('before', JSON.stringify({ tasks, goes, last }));
+  location.reload();
+}
 // New settings need a fresh start. It also ends the work and the voice that still use the old ones. Only a new tone counts at once, in the same talk.
 chrome.storage.onChanged.addListener((changes) => {
   if (changes.linked) settings.linked = changes.linked.newValue;
@@ -217,7 +227,8 @@ chrome.storage.onChanged.addListener((changes) => {
   }
   const keys = Object.keys(changes).filter((key) => !['later', 'memories', 'devices', 'linked'].includes(key));
   if (!keys.length) return;
-  if (keys.some((key) => !['profanity', 'funny'].includes(key))) return location.reload();
+  if (keys.some((key) => !['profanity', 'funny'].includes(key))) return own ? startAgain() : location.reload();
+  own = false;
   for (const key of keys) settings[key] = changes[key].newValue;
   engine.restyle(settings);
 });
@@ -228,4 +239,9 @@ if (settings.linked) tell({ do: 'open' });
 follow(heard, () => settings.linked);
 
 await engine.start();
+const before = JSON.parse(sessionStorage.getItem('before') ?? 'null');
+sessionStorage.removeItem('before');
+if (before?.last) show.dost(before.last);
+if (before?.tasks.length) engine.keepList(before.tasks);
 if (await canTalk()) engine.listen();
+if (before?.goes) engine.changeList({ start: true });

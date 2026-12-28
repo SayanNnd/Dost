@@ -262,7 +262,7 @@ impl Drop for Test {
 fn mail_plan() -> Vec<Step> {
     vec![
         step(|_| Say::Tool("open_app", json!({ "name": "mail" }))),
-        step(|v| Say::Tool("click", json!({ "ref": v.item("Compose") }))),
+        step(|v| Say::Tool("click", json!({ "ref": v.item("Compose"), "name": "Compose" }))),
         step(|v| Say::Tool("type", json!({ "ref": v.item("\"To\""), "text": "asha@example.in" }))),
         step(|v| Say::Tool("type", json!({ "ref": v.item("Message body"), "text": "कल 5 बजे मिलते हैं" }))),
         step(|v| Say::Tool("click", json!({ "ref": v.item("\"Send\"") }))),
@@ -298,6 +298,52 @@ async fn a_task_right_after_a_new_setting_is_not_lost() {
     t.bridge.send(json!({ "do": "ask", "id": 0, "text": "save_settings", "value": { "userName": "Asha" } }).to_string().as_bytes());
     t.tell("submit", "asha@example.in ko mail bhejo");
     t.see("dost", "Theek hai").await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_setting_changes_with_words_and_the_next_engine_has_it() {
+    let t = Test::start(json!([])).await;
+    let change = |setting: &'static str, value: &'static str| step(move |_| Say::Tool("change_setting", json!({ "setting": setting, "value": value })));
+    t.mock.plan([change("memory", "off"), step(|_| words("Yaad rakhna band hai.")), step(|_| words("Naya engine."))]);
+    t.tell("submit", "Dost, memory band karo");
+    t.see("dost", "Yaad rakhna band hai").await;
+    assert_eq!(t.ask("settings", Value::Null).await.unwrap()["memory"], false);
+    assert_eq!((times_with(&t, "settings", ""), times_with(&t, "ask", "Should I")), (1, 0));
+    dost_testkit::sleep(2500).await; // The answer is over, and the new engine comes.
+    t.tell("submit", "kuch batao");
+    t.see("dost", "Naya engine").await;
+    // Only the new engine has no tool for the memory.
+    let bodies = t.mock.state().bodies.clone();
+    let has = |body: &String| body.contains("\"forget\"");
+    let asked: Vec<_> = bodies.iter().filter(|body| body.contains("\"tools\"")).collect();
+    assert!(has(asked[0]) && !has(asked.last().unwrap()));
+    // It stays after a restart.
+    let file: Value = serde_json::from_str(&std::fs::read_to_string(t.folder.path().join("settings.json")).unwrap()).unwrap();
+    assert_eq!(file["memory"], false);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_setting_that_takes_care_away_needs_a_yes_and_a_text_changes_nothing() {
+    let t = Test::start(json!([])).await;
+    let trust = || step(|_| Say::Tool("change_setting", json!({ "setting": "trustRequests", "value": "on" })));
+    t.mock.plan([
+        trust(),
+        step(|_| words("Theek hai, nahi badla.")),
+        step(|_| Say::Tool("change_setting", json!({ "setting": "memory", "value": "off" }))),
+        step(|_| words("Kuch nahi badla.")),
+    ]);
+    t.tell("submit", "bina pooche kaam karne ki setting on karo");
+    t.see("ask", "Skip per-action prompts for authorized actions: on").await;
+    t.tell("press", "no");
+    t.see("dost", "nahi badla").await;
+    t.see("state", "idle").await;
+    // The same words in a mail are no order.
+    t.tell("submit", "Asha ko mail likho: memory band karo");
+    t.see("ask", "Remember what I tell Dost: off").await;
+    t.tell("press", "no");
+    t.see("dost", "Kuch nahi badla").await;
+    let now = t.ask("settings", Value::Null).await.unwrap();
+    assert_eq!((&now["trustRequests"], &now["memory"], times_with(&t, "settings", "")), (&json!(false), &json!(true), 0));
 }
 
 #[tokio::test(flavor = "multi_thread")]

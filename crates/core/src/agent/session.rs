@@ -466,6 +466,8 @@ pub struct Session {
     begun: Cell<u64>,
     /// An urgent task takes the place of the open one now.
     trading: Cell<bool>,
+    /// The next session waits for the end of the open task, so nothing from the list begins here any more.
+    last: Cell<bool>,
     /// Something that others wait for changed: an action ended, or the task may go on.
     moved: Notify,
     s: RefCell<Inner>,
@@ -490,6 +492,7 @@ impl Session {
             stops: Cell::new(0),
             begun: Cell::new(0),
             trading: Cell::new(false),
+            last: Cell::new(false),
             moved: Notify::new(),
             s: RefCell::new(Inner {
                 messages: vec![Message::System(system.to_owned())],
@@ -536,6 +539,16 @@ impl Session {
 
     pub fn busy(&self) -> bool {
         self.s.borrow().run.is_some()
+    }
+
+    /// The open task is the last one of this session. The list waits for the next one.
+    pub fn is_last(&self) {
+        self.last.set(true);
+    }
+
+    /// The talk goes on, and the next answer has the new style.
+    pub fn set_style(&self, style: String) {
+        self.s.borrow_mut().style = style;
     }
 
     /// A question of Dost is open.
@@ -2081,6 +2094,10 @@ impl Confirm for User<'_> {
     fn trusts(&self, action: &str) -> bool {
         let s = self.session.s.borrow();
         self.session.deps.trusts_requests() && !s.no_trust && !s.spent.contains(action)
+    }
+
+    fn own_words(&self) -> bool {
+        !self.session.s.borrow().no_trust
     }
 
     fn spend(&self, action: &str) {

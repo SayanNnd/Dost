@@ -32,6 +32,18 @@ for (const [key, value] of Object.entries(settings)) {
 
 guards(settings, (change) => chrome.storage.local.set(change));
 memory(settings, (change) => chrome.storage.local.set(change), remembered);
+// The user can also change one with words, in the panel. This page then shows the new value, so that Save does not bring the old one back.
+chrome.storage.onChanged.addListener((changes) => {
+  for (const [key, { newValue }] of Object.entries(changes)) {
+    if (!(key in defaults) || newValue === undefined) continue;
+    settings[key] = newValue;
+    const field = key === 'memory' ? document.getElementById('memory-on') : form.elements[key];
+    if (key === 'mascot') picker.wear(newValue);
+    else if (field?.type === 'checkbox') field.checked = newValue;
+    else if (field) field.value = newValue;
+  }
+  showHear();
+});
 let shown;
 devices({
   ask: async (what) => {

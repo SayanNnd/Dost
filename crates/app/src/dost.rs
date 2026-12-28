@@ -10,6 +10,7 @@ use std::{
 use dost_core::{
     Error, LocalBoxFuture, Result, Signal,
     agent::{
+        own_settings::{OwnSettings, setting_tool},
         prompt::conversation,
         research::{Read, Researcher},
         run::StepState,
@@ -488,6 +489,27 @@ fn text(value: &Value, key: &str) -> String {
     value[key].as_str().unwrap_or_default().to_owned()
 }
 
+/// For "Dost, memory band karo". The tool lives in the engine, and the engine in `Dost`.
+struct Own(Weak<Dost>);
+
+impl OwnSettings for Own {
+    fn now(&self) -> Settings {
+        self.0.upgrade().map(|dost| dost.settings.borrow().clone()).unwrap_or_default()
+    }
+
+    fn change(&self, change: Value) -> LocalBoxFuture<'_, Result<Settings>> {
+        Box::pin(async move {
+            let dost = self.0.upgrade().ok_or_else(|| Error::new("Dost closes now, so nothing was changed."))?;
+            if dost.take_in(&change).await? {
+                dost.renew_engine();
+            }
+            windows::show_settings(&dost.app);
+            let now = dost.settings.borrow().clone();
+            Ok(now)
+        })
+    }
+}
+
 impl Dost {
     fn has_key(&self) -> bool {
         !self.settings.borrow().api_key.is_empty()
@@ -901,6 +923,7 @@ impl Dost {
         if let Some(github) = self.github().await {
             hands.tools.extend(github_tools(&Rc::new(github)));
         }
+        hands.tools.push(setting_tool(Rc::new(Own(Rc::downgrade(self)))));
         let app = self.app.clone();
         hands.tools.extend(post_tools(&self.posts, move || windows::open_app(&app, "work")));
         if self.settings.borrow().background_jobs {
@@ -1107,6 +1130,14 @@ impl Dost {
     }
 
     async fn save(self: &Rc<Self>, change: &Value) -> Result<()> {
+        if self.take_in(change).await? {
+            self.start_engine().await;
+        }
+        Ok(())
+    }
+
+    /// Saves a change, and does all that belongs to it but the new engine. True when one is needed.
+    async fn take_in(self: &Rc<Self>, change: &Value) -> Result<bool> {
         let saved = self.store.save(change).await?;
         let start_with_computer = saved.start_with_computer;
         let old = self.settings.replace(fix(saved, &self.fixed));
@@ -1114,7 +1145,7 @@ impl Dost {
         let engine = self.engine.borrow().clone().filter(|_| old.only_tone_changed(&self.settings.borrow()));
         if let Some(engine) = engine {
             engine.restyle(&self.settings.borrow());
-            return Ok(());
+            return Ok(false);
         }
         if !self.settings.borrow().background_jobs {
             self.jobs.stop();
@@ -1127,13 +1158,35 @@ impl Dost {
         self.show_mascot();
         let size = self.settings.borrow().size.clone();
         windows::resize_overlay(&self.app, &size);
-        self.start_engine().await;
         if size != old.size && self.has_key() {
             // The user sees the new size at once.
             self.open_overlay();
             self.hide_soon();
         }
-        Ok(())
+        Ok(true)
+    }
+
+    /// The user changed a setting with words. The task that did it runs in the present engine, so the next one waits for its end.
+    fn renew_engine(self: &Rc<Self>) {
+        let Some(engine) = self.engine.borrow().clone() else { return };
+        let dost = self.clone();
+        spawn_local(async move {
+            let goes_on = engine.wind_down().await;
+            // The settings page was faster, or a second change in the same task.
+            if !dost.engine.borrow().as_ref().is_some_and(|now| Rc::ptr_eq(now, &engine)) {
+                return;
+            }
+            let listens = engine.listening();
+            drop(engine);
+            dost.start_engine().await;
+            let Some(engine) = dost.engine.borrow().clone() else { return };
+            if listens {
+                engine.listen().await;
+            }
+            if goes_on {
+                engine.change_list(&json!({ "start": true })).await;
+            }
+        });
     }
 
     /// The entry that starts Dost with the computer can be from a version that did not say so.

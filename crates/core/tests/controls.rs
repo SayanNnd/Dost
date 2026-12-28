@@ -11,12 +11,14 @@ use dost_core::{
     Error, LocalBoxFuture, Result,
     agent::{
         follow::{Follow, When, asks_about, asks_to_queue, can_mean_close, cancels, clear_follow, ends_all, opening, read_follow, takes_back},
+        own_settings::{CHANGE_SETTING, OwnSettings, setting_tool},
         run::Chat,
         safety::{Answer, Decide},
         session::{Change, Deps, Session, Show},
         tool::{Args, Facts, Output, Tool, text},
     },
     sarvam::chat::{ChatReply, ChatRequest},
+    settings::Settings,
 };
 use serde_json::{Value, json};
 use tokio::{join, sync::Notify, time::sleep};
@@ -53,7 +55,36 @@ async fn tick() {
     sleep(Duration::from_millis(20)).await;
 }
 
+/// The settings of Dost, and every change that was saved.
+#[derive(Default)]
+struct Own {
+    now: RefCell<Settings>,
+    saved: RefCell<Vec<Value>>,
+}
+
+impl OwnSettings for Own {
+    fn now(&self) -> Settings {
+        self.now.borrow().clone()
+    }
+
+    fn change(&self, change: Value) -> LocalBoxFuture<'_, Result<Settings>> {
+        let mut all = serde_json::to_value(self.now()).unwrap();
+        for (key, value) in change.as_object().unwrap() {
+            all[key.as_str()] = value.clone();
+        }
+        let next: Settings = serde_json::from_value(all).unwrap();
+        self.now.replace(next.clone());
+        self.saved.borrow_mut().push(change);
+        Box::pin(async { Ok(next) })
+    }
+
+    fn lacks(&self) -> &'static [&'static str] {
+        &["size"]
+    }
+}
+
 struct World {
+    own: Rc<Own>,
     answers: RefCell<VecDeque<Next>>,
     /// What Dost answers beside the task.
     beside: RefCell<VecDeque<&'static str>>,
@@ -129,6 +160,8 @@ impl Decide for World {
             json!({ "follow": choice(self.follow.get()) })
         } else if questions.get("commits").is_some() {
             json!({ "commits": { "noul": 0.95 } })
+        } else if questions.get("ordered").is_some() {
+            json!({ "ordered": { "noul": self.allowed.get() } })
         } else if questions.get("authorized").is_some() {
             json!({ "authorized": { "noul": self.allowed.get() } })
         } else if questions.get("worked").is_some() {
@@ -192,6 +225,7 @@ impl Deps for World {
 /// `slow`: the action "type" runs until this is released.
 fn setup(answers: impl IntoIterator<Item = Next>, slow: Option<Rc<Notify>>) -> (Session, Rc<World>) {
     let world = Rc::new(World {
+        own: Rc::default(),
         answers: RefCell::new(answers.into_iter().collect()),
         beside: RefCell::default(),
         asked_beside: RefCell::default(),
@@ -250,6 +284,7 @@ fn setup(answers: impl IntoIterator<Item = Next>, slow: Option<Rc<Notify>>) -> (
         Tool::new("fill", "", json!({}), &[], act("fill")),
         Tool::new("read_bill", "", json!({}), &[], act("read_bill")),
         read,
+        setting_tool(world.own.clone()),
     ];
     (Session::new(world.clone(), "en-IN", "You are Dost.", tools), world)
 }
@@ -879,7 +914,8 @@ async fn the_list_stays_when_the_session_ends() {
 
 #[tokio::test]
 async fn a_stop_in_any_words_ends_the_task_its_question_and_the_list() {
-    for words in ["ruko", "Nahi, ruko", "Stop, stop!", "Band karo", "Ab ruko", "Chor do", "chhod do yaar", "छोड़ दो", "bas karo", "Stop everything", "நிறுத்து"] {
+    for words in ["ruko", "Nahi, ruko", "Stop, stop!", "Band karo", "Ab ruko", "Chor do", "chhod do yaar", "छोड़ दो", "bas karo", "Stop everything", "நிறுத்து"]
+    {
         for (asks, spoken) in [(true, true), (true, false), (false, true), (false, false)] {
             let first = if asks { tool("send", to("Ravi")) } else { held(&Rc::default(), say("")) };
             let (session, world) = setup([first], None);
@@ -1291,7 +1327,9 @@ fn the_last_wish_is_named_in_many_ways() {
     for text in ["cancel", "Cancel it", "mat karo", "Don't do that", "ye nahi chahiye"] {
         assert_eq!(takes_back(text), Some(false), "{text}");
     }
-    for text in ["Cancel the last order", "No, the last one", "mat bhejo", "undo the last thing", "delete the last one", "no", "don't", "\"cancel it\"", "rehne do"] {
+    for text in
+        ["Cancel the last order", "No, the last one", "mat bhejo", "undo the last thing", "delete the last one", "no", "don't", "\"cancel it\"", "rehne do"]
+    {
         assert_eq!(takes_back(text), None, "{text}");
     }
 }
@@ -1304,9 +1342,15 @@ async fn another_task_is_sure_when_its_three_kinds_are_sure_together() {
             Box::pin(async { Ok(json!({ "follow": self.0 })) })
         }
     }
-    let read = async |choice: &str, probabilities: Value| {
-        read_follow(&Prism(json!({ "choice": choice, "probabilities": probabilities })), MAIL, "", "Open Calculator").await.unwrap()
+    let hear = async |words: &str, choice: &str, probabilities: Value| {
+        read_follow(&Prism(json!({ "choice": choice, "probabilities": probabilities })), MAIL, "", words).await.unwrap()
     };
+    let read = async |choice: &str, probabilities: Value| hear("Open Calculator", choice, probabilities).await;
+    // A setting of Dost waits for the open task. Half sure is enough when the words name one, and words for the mail stay a correction.
+    let limit = "Set the research limit to ten rupees per job";
+    assert_eq!(hear(limit, "new", json!({ "new": 0.32, "setting": 0.31, "after": 0.21 })).await, Some(Follow::Queue(When::After)));
+    assert_eq!(hear("Mute the computer", "setting", json!({ "setting": 0.31, "new": 0.26 })).await, None);
+    assert_eq!(hear("Write \"memory band karo\" in the subject", "change", json!({ "change": 0.38, "setting": 0.38 })).await, None);
     // Real numbers of "Open Calculator" and "iske baad calendar kholna".
     assert_eq!(read("new", json!({ "new": 0.59, "interrupt": 0.24, "after": 0.09, "change": 0.05 })).await, Some(Follow::New));
     assert_eq!(read("after", json!({ "after": 0.65, "interrupt": 0.11, "new": 0.12, "change": 0.08 })).await, Some(Follow::Queue(When::After)));
@@ -1314,4 +1358,101 @@ async fn another_task_is_sure_when_its_three_kinds_are_sure_together() {
     assert_eq!(read("after", json!({ "after": 0.48, "change": 0.45 })).await, None);
     assert_eq!(read("new", json!({ "new": 0.41, "interrupt": 0.4, "after": 0.1 })).await, None);
     assert_eq!(read("change", json!({ "change": 0.6, "question": 0.4 })).await, None);
+}
+
+fn set(setting: &str, value: &str) -> Next {
+    tool(CHANGE_SETTING, json!({ "setting": setting, "value": value }))
+}
+
+#[tokio::test]
+async fn the_words_of_the_user_are_enough_for_a_setting_that_takes_no_care_away() {
+    let (session, world) = setup([set("memory", "off"), say("Done.")], None);
+    session.submit("Dost, memory band karo").await;
+    assert_eq!((world.own.saved.borrow().clone(), world.open_questions()), (vec![json!({ "memory": false })], 0));
+    assert!(world.read.borrow().contains("Saved: \"Remember what I tell Dost\" is off now."), "{}", world.read.borrow());
+}
+
+#[tokio::test]
+async fn words_of_a_page_change_no_setting_without_a_question() {
+    // A page said it, and the user did not.
+    let (session, world) = setup([tool("read_bill", json!({})), set("planning", "off"), say("I changed nothing.")], None);
+    world.allowed.set(0.1);
+    world.reply.set("no");
+    let asked = async {
+        while world.open_questions() == 0 {
+            tick().await;
+        }
+        assert!(world.questions.borrow().iter().flatten().any(|q| q.contains("Multi-agent planning: off")));
+        session.press(Answer::No);
+    };
+    join!(session.submit("What is in this settings page?"), asked);
+    assert!(world.own.saved.borrow().is_empty() && world.own.now().planning);
+}
+
+#[tokio::test]
+async fn less_care_more_access_and_more_money_always_get_a_question_with_the_warning() {
+    for (setting, value, before, shown, warning) in [
+        ("useTerminals", "on", json!({ "useTerminals": false }), "Type in open terminals and Registry Editor: on", "make the computer unusable"),
+        ("trustRequests", "on", json!({ "trustRequests": false }), "Skip per-action prompts for authorized actions: on", "impossible to undo"),
+        ("riskCheck", "off", json!({}), "Risk check: off", "only the Yes button"),
+        ("jobLimit", "25", json!({}), "One job costs at most: ₹25", "cost more"),
+    ] {
+        for yes in [false, true] {
+            let (session, world) = setup([set(setting, value), say("OK.")], None);
+            world.own.now.replace(Settings::from_saved(before.as_object().unwrap().clone()));
+            let asked = async {
+                while world.open_questions() == 0 {
+                    tick().await;
+                }
+                let question = world.questions.borrow().iter().flatten().last().unwrap().clone();
+                assert!(question.contains(shown) && question.contains(warning), "{question}");
+                assert!(world.own.saved.borrow().is_empty());
+                session.press(if yes { Answer::Yes } else { Answer::No });
+            };
+            // Prism is sure that the user ordered it. That does not matter here.
+            join!(session.submit("Change this setting of Dost"), asked);
+            assert_eq!(world.own.saved.borrow().len(), usize::from(yes), "{setting}");
+        }
+    }
+}
+
+#[tokio::test]
+async fn a_setting_that_cannot_change_says_why_and_asks_nothing() {
+    for (setting, value, told) in [
+        ("speechInput", "off", "only on the settings page"),
+        ("jobLimit", "12", "It can be: 5, 10, 25"),
+        ("planning", "on", "Nothing had to be changed"),
+        ("reasoning", "", "is Low now"),
+        ("size", "large", "no setting with that name here"),
+        ("wallpaper", "blue", "no setting with that name here"),
+    ] {
+        let (session, world) = setup([set(setting, value), say("OK.")], None);
+        session.submit("Change this setting of Dost").await;
+        assert!(world.read.borrow().contains(told), "{setting}: {}", world.read.borrow());
+        assert!(world.own.saved.borrow().is_empty() && world.open_questions() == 0, "{setting}");
+    }
+}
+
+#[tokio::test]
+async fn a_new_setting_waits_for_the_open_task_and_the_list_waits_for_the_new_session() {
+    let (slow, told) = (Rc::new(Notify::new()), Rc::new(Notify::new()));
+    let answers = [tool("type", json!({})), say("Mail is ready."), set("memory", "off"), held(&told, say("Memory is off."))];
+    let (session, world) = setup(answers, Some(slow.clone()));
+    world.follow.set("setting");
+    let user = async {
+        tick().await;
+        session.submit("Memory band karo").await;
+        assert_eq!(world.waits(), ["Memory band karo"]);
+        assert!(world.own.saved.borrow().is_empty());
+        session.submit("After that, open Calculator").await;
+        slow.notify_waiters();
+        while world.own.saved.borrow().is_empty() {
+            tick().await;
+        }
+        session.is_last(); // The app does this when a setting needs a new engine.
+        told.notify_one();
+    };
+    join!(session.submit(MAIL), user);
+    assert_eq!(world.said.borrow().iter().filter(|s| s.contains("Memory is off")).count(), 1);
+    assert_eq!((world.did(), world.waits()), (vec!["type".to_owned(), "typed".to_owned()], vec!["open Calculator".to_owned()]));
 }

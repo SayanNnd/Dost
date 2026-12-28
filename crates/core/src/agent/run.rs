@@ -20,6 +20,7 @@ use super::{
     detour::{Detours, ROUND, ROUNDS, allowed_rounds},
     doubt::{Doubt, STARTED, Watch, admits, claims_act, view_of, window_of},
     follow::asks_fact,
+    own_settings::CHANGE_SETTING,
     planner::{PLAN, Planner, Planning, Trace},
     safety::{Decide, did_work},
     sums::{self, CALCULATE, NOT_TYPED},
@@ -343,7 +344,7 @@ fn way(call: &ToolCall) -> Option<String> {
     let word = |key: &str| cut(text(&args, key).lines().next().unwrap_or_default(), 60);
     Some(match call.function.name.as_str() {
         // A step of a lesson is the work of the user, not a way of Dost.
-        "scroll" | "remember" | "forget" | "do_later" | "cancel_later" | "wait_for_user" | "guide" => return None,
+        "scroll" | "remember" | "forget" | "do_later" | "cancel_later" | "wait_for_user" | "guide" | CHANGE_SETTING => return None,
         "click" if word("name").is_empty() => return None,
         "click" => format!("{} \"{}\"", click_word(&args), word("name")),
         "type" if yes(&args, "submit") => "type the text and press Enter".into(),

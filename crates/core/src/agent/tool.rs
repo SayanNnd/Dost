@@ -38,6 +38,7 @@ pub struct Facts {
 type Run = Box<dyn Fn(Args) -> LocalBoxFuture<'static, Result<Output>>>;
 type Risky = Box<dyn Fn(Args) -> LocalBoxFuture<'static, Result<Option<Facts>>>>;
 type About = Box<dyn Fn(&str) -> bool>;
+type Ordered = Box<dyn Fn(&Args) -> Option<String>>;
 
 pub struct Tool {
     pub name: &'static str,
@@ -50,6 +51,8 @@ pub struct Tool {
     risky: Option<Risky>,
     /// The user must agree to the exact action each time, whatever the risk check says.
     pub always_ask: bool,
+    /// For `always_ask`: what a call does, when a clear order of the user is enough for it because it takes no care away.
+    ordered: Option<Ordered>,
     /// What Dost is about to do in that question, before the name of the place.
     pub(super) asks: &'static str,
     /// The computer of a lesson. Only `guide` has one.
@@ -70,7 +73,20 @@ impl Tool {
         F: Future<Output = Result<Output>> + 'static,
     {
         let run: Run = Box::new(move |args| Box::pin(run(args)));
-        Self { name, description, parameters, required, wanted: None, run, risky: None, always_ask: false, asks: "enter this in", screen: None, about: None }
+        Self {
+            name,
+            description,
+            parameters,
+            required,
+            wanted: None,
+            run,
+            risky: None,
+            always_ask: false,
+            ordered: None,
+            asks: "enter this in",
+            screen: None,
+            about: None,
+        }
     }
 
     /// The gate teaches with this screen when the tool is called.
@@ -101,6 +117,15 @@ impl Tool {
         F: Future<Output = Result<Option<Facts>>> + 'static,
     {
         Self { always_ask: true, ..self.risky(check) }
+    }
+
+    /// Goes with `always_ask`. When `easy` says what a call does, the user gets no question if their own words order exactly this.
+    pub fn ordered(self, easy: impl Fn(&Args) -> Option<String> + 'static) -> Self {
+        Self { ordered: Some(Box::new(easy)), ..self }
+    }
+
+    pub fn easy(&self, args: &Args) -> Option<String> {
+        self.ordered.as_ref().and_then(|easy| easy(args))
     }
 
     /// Other words for the question of `always_ask`, such as "send this request to".
