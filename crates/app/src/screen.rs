@@ -11,6 +11,15 @@ use tokio::time::sleep;
 
 use crate::windows;
 
+/// The size and place of every display, for the report of a problem.
+pub fn displays(app: &AppHandle) -> String {
+    let all = app.available_monitors().unwrap_or_default();
+    let each = |m: &tauri::Monitor| {
+        format!("{}x{} at {},{} scale {} %", m.size().width, m.size().height, m.position().x, m.position().y, (m.scale_factor() * 100.0).round())
+    };
+    all.iter().map(each).collect::<Vec<_>>().join("; ")
+}
+
 /// The screen needs this time until Dost's windows are out of the pictures.
 const HIDE: Duration = Duration::from_millis(80);
 /// They stay out for this time after a picture. In a game the next picture comes soon, and then it need not wait again.
@@ -47,15 +56,6 @@ async fn hide(app: &AppHandle) {
         }
     });
     sleep(HIDE.saturating_sub(since.unwrap_or(now).elapsed())).await;
-}
-
-/// The size and place of every display, for the report of a problem.
-pub fn displays(app: &AppHandle) -> String {
-    let all = app.available_monitors().unwrap_or_default();
-    let each = |m: &tauri::Monitor| {
-        format!("{}x{} at {},{} scale {} %", m.size().width, m.size().height, m.position().x, m.position().y, (m.scale_factor() * 100.0).round())
-    };
-    all.iter().map(each).collect::<Vec<_>>().join("; ")
 }
 
 /// A data URL.

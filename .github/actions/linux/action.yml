@@ -1,0 +1,11 @@
+name: linux
+description: Installs the libraries that a Linux build of Dost needs.
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libpipewire-0.3-dev libclang-dev libssl-dev \
+          libdbus-1-dev libgbm-dev libegl-dev libwayland-dev libxcb1-dev libxcb-randr0-dev libxcb-shm0-dev libxdo-dev patchelf \
+          gstreamer1.0-plugins-good

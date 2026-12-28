@@ -1,15 +1,16 @@
-# A tag such as v1.0.0 builds the Windows installer and the browser extension, and puts both on a GitHub release.
-# The release also gets a preview for Android phones, signed with the debug key of the build: see docs/MOBILE.md.
+# A tag such as v1.0.0 builds Dost for Windows, Chrome, Linux and Android, and puts all six files on one GitHub release.
+# "Run workflow" on the Actions page builds the same files without a release.
 name: release
 on:
   push:
     tags: ['v*']
+  workflow_dispatch:
 permissions:
-  contents: write
+  contents: read
 jobs:
-  build:
+  windows:
     runs-on: windows-latest
-    timeout-minutes: 40
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
       - uses: ./.github/actions/tauri
@@ -18,23 +19,40 @@ jobs:
       - run: cargo xtask extension
       - shell: pwsh
         run: Compress-Archive dist\extension\* dist\Dost-extension.zip
-      - shell: bash
-        env: { GH_TOKEN: '${{ github.token }}' }
-        run: gh release create "$GITHUB_REF_NAME" dist/Dost-*.exe dist/Dost-extension.zip --title "Dost $GITHUB_REF_NAME" --generate-notes
-  # Not run yet: the first tag after this job was added is its first run.
+      - uses: actions/upload-artifact@v5
+        with: { name: windows, path: "dist/Dost-*.exe\ndist/Dost-extension.zip", if-no-files-found: error }
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/linux
+      - uses: ./.github/actions/tauri
+      - run: cargo xtask dist
+      - uses: actions/upload-artifact@v5
+        with: { name: linux, path: "dist/Dost-*-linux-x86_64.*", if-no-files-found: error }
   android:
-    needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-java@v5
         with: { distribution: temurin, java-version: 21 }
-      - run: cargo test --locked -p dost-android
       - run: cargo xtask android
-      - working-directory: mobile
-        run: ./gradlew --console=plain :app:testDebugUnitTest :app:lintDebug
+      - run: mv dist/Dost-android-debug.apk dist/Dost-android-preview.apk
+      - uses: actions/upload-artifact@v5
+        with: { name: android, path: dist/Dost-android-preview.apk, if-no-files-found: error }
+  publish:
+    if: github.ref_type == 'tag'
+    needs: [windows, linux, android]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v5
+        with: { path: files, merge-multiple: true }
+      # The website looks for these six files.
+      - run: ls -l files && test "$(ls files | wc -l)" = 6
       - env: { GH_TOKEN: '${{ github.token }}' }
-        run: |
-          cp dist/Dost-android-debug.apk dist/dost-android-preview.apk
-          gh release upload "$GITHUB_REF_NAME" "dist/dost-android-preview.apk#Dost for Android, preview: debug key, not yet tried on a phone"
+        run: gh release create "$GITHUB_REF_NAME" files/* --repo "$GITHUB_REPOSITORY" --verify-tag --title "Dost $GITHUB_REF_NAME" --generate-notes

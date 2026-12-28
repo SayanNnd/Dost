@@ -1,6 +1,6 @@
 # The fine-tuned model
 
-**Status:** first results, on generated replies only. The newest numbers are under "Version 2". The code is in `training/`. Dost does not use a trained model: Sarvam Prism does the job.
+**Status:** first results, on generated replies only. The newest numbers are under "Version 2". The code is in `training/`. Sarvam Prism does the job in Dost. For a test, "Who reads your yes or no" in the settings can choose one of the three models below.
 
 ## The question
 
@@ -68,7 +68,7 @@ All replies here are generated, so these numbers cannot let a model into the app
 - **Benchmark:** 1,450 written and 784 spoken replies, fixed before the training. The writers are other models than those of the training replies. Three models labelled them, and a second reader decided the disputed ones.
 - **Training:** 26,124 replies, of which 22,446 are new. sarvam-1 took 146.5 minutes and MuRIL 67.6 minutes, without a GPU.
 - **The limit for a yes** of a trained model is 0.3 for both, chosen on `hold2.jsonl` only.
-- **The stricter question** gives Prism about a quarter (written) to a third (spoken) of the earlier false yes. It needs no new model. It is in the release branch, in `crates/core/src/agent/safety.rs`.
+- **The stricter question** gives Prism about a quarter (written) to a third (spoken) of the earlier false yes. It needs no new model. It is in `crates/core/src/agent/safety.rs`.
 - **sarvam-1 version 2** has the most correct replies. Its licence keeps it out of the app. "agu" (stop, in Telugu) is still read as yes.
 - **MuRIL** is nearly as good on written replies and answers in about 0.02 s. Its licence permits use in the app. Since 27 December 2026 the desktop app can use it as a second reader next to Prism: a yes needs both. Together they have 1,345 of 1,450 written replies right with 3 false yes, and 723 of 784 spoken replies with 10 false yes. They miss 30 of 324 written yes, and Dost asks again. Spoken Malayalam is weak (71%).
 - **The rules above still hold:** no test set of real replies, no fallback in the code, no option. So no trained model goes into the app.
@@ -122,7 +122,7 @@ Accuracy by language and script is in `compare.md`. Hindi and English have 184 a
 
 1. False yes rate on the test set not higher than Prism's: **not met**. The test set does not exist.
 2. Fall back to Prism on an error or a slow answer: **built, not tested** (`crates/core/src/sarvam/local.rs`).
-3. An option: **built** ("Who reads your yes or no"). For a new user it is sarvam-1 with LoRA, version 2 (issue #44, D-81). The model needs `training/serve.py` on the same computer. Without that, Prism reads alone, and the settings say so.
+3. An option: **built** ("Who reads your yes or no"). For a new user it is sarvam-1 with LoRA, version 2 (D-81). The model needs `training/serve.py` on the same computer. Without that, Prism reads alone, and the settings say so.
 
 A yes always needs Prism too, so a trained model can only take a yes away. The app does not contain them: `training/serve.py` runs them beside it. The licence of sarvam-1 also keeps its adapter out of the MIT-licensed app.
 

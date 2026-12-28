@@ -17,8 +17,8 @@ const ADDRESS: &str = "http://127.0.0.1:8425/read";
 const LIMIT: Duration = Duration::from_secs(2);
 /// Windows needs two seconds to say that nobody listens at an address. So after no answer, Dost asks there again only after this time, in ms.
 const REST_MS: i64 = 60_000;
-/// The least probability for a yes, from the hold-out replies: see `training/results/compare.md`, and for version 2 `bench.md` on the branch
-/// `trideep-training`. A new training run needs new numbers.
+/// The least probability for a yes, from the hold-out replies: see `training/results/compare.md`, and for version 2 `bench.md` there.
+/// A new training run needs new numbers.
 const YES_ABOVE: [(&str, f64); 5] = [("sarvam-1", 0.99), ("sarvam-1-lora", 0.5), ("muril", 0.3), ("sarvam-1-lora-v2", 0.3), ("muril-v2", 0.3)];
 
 /// The model that runs inside Dost itself, with no server: `crates/desktop/src/reply.rs`.

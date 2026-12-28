@@ -20,14 +20,14 @@ A two-line reply can sit for days when you have to switch apps, find the right w
 
 Get a [Sarvam API key](https://indus.sarvam.ai/key-management) and choose one version. A new install takes a request that names the action and its target as your permission. For the demo below, let Dost ask before each send.
 
-| | Windows 10 or 11 (Linux: [a preview](docs/LINUX.md)) | Chrome 116+ on desktop |
+| | Windows 10 or 11 (Linux: [not tried yet](docs/LINUX.md)) | Chrome 116+ on desktop |
 |---|---|---|
 | Where it works | Desktop programs and websites | Websites in Chrome |
 | Install | Download **Dost-Setup** from [Releases](https://github.com/SayanNnd/Dost/releases) and open it. The installer is unsigned, so verify the source before running it. | Unzip **Dost-extension.zip** from [Releases](https://github.com/SayanNnd/Dost/releases). Open `chrome://extensions`, enable **Developer mode**, choose **Load unpacked** and select the folder containing `manifest.json`. |
 | Set up | Paste your key and choose a language. In the welcome tour, turn on **Ask me every time**. | Paste your key, allow microphone access, turn off **Skip per-action prompts for authorized actions** and click **Save**. |
 | Talk | Press **Ctrl+Shift+Space**. Press again to stop. | Press **Ctrl+Shift+9** or open Dost from the toolbar. On Mac, check `chrome://extensions/shortcuts` for the assigned keys. |
 
-> [v0.3](https://github.com/SayanNnd/Dost/releases/tag/v0.3) is built from this branch. Its installer and app display **1.0.0**. An older Dost is updated in place and keeps its settings.
+The downloads are public builds, made from `main`. The app shows its own version, **1.1.0**. An older Dost is updated in place and keeps its settings. To test this checkout, use the source build commands below.
 
 **Quick Windows demo** · Open a blank Notepad window, press **Ctrl+Shift+Space** and say *“Shopping list likho, har cheez alag line pe. Doodh, atta, chai.”* Check for three editable lines in Notepad.
 
@@ -79,6 +79,7 @@ With the same server running, open the [shop](http://127.0.0.1:8080/shop.html) o
 | “பால் ஒரு லிட்டர் கார்ட்டில் சேர்” · Add a litre of milk | Only Milk 1 L in the cart. |
 | “৫ কেজি চালের দাম কত?” · Ask the price of 5 kg of rice | ₹620, with the cart untouched. |
 | “Fill this form. My name is Ravi Das, I live in Guwahati and I am a student. Do not submit it.” | Two fields filled, Student checked, zero submissions. |
+| “Send ravi@example.in a mail with the amount and the last date of my electricity bill” · [Inbox](http://127.0.0.1:8080/mail.html) | After approval, one email containing both ₹1,240 and the 28th. |
 
 **Without a key** · Run `cargo test -p dost-app --test app` for [app tests](crates/app/tests/app.rs) with simulated Sarvam responses, including spoken approval, refusal and scheduled tasks. For a UI-only preview, run `node preview/serve.mjs` and open [localhost:5173](http://localhost:5173).
 
@@ -95,7 +96,7 @@ The desktop suite covers 28 scenarios. Chrome skips the drawing, game and lookup
 <details>
 <summary>Build and test from source</summary>
 
-Install [Rust via rustup](https://rustup.rs/). Use Windows for real desktop control. The Linux version is a preview: its driver tests pass with X11, and nobody has tried it on a real desktop or on Wayland. [docs/LINUX.md](docs/LINUX.md) lists what a Linux build needs.
+Install [Rust via rustup](https://rustup.rs/). Use Windows for real desktop control. The Linux version is not tried yet. [docs/LINUX.md](docs/LINUX.md) lists what a Linux build needs.
 
 | Command | Purpose |
 |---|---|
@@ -105,7 +106,7 @@ Install [Rust via rustup](https://rustup.rs/). Use Windows for real desktop cont
 | `cargo test -p dost-extension` | Test in Chromium. First run `npx playwright install chromium` or set `DOST_CHROMIUM` to a Chromium executable |
 | `cargo test -p dost-driver --test windows -- --ignored --test-threads=1` | Exercise Notepad, Edge and a terminal on Windows |
 | `cargo test -p dost-app --test windows` | Test the Windows app with Edge |
-| `cargo xtask dist` | Build the Windows installer in `dist/`. First run `cargo install tauri-cli` |
+| `cargo xtask dist` | Build the installer for Windows, or the `.deb` and the AppImage for Linux, in `dist/`. First run `cargo install tauri-cli` |
 | `cargo xtask phone` | Run the Android app on a connected phone and show each change at once |
 | `cargo xtask android` | Build the Android app in `dist/`. Needs the Android SDK and NDK, see [the Android app](docs/MOBILE.md) |
 

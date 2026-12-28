@@ -352,8 +352,30 @@ async fn the_app_window_chats_and_counts_what_it_used() {
     dost.close().await;
 }
 
+/// GLM refuses a request with a level that it does not know, and the imitation does that too. So the task ends only when each request is right.
 #[tokio::test]
-async fn a_question_in_between_keeps_the_approval_and_a_stop_holds_the_next_task() {
+async fn the_model_that_the_user_chose_does_the_whole_task() {
+    let mock = Mock::start().await;
+    let settings = json!({ "apiKey": "test-key", "apiBase": mock.url, "language": "hi-IN", "chatModel": "glm5.3-flash" });
+    let dost = App::launch(env!("CARGO_BIN_EXE_dost"), settings, "practice", json!([])).await;
+    mock.plan(mail_plan());
+    let overlay = dost.overlay();
+    overlay.ask("asha@example.in ko mail karo ki kal 5 baje milte hain").await;
+    overlay.see("#ask p", "Send").await;
+    // An answer beside the task goes out without thinking.
+    mock.state().planner.push_back("Yeh Asha ke liye hai.".into());
+    overlay.ask("Who is it for?").await;
+    dost.answer("Yeh Asha ke liye hai.").await;
+    overlay.see("#ask p", "Send").await;
+    overlay.click("#yes").await;
+    dost.answer("आशा को मेल भेज दिया").await;
+    let requests = mock.state().requests.clone();
+    assert!(requests.iter().any(|model| model == "glm5.3-flash") && !requests.iter().any(|model| model == "sarvam-105b"), "{requests:?}");
+    dost.close().await;
+}
+
+#[tokio::test]
+async fn a_question_in_between_keeps_the_approval_and_a_stop_ends_what_waits() {
     let mock = Mock::start().await;
     let dost = start(&mock, json!([])).await;
     mock.plan(mail_plan());
@@ -376,17 +398,12 @@ async fn a_question_in_between_keeps_the_approval_and_a_stop_holds_the_next_task
     let app = dost.settings();
     app.see("#tiles", "Privacy").await;
     assert_eq!(app.eval(waiting).await.unwrap(), json!([["open Calculator", false]]));
-    // Stop ends the mail, and the next task does not begin by itself.
+    // Stop ends the mail and everything that waits, so nothing begins by itself.
     overlay.click("#talk").await;
-    overlay.see("#next h2", "Waiting for you").await;
     overlay.gone("#ask").await;
-    sleep(1000).await;
-    assert_eq!((dost.done().await["sent"].clone(), app.eval(waiting).await.unwrap()), (json!([]), json!([["open Calculator", true]])));
-    mock.plan([step(|_| words("Calculator khula hai."))]);
-    overlay.click("#next-start").await;
-    dost.answer("Calculator khula hai.").await;
     overlay.gone("#next").await;
-    assert_eq!(dost.done().await["sent"], json!([]));
+    sleep(1000).await;
+    assert_eq!((dost.done().await["sent"].clone(), app.eval(waiting).await.unwrap()), (json!([]), json!([])));
     dost.close().await;
 }
 
@@ -650,7 +667,7 @@ async fn text_only_shows_the_answer_and_sends_nothing_to_the_voice() {
     ]);
     dost.overlay().ask("photo mein kya hai").await;
     dost.answer("Tasveer band hai").await;
-    assert_eq!(mock.state().requests, ["glm5.3-flash", "glm5.3-flash"]);
+    assert_eq!(mock.state().requests, ["sarvam-105b", "sarvam-105b"]);
     // All the words are in the page at once, in phrases, and a click ends the telling.
     assert!(dost.overlay().eval("document.querySelectorAll('#reply span').length > 0").await.unwrap() == true);
     dost.overlay().click("#reply").await;
@@ -679,7 +696,7 @@ async fn holding_the_shortcut_keeps_the_last_words_and_a_tap_sends_nothing() {
     dost.key(false).await;
     dost.overlay().see("#talk[aria-pressed=\"false\"]", "").await;
     sleep(600).await;
-    assert_eq!(mock.state().requests.iter().filter(|r| *r == "glm5.3-flash").count(), 1);
+    assert_eq!(mock.state().requests.iter().filter(|r| *r == "sarvam-105b").count(), 1);
     dost.close().await;
 }
 
@@ -714,7 +731,7 @@ async fn dictated_words_are_cleaned_and_written_and_start_nothing() {
     assert_eq!(mock.state().requests, ["sarvam-105b"]);
     assert_eq!(dost.done().await["sent"], json!([]));
     let body: Value = serde_json::from_str(&mock.state().bodies[0]).unwrap();
-    assert!(body["tools"].is_null() && body["reasoning_effort"] == "none", "{body}");
+    assert!(body["tools"].is_null() && body["reasoning_effort"].is_null(), "{body}");
 
     // A number that changed without a correction: the words as heard are used.
     sleep(500).await; // The first sentence has ended.
@@ -809,7 +826,7 @@ async fn a_new_user_starts_with_everything_on_and_a_guard_needs_its_warning() {
     settings.see("#welcome h1", "!").await;
     settings.click("#tour-skip").await;
     settings.see("select[name=language]", "தமிழ்").await; // The page is ready.
-    // The table of issue 44: in the app that runs, and on its page.
+    // The start of a new user: in the app that runs, and on its page.
     let all = settings.eval("window.__TAURI__.core.invoke('settings')").await.unwrap();
     let on = [
         "tasks",
@@ -828,7 +845,8 @@ async fn a_new_user_starts_with_everything_on_and_a_guard_needs_its_warning() {
     ];
     for name in on {
         assert_eq!(all[name], true, "{name}");
-        assert_eq!(settings.eval(&format!("document.querySelector('.field[name={name}], input[name={name}]').checked")).await.unwrap(), true, "{name}");
+        let switch = if name == "memory" { "#memory-on".to_owned() } else { format!("input[name={name}]") };
+        assert_eq!(settings.eval(&format!("document.querySelector('{switch}').checked")).await.unwrap(), true, "{name}");
     }
     for (name, value) in [("chatModel", "sarvam-105b"), ("reasoning", "low"), ("replyReader", "sarvam-1-lora-v2"), ("jobWorker", "dost"), ("jobLimit", "10")] {
         assert_eq!(all[name].as_f64().map_or_else(|| all[name].as_str().unwrap().to_owned(), |n| n.to_string()), value, "{name}");
@@ -929,14 +947,14 @@ async fn closing_the_window_ends_the_work_the_microphone_and_the_question() {
     mock.plan(mail_plan());
     dost.overlay().ask("asha@example.in ko mail bhejo").await;
     dost.overlay().see("#ask p", "Send").await;
-    let before = mock.state().requests.iter().filter(|r| *r == "glm5.3-flash").count();
+    let before = mock.state().requests.iter().filter(|r| *r == "sarvam-105b").count();
     dost.overlay().click("#hide").await;
     dost.shown(false).await;
     dost.overlay().gone("#ask").await;
     sleep(1000).await;
     assert_eq!(dost.place().await["visible"], false);
     assert_eq!(dost.done().await["sent"], json!([]));
-    assert_eq!(mock.state().requests.iter().filter(|r| *r == "glm5.3-flash").count(), before);
+    assert_eq!(mock.state().requests.iter().filter(|r| *r == "sarvam-105b").count(), before);
     dost.close().await;
 }
 
@@ -957,7 +975,7 @@ async fn closing_the_window_closes_the_field_for_a_private_value() {
     dost.overlay().gone("#secret").await;
     sleep(700).await;
     assert_eq!(dost.place().await["visible"], false);
-    assert_eq!(mock.state().requests.iter().filter(|r| *r == "glm5.3-flash").count(), 2, "the model gets no result");
+    assert_eq!(mock.state().requests.iter().filter(|r| *r == "sarvam-105b").count(), 2, "the model gets no result");
     dost.close().await;
 }
 
@@ -1502,7 +1520,7 @@ async fn a_reminder_only_reminds_and_starts_no_task() {
     dost.overlay().click("#yes").await;
     dost.overlay().gone("#ask").await;
     sleep(1500).await;
-    assert!(!mock.state().requests.iter().any(|model| model == "glm5.3-flash"), "no work starts");
+    assert!(!mock.state().requests.iter().any(|model| model == "sarvam-105b"), "no work starts");
     assert_eq!(dost.done().await["sent"], json!([]));
     dost.close().await;
 }

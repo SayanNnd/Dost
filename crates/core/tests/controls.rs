@@ -317,7 +317,7 @@ async fn a_correction_during_the_approval_changes_the_same_draft_and_needs_a_new
     assert!(read.contains("Not done: the user spoke before this began.") && read.contains("Nothing that the user allowed before counts now"), "{read}");
 }
 
-/// The example of issue 42. The user talks into the question, while Dost still says it.
+/// The user talks into the question, while Dost still says it.
 #[tokio::test]
 async fn ruko_kal_nahi_parson_makes_dost_quiet_and_the_new_day_needs_its_own_yes() {
     let (old, new) = ("Ravi: kal 5 baje milte hain", "Ravi: parson 5 baje milte hain");

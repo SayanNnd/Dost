@@ -2,7 +2,7 @@
 name: linux
 on:
   push:
-    branches: [linux]
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
@@ -13,11 +13,7 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
-      - run: |
-          sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libpipewire-0.3-dev libclang-dev libssl-dev \
-            libdbus-1-dev libgbm-dev libegl-dev libwayland-dev libxcb1-dev libxcb-randr0-dev libxcb-shm0-dev libxdo-dev patchelf \
-            gstreamer1.0-plugins-good
+      - uses: ./.github/actions/linux
       - uses: ./.github/actions/tauri
       - run: cargo xtask dist
       - uses: actions/upload-artifact@v5

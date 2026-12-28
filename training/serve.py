@@ -4,7 +4,7 @@ Dost asks it when "Who reads your yes or no" in the settings is not Sarvam Prism
 not run, has an error, or needs more than 2 seconds.
   python training/serve.py sarvam-1-lora --weights $T/training-out
 sarvam-1 needs no weights of ours. sarvam-1-lora needs <weights>/sarvam-1/adapter.safetensors, and muril needs
-<weights>/muril/classifier.safetensors. Version 2 is the same in sarvam-1-v2/ and muril-v2/, from the branch trideep-training.
+<weights>/muril/classifier.safetensors. Version 2 is the same in sarvam-1-v2/ and muril-v2/.
 They are not in git: train.py writes them. The first start downloads the base model.
 When Dost asks for another model, this one makes room for it, and Prism answers until the new one is ready.
 """
