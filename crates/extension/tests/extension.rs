@@ -101,14 +101,14 @@ async fn a_yes_does_not_count_for_a_button_that_changed() {
     let rename = "(() => { [...document.querySelectorAll('button')].find((b) => b.textContent.includes('Place order')).textContent = 'Buy membership'; })()";
     let (orders, result) = order_after(async |_, page| drop(page.eval(rename).await.unwrap())).await;
     assert_eq!(orders, Vec::<Value>::new());
-    assert!(result.contains("is now \"Buy membership\""), "{result}");
+    assert!(result.contains("nothing was clicked") && result.contains("now it would be click the button \"Buy membership\""), "{result}");
 }
 
 #[tokio::test]
 async fn a_yes_does_not_count_in_another_tab() {
     let (orders, result) = order_after(async |dost, _| drop(dost.page("form.html").await)).await;
     assert_eq!(orders, Vec::<Value>::new());
-    assert!(result.contains("another tab is in front"), "{result}");
+    assert!(result.contains("nothing was clicked") && result.contains("that yes counts no more"), "{result}");
 }
 
 #[tokio::test]
@@ -352,7 +352,7 @@ impl Disk for Nowhere {
 }
 
 /// Exchanges with the server until the other device has it.
-async fn arrives<T>(pc: &Devices, what: &str, look: impl Fn(&Devices) -> Option<T>) -> T {
+async fn arrives<T: std::fmt::Debug>(pc: &Devices, what: &str, look: impl Fn(&Devices) -> Option<T>) -> T {
     wait_for(what, 20_000, async || {
         pc.round().await.map_err(|e| e.to_string())?;
         Ok(look(pc))

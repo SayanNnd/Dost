@@ -70,7 +70,7 @@
           </div>
         </section>
 
-        <form id="secret" autocomplete="off" hidden>
+        <form method="dialog" id="secret" autocomplete="off" hidden>
           <p></p>
           <input class="field" name="value" type="password" autocomplete="off" aria-label="Private value">
           <div class="two">
@@ -90,7 +90,7 @@
     <canvas id="branch" aria-hidden="true"></canvas>
     <small id="made" title="The answers of Dost are in a voice made by AI from the voice of a family member" hidden>AI voice</small>
     <div id="dock">
-      <form id="typed">
+      <form method="dialog" id="typed">
         <input name="text" autocomplete="off" placeholder="type here…" aria-label="Type a request">
       </form>
       <button id="talk" class="icon" type="button" aria-pressed="false" aria-label="Talk" title="Talk or stop (Ctrl+Shift+Space)">

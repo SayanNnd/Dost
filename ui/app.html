@@ -38,23 +38,23 @@
       <div id="host"><canvas class="bird"></canvas></div>
       <p id="says" hidden></p>
     </div>
-    <form data-step="hello">
+    <form method="dialog" data-step="hello">
       <h1 tabindex="-1">Namaste!</h1>
       <p>I am Dost. Tell me what you need, in your own language, and I do it on your computer.</p>
       <div class="go-row"><button class="big" type="submit">Chalo, shuru karein</button></div>
     </form>
-    <form data-step="name" hidden>
+    <form method="dialog" data-step="name" hidden>
       <h1 tabindex="-1">What should I call you?</h1>
       <input id="tour-name" class="line" maxlength="40" autocomplete="off" spellcheck="false" placeholder="Your name" aria-label="Your name">
       <p>Dost keeps it on this computer and sends it to Sarvam with your requests, so that I can talk to you by name. You can leave it empty.</p>
       <div class="go-row"><button class="big" type="submit">Next</button></div>
     </form>
-    <form data-step="language" hidden>
+    <form method="dialog" data-step="language" hidden>
       <h1 tabindex="-1">Which language feels like home?</h1>
       <div id="tour-languages" class="choices" role="radiogroup" aria-label="Your language"></div>
       <div class="go-row"><button class="big" type="submit">Next</button></div>
     </form>
-    <form data-step="key" hidden>
+    <form method="dialog" data-step="key" hidden>
       <h1 tabindex="-1">One key, and I can think</h1>
       <ol>
         <li>Open <a href="https://indus.sarvam.ai/key-management" target="_blank" rel="noreferrer">Indus by Sarvam</a> and sign in.</li>
@@ -65,13 +65,13 @@
       <p id="tour-key-note" role="status">Dost keeps it <span data-windows>encrypted </span>on this computer and sends it only to Sarvam.</p>
       <div class="go-row"><button class="big" type="submit">Check my key</button></div>
     </form>
-    <form data-step="bird" hidden>
+    <form method="dialog" data-step="bird" hidden>
       <h1 tabindex="-1">Pick your Dost</h1>
       <div id="tour-birds" role="radiogroup" aria-label="Your bird"></div>
       <p id="tour-bird-note" role="status">Each one has its own voice and its own way of talking. You can make your own bird later, in the settings.</p>
       <div class="go-row"><button class="big" type="submit">This one</button><button id="tour-hear" class="soft" type="button">Hear the voice</button></div>
     </form>
-    <form data-step="talk" hidden>
+    <form method="dialog" data-step="talk" hidden>
       <h1 tabindex="-1">Press, talk, done</h1>
       <p id="tour-keys"></p>
       <p>These keys work in every program. The words on your screen stay where they are.</p>
@@ -82,7 +82,7 @@
       <p id="tour-mic-note" role="status">Try your microphone, and watch the bird. This test stays on your computer.</p>
       <div class="go-row"><button class="big" type="submit">Next</button><button id="tour-mic" class="soft" type="button" aria-pressed="false">Test my microphone</button></div>
     </form>
-    <form data-step="boss" hidden>
+    <form method="dialog" data-step="boss" hidden>
       <h1 tabindex="-1">You stay the boss</h1>
       <ul id="promises">
         <li data-promise="ask"><b>I do what you say</b>Say “send it to Asha”, and I send it without a second question. If you did not say what and to whom, I ask first.</li>
@@ -96,7 +96,7 @@
       <label class="check"><input id="tour-memory" type="checkbox"> <span>Remember what I tell you<small>On this computer. You can read and delete it in the settings.</small></span></label>
       <div class="go-row"><button class="big" type="submit">Sounds good</button></div>
     </form>
-    <form data-step="done" hidden>
+    <form method="dialog" data-step="done" hidden>
       <h1 tabindex="-1">Ho gaya!</h1>
       <p>Press <kbd class="hotkey"></kbd> and say one of these:</p>
       <ul id="tour-ideas">
@@ -134,7 +134,7 @@
         <button id="bill-choose" class="key" type="button">Read a paper</button>
         <input id="bill-file" type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" hidden>
         <p id="bill-note" role="status"></p>
-        <form id="bill-form" hidden>
+        <form method="dialog" id="bill-form" hidden>
           <label><span>From<small></small></span> <input class="field" name="issuer" maxlength="80" autocomplete="off"></label>
           <label><span>To pay by the last date<small></small></span> <input class="field" name="amount" maxlength="80" autocomplete="off"></label>
           <label><span>After the last date<small></small></span> <input class="field" name="amountAfter" maxlength="80" autocomplete="off"></label>
@@ -148,7 +148,7 @@
         <button id="pair-choose" class="key" type="button">Compare two bills</button>
         <input id="pair-file" type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" multiple hidden>
         <p id="pair-note" role="status"></p>
-        <form id="pair-form" hidden>
+        <form method="dialog" id="pair-form" hidden>
           <div id="pair-rows"></div>
           <div class="knobs"><button class="key go" type="submit">Compare</button><button id="pair-anyway" class="key" type="button" hidden>Compare these two</button></div>
         </form>
@@ -177,7 +177,7 @@
       <div id="lines" role="log" aria-live="polite"></div>
     </div>
     <div id="empty"><div id="seat" class="perch"><canvas class="bird" aria-hidden="true"></canvas></div><h1></h1></div>
-    <form id="composer">
+    <form method="dialog" id="composer">
       <section id="meeting" aria-label="Meeting" hidden></section>
       <div id="attached" hidden><img alt=""><span></span><button type="button" aria-label="Remove the picture" title="Remove the picture">×</button></div>
       <textarea id="message" rows="1" aria-label="Message" placeholder="Ask anything, in any language"></textarea>
@@ -203,7 +203,7 @@
         <h2 id="jobs-title">Background jobs</h2>
         <p>Dost looks things up on the web and makes a PDF, and you go on with your day. The job gets only what you write here: nothing from your screen, your chats or your files.</p>
         <div id="job-off" class="knobs" hidden><button id="job-turn-on" class="key go" type="button">Turn on background jobs</button><span></span></div>
-        <form id="job-form" hidden>
+        <form method="dialog" id="job-form" hidden>
           <textarea class="field" name="request" rows="2" maxlength="2000" aria-label="What should Dost find out?" placeholder="For example: compare three laptops under ₹80,000, with prices and sources"></textarea>
           <details><summary>Add facts for this job</summary><textarea class="field" name="facts" rows="2" maxlength="900" aria-label="Facts for this job" placeholder="For example: I travel a lot, and I need a Hindi keyboard"></textarea></details>
           <div class="knobs"><button class="key go" type="submit">Start the job</button><span id="job-price"></span></div>
@@ -215,7 +215,7 @@
       <section id="post" aria-labelledby="post-title">
         <h2 id="post-title">LinkedIn post</h2>
         <p>Dost writes a draft, and you change it here or by voice. Nothing goes to LinkedIn before you see the whole post and press the last button.</p>
-        <form id="post-write"><input id="post-wish" class="field" maxlength="2000" autocomplete="off" aria-label="What should Dost write?"><button class="key" type="submit"></button></form>
+        <form method="dialog" id="post-write"><input id="post-wish" class="field" maxlength="2000" autocomplete="off" aria-label="What should Dost write?"><button class="key" type="submit"></button></form>
         <textarea id="post-text" class="field" rows="6" aria-label="The text of the post" placeholder="The draft comes here. You can also write it yourself."></textarea>
         <div class="knobs"><span id="post-check" class="problem" role="status" hidden></span><span id="post-count"></span></div>
         <div id="post-media"></div>
@@ -242,7 +242,7 @@
     <header class="top"><h1><a id="settings-title" href="#settings">Settings</a></h1> <span id="group-title"></span></header>
     <div class="body">
     <div id="hero"></div>
-    <form id="form">
+    <form method="dialog" id="form">
       <section id="mascots" data-group="you">
         <h2>Your Dost</h2>
         <div class="rows">
@@ -295,7 +295,7 @@
         <div class="row"><button id="mic-test" class="key" type="button" aria-pressed="false">Test the microphone</button> <meter id="mic-level" min="0" max="1" value="0" aria-label="Microphone level" hidden></meter></div>
         <label class="check"><input id="ignore-sound" type="checkbox"> <span>Ignore the sound of this computer<small>Dost does not listen to videos, music or calls that play on your speakers. Off: it may hear them.</small></span></label>
         <label>Speaker <select class="field" name="speaker"><option value="">System default</option></select></label>
-        <button id="tone" class="key" type="button">Play a test sound</button>
+        <button id="test-sound" class="key" type="button">Play a test sound</button>
         <p id="audio-note" role="status"></p>
         </div>
       </section>
@@ -374,7 +374,7 @@
         <div class="rows">
         <p>How Dost thinks and translates. The switches for speaking, listening, seeing the screen and the risk check are on the other pages, next to what they do. A model that is off gets nothing from Dost.</p>
         <label class="check"><input name="tasks" type="checkbox"> <span>Tasks and chat<small>The model below, on the API of Sarvam. Without it, Dost cannot do tasks or chat.</small></span></label>
-        <label>Model for tasks <select class="field" name="chatModel"><option value="glm5.3-flash">GLM 5.3 Flash</option><option value="sarvam-105b">Sarvam 105B</option></select></label>
+        <label>Model for tasks <select class="field" name="chatModel"><option value="sarvam-105b">Sarvam 105B</option><option value="glm5.3-flash">GLM 5.3 Flash</option></select></label>
         <label>Reasoning <select class="field" name="reasoning"><option value="low">Low: faster</option><option value="medium">Medium</option><option value="high">High: slower, for hard tasks</option></select></label>
         <label class="check"><input name="planning" type="checkbox"> <span>Multi-agent planning<small>A second request plans long tasks while Dost already works. It only thinks: every click still goes through the same checks. Off: Dost works alone.</small></span></label>
         <label class="check"><input name="translation" type="checkbox"> <span>Questions in your language<small>Mayura and Sarvam Translate. Without them, Dost asks for permission in English.</small></span></label>
@@ -418,7 +418,7 @@
         <p id="github-state"></p>
         <button id="github-off" class="key" type="button">Disconnect GitHub</button>
       </div>
-      <form id="github">
+      <form method="dialog" id="github">
         <label><span>Repository<small>For example asha/shop</small></span> <input class="field" name="repo" autocomplete="off" spellcheck="false" required></label>
         <label><span>GitHub token<small><a href="https://github.com/settings/personal-access-tokens/new?name=Dost&amp;description=Dost%20reads%20issues&amp;issues=read" target="_blank" rel="noreferrer">Make one</a> only for this repository, with "Issues: Read-only". Dost keeps it <span data-windows>encrypted </span>on this computer and sends it only to GitHub.</small></span> <input class="field" name="token" type="password" autocomplete="off"></label>
         <button class="key go" type="submit">Connect GitHub</button>
@@ -434,7 +434,7 @@
         <p id="linkedin-state"></p>
         <button id="linkedin-off" class="key" type="button">Disconnect LinkedIn</button>
       </div>
-      <form id="linkedin-form">
+      <form method="dialog" id="linkedin-form">
         <label><span>LinkedIn token<small>You need an app of your own at <a href="https://www.linkedin.com/developers/apps" target="_blank" rel="noreferrer">LinkedIn for developers</a>, with the products "Share on LinkedIn" and "Sign In with LinkedIn using OpenID Connect". Then <a href="https://www.linkedin.com/developers/tools/oauth/token-generator" target="_blank" rel="noreferrer">make a token</a> with openid, profile and w_member_social. Dost keeps it encrypted on this computer and sends it only to LinkedIn.</small></span> <input class="field" name="token" type="password" autocomplete="off" required></label>
         <button class="key go" type="submit">Connect LinkedIn</button>
       </form>
@@ -455,7 +455,7 @@
       <h2>Your devices</h2>
         <div class="rows">
       <p>Link your phone or another computer. Then your chats and reminders are on both, and you see how a task goes on the other one. This device locks everything before it goes out, so the server cannot read it. Pictures, meetings, your key and private fields stay here.</p>
-      <form id="link-form">
+      <form method="dialog" id="link-form">
         <label>Name of this device <input class="field" name="name" maxlength="40" autocomplete="off" required></label>
         <label><span>Server<small>The address of the sync server of your team.</small></span> <input class="field" name="server" type="url" placeholder="https://" autocomplete="off" spellcheck="false" required></label>
         <label><span>Code<small>Your other device shows it. Leave this empty on the first device.</small></span> <input class="field" name="code" placeholder="7K3M-0QXV-…" autocomplete="off" spellcheck="false"></label>

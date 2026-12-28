@@ -200,7 +200,11 @@ impl Extension {
 
     /// The settings page, which opened by itself at the install.
     pub async fn setup(&self) -> Tab<'_> {
-        self.browser.find("page", "setup.html").await
+        let page = self.browser.find("page", "setup.html").await;
+        // Its buttons work only after the script is there.
+        wait_for("the settings page", 15_000, async || Ok((page.eval("Boolean(document.getElementById('form')?.onsubmit)").await? == true).then_some(())))
+            .await;
+        page
     }
 
     /// Opens a practice page in a tab that the user looks at.
