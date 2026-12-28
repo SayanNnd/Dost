@@ -4,6 +4,7 @@ use std::{
     cell::{Cell, RefCell},
     collections::HashMap,
     rc::Rc,
+    sync::atomic::{AtomicU32, Ordering},
 };
 
 use serde::Serialize;
@@ -975,6 +976,10 @@ struct Link {
 /// How long Dost does not try the voice of a family member after an error, so that not every sentence waits for it.
 const FAMILY_REST_MS: f64 = 60_000.0;
 
+/// The number of the last sentence that any engine said. A new engine takes the place of the old one, but the window keeps its speaker, and that drops
+/// each number up to the one that it stopped. So the numbers go up over all engines.
+static SENTENCES: AtomicU32 = AtomicU32::new(0);
+
 impl Link {
     async fn show_later(&self) {
         (self.emit)(match self.later.list().await {
@@ -991,7 +996,7 @@ impl Link {
         if clean.is_empty() || speech_language(&clean, hint).is_none() {
             return Ok(());
         }
-        let id = self.voice_id.get() + 1;
+        let id = SENTENCES.fetch_add(1, Ordering::Relaxed) + 1;
         self.voice_id.set(id);
         let stop = Signal::new();
         *self.voice.borrow_mut() = Some((id, stop.clone()));

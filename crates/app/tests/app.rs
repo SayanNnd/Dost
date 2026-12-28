@@ -576,6 +576,69 @@ async fn a_family_voice_says_only_the_answers_and_goes_away_when_the_user_wants(
     wait_for("the family voice again", 5_000, async || Ok((mock.state().cloned.len() == 2).then_some(()))).await;
     let body = mock.state().bodies.iter().rfind(|b| b.contains("aur kal") && b.contains("tools")).cloned().unwrap();
     assert!(body.contains("mausam kaisa hai"), "{body}");
+    dost.overlay().see("body[data-state=\"idle\"]", "").await;
+
+    // The first answer after a switch must sound, also after a stopped sentence and in a new engine. A request for the voice is not enough here:
+    // the window can drop all of its sound.
+    settings.click("#relative-on").await;
+    settings.see("#relative-note", "Off. Dost talks in its own voice again").await;
+    dost.overlay().eval(COUNT_SOUND).await.unwrap();
+    let count = "(() => { window.played = 0; const p = AudioBufferSourceNode.prototype; const { start } = p; \
+                 p.start = function (...a) { played += 1; return start.apply(this, a); }; return true; })()";
+    dost.overlay().eval(count).await.unwrap();
+    let number = async |script: &str| dost.overlay().eval(script).await.unwrap().as_u64().unwrap();
+    let sounds_after = async |before: u64| wait_for("the sound of the answer", 10_000, async || Ok((number("played").await > before).then_some(()))).await;
+    // It is over, and its words stay out of sight only because the user heard them.
+    let heard = async |answer: &str| {
+        dost.answer(answer).await;
+        dost.overlay().see("body[data-state=\"idle\"]", "").await;
+        dost.overlay().see("#reply.heard", answer).await;
+    };
+    for answer in ["Pehla jawab.", "Doosra jawab.", "Teesra jawab."] {
+        let before = number("played").await;
+        mock.plan([step(move |_| words(answer))]);
+        dost.overlay().ask("ek aur").await;
+        sounds_after(before).await;
+        heard(answer).await;
+    }
+    mock.state().voice_seconds = 30;
+    let before = number("played").await;
+    mock.plan([step(|_| words("Yeh ek lamba jawab hai."))]);
+    dost.overlay().ask("kahani sunao").await;
+    sounds_after(before).await;
+    dost.overlay().click("#talk").await;
+    dost.overlay().see("body[data-state=\"idle\"]", "").await;
+    wait_for("silence", 5_000, async || Ok((number("sounds.size").await == 0).then_some(()))).await;
+    mock.state().voice_seconds = 0;
+
+    settings.click("#relative-on").await;
+    settings.see("#relative-note", "On. From now on").await;
+    let before = number("played").await;
+    mock.plan([step(|_| words("Ab meri awaaz."))]);
+    dost.overlay().ask("bolo").await;
+    sounds_after(before).await;
+    heard("Ab meri awaaz.").await;
+
+    // This setting starts a new engine, and the window keeps its speaker.
+    settings.eval("window.__TAURI__.core.invoke('save_settings', { value: { pictures: false } })").await.unwrap();
+    let before = number("played").await;
+    mock.plan([step(|_| words("Naya engine bol raha hai."))]);
+    dost.overlay().ask("phir bolo").await;
+    sounds_after(before).await;
+    heard("Naya engine bol raha hai.").await;
+    let before = number("played").await;
+    mock.plan([step(|_| words("Haan, sun liya."))]);
+    mock.hear("meri baat suno");
+    dost.overlay().click("#talk").await;
+    sounds_after(before).await;
+    heard("Haan, sun liya.").await;
+    dost.overlay().click("#talk").await;
+    dost.overlay().see("#talk[aria-pressed=\"false\"]", "").await;
+
+    // The speaker says what it dropped, so that the window keeps those words on the screen.
+    let speaker = "import('/audio/speaker.js').then(({ Speaker }) => { const s = new Speaker(); const say = (id) => s.play({ id, block: new Int16Array(240) }); \
+                   const first = say(1); s.stop(); return [first, say(1), say(2)]; })";
+    assert_eq!(dost.overlay().eval(speaker).await.unwrap(), json!([true, false, true]));
 
     settings.click("#relative-away").await;
     settings.see("#relative-note", "Sarvam confirmed that this voice is deleted").await;

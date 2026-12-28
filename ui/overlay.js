@@ -339,11 +339,10 @@ const show = {
     }));
   },
   voice(part) {
-    if (part.block) {
-      silent = false;
-      $('reply').classList.add('heard');
-    }
-    speaker.play(part);
+    // Only sound that plays stands for the words. After a dropped block, or an error here, they still come.
+    if (!speaker.play(part)) return;
+    silent = false;
+    $('reply').classList.add('heard');
   },
 };
 connect((type, payload) => show[type]?.(payload));

@@ -22,10 +22,11 @@ export class Speaker {
     await this.#ctx?.setSinkId(device).catch(() => this.route(''));
   }
 
+  /** For a block of sound: true when it plays, false when it is dropped. */
   play({ id, block, stop, soft }, rate = 24000) {
     if (stop) return this.stop();
     if (soft !== undefined) return this.#soften(soft);
-    if (id <= this.#stopped) return; // A late block of a sentence that was stopped.
+    if (id <= this.#stopped) return false; // A late block of a sentence that was stopped.
     const ctx = (this.#ctx ??= new AudioContext({ sampleRate: rate, ...(this.#device && { sinkId: this.#device }) }));
     if (!this.#meter) {
       this.#meter = new AnalyserNode(ctx, { fftSize: 1024 });
@@ -47,6 +48,7 @@ export class Speaker {
     this.#at += buffer.duration;
     this.#sources.add(source);
     source.onended = () => this.#sources.delete(source);
+    return true;
   }
 
   /** Somebody talks into the sentence: the voice becomes low, and later normal again. */
