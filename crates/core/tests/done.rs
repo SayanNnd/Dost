@@ -74,6 +74,10 @@ const SAVE: &str = "[1] button \"Save\"";
 const OK: &str = "[2] button \"OK\"";
 
 async fn run(tools: &[Tool], answers: Vec<Value>, prism: Option<&Prism>) -> (String, Vec<Message>) {
+    run_for("save my note", tools, answers, prism).await
+}
+
+async fn run_for(request: &str, tools: &[Tool], answers: Vec<Value>, prism: Option<&Prism>) -> (String, Vec<Message>) {
     let chat = Script(RefCell::new(answers.into()));
     let (trail, signal) = (RefCell::default(), Signal::new());
     let agent = Agent {
@@ -86,7 +90,7 @@ async fn run(tools: &[Tool], answers: Vec<Value>, prism: Option<&Prism>) -> (Str
         habits: Habits::default(),
         freefall: false,
         trail: &trail,
-        check: prism.map(|prism| (prism as &dyn Decide, "save my note")),
+        check: prism.map(|prism| (prism as &dyn Decide, request)),
     };
     let mut messages = vec![];
     let text = agent.run(&mut messages).await.unwrap();
@@ -314,4 +318,22 @@ async fn i_sent_it_without_any_action_is_never_the_answer() {
     let (read, _) = app("read_screen", &[notes(&["Saved at 5:30"])]);
     let (text, _) = run(&[read], looked(), Some(&prism)).await;
     assert_eq!(text, "Your note has been saved.");
+}
+
+#[tokio::test]
+async fn here_means_the_window_in_front_and_not_a_program_with_the_same_name() {
+    let paint = || screen("", "Test Paint", &["[1] button \"Brush\""]);
+    let prism = Prism(0.95, Cell::new(0));
+    for (request, held) in [("Yahan paint mein ek ghar banao", true), ("यहाँ पेंट में घर बनाओ", true), ("Yahan Paint kholo", false), ("Paint mein ghar banao", false)] {
+        let (open, opened) = app("open_app", &[paint()]);
+        let (draw, _) = app("paint", &[paint()]);
+        let (_, messages) = run_for(request, &[open, draw], vec![call("open_app", "Paint"), call("paint", ""), say("The house is there.")], Some(&prism)).await;
+        assert_eq!(opened.get(), usize::from(!held), "{request}");
+        let told = messages.iter().any(|m| matches!(m, Message::Tool { content, .. } if content.starts_with("Not done yet.")));
+        assert_eq!(told, held, "{request}");
+    }
+    // The model asks a second time, because the window in front has no canvas.
+    let (open, opened) = app("open_app", &[paint()]);
+    run_for("Yahan paint mein ghar banao", &[open], vec![call("open_app", "Paint"), call("open_app", "Paint"), say("Paint is there.")], Some(&prism)).await;
+    assert_eq!(opened.get(), 1);
 }

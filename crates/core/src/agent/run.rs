@@ -301,6 +301,15 @@ fn asks_where(request: &str) -> bool {
     words.iter().any(|w| PLACE.contains(w)) || words.ends_with(&["kaha", "hai"]) || words.ends_with(&["kaha", "hain"])
 }
 
+/// "Yahan paint mein ghar banao": the user means the window in front, also when a program has the same name. "Yahan Notepad kholo" is another thing.
+fn means_this_window(request: &str) -> bool {
+    const HERE: [&str; 12] = ["here", "yahan", "yahaan", "yaha", "yahin", "isme", "ismein", "isi", "यहाँ", "यहां", "यहीं", "इसमें"];
+    const OPEN: [&str; 12] = ["open", "start", "launch", "khol", "kholo", "kholna", "chalu", "chalao", "खोल", "खोलो", "चालू", "चलाओ"];
+    let request = request.to_lowercase();
+    let words: Vec<_> = request.split(|c: char| c.is_whitespace() || "?!.,।".contains(c)).collect();
+    words.iter().any(|word| HERE.contains(word)) && !words.iter().any(|word| OPEN.contains(word))
+}
+
 /// The line of a view that says that something still starts, such as "Preparing to launch...".
 pub(super) fn still_starts(view: &str) -> Option<&str> {
     const WAIT: [&str; 8] = ["launching", "preparing", "loading", "starting", "updating", "connecting", "opening", "please wait"];
@@ -465,6 +474,7 @@ impl Agent<'_> {
         let (mut noted, mut used) = (false, false);
         // A tool did something that worked, and the model already heard that its "done" has nothing behind it.
         let (mut acted, mut claimed) = (false, false);
+        let mut here = self.check.is_some_and(|(_, request)| means_this_window(request));
         // A lesson has its own way to look.
         let mut first = self.tools.iter().find(|tool| self.freefall && !lesson && LOOKS.contains(&tool.name)).map(|tool| first_look(tool.name));
 
@@ -672,6 +682,12 @@ impl Agent<'_> {
                     Output::text(format!(
                         "{STARTED} and can still come, so Dost did not open it a second time. Look with read_screen. If it is still not there, tell the user that it is not open yet."
                     ))
+                } else if here && call.function.name == "open_app" {
+                    here = false; // One time. When the window in front cannot do it, the model asks for the program again.
+                    Output::text(
+                        "Not done yet. Dost opened nothing: the user said \"here\", so they mean the window in front, also when a program has the same name. \
+                         Look with read_screen and do it there. Open the program only when that window cannot do it.",
+                    )
                 } else if watch.presses_again(&call) {
                     Output::text(format!(
                         "{STARTED}: you clicked this before, and then something was still starting. A second click can start it two times, so Dost did not click. \

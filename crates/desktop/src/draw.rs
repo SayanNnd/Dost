@@ -216,7 +216,7 @@ pub fn paint_tool<W: World + 'static>(desk: &Rc<Desktop<W>>) -> Tool {
     let (acting, looking) = (desk.clone(), desk.clone());
     Tool::new(
         "paint",
-        "Draw with the mouse inside the program in front, such as Paint or a drawing website. The drawing stays in that program. Choose the brush and the colour there first with click. Give the whole picture in one call. The view does not list what is drawn.",
+        "Draw with the mouse on the canvas of the window in front: Paint, another program or a web page with a canvas. The drawing stays there. When it has a brush or a pencil, click that one time before, and choose a colour only when the user names one: the view does not show what is chosen, so do not click it again. Give the whole picture in one call. The view does not list what is drawn.",
         json!({
             "shapes": { "type": "array", "items": { "type": "object", "properties": {
                 "shape": { "type": "string", "enum": PAINTED },
