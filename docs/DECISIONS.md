@@ -566,6 +566,15 @@ Each decision has a number that never changes. To add one, copy the template at 
 - **Limit:** Android lets no app turn on an accessibility service by itself, so this step stays. Nobody has done the setup with it on a phone of another maker.
 - **Proof:** `a_family_member_sets_the_phone_up_in_one_go` in `crates/android/tests/phone.rs`, and pictures of all pages in Chromium with 360 px (28 December 2026)
 
+## D-69: A message in a language that the user cannot read is read back first, and code checks the facts
+
+- **Decision:** in elder mode, before a message goes out, Dost looks at the fields that the question shows. If their words cannot be in the language of the user, Mayura translates them, and the voice says the translation in place of the message. The screen shows both. Code in `read_back.rs` compares the two texts: each number, date, time and link must be the same, and also the day of the week and the half of the day. If something is different, Sarvam 105B translates one time more, with the same check. If that is wrong too, Dost says that it cannot read the message without a mistake. A name that the translation lost stands at the end. For such a message Dost always asks, also when the request of the user counts as permission.
+- **Other choice:** the model that wrote the message also says what is in it. Or marks in place of the numbers, which Mayura must keep.
+- **Price:** two or three more requests to Mayura for each such message, about one second.
+- **Gain:** the user hears what goes out before the yes, and never a wrong number. On 28 December 2026 we sent 8 messages in 10 languages to the real Mayura. In 75 of the 80 translations the check found the same facts. Two had a wrong number: 983000 for 98300, and "one thousand fifteen" for 1,150. Three were right but had a number in words. Sarvam 105B then translated all five with the right numbers, two times out of two.
+- **Limit:** the check does not see a wrong word that is no number, day or name: Mayura made "money" out of "payesh". It finds names by capital letters and by their consonants, so a name in a message with Indian letters, or one that begins a sentence, is not checked. A question of the user about a reply that came in is answered by Sarvam 105B alone. Dost shows and says the first 300 letters of a field.
+- **Proof:** `crates/core/tests/read_back.rs`, with translations of the real Mayura, and `a_message_in_another_language_is_read_back_before_it_goes_out` in `crates/android/tests/phone.rs`
+
 ## Template
 
 ```

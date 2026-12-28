@@ -110,7 +110,7 @@ impl Session {
 
     /// Words about the list. They do not disturb the task that runs. False when they mean something else.
     pub(super) async fn about_list(&self, text: &str) -> bool {
-        let question = self.s.borrow().waiting.as_ref().map(|w| w.question.clone());
+        let question = self.s.borrow().waiting.as_ref().map(|w| w.asked.question.clone());
         let asked = question.is_some();
         // "Yes, send it now, then continue" and "nahi, iske baad gaana chalao" answer the open question first.
         if asked && opening(text).0.is_some() {

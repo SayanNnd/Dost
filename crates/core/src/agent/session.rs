@@ -29,8 +29,9 @@ use super::{
     guide::{Card, GUIDE, Lesson, Screen, Taught, Voice, asks_to_do, asks_to_learn, teach},
     planner::{PLAN, Planner},
     prompt::user_message,
+    read_back::{foreign, kept},
     run::{Agent, Chat, Message, Step, StepState, Trail, close_open_calls, for_model, only_looks, trim},
-    safety::{Answer, Confirm, Decide, Done, Reply, SafetyGate, did_work, read_reply, read_step_reply, sends},
+    safety::{Answer, Confirm, Decide, Done, FIELD_LETTERS, Reply, SafetyGate, did_work, read_reply, read_step_reply, sends},
     seen::Seen,
     tool::{Args, Output, Tool, cut},
 };
@@ -200,10 +201,11 @@ struct Run {
 
 struct Waiting {
     id: u64,
-    question: Rc<str>,
+    asked: Asked,
     /// The question in English, and the part that is never translated. Dost can ask it again in another language.
     sentence: Rc<str>,
     exact: Rc<str>,
+    message: bool,
     buttons: (&'static str, &'static str),
     /// The user has to do something and does not give permission.
     step: bool,
@@ -214,6 +216,17 @@ struct Waiting {
 
 const YES_NO: (&str, &str) = ("Yes, do it", "No");
 
+/// A question in the language of the user.
+#[derive(Clone)]
+struct Asked {
+    /// Only the sentence of Dost. A reply answers this.
+    own: Rc<str>,
+    /// All that the user sees.
+    question: Rc<str>,
+    /// All that the user hears. A message in another language is on the screen as it is, and the voice says what it means.
+    spoken: Rc<str>,
+}
+
 /// A question for the user, and its two buttons.
 struct Question<'a> {
     buttons: (&'static str, &'static str),
@@ -221,6 +234,8 @@ struct Question<'a> {
     sentence: &'a str,
     /// Shown as it is.
     exact: &'a str,
+    /// `exact` is what goes out to somebody.
+    message: bool,
     step: bool,
     task: bool,
 }
@@ -614,7 +629,7 @@ impl Session {
         if how != Again::Same {
             self.deps.slow(how == Again::Slower);
         }
-        let open = self.s.borrow().waiting.as_ref().map(|w| (w.id, w.question.clone()));
+        let open = self.s.borrow().waiting.as_ref().map(|w| (w.id, w.asked.spoken.clone()));
         if let Some((id, question)) = open {
             self.deps.hush();
             self.say(&question, &|| {}).await;
@@ -703,33 +718,58 @@ impl Session {
 
     /// The open question again, in the language that the user wants now, or after something in between. It stays open.
     async fn ask_again(&self) {
-        let Some((id, sentence, exact, buttons)) = self.s.borrow().waiting.as_ref().map(|w| (w.id, w.sentence.clone(), w.exact.clone(), w.buttons)) else {
-            return;
-        };
+        let open = self.s.borrow().waiting.as_ref().map(|w| (w.id, w.sentence.clone(), w.exact.clone(), w.message, w.buttons));
+        let Some((id, sentence, exact, message, buttons)) = open else { return };
         self.deps.hush();
-        let question = self.question(&sentence, &exact).await;
+        let asked = self.question(&sentence, &exact, message).await;
         if !self.is_waiting(id) {
             return;
         }
         if let Some(waiting) = &mut self.s.borrow_mut().waiting {
-            waiting.question = question.as_str().into();
+            waiting.asked = asked.clone();
         }
         self.deps.show(Show::Buttons(buttons.0, buttons.1));
-        self.deps.show(Show::Ask(Some(question.clone())));
-        self.say(&question, &|| {}).await;
+        self.deps.show(Show::Ask(Some(asked.question.to_string())));
+        self.say(&asked.spoken, &|| {}).await;
         if self.is_waiting(id) {
             self.state(State::Asking);
         }
     }
 
     /// A question of Dost in the language of the user, also when that changes in this moment.
-    async fn question(&self, sentence: &str, exact: &str) -> String {
+    async fn question(&self, sentence: &str, exact: &str, message: bool) -> Asked {
+        let join = |parts: [&str; 3]| -> Rc<str> { parts.into_iter().filter(|part| !part.is_empty()).collect::<Vec<_>>().join("\n").into() };
         loop {
             let language = self.language();
-            let question = self.translate(sentence).await;
+            let unread = if message && self.deps.elder() { foreign(exact, &language) } else { None };
+            let told = async {
+                match &unread {
+                    Some(text) => self.read_back(text, &language).await,
+                    None => String::new(),
+                }
+            };
+            let (own, told) = tokio::join!(self.translate(sentence), told);
             if self.s.borrow().language == language {
-                return if exact.is_empty() { question } else { format!("{question}\n{exact}") };
+                let spoken = join([&own, if told.is_empty() { exact } else { &told }, ""]);
+                return Asked { question: join([&own, &told, exact]), spoken, own: own.into() };
             }
+        }
+    }
+
+    /// What a message says, in the language of the user, before it goes out. When no translation keeps the numbers and the days, Dost says that.
+    async fn read_back(&self, text: &str, code: &str) -> String {
+        const WRONG: &str = "I cannot read this message to you without a mistake. Ask somebody to look at it before you say yes.";
+        let told = async {
+            if let Some(told) = self.deps.retell(text, code).await.ok().and_then(|told| kept(text, &told, code)) {
+                return Some(told);
+            }
+            kept(text, &self.retell_by_model(text, code).await?, code)
+        };
+        // The gate cuts a very long message.
+        let lead = if text.ends_with('…') { "The message is long. It begins like this:" } else { "This is the message:" };
+        match tokio::join!(self.translate(lead), told) {
+            (lead, Some(told)) => format!("{lead} {told}"),
+            (_, None) => self.translate(WRONG).await,
         }
     }
 
@@ -750,12 +790,20 @@ impl Session {
         if let Ok(told) = self.deps.retell(answer, code).await {
             return told;
         }
-        // Without the translation, Sarvam 105B can do it. It gets no tools, so it cannot do anything again.
-        let order = format!("Say the text of the user in {}, in its own script. Keep names, amounts and dates. Write only the result.", language_name(code));
-        let messages = [Message::System(order), Message::User(answer.to_owned())];
+        self.retell_by_model(answer, code).await.unwrap_or_else(|| answer.to_owned())
+    }
+
+    /// Without the translation, Sarvam 105B can do it. It gets no tools, so it cannot do anything again.
+    async fn retell_by_model(&self, text: &str, code: &str) -> Option<String> {
+        // With "say it in Bengali", it wrote the English words in Bengali letters.
+        let language = language_name(code);
+        let order = format!(
+            "Translate the text of the user into {language}, in the script of {language}, with everyday words. Keep every name, number, date, time and link. \
+             Write each number with the same digits as the text. Write only the result."
+        );
+        let messages = [Message::System(order), Message::User(text.to_owned())];
         let request = ChatRequest { messages: for_model(&messages), tools: &Value::Null, signal: &Signal::new(), think: Think::No };
-        let told = self.deps.chat(request).await.ok().and_then(|reply| reply.message.content).filter(|told| !told.trim().is_empty());
-        told.unwrap_or_else(|| answer.to_owned())
+        self.deps.chat(request).await.ok()?.message.content.filter(|told| !told.trim().is_empty())
     }
 
     /// The words that Dost sorts now. Newer ones end this, and take the words with them.
@@ -934,8 +982,8 @@ impl Session {
             Ok(None) => {}
         }
         // A wrong guess could do something that nobody wants any more.
-        let ask =
-            Question { buttons: ("Only this", "Both"), sentence: "Should I leave the task before and do only this?", exact: words, step: false, task: false };
+        let sentence = "Should I leave the task before and do only this?";
+        let ask = Question { buttons: ("Only this", "Both"), sentence, exact: words, message: false, step: false, task: false };
         let reply = self.confirm_with(ask, signal).await?;
         Ok(match reply.answer {
             Answer::Yes => {
@@ -980,10 +1028,9 @@ impl Session {
         }
         let (run, finish) = self.begin();
         let sentence = format!("It is time for this task: {task}. Should I start?");
-        let reply = self.confirm_until(Question { buttons: YES_NO, sentence: &sentence, exact: "", step: false, task: false }, &run.abort, gone).await;
-        if !run.abort.is_cancelled() {
-            settled.await;
-        }
+        let ask = Question { buttons: YES_NO, sentence: &sentence, exact: "", message: false, step: false, task: false };
+        let reply = self.confirm_until(ask, &run.abort, gone).await;
+        settled.await;
         drop(finish);
         if run.abort.is_cancelled() {
             return;
@@ -1095,7 +1142,7 @@ impl Session {
         }
         let (run, finish) = self.begin();
         // As a step: every reply closes it, and a reply is not read as a permission.
-        let ask = Question { buttons, sentence, exact: "", step: true, task: false };
+        let ask = Question { buttons, sentence, exact: "", message: false, step: true, task: false };
         let reply = self.confirm_until(ask, &run.abort, gone).await;
         then(reply.ok()).await;
         drop(finish);
@@ -1436,7 +1483,7 @@ impl Session {
     }
 
     /// Asks for permission and waits for a button or a spoken reply. The task asks nothing while the user still speaks about something else.
-    async fn confirm(&self, sentence: &str, exact: &str, step: bool, signal: &Signal) -> Result<Reply> {
+    async fn confirm(&self, sentence: &str, exact: &str, message: bool, step: bool, signal: &Signal) -> Result<Reply> {
         let quiet = async {
             self.ready().await;
             self.side_over().await;
@@ -1444,7 +1491,7 @@ impl Session {
         };
         crate::until(signal, quiet).await?;
         let buttons = if step { ("Continue", "Stop") } else { YES_NO };
-        self.confirm_with(Question { buttons, sentence, exact, step, task: true }, signal).await
+        self.confirm_with(Question { buttons, sentence, exact, message, step, task: true }, signal).await
     }
 
     /// The same until `gone` ends. Then nobody needs the answer any more, and the question closes with a no.
@@ -1467,38 +1514,39 @@ impl Session {
     }
 
     async fn confirm_with(&self, ask: Question<'_>, signal: &Signal) -> Result<Reply> {
-        let Question { buttons: (yes, no), sentence, exact, step, task } = ask;
+        let Question { buttons: (yes, no), sentence, exact, message, step, task } = ask;
         if signal.is_cancelled() {
             return Err(Error::Aborted);
         }
-        let question = crate::until(signal, async {
-            let question = self.question(sentence, exact).await;
+        let asked = crate::until(signal, async {
+            let asked = self.question(sentence, exact, message).await;
             // The user can begin to speak while Sarvam translates, and then Dost can have another question for them. One question at a time.
             while task && (self.s.borrow().holds > 0 || self.s.borrow().waiting.is_some()) {
                 sleep(ms(50)).await;
             }
-            Ok(question)
+            Ok(asked)
         })
         .await?;
         let id = self.id();
         let (settle, mut reply) = oneshot::channel();
         self.s.borrow_mut().waiting = Some(Waiting {
             id,
-            question: question.as_str().into(),
+            asked: asked.clone(),
             sentence: sentence.into(),
             exact: exact.into(),
+            message,
             buttons: (yes, no),
             step,
             task,
             settle: Some(settle),
         });
         self.deps.show(Show::Buttons(yes, no));
-        self.deps.show(Show::Ask(Some(question.clone())));
+        self.deps.show(Show::Ask(Some(asked.question.to_string())));
 
         // Do not wait for the voice: the user can answer before Dost has finished the sentence.
         let result = {
             let ask = async {
-                self.say(&question, &|| {}).await;
+                self.say(&asked.spoken, &|| {}).await;
                 if self.is_waiting(id) {
                     self.state(State::Asking);
                 }
@@ -1568,13 +1616,13 @@ impl Session {
     }
 
     async fn reply(&self, text: &str) {
-        let Some((id, question, step, task)) = self.s.borrow().waiting.as_ref().map(|w| (w.id, w.question.clone(), w.step, w.task)) else { return };
+        let Some((id, waits, step, task)) = self.s.borrow().waiting.as_ref().map(|w| (w.id, w.asked.clone(), w.step, w.task)) else { return };
         // "Pehle beti se pooch loon" is no yes and no no. The dialler opens, and the question waits.
         if self.deps.elder() && !step && wants_to_ask(text) && self.call_family().await {
             return;
         }
         // Only the own sentence of Dost says what a reply means. The exact words under it can come from a page, and "yes" can stand there too.
-        let asked = self.s.borrow().waiting.as_ref().and_then(|w| Some(w.question.strip_suffix(&*w.exact)?.trim_end().to_owned())).unwrap_or_default();
+        let asked = waits.own.to_string();
         let decide: &dyn Decide = &*self.deps;
         // "Nahi, iske baad gaana chalao": an answer, and a task for later.
         let (says, rest) = opening(text);
@@ -1679,7 +1727,7 @@ impl Session {
             .await;
         if self.is_waiting(id) {
             if !sure || !self.deps.allows(Model::Bulbul) {
-                self.deps.show(Show::Ask(Some(format!("{question}\n{again}"))));
+                self.deps.show(Show::Ask(Some(format!("{}\n{again}", waits.question))));
             }
             self.say(&again, &|| {}).await;
             if self.is_waiting(id) {
@@ -1766,7 +1814,7 @@ struct User<'a> {
 
 impl Confirm for User<'_> {
     fn confirm(&self, sentence: String) -> LocalBoxFuture<'_, Result<Reply>> {
-        Box::pin(async move { self.session.confirm(&sentence, "", false, self.signal).await })
+        Box::pin(async move { self.session.confirm(&sentence, "", false, false, self.signal).await })
     }
 
     fn ready(&self) -> LocalBoxFuture<'_, ()> {
@@ -1782,7 +1830,19 @@ impl Confirm for User<'_> {
     }
 
     fn confirm_exact(&self, sentence: String, exact: String) -> LocalBoxFuture<'_, Result<Reply>> {
-        Box::pin(async move { self.session.confirm(&sentence, &exact, false, self.signal).await })
+        Box::pin(async move { self.session.confirm(&sentence, &exact, false, false, self.signal).await })
+    }
+
+    fn confirm_message(&self, sentence: String, shown: String) -> LocalBoxFuture<'_, Result<Reply>> {
+        Box::pin(async move { self.session.confirm(&sentence, &shown, true, false, self.signal).await })
+    }
+
+    fn letters(&self) -> usize {
+        if self.session.deps.elder() { 300 } else { FIELD_LETTERS } // The large panel scrolls.
+    }
+
+    fn unread(&self, shown: &str) -> bool {
+        self.session.deps.elder() && foreign(shown, &self.session.language()).is_some()
     }
 
     fn trusts(&self, action: &str) -> bool {
@@ -1807,7 +1867,7 @@ impl Confirm for User<'_> {
             if self.session.s.borrow().no_step {
                 return Ok(Answer::No.into());
             }
-            let reply = self.session.confirm(&format!("{need} Tell me when I can continue."), "", true, self.signal).await?;
+            let reply = self.session.confirm(&format!("{need} Tell me when I can continue."), "", false, true, self.signal).await?;
             self.session.s.borrow_mut().no_step = matches!(reply.answer, Answer::No | Answer::Unclear);
             Ok(reply)
         })

@@ -33,7 +33,7 @@ const NO_ABOVE: f64 = 0.7;
 const PLAIN_NO: usize = 4;
 /// How many fields a question reads out, and how much of each. The user can answer before Dost has said all of it.
 const FIELDS: usize = 4;
-const FIELD_LETTERS: usize = 100;
+pub(super) const FIELD_LETTERS: usize = 100;
 const AUTHORIZED_ABOVE: f64 = 0.9;
 const INCOMPLETE_ABOVE: f64 = 0.5;
 /// Dost learns a way only when it is this sure that the way worked.
@@ -132,7 +132,7 @@ pub(super) fn sends(action: &str) -> bool {
 
 /// To whom and what: the words in the fields on the screen, as they are, for the question before they go out. "Send?" alone does not show the
 /// user that a mail has the wrong amount in it. The view never has the words of a private field.
-fn written(action: &str, view: &str) -> String {
+fn written(action: &str, view: &str, letters: usize) -> String {
     if !sends(action) {
         return String::new();
     }
@@ -150,9 +150,16 @@ fn written(action: &str, view: &str) -> String {
         if value.is_empty() || NOT.iter().any(|word| small.contains(word)) {
             return None;
         }
-        Some(if name.is_empty() { cut(value, FIELD_LETTERS) } else { format!("{}: {}", cut(name, 30), cut(value, FIELD_LETTERS)) })
+        Some(if name.is_empty() { cut(value, letters) } else { format!("{}: {}", cut(name, 30), cut(value, letters)) })
     };
     view.lines().filter_map(field).take(FIELDS).collect::<Vec<_>>().join("\n")
+}
+
+/// The words that an Enter sends, as the phone names such an action: `type "..." in the textbox "Message" and press Enter`. The view does not have them yet.
+fn typed(action: &str) -> Option<&str> {
+    let begun = action.strip_prefix("type \"").filter(|rest| rest.ends_with(" and press Enter"));
+    let rest = begun.or_else(|| action.strip_prefix("press Enter, after typing \""))?;
+    rest.rsplit_once("\" in the ").map(|(words, _)| words)
 }
 
 /// Two answers from one request: is the action hard to undo, and does it leave out something that the user said?
@@ -390,6 +397,18 @@ pub trait Confirm {
     fn confirm_exact(&self, sentence: String, exact: String) -> LocalBoxFuture<'_, Result<Reply>> {
         self.confirm(format!("{sentence}\n{exact}"))
     }
+    /// The same for the words in the fields, which go out to somebody.
+    fn confirm_message(&self, sentence: String, shown: String) -> LocalBoxFuture<'_, Result<Reply>> {
+        self.confirm_exact(sentence, shown)
+    }
+    /// How much of a field the question shows.
+    fn letters(&self) -> usize {
+        FIELD_LETTERS
+    }
+    /// The fields have words in a language that the user cannot read.
+    fn unread(&self, _shown: &str) -> bool {
+        false
+    }
     /// True when the user lets their request count as permission, and this action has not used it yet.
     fn trusts(&self, _action: &str) -> bool {
         false
@@ -462,7 +481,7 @@ impl<'a> SafetyGate<'a> {
         let view = if shown.is_empty() { None } else { self.user.look().await };
         let why = match tool.facts(args).await {
             Ok(Some(now)) if same_target(before, &now) => {
-                let now = view.map(|view| written(&before.action, &view)).filter(|now| now != shown)?;
+                let now = view.map(|view| written(&before.action, &view, self.user.letters())).filter(|now| now != shown)?;
                 format!(
                     "But the words in the fields changed after the question, so nothing was clicked, typed or sent, and that yes counts no more. The question showed:\n{shown}\nNow it is:\n{}\n\
                      Do not undo what the user wrote.",
@@ -570,14 +589,24 @@ impl Gate for SafetyGate<'_> {
                         empty_fields(&view).join("\n")
                     )));
                 }
-                if self.user.trusts(&facts.action) && part(RISK, is_authorized(self.decide, &request, &facts, &self.user.view())).await {
+                shown = written(&facts.action, &self.user.view(), self.user.letters());
+                // The user asked for a message, but these words are in a language that they cannot read. So they hear them first.
+                let entered = typed(&facts.action).filter(|words| self.user.unread(words));
+                let trusted = self.user.trusts(&facts.action) && !self.user.unread(&shown) && entered.is_none();
+                if trusted && part(RISK, is_authorized(self.decide, &request, &facts, &self.user.view())).await {
                     self.user.spend(&facts.action);
                     self.allowed.replace(Some(action));
                     return Ok(Verdict::Go);
                 }
                 let sentence = format!("I am about to {} in {}. Should I go ahead?", facts.action, facts.place);
-                shown = written(&facts.action, &self.user.view());
-                let reply = if shown.is_empty() { self.user.confirm(sentence).await? } else { self.user.confirm_exact(sentence, shown.clone()).await? };
+                let reply = if let Some(words) = entered {
+                    let sentence = format!("I am about to press Enter in {}, and that can send a message. Should I go ahead?", facts.place);
+                    self.user.confirm_message(sentence, words.to_owned()).await?
+                } else if shown.is_empty() {
+                    self.user.confirm(sentence).await?
+                } else {
+                    self.user.confirm_message(sentence, shown.clone()).await?
+                };
                 if reply.answer == Answer::Yes {
                     self.user.spend(&facts.action); // One yes is for one time, also when the request counts as a permission.
                     self.allowed.replace(Some(action));

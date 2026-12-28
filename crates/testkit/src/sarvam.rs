@@ -69,6 +69,8 @@ pub struct State {
     pub speech: VecDeque<String>,
     /// The words that become final only when the sound ends.
     pub last_words: Option<String>,
+    /// Texts with a real translation. All others only get a mark in front.
+    pub translations: Vec<(&'static str, &'static str)>,
     pub spoken: Vec<Value>,
     /// How long each sentence of the voice is, in seconds. 0 is a tenth of a second.
     pub voice_seconds: usize,
@@ -280,10 +282,11 @@ fn answer(request: &Request, state: &mut State) -> Response {
             let choice = if YES.is_match(body["state"]["reply"].as_str().unwrap_or_default()) { "yes" } else { "no" };
             reply(200, &json!({ "answers": { "answer": { "type": "choice", "choice": choice, "probabilities": { choice: 0.96 } } } }))
         }
-        "/translate" => reply(
-            200,
-            &json!({ "translated_text": format!("[{}] {}", body["target_language_code"].as_str().unwrap_or_default(), body["input"].as_str().unwrap_or_default()) }),
-        ),
+        "/translate" => {
+            let (code, text) = (body["target_language_code"].as_str().unwrap_or_default(), body["input"].as_str().unwrap_or_default());
+            let known = state.translations.iter().find(|(from, _)| *from == text).map(|(_, told)| (*told).to_owned());
+            reply(200, &json!({ "translated_text": known.unwrap_or_else(|| format!("[{code}] {text}")) }))
+        }
         "/text-to-speech/stream" => {
             if state.voice_fails {
                 return reply(500, &json!({ "error": { "message": "no voice" } }));

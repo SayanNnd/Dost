@@ -89,7 +89,7 @@ impl Session {
     fn ask_with_facts(&self, question: &str) -> String {
         let s = self.s.borrow();
         let state = match &s.waiting {
-            Some(waiting) => format!("<waiting>\n{}\n</waiting>\n\n", waiting.question),
+            Some(waiting) => format!("<waiting>\n{}\n</waiting>\n\n", waiting.asked.question),
             None if s.paused => "The task is paused.\n\n".into(),
             None => String::new(),
         };

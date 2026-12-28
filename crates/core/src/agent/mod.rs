@@ -13,6 +13,7 @@ pub mod links;
 pub mod memory_tools;
 pub mod planner;
 pub mod prompt;
+pub mod read_back;
 pub mod research;
 pub mod run;
 pub mod safety;

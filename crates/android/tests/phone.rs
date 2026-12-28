@@ -901,3 +901,65 @@ async fn a_family_member_sets_the_phone_up_in_one_go() {
     let saved = t.ask("settings", Value::Null).await.unwrap();
     assert_eq!((&saved["hasKey"], &saved["language"], &saved["trusted"]["name"]), (&json!(true), &json!("hi-IN"), &json!("Asha")));
 }
+
+/// The steps for a mail in English.
+fn english_mail(body: &'static str) -> Vec<Step> {
+    let mut plan = mail_plan();
+    plan[3] = step(move |v| Say::Tool("type", json!({ "ref": v.item("Message body"), "text": body })));
+    plan
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_message_in_another_language_is_read_back_before_it_goes_out() {
+    const ENGLISH: &str = "I will come on Sunday at 5 PM. Give 2,500 rupees to Priya.";
+    const HINDI: &str = "मैं रविवार शाम 5 बजे आऊँगी। प्रिया को 2,500 रुपये दे देना।";
+    const WRONG: &str = "मैं रविवार शाम 5 बजे आऊँगी। प्रिया को 3,500 रुपये दे देना।";
+    let spoken = |test: &Test| test.mock.state().spoken.iter().map(|body| body["text"].to_string()).collect::<String>();
+    // The request counts as permission here. But these words are not the ones of the user, so Dost asks.
+    let test = elder(json!({ "trustRequests": true })).await;
+    test.mock.state().translations.push((ENGLISH, HINDI));
+    test.mock.plan(english_mail(ENGLISH));
+    test.tell("submit", "asha@example.in ko mail karo ki main Sunday 5 baje aaungi, Priya ko 2500 de dena");
+    let question = test.see("ask", "This is the message").await;
+    assert!(question.contains(HINDI) && question.contains(ENGLISH), "both are on the screen: {question}");
+    wait_for("the voice", 10_000, async || Ok(spoken(&test).contains("प्रिया").then_some(()))).await;
+    assert!(!spoken(&test).contains("Priya") && test.sent().is_empty());
+    test.tell("submit", "haan");
+    test.see("dost", "भेज").await;
+    assert_eq!(test.sent()[0]["body"], ENGLISH);
+
+    // Mayura changes a number. Then Sarvam 105B translates.
+    let test = elder(json!({})).await;
+    test.mock.state().translations.push((ENGLISH, WRONG));
+    test.mock.state().planner.push_back(HINDI.into());
+    test.mock.plan(english_mail(ENGLISH));
+    test.tell("submit", "asha@example.in ko mail karo");
+    let question = test.see("ask", "This is the message").await;
+    assert!(question.contains(HINDI) && !question.contains("3,500"), "{question}");
+    test.tell("press", "no");
+
+    // The same for words that an Enter sends.
+    const ASKS: &str = "Please send 2,500 rupees to Priya on Sunday.";
+    const HINDI_ASKS: &str = "कृपया रविवार को प्रिया को 2,500 रुपये भेज दीजिए।";
+    let test = elder(json!({})).await;
+    test.mock.state().translations.push((ASKS, HINDI_ASKS));
+    let mut plan = mail_plan();
+    plan.truncate(3);
+    plan.push(step(|v| Say::Tool("type", json!({ "ref": v.item("Message body"), "text": ASKS, "submit": true }))));
+    test.mock.plan(plan);
+    test.tell("submit", "asha@example.in ko mail karo");
+    let question = test.see("ask", "This is the message").await;
+    assert!(question.contains("press Enter") && question.contains(HINDI_ASKS), "{question}");
+    test.tell("press", "no");
+
+    // Both are wrong. Dost says so, and never the wrong number.
+    let test = elder(json!({})).await;
+    test.mock.state().translations.push((ENGLISH, WRONG));
+    test.mock.state().planner.push_back(WRONG.into());
+    test.mock.plan(english_mail(ENGLISH));
+    test.tell("submit", "asha@example.in ko mail karo");
+    let question = test.see("ask", "without a mistake").await;
+    assert!(question.contains(ENGLISH) && !question.contains("3,500"), "{question}");
+    test.tell("press", "no");
+    assert!(test.sent().is_empty());
+}
