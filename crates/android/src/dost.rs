@@ -287,7 +287,12 @@ impl Dost {
             "settings" => self.shown(),
             "save_settings" => {
                 let saved = self.store.save(&value).await?;
-                self.settings.replace(fix(saved, &self.fixed));
+                let old = self.settings.replace(fix(saved, &self.fixed));
+                let engine = self.engine.borrow().clone().filter(|_| old.only_tone_changed(&self.settings.borrow()));
+                if let Some(engine) = engine {
+                    engine.restyle(&self.settings.borrow());
+                    return Ok(Value::Null);
+                }
                 self.show_choices();
                 self.start_engine().await;
                 Value::Null

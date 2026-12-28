@@ -200,8 +200,14 @@ $('typed').onsubmit = (event) => {
 $('examples').onclick = ({ target }) => target.closest('button') && type(target.closest('button').textContent);
 
 chrome.runtime.onMessage.addListener(({ type: kind }) => { if (kind === 'talk') talk(); });
-// New settings need a fresh start. It also ends the work and the voice that still use the old ones.
-chrome.storage.onChanged.addListener((changes) => { if (Object.keys(changes).some((key) => !['later', 'memories'].includes(key))) location.reload(); });
+// New settings need a fresh start. It also ends the work and the voice that still use the old ones. Only a new tone counts at once, in the same talk.
+chrome.storage.onChanged.addListener((changes) => {
+  const keys = Object.keys(changes).filter((key) => !['later', 'memories'].includes(key));
+  if (!keys.length) return;
+  if (keys.some((key) => !['profanity', 'funny'].includes(key))) return location.reload();
+  for (const key of keys) settings[key] = changes[key].newValue;
+  engine.restyle(settings);
+});
 
 await engine.start();
 if (await canTalk()) engine.listen();

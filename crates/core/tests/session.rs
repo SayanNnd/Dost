@@ -821,3 +821,18 @@ async fn a_plain_no_counts_also_right_after_the_words_yes_or_no() {
     });
     assert_eq!(world.sent.get(), 0);
 }
+
+#[tokio::test]
+async fn a_new_tone_counts_from_the_next_answer_in_the_same_talk() {
+    let (session, world) = setup([now(say("Namaste.")), now(say("Arre!")), now(say("Theek."))], "yes", 0.0, Voice::Quick);
+    let ask = async |words: &str, style: &str| {
+        session.set_style(style.into());
+        session.submit(words).await;
+        world.read.borrow().clone()
+    };
+    assert!(!ask("hello", "").await.contains("STYLE"));
+    let read = ask("kaise ho", "STYLE one").await;
+    assert!(read.contains("STYLE one") && read.contains("hello") && read.contains("Namaste."), "{read}");
+    let read = ask("aur batao", "STYLE two").await;
+    assert!(read.contains("STYLE two") && !read.contains("STYLE one") && read.contains("kaise ho"), "{read}");
+}

@@ -119,6 +119,12 @@ impl Dost {
         self.0.clone().start().await;
     }
 
+    /// The user changed only the tone. The talk goes on, and the next answer has it.
+    pub fn restyle(&self, settings: JsValue) {
+        let settings: Settings = serde_wasm_bindgen::from_value(settings).unwrap_or_default();
+        self.0.restyle(&settings);
+    }
+
     pub fn talk(&self) {
         let engine = self.0.clone();
         wasm_bindgen_futures::spawn_local(async move { engine.talk().await });

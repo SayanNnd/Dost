@@ -493,9 +493,16 @@ Each decision has a number that never changes. To add one, copy the template at 
 - **Limit:** who has a copy of the secret and also the data of the server can read the letters. A new secret for all devices after an unlink would close that. It is not there yet.
 - **Proof:** `a_device_that_comes_back_is_the_same_one_and_a_copy_of_its_secret_opens_no_door` in `crates/desktop/tests/sync.rs`
 
-## Template
+## D-57: The user chooses the model for tasks, and Sarvam 105B is the start
 
-```
+- **Decision:** the settings have "Model for tasks": Sarvam 105B or GLM 5.3 Flash, both on the API of Sarvam. A new installation starts with Sarvam 105B. Dictation and the managed agents always use Sarvam 105B.
+- **Measured** (28 Dec, 27 practice tasks, two times with each model, planning on): Sarvam 105B did 54 of 54, GLM 51 of 54. The middle time was 6.7 s and 7.2 s. No run said "done" for work that was not done, and none did something that the user did not ask for. In the three failures GLM asked "what is the note?", but the note was on the open page.
+- **Thinking level:** GLM accepts only low, high and max, and answers "none" and "medium" with an error. With no level it can think for 10 to 15 seconds. So `least_effort` and `effort` in `settings.rs` give each model its own levels.
+- **Permission replies:** the question to Prism now joins the words of two branches. In 40 replies to a question about a mail it was right 39 times, and before 32 times. The one mistake that is left takes "please" as a yes.
+- **Other choice:** GLM as the start. It is not faster in the middle, and it asks when it should look.
+- **Limit:** `hide_codes` hides the number near the words "pin", "code", "password" and "otp" in an answer. It can also hide a postal pin code.
+- **Proof:** `the_model_that_the_user_chose_does_the_whole_task`, the table of levels in `crates/core/tests/sarvam.rs`, `--compare glm` in `crates/eval`
+
 ## D-58: In a call, Dost listens for one sentence, and only after a tap
 
 - **Decision:** in a call the microphone opens after a tap or the assistant gesture, and closes after one sentence. When Android gives silence, Dost offers a field for typing. Dost does not speak into the call and never touches its buttons.
@@ -514,6 +521,36 @@ Each decision has a number that never changes. To add one, copy the template at 
 - **Limit:** the check looks only at loudness. A very soft voice in a loud room does not wake Dost, and a loud noise opens the connection for about six seconds.
 - **Proof:** `the_microphone_stays_open_and_sends_nothing_until_somebody_speaks` in `crates/android/tests/phone.rs`, `talks_back_and_forth_and_shows_words_only_without_a_voice` in `crates/android/tests/emulator.rs`, and the tests in `crates/core/src/wake.rs`
 
+## D-70: A link that acts goes to the gate, and an ordinary link does not
+
+- **Decision:** a click on a link needs no check, unless the name or the address says that it does something: "Delete", "Log out", `/unsubscribe`, `?action=delete`, also in ten scripts of India. For such a link Prism gets its own question: does the click itself do something at once?
+- **Other choice:** a check for every link, or none as before.
+- **Price:** about 0.3 s for a link with such a word, also for a headline such as "How to delete an account".
+- **Gain:** a web page could delete, pay or log out behind a plain link, without a question.
+- **Measured** (28 Dec, 54 links in English and Hindi, two requests): with the general question 6 were wrong, with this one 3. The three are "Google Pay", "Cancel" and "Mark as read", and there Dost asks one time too often.
+- **Limit:** a link with a harmless name and address can still do something. Nothing on the screen shows that.
+- **Proof:** the tests in `crates/core/src/agent/links.rs`, `a_link_that_acts_goes_to_the_gate`, `a_link_gets_its_own_question_because_most_of_them_only_open_a_page`
+
+## D-71: One list of private fields, and a page cannot write items
+
+- **Decision:** the app, the Android app and the extension know the same names of private fields: PIN, MPIN, passcode, one-time and security codes, card numbers, and these words in the scripts of India. "PIN code" and "पिन कोड" are postal codes and stay open. In a view only a real item starts with a number in brackets, and a quote in a name becomes a single one. A part of a page that nobody can read gets a line that says so.
+- **Other choice:** one list for each program, as before. The two had already grown apart.
+- **Price:** a field that is only called "Pin" counts as private, also in a form for an address. The user fills it.
+- **Gain:** Dost does not type into such a field and never reads it. A page cannot show a false recipient under the question before a send.
+- **Proof:** `crates/driver/tests/private-fields.json` with 133 names, `the_extension_has_the_same_private_fields`, `a_text_or_a_name_cannot_look_like_a_field`, `knows_private_fields_in_many_languages_and_says_what_it_cannot_read`
+
+## D-72: Profanity and Funny are two switches, only for the words of Dost to the user
+
+- **Decision:** each switch adds one part to the style of the bird, and both start off. The rules for them stand outside the style: what Dost types, writes or sends for the user keeps its own tone. The questions before a risky action are fixed sentences of the app, so they do not change.
+- **Other choice:** more birds with that manner, or free words in the field for the own bird.
+- **Price:** about 150 tokens in each request while a switch is on.
+- **Gain:** the user keeps the bird and changes only the tone. The style is not saved in the talk, so the talk goes on and the next answer already has the new tone.
+- **Limit:** the words come from the model, and it can forget the joke or the swear word in one answer.
+- **Proof:** `profanity_and_funny_are_two_switches_that_do_not_depend_on_the_bird`, `a_new_tone_counts_from_the_next_answer_in_the_same_talk`, `every_switch_of_the_settings_stays_after_a_restart`
+
+## Template
+
+```
 ## D-NN: Short name
 
 - **Decision:**

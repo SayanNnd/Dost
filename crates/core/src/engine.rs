@@ -186,13 +186,14 @@ impl Engine {
         if settings.habits.checklist {
             tools.push(Checklist::tool());
         }
-        let system = system.to_owned() + &prompt::habits(settings.habits) + &settings.about_user() + &settings.style();
+        let system = system.to_owned() + &prompt::habits(settings.habits) + &settings.about_user();
+        let style = settings.style();
         let language = settings.language.clone();
         let conversation = crate::rt::unique();
         timing::listen(&emit);
         let link =
             Rc::new(Link { settings, conversation, place, later, memory, emit, voice: RefCell::new(None), voice_id: Cell::new(0), reader: RefCell::default() });
-        Rc::new(Self {
+        let engine = Rc::new(Self {
             session: Session::new(link.clone(), &language, &system, tools),
             link,
             ears: RefCell::new(Ears::Closed),
@@ -202,7 +203,14 @@ impl Engine {
             failures: Cell::new(0),
             hold: RefCell::new(None),
             closed: Signal::new(),
-        })
+        });
+        engine.session.set_style(style);
+        engine
+    }
+
+    /// The user changed only the tone. The talk and the task go on, and the next answer has it.
+    pub fn restyle(&self, settings: &Settings) {
+        self.session.set_style(settings.style());
     }
 
     pub fn set_reader(&self, reader: Reader) {

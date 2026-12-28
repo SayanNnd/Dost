@@ -225,6 +225,8 @@ fn add(to: &mut String, line: &str) {
 
 struct Inner {
     messages: Vec<Message>,
+    /// How Dost talks now, for the end of the system prompt. It is not in `messages`, so a change counts from the next answer, also in an open task.
+    style: String,
     run: Option<Run>,
     waiting: Option<Waiting>,
     saying: Option<(u64, Rc<str>)>,
@@ -346,6 +348,7 @@ impl Session {
             moved: Notify::new(),
             s: RefCell::new(Inner {
                 messages: vec![Message::System(system.to_owned())],
+                style: String::new(),
                 run: None,
                 waiting: None,
                 saying: None,
@@ -382,6 +385,11 @@ impl Session {
 
     pub fn busy(&self) -> bool {
         self.s.borrow().run.is_some()
+    }
+
+    /// The talk goes on, and the next answer has the new style.
+    pub fn set_style(&self, style: String) {
+        self.s.borrow_mut().style = style;
     }
 
     /// Dost teaches now. Without the tool for it, such as in the extension, there are no lessons.
@@ -1349,7 +1357,7 @@ impl Session {
     }
 }
 
-/// Sarvam 105B, with the language that the user asked for. It is a part of the system prompt, so it is no new message in the task.
+/// Sarvam 105B, with the style of now and the language that the user asked for. Both are a part of the system prompt, so they are no new message in the task.
 struct Speaker<'a> {
     session: &'a Session,
     /// The language that the model knew about in its last request.
@@ -1360,6 +1368,9 @@ impl Chat for Speaker<'_> {
     fn chat<'a>(&'a self, mut request: ChatRequest<'a>) -> LocalBoxFuture<'a, Result<ChatReply>> {
         let wanted = self.session.s.borrow().wanted;
         self.told.set(wanted);
+        if let Some(system) = request.messages.first_mut() {
+            system.content.to_mut().push_str(&self.session.s.borrow().style);
+        }
         if let (Some(code), Some(system)) = (wanted, request.messages.first_mut()) {
             let name = language_name(code);
             system.content.to_mut().push_str(&format!(

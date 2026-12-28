@@ -1049,8 +1049,12 @@ impl Dost {
     async fn save(self: &Rc<Self>, change: &Value) -> Result<()> {
         let saved = self.store.save(change).await?;
         let start_with_computer = saved.start_with_computer;
-        let old_size = self.settings.borrow().size.clone();
-        self.settings.replace(fix(saved, &self.fixed));
+        let old = self.settings.replace(fix(saved, &self.fixed));
+        let engine = self.engine.borrow().clone().filter(|_| old.only_tone_changed(&self.settings.borrow()));
+        if let Some(engine) = engine {
+            engine.restyle(&self.settings.borrow());
+            return Ok(());
+        }
         if !self.settings.borrow().background_jobs {
             self.jobs.stop();
         }
@@ -1063,7 +1067,7 @@ impl Dost {
         let size = self.settings.borrow().size.clone();
         windows::resize_overlay(&self.app, &size);
         self.start_engine().await;
-        if size != old_size && self.has_key() {
+        if size != old.size && self.has_key() {
             // The user sees the new size at once.
             self.open_overlay();
             self.hide_soon();

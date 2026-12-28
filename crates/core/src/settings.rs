@@ -73,6 +73,9 @@ pub struct Settings {
     /// The changes of the user, for each bird on its own.
     pub sounds: BTreeMap<String, Sound>,
     pub custom: Custom,
+    /// Dost swears a lot, and Dost jokes a lot. The two do not depend on each other or on the bird, and both are only for its own words to the user.
+    pub profanity: bool,
+    pub funny: bool,
     /// How large the floating window is: small, medium or large. Everything else counts as medium.
     pub size: String,
     pub start_with_computer: bool,
@@ -130,6 +133,8 @@ impl Default for Settings {
             mascot: "bulbul".into(),
             sounds: BTreeMap::new(),
             custom: Custom::default(),
+            profanity: false,
+            funny: false,
             size: "medium".into(),
             start_with_computer: true,
             api_base: "https://api.sarvam.ai".into(),

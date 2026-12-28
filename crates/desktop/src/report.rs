@@ -113,7 +113,7 @@ impl Report {
             "language": settings.language, "reasoning": settings.reasoning, "planning": settings.planning, "memory": settings.memory, "pictures": settings.pictures,
             "riskCheck": settings.risk_check, "speechInput": settings.speech_input, "spokenReplies": settings.spoken_replies, "screens": settings.screens,
             "backgroundLookup": settings.background_lookup, "replyReader": settings.reply_reader, "dictation": settings.dictation,
-            "mcpGate": settings.mcp_gate, "freefall": settings.freefall,
+            "mcpGate": settings.mcp_gate, "freefall": settings.freefall, "chatModel": settings.chat_model, "profanity": settings.profanity, "funny": settings.funny,
         });
         format!(
             "Dost {} on {} {}\nDisplays: {}\nSettings: {on}\n\n{}",

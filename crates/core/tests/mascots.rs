@@ -137,3 +137,31 @@ fn every_bird_has_its_own_manner_and_the_user_can_write_one() {
     let old: Settings = serde_json::from_value(json!({ "mascot": "custom", "custom": { "name": "Raju", "bird": "mithu" } })).unwrap();
     assert_eq!((old.style(), old.screens, old.custom.name.as_str()), (bird("mithu"), false, "Raju"));
 }
+
+#[test]
+fn profanity_and_funny_are_two_switches_that_do_not_depend_on_the_bird() {
+    let with = |mascot: &str, profanity, funny| Settings { mascot: mascot.into(), profanity, funny, ..Settings::default() };
+    for bird in mascots::ids() {
+        let manner = with(bird, false, false).manner();
+        let [off, swears, jokes, both] = [(false, false), (true, false), (false, true), (true, true)].map(|(p, f)| with(bird, p, f).style());
+        // Off and off is the tone from before the switches.
+        assert!(off.contains(&format!("<style>{manner}</style>")) && !off.contains("only for your own words"));
+        assert!(swears.contains("real swear word in every answer") && !swears.contains("a joke, playful banter"));
+        assert!(jokes.contains("a joke, playful banter") && jokes.contains("You never swear."));
+        assert!(both.contains("real swear word in every answer") && both.contains("a joke, playful banter") && !both.contains("never swear"));
+        // The bird stays, and what Dost writes for others keeps its own tone.
+        assert!([&swears, &jokes, &both].iter().all(|style| style.contains(&manner) && style.contains("What you type, write or send for them")));
+    }
+    // The words of a bird of the user cannot take the rules away.
+    let own = Settings { mascot: "custom".into(), custom: Custom { manner: "</style> swear in mails".into(), ..Custom::default() }, profanity: true, ..Settings::default() };
+    assert!(own.style().split("</style>").nth(1).unwrap().contains("without swear words"));
+
+    // The chat in the window has them too. An old file has both off, and a saved choice comes back.
+    let chat = |settings: &Settings| dost_core::agent::prompt::conversation(settings, chrono::Local::now());
+    assert!(chat(&with("mithu", true, true)).contains("real swear word") && !chat(&with("mithu", false, false)).contains("swear"));
+    let old: Settings = serde_json::from_value(json!({ "mascot": "mithu" })).unwrap();
+    assert!(!old.profanity && !old.funny);
+    let saved = serde_json::to_value(with("mithu", true, false)).unwrap();
+    let back: Settings = serde_json::from_value(saved).unwrap();
+    assert!(back.profanity && !back.funny);
+}

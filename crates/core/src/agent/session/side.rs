@@ -68,7 +68,7 @@ impl Session {
     pub(super) async fn answer_beside(&self, question: &str) {
         self.beside(async |signal| {
             let ask = self.ask_with_facts(question);
-            let mut system = PROMPT.to_owned();
+            let mut system = PROMPT.to_owned() + &self.s.borrow().style;
             if let Some(code) = self.s.borrow().wanted {
                 system.push_str(&format!("\n- The user asked you to talk to them in {}, so answer in it, in its own script.", language_name(code)));
             }
