@@ -137,7 +137,7 @@ object Dost {
         // The user already has a key: the first page must not wait for the engine to know it.
         app.getSharedPreferences("dost", Context.MODE_PRIVATE).run {
             hasKey = getBoolean("hasKey", false)
-            choice = JSONObject().put("elder", getBoolean("elder", false)).put("language", getString("language", ""))
+            choice = JSONObject().put("elder", getBoolean("elder", false)).put("language", getString("language", "")).put("size", getString("size", ""))
         }
         Calls.follow(app) { inCall ->
             tapped = false
@@ -453,7 +453,7 @@ object Dost {
                 hasKey = choice.getBoolean("hasKey")
                 voice = choice.getBoolean("voice")
                 if (!voice) written = true
-                context.getSharedPreferences("dost", Context.MODE_PRIVATE).edit().putBoolean("hasKey", hasKey).putBoolean("elder", elder).putString("language", choice.optString("language")).apply()
+                context.getSharedPreferences("dost", Context.MODE_PRIVATE).edit().putBoolean("hasKey", hasKey).putBoolean("elder", elder).putString("language", choice.optString("language")).putString("size", choice.optString("size")).apply()
                 return changed()
             }
             "due" -> closed = false

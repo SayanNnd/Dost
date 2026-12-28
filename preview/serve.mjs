@@ -48,7 +48,7 @@ const server = createServer(async (request, response) => {
     let body = await readFile(file);
     if (type === 'text/html') body = String(body).replace('<head>', '<head>\n  <script src="/preview/fake.js"></script>');
     // The Android app adds the same files: Pages.kt.
-    if (new URL(request.url, 'http://localhost').searchParams.has('phone')) body = body.replace('</head>', '<link rel="stylesheet" href="/mobile/page/phone.css">\n<script defer src="/mobile/page/words.js"></script>\n<script defer src="/mobile/page/phone.js"></script>\n</head>');
+    if (new URL(request.url, 'http://localhost').searchParams.has('phone')) body = body.replace('</head>', '<link rel="stylesheet" href="/mobile/page/phone.css">\n<script defer src="/mobile/page/words.js"></script>\n<script defer src="/mobile/page/phone.js"></script>\n<script defer src="/mobile/page/family.js"></script>\n</head>');
     send(type, body);
   } catch (error) {
     response.writeHead(500).end(String(error));

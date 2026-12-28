@@ -557,6 +557,15 @@ Each decision has a number that never changes. To add one, copy the template at 
 - **Limit:** Android can delay the first alarm by some minutes. A phone that is off says nothing. On a locked phone Dost speaks and shows a notification, but the large panel comes only after the phone is open. Nobody has tested it on a real phone over a day.
 - **Proof:** `a_reminder_of_elder_mode_speaks_again_and_only_a_clear_answer_is_done` in `crates/core/tests/session.rs`, `a_reminder_is_done_only_when_the_user_says_so` in `crates/core/tests/elder.rs`, `a_daily_reminder_that_the_user_puts_off_comes_soon_and_also_tomorrow` in `crates/core/tests/later.rs`, and `a_reminder_for_a_medicine_waits_for_ho_gaya_and_says_what_it_is_not` in `crates/android/tests/phone.rs`
 
+## D-66: A family member sets the phone up in one go
+
+- **Decision:** "Set up for Maa or Papa" is on the first page of the tour and in the settings of elder mode. It has four short pages: the name and the key of Sarvam, the language and the letters, the trusted person, and the accessibility service. Dost tries a new key with one short sentence of the voice before it goes on. The first three pages save in one step at the end of the third, with elder mode on. The page for the accessibility service has three small drawings and a button that opens the settings of Android. While they are open, the voice says the steps in the chosen language.
+- **Other choice:** the tour with eight steps, and the settings after it. Or a setup from another phone.
+- **Price:** the family must still make a key at Sarvam and paste it by hand. The drawings show the common words of Android, and some phones use others.
+- **Gain:** the parent never sees a key or a page of settings. A setup that somebody stops halfway changes nothing.
+- **Limit:** Android lets no app turn on an accessibility service by itself, so this step stays. Nobody has done the setup with it on a phone of another maker.
+- **Proof:** `a_family_member_sets_the_phone_up_in_one_go` in `crates/android/tests/phone.rs`, and pictures of all pages in Chromium with 360 px (28 December 2026)
+
 ## Template
 
 ```

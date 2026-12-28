@@ -71,7 +71,7 @@ class Pages(private val activity: MainActivity) : WebView(activity) {
 
     private fun run(script: String) = evaluateJavascript(script, null)
 
-    private fun state() = JSONObject().put("hands", HandsService.now != null).put("busy", Dost.busy).put("listening", Dost.listening).put("muted", Dost.muted).put("assistant", Assistant.chosen(activity)).put("elder", Dost.elder).put("language", Dost.choice.optString("language"))
+    private fun state() = JSONObject().put("hands", HandsService.now != null).put("busy", Dost.busy).put("listening", Dost.listening).put("muted", Dost.muted).put("assistant", Assistant.chosen(activity)).put("elder", Dost.elder).put("language", Dost.choice.optString("language")).put("size", Dost.choice.optString("size"))
 
     private fun reply(id: Long, error: String? = null) = run("window.dostReply?.(${JSONObject().put("type", "reply").put("payload", JSONObject().put("id", id).putOpt("error", error))})")
 
@@ -247,7 +247,7 @@ class Pages(private val activity: MainActivity) : WebView(activity) {
         private const val HOST = "dost.invalid"
         private const val HOME = "https://$HOST"
         private const val POLICY = "default-src 'self'; img-src 'self' blob:; style-src 'self' 'unsafe-inline'"
-        private const val ADDED = "<link rel=\"stylesheet\" href=\"/page/phone.css\">\n<script defer src=\"/page/words.js\"></script>\n<script defer src=\"/page/phone.js\"></script>"
+        private const val ADDED = "<link rel=\"stylesheet\" href=\"/page/phone.css\">\n<script defer src=\"/page/words.js\"></script>\n<script defer src=\"/page/phone.js\"></script>\n<script defer src=\"/page/family.js\"></script>"
         private val TYPES = mapOf("html" to "text/html", "css" to "text/css", "js" to "text/javascript", "woff2" to "font/woff2", "svg" to "image/svg+xml")
     }
 }

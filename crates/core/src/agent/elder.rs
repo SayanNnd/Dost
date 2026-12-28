@@ -188,6 +188,11 @@ pub fn wants_to_ask(text: &str) -> bool {
     all.len() <= 10 && (any(ASK) || any(HEAR) && any(FIRST)) && !refused
 }
 
+/// "Set up for Maa or Papa": the voice says these steps while the settings of Android are open, because then no page of Dost is in view.
+/// The names in the settings are not the same on every phone, so the steps say both that are common.
+pub const HANDS_GUIDE: &str = "Now let Dost use the apps. Go down on this page, and tap \"Installed apps\" or \"Downloaded apps\". Then tap \"Dost\". \
+    Turn on the switch, and tap \"Allow\". Then go back to Dost.";
+
 /// The end of the prompt in elder mode. It is about the words only, and gives no permission.
 pub const MANNER: &str = "\n\nWho you talk to\n\
     - The user is an older person who may not see or hear well, and who may not know the words of a phone. \

@@ -122,6 +122,7 @@
 
   $('speech').after(make(`<section id="elder" data-group="you"><h2>Elder mode</h2><div class="rows">
     <label class="check"><input name="elder" type="checkbox"> <span>A simple Dost with large buttons<small>For a parent or a grandparent. One large button to talk, large letters, labels in the language that you chose above, and more time to finish a sentence. "Phir se bolo" and "dheere bolo" repeat the last answer at once.</small></span></label>
+    <label id="larger-row" class="check" hidden><input id="larger" type="checkbox"> <span>Very large letters</span></label>
     <div id="trusted" hidden><h3>Someone you trust</h3><p>One person, such as a daughter or a neighbour. Dost shows a button to call them after "Is this a fraud?" and before a risky step. You start the call. Dost never calls or writes to them by itself, and never tells them what you do. The name and the number stay on this phone.</p>
     <label>Name <input id="trusted-name" class="field" maxlength="40" autocomplete="off"></label>
     <label>Phone number <input id="trusted-number" class="field" type="tel" maxlength="20" autocomplete="off"></label>
@@ -129,6 +130,10 @@
     <p id="trusted-state" role="status"></p>
     <label class="check"><input id="trusted-missed" type="checkbox"> <span>Offer to call this person after a missed reminder<small>When you do not answer a reminder five times, Dost shows a button to call this person. It never calls by itself. A reminder of Dost is not a medical device: it can come late, or not at all when the phone is off. For a medicine, somebody must also look.</small></span></label></div>
     </div></section>`));
+  const chosen = $('form').elements;
+  // The PC has three sizes of letters for its pages. Here the largest one is for elder mode.
+  const larger = $('larger');
+  larger.addEventListener('change', () => { chosen.size.value = larger.checked ? 'large' : 'medium'; }); // The form saves it after this.
   const person = { name: $('trusted-name'), number: $('trusted-number'), missed: $('trusted-missed') };
   const trust = async (name, number, done) => {
     try {
@@ -178,9 +183,11 @@
     const code = chosen === 'auto' ? navigator.language.split('-')[0] : chosen;
     return labels[labels.near?.[code] ?? code]?.[name] ?? name;
   };
-  const showElder = (on, language, listening) => {
+  const showElder = (on, language, size, listening) => {
     speaks = language;
-    $('trusted').hidden = !on;
+    document.body.dataset.letters = size ?? '';
+    $('trusted').hidden = $('larger-row').hidden = !on;
+    larger.checked = size === 'large';
     document.body.toggleAttribute('data-elder', Boolean(on));
     $('elder-talk').lastElementChild.dataset.label = listening ? 'Listening' : 'Tap and talk';
     $('elder-talk').classList.toggle('hears', Boolean(listening));
@@ -198,10 +205,9 @@
   addEventListener('hashchange', () => requestAnimationFrame(fitWords));
   window.__TAURI__.core.invoke('settings', { value: null }).then(({ trusted }) => { [person.name.value, person.number.value, person.missed.checked] = [trusted?.name ?? '', trusted?.number ?? '', Boolean(trusted?.missed)]; }, nothing);
   // The preview has no Kotlin that tells this.
-  const chosen = $('form').elements;
   if (!native) {
-    window.__TAURI__.core.invoke('settings', { value: null }).then(({ elder, language }) => showElder(elder, language));
-    $('form').addEventListener('change', () => showElder(chosen.elder.checked, chosen.language.value));
+    window.__TAURI__.core.invoke('settings', { value: null }).then(({ elder, language, size }) => showElder(elder, language, size));
+    $('form').addEventListener('change', () => showElder(chosen.elder.checked, chosen.language.value, chosen.size.value));
   }
 
   // ---------------------------------------------------------------- the tour
@@ -263,8 +269,8 @@
   // ---------------------------------------------------------------- what Kotlin tells
 
   /** `hands`: the accessibility service runs. `busy` and `listening`: what Dost does now. */
-  window.dostState = ({ hands, busy, listening, muted, assistant, elder, language }) => {
-    if (native) showElder(elder, language, listening);
+  window.dostState = ({ hands, busy, listening, muted, assistant, elder, language, size }) => {
+    if (native) showElder(elder, language, size, listening);
     $('assistant-state').textContent = assistant ? 'Dost is your assistant.' : 'Dost is not your assistant yet.';
     $('open-assistant').textContent = assistant ? 'Change the default assistant' : 'Set Dost as default assistant';
     $('hands-off').hidden = hands;

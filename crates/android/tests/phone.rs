@@ -878,3 +878,26 @@ async fn a_reminder_for_a_medicine_waits_for_ho_gaya_and_says_what_it_is_not() {
     test.see("dost", "Yaad dila dunga").await;
     assert!(test.mock.state().bodies.iter().any(|body| body.contains("not a medical device")));
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_family_member_sets_the_phone_up_in_one_go() {
+    let (mock, folder) = (Mock::start().await, tempfile::tempdir().unwrap());
+    let fixed = json!({ "apiBase": mock.url });
+    let t = Test::open(mock, folder, &fixed);
+    // What "Set up for Maa or Papa" sends, all of it at once.
+    let all = json!({
+        "apiKey": "test-key", "userName": "Nani", "language": "bn-IN", "size": "large", "elder": true,
+        "trusted": { "name": "Asha", "number": "98300 12345", "missed": true },
+    });
+    t.ask("save_settings", all).await.unwrap();
+    let choices = t.see("choices", "\"size\":\"large\"").await;
+    assert!(["\"hasKey\":true", "\"elder\":true", "bn-IN", "98300 12345"].iter().all(|part| choices.contains(part)), "{choices}");
+    // Then the voice says the steps in the settings of Android, in the new language and without a chat model.
+    t.ask("say_hands", Value::Null).await.unwrap();
+    t.see("dost", "[bn-IN] Now let Dost use the apps").await;
+    assert!(!t.mock.state().requests.iter().any(|r| r.starts_with("sarvam-105b")));
+    // A second setup needs no key.
+    t.ask("save_settings", json!({ "apiKey": "", "language": "hi-IN" })).await.unwrap();
+    let saved = t.ask("settings", Value::Null).await.unwrap();
+    assert_eq!((&saved["hasKey"], &saved["language"], &saved["trusted"]["name"]), (&json!(true), &json!("hi-IN"), &json!("Asha")));
+}

@@ -781,15 +781,16 @@ impl Engine {
         self.session.announce(words).await;
     }
 
-    /// Only the button of the user saves this. `detail` is the amount of a bill, the time of a visit or the subject of a letter, and
-    /// `date` is the day, as 2027-01-05.
-    pub async fn remind_paper(&self, kind: documents::Kind, issuer: &str, detail: &str, date: &str) -> Result<Task> {
-        let day = chrono::NaiveDate::parse_from_str(date, "%Y-%m-%d").map_err(|_| crate::Error::new("Choose the date first."))?;
-        self.save_reminder(&reminder(kind, issuer, detail, day), day).await
+    /// The steps for the accessibility service, aloud and in the language of the user.
+    pub async fn guide_hands(&self) {
+        let words = self.session.translated(elder::HANDS_GUIDE).await;
+        self.session.announce(&words).await;
     }
 
-    async fn save_reminder(&self, what: &str, day: chrono::NaiveDate) -> Result<Task> {
-        let task = self.link.later.remind(what, day_before(day, rt::now_ms())).await?;
+    /// Only the button of the user saves this. `date` is the last date of the bill, as 2027-01-05.
+    pub async fn remind_bill(&self, issuer: &str, amount: &str, date: &str) -> Result<Task> {
+        let due = chrono::NaiveDate::parse_from_str(date, "%Y-%m-%d").map_err(|_| crate::Error::new("Choose the last date first."))?;
+        let task = self.link.later.remind(&reminder(issuer, amount, due), day_before(due, rt::now_ms())).await?;
         self.link.show_later().await;
         Ok(task)
     }

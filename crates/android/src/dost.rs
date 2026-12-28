@@ -350,10 +350,17 @@ impl Dost {
                 spawn_local(async move { if elder { engine.tell_paper(&paper, &words).await } else { engine.announce(&words).await } });
                 answer
             }
-            "save_reminder" => {
-                let kind = serde_json::from_value(value["kind"].clone()).unwrap_or_default();
-                json!(engine()?.remind_paper(kind, &text(&value, "issuer"), &text(&value, "detail"), &text(&value, "date")).await?)
+            "say_hands" => {
+                let this = self.clone();
+                // The settings of Android open now. The page does not wait for the voice.
+                spawn_local(async move {
+                    if let Some(engine) = this.ready().await {
+                        engine.guide_hands().await;
+                    }
+                });
+                Value::Null
             }
+            "save_reminder" => json!(engine()?.remind_bill(&text(&value, "issuer"), &text(&value, "amount"), &text(&value, "date")).await?),
             _ => return Err(Error::new(format!("The app has no command {name}."))),
         })
     }
@@ -380,7 +387,7 @@ impl Dost {
         let settings = self.settings.borrow();
         let look = json!({
             "hasKey": self.has_key(), "voice": settings.allows(Model::Bulbul), "id": settings.mascot, "custom": settings.custom,
-            "elder": settings.elder, "language": settings.language, "trusted": settings.trusted,
+            "elder": settings.elder, "language": settings.language, "size": settings.size, "trusted": settings.trusted,
         });
         self.screen.show(&json!({ "type": "choices", "payload": look }));
     }

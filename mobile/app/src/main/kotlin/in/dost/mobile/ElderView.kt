@@ -25,24 +25,23 @@ class ElderView(context: Context) : ScrollView(context) {
             share = .34
             isNestedScrollingEnabled = true // It scrolls inside this one.
         }
-        if (narrow) for (row in listOf(R.id.elder_row, R.id.elder_last)) find<LinearLayout>(row).apply {
-            orientation = LinearLayout.VERTICAL
-            for (i in 0 until childCount) getChildAt(i).layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { if (i > 0) topMargin = dp(12) }
-        }
         press(R.id.elder_yes) { if (Dost.question == null && Dost.lesson != null) Dost.stopAll() else Dost.press("yes") }
         press(R.id.elder_no) { Dost.press("no") }
         press(R.id.elder_talk) { Talk.toggle(context) }
         press(R.id.elder_again) { Dost.again() }
         press(R.id.elder_slower) { Dost.again(slow = true) }
         press(R.id.elder_fraud) { Dost.submit(Words.of("Is this a fraud?")) }
-        press(R.id.elder_family) { runCatching { Hands.dial(context, Dost.trusted.second) } } // A tablet has no dialler.
-        press(R.id.elder_police) { runCatching { Hands.dial(context, "1930") } }
+        press(R.id.elder_family) { runCatching { Hands.dialler(context, Dost.trusted.second) } } // A tablet has no dialler.
+        press(R.id.elder_police) { runCatching { Hands.dialler(context, "1930") } }
         press(R.id.elder_home) { Talk.home(context) }
         press(R.id.elder_end) { Talk.end(context) }
     }
 
+    /** "Very large letters" of the setup. The letter size of Android counts on top of it. */
+    private val larger get() = if (Dost.choice.optString("size") == "large") 1.25f else 1f
+
     /** Large letters need the whole width for each button. */
-    private val narrow get() = resources.configuration.run { fontScale > 1.2f || screenWidthDp < 340 }
+    private val narrow get() = resources.configuration.run { fontScale * larger > 1.2f || screenWidthDp < 340 }
 
     /** At the largest letters of Android the buttons need more room than a small phone has. Then this scrolls, and the app in front stays in view a little. */
     override fun onMeasure(width: Int, height: Int) {
@@ -62,7 +61,7 @@ class ElderView(context: Context) : ScrollView(context) {
 
     /** One long word can be wider than the phone at the largest letters. It gets smaller and never breaks in the middle. */
     private fun TextView.fit(sp: Float, sides: Int) {
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, sp)
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, sp * larger)
         val wide = resources.displayMetrics.widthPixels
         val room = if (this in halves && !narrow) (wide - dp(44)) / 2 - dp(26) else wide - dp(sides)
         val long = text.split(' ').maxOf { paint.measureText(it) }
@@ -82,10 +81,20 @@ class ElderView(context: Context) : ScrollView(context) {
     private fun write(id: Int, words: String, color: Int) = find<TextView>(id).apply {
         text = words
         setTextColor(color)
-        if (id == R.id.elder_state) fit(22f, 132)
+        if (id == R.id.elder_state) fit(22f, 132) else setTextSize(TypedValue.COMPLEX_UNIT_SP, 24f * larger)
+    }
+
+    /** A new letter size of the settings counts at once, so this is not only for the start. */
+    private fun stack() {
+        if (narrow) for (row in listOf(R.id.elder_row, R.id.elder_last)) find<LinearLayout>(row).apply {
+            if (orientation == LinearLayout.VERTICAL) return@apply
+            orientation = LinearLayout.VERTICAL
+            for (i in 0 until childCount) getChildAt(i).layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { if (i > 0) topMargin = dp(12) }
+        }
     }
 
     fun draw() {
+        stack()
         val look = Birds.look(Dost.choice)
         val (cream, raised) = context.getColor(R.color.cream) to context.getColor(R.color.raised)
         find<BirdView>(R.id.elder_bird).show(look, Dost.state, Dost.listening)
