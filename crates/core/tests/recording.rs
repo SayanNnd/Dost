@@ -29,6 +29,9 @@ fn a_number_that_nobody_said_as_a_number_is_marked() {
     // Ravi is not in the note, so there is nothing to look at.
     assert_eq!(note.check, [check("Asha", true), check("5 January", false), check("₹1,240", true), check("3", false)]);
     assert!(note.left_out.is_empty());
+    // "10:00" and "10" are the same time.
+    let note = read_note(&json!({ "text": "Milte hain 10 baje.", "transcript": "Milte hain 10:00 baje.", "output": { "text": "{}" } }));
+    assert!(note.left_out.is_empty(), "{note:?}");
 }
 
 #[test]

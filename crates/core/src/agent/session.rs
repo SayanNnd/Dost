@@ -41,11 +41,18 @@ use crate::{
     Error, LocalBoxFuture, Result, Signal,
     languages::can_be_in,
     memory::{Kind, Memo, Memory, advice, hide_codes},
-    sarvam::chat::{ChatReply, ChatRequest},
+    rt::{ms, sleep},
+    sarvam::{
+        chat::{ChatReply, ChatRequest, Think},
+        documents::ascii_digit,
+    },
     settings::{Habits, Model},
 };
 
+/// How long after a sentence of Dost its echo can still arrive, when nobody knows when the talking began.
 const ECHO_TAIL_MS: f64 = 1500.0;
+/// The same from the first sound. Sarvam needs up to 0.45 s to notice it, and a wireless speaker plays later.
+const ECHO_LAG_MS: f64 = 700.0;
 /// How long the answer to a question inside a lesson still belongs to that lesson.
 const LESSON_WAIT_MS: f64 = 120_000.0;
 /// How long the list waits for the end of a sentence that the user began while Dost talked.
@@ -72,6 +79,8 @@ pub struct Began {
     /// The question that was open then.
     question: Option<u64>,
     at: f64,
+    /// Sarvam heard the first sound. Without it, `at` is the time of the words.
+    seen: bool,
 }
 
 /// True when the microphone heard Dost's own voice and not the user.
@@ -84,7 +93,23 @@ pub fn is_echo(heard: &str, spoken: &str) -> bool {
 
 /// The same, also when Saaras wrote the words in other letters than Dost.
 fn comes_back(heard: &str, spoken: &str) -> bool {
-    is_echo(heard, spoken) || sounds_like(heard, spoken)
+    (is_echo(heard, spoken) || sounds_like(heard, spoken)) && !adds_to(heard, spoken)
+}
+
+/// The user says the words of a question again and puts their own to them: "haan, bhej do", or 7 and not 5. A microphone does not do that.
+fn adds_to(heard: &str, spoken: &str) -> bool {
+    // In "haan ya nahi boliye" Dost says the word itself, so there it proves nothing.
+    let answers = opening(heard).0.is_some() && !words(spoken).iter().any(|word| opening(word).0.is_some());
+    let digits = |text: &str| text.chars().map(ascii_digit).filter(char::is_ascii_digit).collect::<String>();
+    let said = digits(spoken);
+    // "पाँच" can come back as 5, so a number is new only beside other ones.
+    answers || !said.is_empty() && words(heard).iter().any(|word| !said.contains(&digits(word)))
+}
+
+/// Word for word a part of what Dost said.
+fn is_quote(heard: &str, spoken: &str) -> bool {
+    let (got, said) = (words(heard), words(spoken));
+    !got.is_empty() && said.windows(got.len()).any(|part| part == got)
 }
 
 /// A short, plain refusal. It needs no model, and a wrong guess here only stops an action.
@@ -236,6 +261,13 @@ struct Waiting {
 const YES_NO: (&str, &str) = ("Yes, do it", "No");
 /// Under a reminder that only wants to be seen.
 const SEEN: (&str, &str) = ("OK", "Close");
+/// Under a task that another device can start.
+const SKIP: (&str, &str) = ("OK", "Skip it");
+
+/// The user wants something else in the moment of a reminder.
+fn wants(reply: Option<Reply>) -> Option<String> {
+    reply.filter(|reply| reply.answer == Answer::Change).map(|reply| reply.text)
+}
 
 /// Only the words of a reminder ask for nothing. All other words with buttons are a question.
 fn talk_of(buttons: (&str, &str)) -> Talk {
@@ -292,6 +324,8 @@ struct Inner {
     unasked: Option<u64>,
     saying: Option<(u64, Rc<str>)>,
     said_at: f64,
+    /// When words of the user made Dost quiet the last time.
+    quiet_at: f64,
     last_said: Rc<str>,
     /// What the user wants now: the planner, the gate and the check of the result all get this. It ends with the task.
     request: String,
@@ -463,6 +497,7 @@ impl Session {
                 unasked: None,
                 saying: None,
                 said_at: f64::NEG_INFINITY,
+                quiet_at: f64::NEG_INFINITY,
                 last_said: "".into(),
                 request: String::new(),
                 fresh: Fresh::default(),
@@ -535,23 +570,36 @@ impl Session {
         if comes_back(text, &saying) {
             return true;
         }
-        self.s.borrow_mut().cut = true;
+        let now = self.deps.clock();
+        {
+            let mut s = self.s.borrow_mut();
+            (s.cut, s.quiet_at) = (true, now);
+        }
         self.deps.hush();
         false
     }
 
     /// The user begins to talk now.
     pub fn begins(&self) -> Began {
-        Began { question: self.s.borrow().waiting.as_ref().map(|w| w.id), at: self.deps.clock() }
+        Began { question: self.s.borrow().waiting.as_ref().map(|w| w.id), at: self.deps.clock(), seen: true }
+    }
+
+    /// Words came, and nobody noticed when they began.
+    pub fn began_unseen(&self) -> Began {
+        Began { seen: false, ..self.begins() }
     }
 
     /// The microphone heard Dost and not the user.
     pub fn is_own_voice(&self, text: &str, began: Began) -> bool {
         let s = self.s.borrow();
+        let late = if began.seen { ECHO_LAG_MS } else { ECHO_TAIL_MS };
         let own = match &s.saying {
+            // The first words made Dost quiet, so somebody talks.
+            _ if began.seen && s.quiet_at >= began.at => is_quote(text, &s.last_said),
             Some((_, saying)) => comes_back(text, saying),
-            // The echo of the last sentence begins while Dost still talks. How long Sarvam then waits for the end of it does not matter.
-            None => (self.deps.clock() - s.said_at < ECHO_TAIL_MS || began.at < s.said_at) && comes_back(text, &s.last_said),
+            // The echo of the last sentence begins while Dost still talks. How long Sarvam then waits for the end of it does not matter. Who
+            // begins later answers, and can use the same words: "Ravi ko" or "baad mein".
+            None => began.at - s.said_at < late && comes_back(text, &s.last_said),
         };
         // A plain no to an open question always counts, also when Dost just said "yes or no". A yes gives a permission, so it counts only when it
         // cannot be the voice of Dost.
@@ -561,7 +609,7 @@ impl Session {
 
     /// A complete sentence from the microphone.
     pub async fn heard(&self, text: &str, language: Option<&str>) {
-        self.heard_since(text, language, self.begins()).await;
+        self.heard_since(text, language, self.began_unseen()).await;
     }
 
     /// The same, when it is known when the user began.
@@ -1158,7 +1206,7 @@ impl Session {
             if reply.is_some() {
                 settled.await;
             }
-            None
+            wants(reply)
         };
         self.tell(SEEN, &format!("Reminder: {what}."), gone, seen).await;
     }
@@ -1168,12 +1216,12 @@ impl Session {
     pub async fn point_to(&self, task: &str, device: &str, gone: impl Future<Output = ()>, skipped: impl Future<Output = ()>) -> bool {
         let sentence = format!("It is time for this task: {task}. You can start it here: {device}.");
         let skip = async |reply: Option<Reply>| {
-            if reply.is_some_and(|reply| reply.answer == Answer::No) {
+            if reply.as_ref().is_some_and(|reply| reply.answer == Answer::No) {
                 skipped.await;
             }
-            None
+            wants(reply)
         };
-        self.tell(("OK", "Skip it"), &sentence, gone, skip).await
+        self.tell(SKIP, &sentence, gone, skip).await
     }
 
     /// Elder mode: says the reminder again and again until the user says "ho gaya" or "baad mein", but not for ever. `then` learns how it ended.
@@ -1208,15 +1256,17 @@ impl Session {
     }
 
     /// After a reminder that nobody answered: the offer to call the trusted person. Dost calls nobody, and the offer ends by itself, or with `gone`.
-    pub async fn offer_family(&self, what: &str, nag: Nag, gone: impl Future<Output = ()>) {
-        let Some(tool) = self.tools.iter().find(|tool| tool.name == CALL_FAMILY) else { return };
-        let call = async |reply: Option<Reply>| match reply {
-            Some(Reply { answer: Answer::Yes, .. }) => {
-                let _ = tool.run(Args::new()).await;
-                None
+    /// True when the user says that it is done now.
+    pub async fn offer_family(&self, what: &str, nag: Nag, gone: impl Future<Output = ()>) -> bool {
+        let Some(tool) = self.tools.iter().find(|tool| tool.name == CALL_FAMILY) else { return false };
+        let done = Cell::new(false);
+        let call = async |reply: Option<Reply>| {
+            match &reply {
+                Some(Reply { answer: Answer::Yes, .. }) => drop(tool.run(Args::new()).await),
+                Some(Reply { answer: Answer::No, text }) => done.set(is_done(text, what) == Some(true)),
+                _ => {}
             }
-            Some(Reply { answer: Answer::Change, text }) => Some(text),
-            _ => None,
+            wants(reply)
         };
         let sentence = format!("Nobody answered this reminder: {what}. Do you want to call someone you trust?");
         let ends = async {
@@ -1226,6 +1276,7 @@ impl Session {
             }
         };
         self.tell(OFFER, &sentence, ends, call).await;
+        done.get()
     }
 
     /// `then` gets the reply, or None when a stop came first. When it returns words, the user wants that now, and it comes before the list.
@@ -1744,21 +1795,25 @@ impl Session {
         let plain = is_no(text) || ends_all(text);
         let buttons = self.s.borrow().waiting.as_ref().map(|w| w.buttons);
         let (reminder, offer) = (buttons == Some(REMINDER), buttons == Some(OFFER));
+        let done = is_done(text, &asked);
         let answer = if plain || says == Some(false) && later.is_some() {
             Answer::No
-        } else if let Some(done) = is_done(text).filter(|_| reminder) {
+        } else if let Some(done) = done.filter(|_| reminder) {
             if done { Answer::Yes } else { Answer::No }
+        } else if offer && done == Some(true) {
+            Answer::No // "Haan, le li": nobody needs a call now. `offer_family` reads the words again.
         } else if offer && says == Some(true) {
             Answer::Yes // It only opens the dialler.
         } else if reminder || offer {
             // "Theek hai" can also mean "I will take it". So only the fixed words above and the button say that it is done.
-            match read_reminder_reply(decide, &asked, text).await {
+            match read_reminder_reply(decide, &asked, text, offer).await {
                 Ok(Answer::Yes) if reminder => Answer::Unclear,
                 other => other.unwrap_or(Answer::Unclear),
             }
         } else if step {
             // Nothing is allowed here, so words that Prism cannot read go to the model.
-            read_step_reply(decide, &asked, text).await.unwrap_or(Answer::Change)
+            let unread = if buttons.is_some_and(|buttons| [SEEN, SKIP].contains(&buttons)) { Answer::Unclear } else { Answer::Change };
+            read_step_reply(decide, &asked, text).await.unwrap_or(unread)
         } else {
             read_reply(decide, &asked, text).await.unwrap_or(Answer::Unclear)
         };

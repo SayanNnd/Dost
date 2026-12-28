@@ -28,12 +28,17 @@ pub struct Compared {
     pub draft: String,
 }
 
-/// "₹1,550.00", "1,550/-" and "Rs. १,५५०" in paise. None when the text has no amount, more than one, or one below zero.
+/// "₹1,550.00", "1,550/-" and "Rs. १,५५०" in paise. None when the text has no amount, more than one, one below zero, or a credit ("CR").
 pub fn paise(amount: &str) -> Option<i64> {
-    if amount.split_once(['-', '−']).is_some_and(|(_, rest)| rest.chars().any(char::is_numeric)) {
+    let credit = amount.to_lowercase().split(|c: char| !c.is_alphabetic()).any(|word| word == "cr" || word == "credit");
+    if credit || amount.split_once(['-', '−']).is_some_and(|(_, rest)| rest.chars().any(char::is_numeric)) {
         return None;
     }
-    let plain: String = amount.chars().map(ascii_digit).filter(|c| *c != ',').collect();
+    let mut plain: String = amount.chars().map(ascii_digit).filter(|c| *c != ',').collect();
+    // "₹.50" is half a rupee, and "Rs.50" is fifty.
+    if let Some(rest) = plain.trim_start().strip_prefix("₹.").filter(|rest| rest.starts_with(|c: char| c.is_ascii_digit())) {
+        plain = format!("0.{rest}");
+    }
     let mut found = plain.split(|c: char| !c.is_ascii_digit() && c != '.').map(|part| part.trim_matches('.')).filter(|part| !part.is_empty());
     let (number, None) = (found.next()?, found.next()) else { return None };
     let (whole, part) = number.split_once('.').unwrap_or((number, ""));

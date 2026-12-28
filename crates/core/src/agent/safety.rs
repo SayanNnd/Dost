@@ -358,22 +358,36 @@ pub async fn read_step_reply(decide: &dyn Decide, question: &str, reply: &str) -
     read(decide, question, reply, ask, "The step is done, or the assistant can continue.").await
 }
 
-static REMINDER_REPLY: LazyLock<Value> = LazyLock::new(|| {
+fn reminder_reply(yes: &str, no: &str, change: &str) -> Value {
     json!({ "answer": {
         "type": "choice",
         "instructions": "The assistant reminded the user of something. What does the reply mean? The reply can be in any Indian language or in English.",
         "criteria": {
-            "yes": "They say that they did it already, or agree.",
-            "no": "Later, not now, not yet, or a refusal.",
-            "change": "They want the assistant to do something for them: open or play something, call or write to somebody, search, buy, or help with a problem.",
+            "yes": yes,
+            "no": no,
+            "change": change,
             "unclear": "Only noise, a greeting, a question about the reminder, or talk to another person in the room.",
         },
     } })
-});
+}
 
 /// The same for a reminder. The user can also ask for something else then, and that is a request.
-pub async fn read_reminder_reply(decide: &dyn Decide, question: &str, reply: &str) -> Result<Answer> {
-    let answers = decide.decide(json!({ "question": question, "reply": reply }), REMINDER_REPLY.clone());
+/// `offer`: nobody answered it, and Dost asks if the user wants to call the trusted person.
+pub async fn read_reminder_reply(decide: &dyn Decide, question: &str, reply: &str, offer: bool) -> Result<Answer> {
+    let ask = if offer {
+        reminder_reply(
+            "They want the call now, such as \"call karo\" or \"phone laga do\", also when they name a person.",
+            "No call: not now, not needed, a refusal, or they say that they did what the reminder was for.",
+            "They want something that is no call: open or play something, write to somebody, search, buy, or help with a problem.",
+        )
+    } else {
+        reminder_reply(
+            "They say that they did it already, or agree.",
+            "Later, not now, not yet, or a refusal.",
+            "They want the assistant to do something for them: open or play something, call or write to somebody, search, buy, or help with a problem.",
+        )
+    };
+    let answers = decide.decide(json!({ "question": question, "reply": reply }), ask);
     Ok(Answer::parse(answers.await?["answer"]["choice"].as_str().ok_or_else(|| Error::new("Prism sent no choice."))?))
 }
 

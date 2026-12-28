@@ -301,7 +301,9 @@ async fn ruko_kal_nahi_parson_makes_dost_quiet_and_the_new_day_needs_its_own_yes
             tick().await;
             assert_eq!(world.did(), [format!("type {old}"), format!("type {new}")]);
             assert!(asked().contains("parson 5 baje") && !asked().contains("kal 5 baje"), "Dost reads the new day back: {}", asked());
+            let voice = world.talks.take().unwrap(); // Nobody talks into the last sentence, so it ends by itself.
             session.press(Answer::Yes);
+            voice.notify_waiters();
         });
     });
     assert_eq!(world.did(), [format!("type {old}"), format!("type {new}"), format!("send {new}")]);

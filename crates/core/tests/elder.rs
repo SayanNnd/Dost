@@ -79,19 +79,24 @@ fn a_reminder_is_done_only_when_the_user_says_so() {
     for language in ["hi", "bn", "ta", "te", "mr", "gu", "kn", "ml", "pa", "or"] {
         for (label, done) in [("It is done", true), ("Later", false)] {
             let words = labels[language][label].as_str().unwrap();
-            assert_eq!(is_done(words), Some(done), "{words}");
+            assert_eq!(is_done(words, ""), Some(done), "{words}");
         }
     }
-    for done in ["ho gaya", "Haan, le li", "dawai kha li beta", "हाँ हो गया", "Done.", "I'm done", "Dawai ho gayi", "I have taken it"] {
-        assert_eq!(is_done(done), Some(true), "{done}");
+    for done in ["ho gaya", "Haan, le li", "dawai kha li beta", "हाँ हो गया", "Done.", "I'm done", "Dawai ho gayi", "I have taken it", "Maine BP ki dawai le li", "मैंने दवाई खा ली"] {
+        assert_eq!(is_done(done, "Reminder: BP ki dawai"), Some(true), "{done}");
+    }
+    // The words of the reminder can stand beside it, and no other ones.
+    assert_eq!((is_done("Khana kha liya", "It is time: khana khana"), is_done("Bijli ka bill bhar diya", "Bijli ka bill")), (Some(true), Some(true)));
+    for other in ["Khana kha liya", "खाना खा लिया", "Chai le li", "Ravi ne le li", "Alarm band kar diya", "Reminder cancel kar diya"] {
+        assert_eq!(is_done(other, "It is time: BP ki dawai"), None, "{other}");
     }
     for later in ["baad mein", "abhi nahi li", "ho gaya nahi", "thodi der baad", "not yet", "नहीं ली", "not done", "I haven't taken it", "never taken", "half done"] {
-        assert_eq!(is_done(later), Some(false), "{later}");
+        assert_eq!(is_done(later, ""), Some(false), "{later}");
     }
     // The medicine ran out, it got late, and it is lost.
     let gone = ["dawai khatam ho gayi", "der ho gayi", "dawai gum ho gayi", "దవా మందు అయిపోయింది"];
     for other in ["kya ho gaya", "ho gaya kya?", "Ravi ko bolo ho gaya", "haan", "kaun si dawai", ""].into_iter().chain(gone) {
-        assert_eq!(is_done(other), None, "{other}");
+        assert_eq!(is_done(other, ""), None, "{other}");
     }
     for medicine in ["BP ki dawai", "Insulin lena hai", "दवाई", "மாத்திரை சாப்பிடணும்"] {
         assert!(about_medicine(medicine), "{medicine}");

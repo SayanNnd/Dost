@@ -36,6 +36,7 @@ fn money_private_values_fraud_and_questions_keep_the_voice_of_dost() {
         "कार्ड नंबर यहाँ लिखिए।",
         "பில் கட்டணம் நாளைக்கு.",
         "Bhej doon?",
+        "Bhej doon? Haan ya na boliye.",
         "क्या मैं भेज दूँ? ",
     ] {
         assert!(!may_be_family(Talk::Answer, bad), "{bad}");

@@ -162,17 +162,20 @@ pub enum Reminded {
     Gone,
 }
 
-/// "Ho gaya" is true and "baad mein" is false. None: a model must read it. When both are there, it is not done.
-pub fn is_done(text: &str) -> Option<bool> {
-    // The user says what they did.
-    const DID: &str = "le li|le liya|kha li|kha liya|kha chuka|kha chuki|le chuka|le chuki|laga li|laga liya|kar diya|kar liya|taken|i took|\
-        ले ली|ले लिया|खा ली|खा लिया|खा चुका|खा चुकी|ले चुका|ले चुकी|लगा ली|लगा लिया|कर दिया|कर लिया|খেয়েছি|খেয়ে নিয়েছি|சாப்பிட்டேன்|சாப்பிட்டாச்சு|\
+/// "Ho gaya" is true and "baad mein" is false. None: a model must read it. When both are there, it is not done. `reminder` is what Dost said.
+pub fn is_done(text: &str, reminder: &str) -> Option<bool> {
+    // The user says what they did. "Khana kha liya" and "Ravi ne le li" say nothing about the medicine, so only the words of the reminder, a
+    // medicine and small words may stand beside them.
+    const DID: &str = "le li|le liya|kha li|kha liya|kha chuka|kha chuki|le chuka|le chuki|pi li|pi liya|laga li|laga liya|kar diya|kar liya|bhar diya|de diya|bhej diya|taken|i took|\
+        पी ली|पी लिया|भर दिया|दे दिया|भेज दिया|ले ली|ले लिया|खा ली|खा लिया|खा चुका|खा चुकी|ले चुका|ले चुकी|लगा ली|लगा लिया|कर दिया|कर लिया|খেয়েছি|খেয়ে নিয়েছি|சாப்பிட்டேன்|சாப்பிட்டாச்சு|\
         వేసుకున్నాను|घेतली|घेतलं|લઈ લીધી|ತಗೊಂಡೆ|കഴിച്ചു|ਲੈ ਲਈ|ଖାଇଲି";
     // "It is done". The same words can also say that the medicine ran out, is lost, or that it got late. So nothing else may stand beside them.
     const OVER: &str = "ho gaya|ho gayi|ho gya|it is done|its done|it s done|all done|done|finished|हो गया|हो गई|হয়ে গেছে|முடிஞ்சது|முடிந்தது|అయిపోయింది|झालं|झाले|થઈ ગયું|\
         ಆಯ್ತು|ಆಯಿತು|കഴിഞ്ഞു|ਹੋ ਗਿਆ|ହୋଇଗଲା";
     const BESIDE: &str = "haan han haa ha ji yes yeah ok okay ab abhi sab kaam dawai dawa dava goli medicine beta beti bas toh to theek hai it is all already i am m हाँ हां जी अब अभी सब \
         काम दवाई दवा गोली बेटा बेटी बस तो ठीक है হ্যাঁ ஆமா ஆமாம் అవును हो હા ಹೌದು അതെ ਹਾਂ ਜੀ ହଁ";
+    const MINE: &str = "i have ve had my the just now them pill pills tablets both maine mene mai main meri mera apni apna ki ka ke wali wala dono saari sari bhi मैंने मैने मैं मेरी \
+        मेरा अपनी अपना की का के वाली वाला दोनों सारी भी আমি நான் నేను मी મેં ನಾನು ഞാൻ ਮੈਂ ମୁଁ";
     const LATER: &str = "not|never|haven|hasn|didn|don|half|forgot|aadha|aadhi|bhool|bhul|आधा|आधी|भूल|baad mein|baad me|thodi der|der baad|later|not yet|not now|nahi|nahin|abhi khati|abhi khata|abhi leti|abhi leta|बाद में|थोड़ी देर|नहीं|পরে|না|\
         அப்புறம்|பிறகு|இல்லை|இன்னும்|తర్వాత|లేదు|ఇంకా|नंतर|नाही|પછી|નથી|ನಂತರ|ಆಮೇಲೆ|ಇಲ್ಲ|പിന്നീട്|പിന്നെ|ഇല്ല|ਬਾਅਦ ਵਿੱਚ|ਨਹੀਂ|ପରେ|ନାହିଁ";
     // "Kya ho gaya?" is a question, and "Ravi ko bolo ho gaya" is a task.
@@ -182,21 +185,23 @@ pub fn is_done(text: &str) -> Option<bool> {
         return None;
     }
     let all = format!(" {} ", all.join(" "));
-    let any = |list: &str| list.split('|').any(|one| all.contains(&format!(" {one} ")));
-    if any(LATER) {
+    if LATER.split('|').any(|one| all.contains(&format!(" {one} "))) {
         return Some(false);
     }
     // The words that are left when one of the phrases is gone.
-    let over = OVER.split('|').filter_map(|one| all.split_once(&format!(" {one} "))).any(|(before, after)| {
-        let mut rest = before.split_whitespace().chain(after.split_whitespace());
-        rest.all(|word| has(BESIDE, word))
-    });
-    (over || any(DID)).then_some(true)
+    let alone = |list: &str, beside: &dyn Fn(&str) -> bool| {
+        let mut rests = list.split('|').filter_map(|one| all.split_once(&format!(" {one} ")));
+        rests.any(|(before, after)| before.split_whitespace().chain(after.split_whitespace()).all(beside))
+    };
+    let small = |word: &str| has(BESIDE, word);
+    let about = words(reminder);
+    let own = |word: &str| small(word) || has(MINE, word) || about_medicine(word) || about.iter().any(|w| w == word);
+    (alone(OVER, &small) || alone(DID, &own)).then_some(true)
 }
 
 /// A reminder for a medicine gets a warning: Dost is no medical device.
 pub fn about_medicine(text: &str) -> bool {
-    const MEDICINE: &str = "dawa dava medicine tablet goli insulin injection syrup capsule bp sugar दवा दवाई गोली इंसुलिन टैबलेट ওষুধ ঔষধ மருந்து மாத்திரை మందు మాత్ర औषध गोळी દવા ಔಷಧ ಮಾತ್ರೆ \
+    const MEDICINE: &str = "dawa dava medicine tablet goli insulin injection syrup capsule bp sugar बीपी शुगर दवा दवाई गोली इंसुलिन टैबलेट ওষুধ ঔষধ மருந்து மாத்திரை మందు మాత్ర औषध गोळी દવા ಔಷಧ ಮಾತ್ರೆ \
         മരുന്ന് ഗുളിക ਦਵਾਈ ਗੋਲੀ ଔଷଧ";
     words(text).iter().any(|w| !w.starts_with("dawat") && MEDICINE.split_whitespace().any(|start| w.starts_with(start))) // "Dawat" is a feast.
 }

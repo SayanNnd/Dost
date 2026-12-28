@@ -84,6 +84,11 @@ fn the_month_of_a_bill_is_the_one_in_which_its_period_ends() {
     for (month, name) in (1..).zip(hindi) {
         assert_eq!(read_month(&format!("{name} 2026")), Some(day(2026, month, 1)), "{name}");
     }
+    // "माह" is "month", and "फ्लैट" is a flat.
+    for printed in ["माह 12/2026", "मेरा 12/2026", "फ्लैट 12/2026"] {
+        assert_eq!(read_date(printed), None, "{printed}");
+    }
+    assert_eq!(read_month("5 मे 2026"), Some(day(2026, 5, 1)));
     for printed in ["", "2026", "November", "this month", "13/2026"] {
         assert_eq!(read_month(printed), None, "{printed}");
     }

@@ -363,8 +363,59 @@ fn the_echo_of_dost_is_found_also_in_other_letters() {
     for user in ["Ruko kal", "With not tomor", "Ek min", "Many mee", "Naliki illa", "Date galat", "Ruko. Kal nahi.", "Meaning meeting", "Kal nahi parso", "Nahi nahi", "mat bhejo", "Asha ko bhejo", "Ruko"] {
         assert!(!sounds_like(user, said), "{user}");
     }
+    // An answer has the words of the question too: क्या मैं यह भेज दूँ and "haan bhej do" have the same sounds from the middle of a word.
+    for (user, question) in [("Haan bhej do", "क्या मैं यह भेज दूँ?"), ("Haan bhej do", "Kya main yeh bhej doon?"), ("Haan kar do", "क्या मैं यह कर दूँ?")] {
+        assert!(!sounds_like(user, question), "{user}");
+    }
     let tamil = "நான் ரவிக்கு இந்த மெயிலை அனுப்பப் போகிறேன்";
     assert!(sounds_like("Naan Ravikku", tamil) && !sounds_like("Vendaam niruthu", tamil));
+}
+
+/// The user answers with the words of the question. The microphone hears the same words when Dost says them.
+#[tokio::test]
+async fn an_answer_with_the_words_of_dost_is_no_echo() {
+    let finish = Rc::new(Notify::new());
+    let (session, _world) = setup([now(say("Kya main Ravi ko kal 5 baje call karoon?"))], "yes", 0.0, Voice::Until(finish.clone()));
+    join!(session.submit("x"), async {
+        tick().await;
+        for (heard, own) in [
+            ("Kya main Ravi ko", true),
+            ("Ravi ko kal 5 baje call karoon", true),
+            ("Haan, Ravi ko kal 5 baje call karo", false),
+            ("Ravi ko kal 7 baje call karo", false),
+        ] {
+            assert_eq!(session.is_own_voice(heard, session.begins()), own, "{heard}");
+        }
+        // The first words made Dost quiet, so somebody talks. After that only a quote is still an echo.
+        let began = session.begins();
+        assert!(!session.heard_partial("Asha ko kal"));
+        assert!(!session.is_own_voice("Asha ko kal 5 baje call karoon", began));
+        assert!(session.is_own_voice("Ravi ko kal 5 baje", began));
+        finish.notify_one();
+    });
+
+    // Dost asks for these words itself. Who begins after its voice is the user.
+    let nag = Nag { every_ms: 5000, times: 3, offer_ms: 5000 };
+    let (session, _world) = setup([], "unclear", 0.0, Voice::Quick);
+    let how = Cell::new(None);
+    join!(session.remind_until("BP ki dawai", nag, pending(), async |end| how.set(Some(end))), async {
+        tick().await;
+        session.heard("or say later", None).await;
+        assert!(how.get().is_none(), "the end of the sentence, from the microphone");
+        sleep(Duration::from_millis(800)).await;
+        session.heard_since("say later", None, session.begins()).await;
+    });
+    assert_eq!(how.get(), Some(Reminded::Later));
+}
+
+#[tokio::test]
+async fn a_wish_in_the_moment_of_a_reminder_is_not_lost() {
+    let (session, world) = setup([now(say("Theek hai."))], "change", 0.0, Voice::Quick);
+    join!(session.remind("bijli ka bill", pending(), async { world.settled.set(world.settled.get() + 1) }), async {
+        tick().await;
+        session.submit("Asha ko phone karo").await;
+    });
+    assert_eq!((world.settled.get(), world.requests.borrow().len()), (1, 1));
 }
 
 #[tokio::test]

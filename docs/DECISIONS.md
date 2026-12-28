@@ -700,6 +700,7 @@ Each decision has a number that never changes. To add one, copy the template at 
 
 - **Decision:** when Sarvam hears that somebody begins to talk into a sentence of Dost, the voice goes down to a fifth at once. The first two words of the user then make it quiet. After 4.5 s without words it is normal again.
 - **The own voice:** the first words of Saaras come in Latin letters in every language ("Main Ravi" for मैं रवि). So `echo.rs` compares the consonants, in the order in which Dost says them. After three echoes of its own voice, Dost does not go down any more: the microphone hears it too well there.
+- **An answer is no echo:** people answer with the words of the question ("Haan, bhej do"). So a sentence counts when it brings a yes, a no or another number, when its first words made Dost quiet, or when it began 0.7 s after the voice of Dost. While Dost still talks, its exact words ("Ravi ko") are taken for an echo: say them again after it.
 - **Other choice:** quiet at the first sound. Then a door or a cough ends a sentence.
 - **Measured** (28 Dec, 7 made-up sentences in Hindi, Tamil and English into a question of Dost, real Saaras). The voice of Dost was mixed into the microphone, as an echo canceller leaves it:
 
@@ -714,7 +715,7 @@ Each decision has a number that never changes. To add one, copy the template at 
 - **No yes by accident:** an interruption takes the approval back, and the changed message gets a new question. A "haan" that began before the question opened does not count.
 - **Voice Agents of Sarvam:** not used. An agent can only be made by hand in their dashboard, and it needs its own key and the numbers of the organisation and the workspace. So #42 part 3 improves the present way, and the comparison with a Voice Agents session is open.
 - **Limit:** made-up voices and an added echo, no real room.
-- **Proof:** `the_echo_of_dost_is_found_also_in_other_letters`, `ruko_kal_nahi_parson_makes_dost_quiet_and_the_new_day_needs_its_own_yes`, `a_correction_that_does_not_arrive_leaves_the_mail_unsent`
+- **Proof:** `the_echo_of_dost_is_found_also_in_other_letters`, `ruko_kal_nahi_parson_makes_dost_quiet_and_the_new_day_needs_its_own_yes`, `a_correction_that_does_not_arrive_leaves_the_mail_unsent`, `an_answer_with_the_words_of_dost_is_no_echo`
 
 ## D-80: In Chrome, one worker does the sync
 

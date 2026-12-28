@@ -142,6 +142,10 @@ pub struct Engine {
     began: Cell<Option<Began>>,
     /// How often the microphone heard Dost and not the user.
     echoes: Cell<u32>,
+    /// The present sentence counts already.
+    echoed: Cell<bool>,
+    /// How often Dost began to talk low.
+    softs: Cell<u32>,
     last_active: Cell<i64>,
     always_on: Cell<bool>,
     failures: Cell<u32>,
@@ -253,6 +257,8 @@ impl Engine {
             ear: Cell::new(0),
             began: Cell::default(),
             echoes: Cell::default(),
+            echoed: Cell::default(),
+            softs: Cell::default(),
             last_active: Cell::new(0),
             always_on: Cell::new(false),
             failures: Cell::new(0),
@@ -368,7 +374,10 @@ impl Engine {
                     }
                 }
             };
-            self.session.offer_family(&task.task, Nag::default(), next).await;
+            if self.session.offer_family(&task.task, Nag::default(), next).await {
+                let _ = self.link.later.settle(task, rt::now_ms()).await;
+                self.link.show_later().await;
+            }
         }
     }
 
@@ -489,6 +498,7 @@ impl Engine {
         match heard {
             Heard::SpeechStart => {
                 self.began.set(Some(self.session.begins()));
+                self.echoed.set(false);
                 self.active();
                 self.soften();
                 self.still_speaks();
@@ -509,7 +519,7 @@ impl Engine {
             Heard::Final { text, language } => {
                 self.active();
                 self.emit(Event::Live(String::new()));
-                let began = self.began.take().unwrap_or_else(|| self.session.begins());
+                let began = self.began.take().unwrap_or_else(|| self.session.began_unseen());
                 if self.session.is_own_voice(&text, began) {
                     return self.own_voice();
                 }
@@ -530,17 +540,22 @@ impl Engine {
             return;
         }
         self.link.soft(true);
-        let (engine, sentence) = (self.clone(), self.link.voice_id.get());
+        self.softs.set(self.softs.get() + 1);
+        let (engine, sentence, soft) = (self.clone(), self.link.voice_id.get(), self.softs.get());
         rt::spawn(async move {
             rt::sleep(rt::ms(SOFT_MS)).await;
-            if engine.link.voice_id.get() == sentence {
+            // A second voice in the same sentence has its own time.
+            if (engine.link.voice_id.get(), engine.softs.get()) == (sentence, soft) {
                 engine.link.soft(false);
             }
         });
     }
 
     fn own_voice(&self) {
-        self.echoes.set(self.echoes.get() + 1);
+        // The first words, more words and the end of one sentence are one echo.
+        if !self.echoed.replace(true) {
+            self.echoes.set(self.echoes.get() + 1);
+        }
         self.link.soft(false);
     }
 
@@ -553,7 +568,7 @@ impl Engine {
 
     /// Elder mode: "Ravi ko" and, after some seconds, "call karo" are one request. Dost begins when no next part comes.
     fn join(self: &Rc<Self>, text: String, language: Option<String>) {
-        let began = self.began.take().unwrap_or_else(|| self.session.begins());
+        let began = self.began.take().unwrap_or_else(|| self.session.began_unseen());
         // The last sentence of Dost comes back here only after some seconds. It must not become a part of what the user says.
         if self.session.is_own_voice(&text, began) {
             self.own_voice();
@@ -588,7 +603,7 @@ impl Engine {
             }
             let Some(parts) = engine.parts.take() else { return };
             engine.emit(Event::Live(String::new()));
-            let began = parts.began.unwrap_or_else(|| engine.session.begins());
+            let began = parts.began.unwrap_or_else(|| engine.session.began_unseen());
             engine.session.heard_since(&parts.words.join(" "), parts.language.as_deref(), began).await;
         });
     }

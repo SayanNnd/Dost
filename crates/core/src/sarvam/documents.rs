@@ -20,8 +20,21 @@ pub const MOST_BYTES: usize = 10 * 1024 * 1024;
 /// Below this, Dost asks the user to check a value.
 const SURE: f64 = 0.9;
 const MONTHS: [&str; 12] = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
-/// How the same months begin in Hindi and Marathi. One month has more than one spelling, such as सितंबर and सितम्बर.
-const HINDI_MONTHS: [&str; 12] = ["जन", "फ", "मार", "अप", "म", "जून", "जुल", "अग", "सित", "अक", "नव", "दिस"];
+/// How the same months begin in Hindi and Marathi. One month has more than one spelling, such as सितंबर and सितम्बर. It can also be printed short.
+const HINDI_MONTHS: [&str; 12] = [
+    "जन जनव जाने",
+    "फर फरव फेब",
+    "मार्च",
+    "अप्र एप्र",
+    "मई मे",
+    "जून",
+    "जुल",
+    "अग अगस ऑग",
+    "सित सप्ट",
+    "अक्ट अक्तू ऑक्ट",
+    "नव नवं नवम नोव्ह",
+    "दिस डिस",
+];
 
 /// How often Dost asks if Sarvam is ready, and when it gives up.
 #[derive(Debug, Clone, Copy)]
@@ -258,16 +271,19 @@ pub(crate) fn ascii_digit(c: char) -> char {
 
 /// Day first, as in India. None when the printed words do not name one day for sure.
 pub fn read_date(printed: &str) -> Option<NaiveDate> {
-    let plain = printed.chars().map(ascii_digit).collect::<String>().to_lowercase();
-    // The virama and the dot below are parts of a Hindi word, not a space.
-    let parts: Vec<&str> = plain.split(|c: char| !c.is_alphanumeric() && !matches!(c, '\u{93c}' | '\u{94d}')).filter(|part| !part.is_empty()).collect();
+    // "फ़रवरी" and "फरवरी" are the same word.
+    let plain = printed.chars().map(ascii_digit).collect::<String>().to_lowercase().replace('\u{93c}', "").replace('\u{95e}', "फ");
+    // The virama is a part of a Hindi word, not a space.
+    let parts: Vec<&str> = plain.split(|c: char| !c.is_alphanumeric() && c != '\u{94d}').filter(|part| !part.is_empty()).collect();
     let [first, second, third] = parts[..] else { return None };
     let number = |word: &str| {
         let digits = ["st", "nd", "rd", "th"].into_iter().find_map(|end| word.strip_suffix(end)).unwrap_or(word);
         digits.parse::<u32>().ok()
     };
     let month = |word: &str| {
-        let is = |(name, hindi): (&str, &str)| word.len() >= 3 && name.starts_with(word) || word.starts_with(hindi);
+        // A name of two letters is a whole word: "मे" is May, and "मेरा" and "माह" (month) are not.
+        let begins = |hindi: &str| word == hindi || hindi.chars().count() > 2 && word.starts_with(hindi);
+        let is = |(name, hindi): (&str, &str)| word.len() >= 3 && name.starts_with(word) || hindi.split(' ').any(begins);
         (1u32..).zip(MONTHS.into_iter().zip(HINDI_MONTHS)).find(|(_, names)| is(*names)).map(|(month, _)| month)
     };
     let year = |word: &str| match (word.len(), word.parse::<u32>().ok()?) {

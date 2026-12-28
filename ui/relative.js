@@ -62,9 +62,10 @@ export async function relative(language, { hear, hush }) {
   tongue.onchange = $('relative-cancel').onclick = () => { close(); say(''); };
 
   async function finish() {
-    const sound = new Uint8Array(await new Blob(pieces).arrayBuffer());
+    const read = pieces;
+    close(); // First the microphone: the next piece of sound must not end it a second time.
     pieces = [];
-    close();
+    const sound = new Uint8Array(await new Blob(read).arrayBuffer());
     await work('Sarvam checks the sentence and makes the voice…', async () => {
       show(await upload('family_sound', sound));
       say('The voice is ready, and it is off. Listen to it first, and then turn it on.');

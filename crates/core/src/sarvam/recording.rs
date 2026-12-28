@@ -87,11 +87,11 @@ pub async fn write_note(settings: &Settings, file: &[u8], pace: Pace) -> Result<
     if note.text.is_empty() { Err(Error::new("Sarvam heard no words in this recording.")) } else { Ok(note) }
 }
 
-/// "1,240" and "१,२४०" are both 1240, and "09" is 9.
+/// "1,240" and "१,२४०" are both 1240, and "09" is 9. The zeros of "10:00" say nothing.
 fn numbers(text: &str) -> Vec<String> {
     static NUMBER: LazyLock<Regex> = LazyLock::new(|| Regex::new("[0-9]+(?:,[0-9]+)*").unwrap());
     let plain: String = text.chars().map(ascii_digit).collect();
-    NUMBER.find_iter(&plain).map(|number| number.as_str().replace(',', "").trim_start_matches('0').to_owned()).collect()
+    NUMBER.find_iter(&plain).map(|number| number.as_str().replace(',', "").trim_start_matches('0').to_owned()).filter(|number| !number.is_empty()).collect()
 }
 
 /// The note from the result of a job. The model says what to check, and code looks if the numbers were really said.

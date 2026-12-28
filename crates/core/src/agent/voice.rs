@@ -37,7 +37,7 @@ const WHOLE: &str = "rs inr upi atm khata khate khaata khaate pin pins pan emi c
 pub fn may_be_family(talk: Talk, text: &str) -> bool {
     static BREAK: LazyLock<Regex> = LazyLock::new(|| Regex::new(r#"[\s!-/:-@\[-`{-~।॥…“”‘’–—]+"#).unwrap());
     // A question could be one for a permission, whoever wrote it.
-    if talk == Talk::Rest || text.trim_end().ends_with(['?', '？', '؟']) || text.contains('₹') {
+    if talk == Talk::Rest || text.contains(['?', '？', '؟']) || text.contains('₹') {
         return false;
     }
     // "फ़्रॉड" and "फ्रॉड" are the same word.
