@@ -345,7 +345,9 @@ async fn a_linked_computer_shares_reminders_and_sees_how_a_task_goes() {
     dost.page("shop.html").await;
     let setup = dost.setup().await;
     let link = json!({ "server": server.url, "code": code, "name": "Chrome" });
-    let fill = format!("(() => {{ const form = document.getElementById('link-form'); for (const [k, v] of Object.entries({link})) form.elements[k].value = v; form.requestSubmit(); return true; }})()");
+    let fill = format!(
+        "(() => {{ const form = document.getElementById('link-form'); for (const [k, v] of Object.entries({link})) form.elements[k].value = v; form.requestSubmit(); return true; }})()"
+    );
     setup.eval(&fill).await.unwrap();
     setup.see("#linked-state", "Chrome is linked").await;
     setup.see("#device-list", "Asha laptop").await;
@@ -378,7 +380,8 @@ async fn a_linked_computer_shares_reminders_and_sees_how_a_task_goes() {
     // After the end of the link Chrome keeps no key, and the server never saw a word.
     setup.eval("(() => { const leave = document.getElementById('device-leave'); leave.click(); leave.click(); return true; })()").await.unwrap();
     setup.see("#devices-note", "not linked any more").await;
-    let left = dost.worker().await.eval("chrome.storage.local.get(['devices', 'linked']).then((all) => [JSON.parse(all.devices).keys, all.linked])").await.unwrap();
+    let left =
+        dost.worker().await.eval("chrome.storage.local.get(['devices', 'linked']).then((all) => [JSON.parse(all.devices).keys, all.linked])").await.unwrap();
     assert_eq!(left, json!(["", false]));
     assert!(!["Bijli", "Kiraya", "Kiraye", "Chrome", "Asha"].iter().any(|word| server.state().seen.contains(word)));
     dost.close().await;

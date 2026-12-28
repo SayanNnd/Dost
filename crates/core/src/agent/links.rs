@@ -66,11 +66,7 @@ fn step_that_acts(url: &Url) -> Option<String> {
             let key = key.to_lowercase();
             // "?action=delete" and "?logout=1". A search for "delete" is no action.
             let named = ["action", "act", "do", "cmd", "command", "op", "operation", "task", "method", "_method", "mode", "event"].contains(&key.as_str());
-            if named && is_step(&value) {
-                Some(value.into_owned())
-            } else {
-                STEPS.contains(&key.as_str()).then_some(key)
-            }
+            if named && is_step(&value) { Some(value.into_owned()) } else { STEPS.contains(&key.as_str()).then_some(key) }
         })
     })
 }

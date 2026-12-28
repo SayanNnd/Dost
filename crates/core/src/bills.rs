@@ -97,7 +97,14 @@ pub fn compare(bills: &[Bill; 2], anyway: bool) -> Compared {
         return ask(format!("Both bills are for {}. Choose the bill of another month, or correct the month.", month_name(month)), false);
     }
     if !anyway && !same_company(&first.issuer, &last.issuer) {
-        return ask(format!("One bill is from {} and the other one is from {}. Do they belong together?", first.issuer.trim(), last.issuer.trim().trim_end_matches('.')), true);
+        return ask(
+            format!(
+                "One bill is from {} and the other one is from {}. Do they belong together?",
+                first.issuer.trim(),
+                last.issuer.trim().trim_end_matches('.')
+            ),
+            true,
+        );
     }
     let next = before + Months::new(1);
     if !anyway && next != month {

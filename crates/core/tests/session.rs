@@ -360,11 +360,26 @@ fn the_echo_of_dost_is_found_also_in_other_letters() {
     for own in ["Main Ravi", "Kya main", "Kal pa", "Ravi ko yeh mail", "Kya main bhej doon", "haan ya nahi", "Kalpach puj"] {
         assert!(sounds_like(own, said), "{own}");
     }
-    for user in ["Ruko kal", "With not tomor", "Ek min", "Many mee", "Naliki illa", "Date galat", "Ruko. Kal nahi.", "Meaning meeting", "Kal nahi parso", "Nahi nahi", "mat bhejo", "Asha ko bhejo", "Ruko"] {
+    for user in [
+        "Ruko kal",
+        "With not tomor",
+        "Ek min",
+        "Many mee",
+        "Naliki illa",
+        "Date galat",
+        "Ruko. Kal nahi.",
+        "Meaning meeting",
+        "Kal nahi parso",
+        "Nahi nahi",
+        "mat bhejo",
+        "Asha ko bhejo",
+        "Ruko",
+    ] {
         assert!(!sounds_like(user, said), "{user}");
     }
     // An answer has the words of the question too: क्या मैं यह भेज दूँ and "haan bhej do" have the same sounds from the middle of a word.
-    for (user, question) in [("Haan bhej do", "क्या मैं यह भेज दूँ?"), ("Haan bhej do", "Kya main yeh bhej doon?"), ("Haan kar do", "क्या मैं यह कर दूँ?")] {
+    for (user, question) in [("Haan bhej do", "क्या मैं यह भेज दूँ?"), ("Haan bhej do", "Kya main yeh bhej doon?"), ("Haan kar do", "क्या मैं यह कर दूँ?")]
+    {
         assert!(!sounds_like(user, question), "{user}");
     }
     let tamil = "நான் ரவிக்கு இந்த மெயிலை அனுப்பப் போகிறேன்";

@@ -295,7 +295,7 @@ impl Dost {
 
     /// The answer to a question of a page. The names are the ones of ui/bridge.js.
     async fn answer(self: &Rc<Self>, name: &str, message: &mut Value) -> Result<Value> {
-        let value = message["value"].take();
+        let mut value = message["value"].take();
         let engine = || self.engine.borrow().clone().ok_or_else(|| Error::new("Dost still starts. Try again in a moment."));
         Ok(match name {
             "settings" => self.shown(),

@@ -27,9 +27,11 @@ pub fn body(text: &str, state: &str, over: bool, at: i64) -> Value {
     json!({ "text": text, "state": state, "over": over, "at": at })
 }
 
+type Tell = dyn Fn(&str, Option<Value>);
+
 /// Makes tasks from what the engine shows. `tell(id, body)` gets each change, and None when a task is not there any more.
 pub struct Tasks {
-    tell: Box<dyn Fn(&str, Option<Value>)>,
+    tell: Box<Tell>,
     open: RefCell<Option<Open>>,
     /// The tasks that wait for their turn.
     waits: RefCell<BTreeSet<String>>,

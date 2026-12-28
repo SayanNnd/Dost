@@ -115,7 +115,15 @@ fn only_the_question_itself_starts_the_check() {
     ]) {
         assert!(asks_if_fraud(question), "{question}");
     }
-    for other in ["Ravi ko call karo", "fraud ki report likho", "sach batao", "kya ye kal aayega?", "asli ghee ka daam kya hai", "Ravi ko likho ki ye fraud hai kya nahi mujhe batao", "haan"] {
+    for other in [
+        "Ravi ko call karo",
+        "fraud ki report likho",
+        "sach batao",
+        "kya ye kal aayega?",
+        "asli ghee ka daam kya hai",
+        "Ravi ko likho ki ye fraud hai kya nahi mujhe batao",
+        "haan",
+    ] {
         assert!(!asks_if_fraud(other), "{other}");
     }
 }

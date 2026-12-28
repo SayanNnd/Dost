@@ -21,20 +21,8 @@ pub const MOST_BYTES: usize = 10 * 1024 * 1024;
 const SURE: f64 = 0.9;
 const MONTHS: [&str; 12] = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
 /// How the same months begin in Hindi and Marathi. One month has more than one spelling, such as सितंबर and सितम्बर. It can also be printed short.
-const HINDI_MONTHS: [&str; 12] = [
-    "जन जनव जाने",
-    "फर फरव फेब",
-    "मार्च",
-    "अप्र एप्र",
-    "मई मे",
-    "जून",
-    "जुल",
-    "अग अगस ऑग",
-    "सित सप्ट",
-    "अक्ट अक्तू ऑक्ट",
-    "नव नवं नवम नोव्ह",
-    "दिस डिस",
-];
+const HINDI_MONTHS: [&str; 12] =
+    ["जन जनव जाने", "फर फरव फेब", "मार्च", "अप्र एप्र", "मई मे", "जून", "जुल", "अग अगस ऑग", "सित सप्ट", "अक्ट अक्तू ऑक्ट", "नव नवं नवम नोव्ह", "दिस डिस"];
 
 /// How often Dost asks if Sarvam is ready, and when it gives up.
 #[derive(Debug, Clone, Copy)]

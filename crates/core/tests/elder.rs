@@ -16,23 +16,46 @@ fn a_sentence_with_an_open_end_gets_more_time_and_a_plain_answer_gets_none() {
 
 #[test]
 fn again_and_slower_are_the_whole_sentence_and_nothing_else() {
-    for same in ["Phir se bolo", "phir se boliye na", "Dobara batao", "kya kaha?", "Kya bola aapne", "फिर से बोलिए", "Say it again", "আবার বলুন", "மறுபடி சொல்லுங்க", "పునః"] {
+    for same in
+        ["Phir se bolo", "phir se boliye na", "Dobara batao", "kya kaha?", "Kya bola aapne", "फिर से बोलिए", "Say it again", "আবার বলুন", "மறுபடி சொல்லுங்க", "పునః"]
+    {
         let wanted = (same != "పునః").then_some(Again::Same); // Not in the list, so the model reads it.
         assert_eq!(asks_again(same), wanted, "{same}");
     }
-    for slow in ["dheere bolo", "Zara dheere boliye", "thoda dheere bolo na", "धीरे बोलो", "phir se dheere bolo", "Speak slowly please", "மெதுவா பேசுங்க"] {
+    for slow in ["dheere bolo", "Zara dheere boliye", "thoda dheere bolo na", "धीरे बोलो", "phir se dheere bolo", "Speak slowly please", "மெதுவா பேசுங்க"]
+    {
         assert_eq!(asks_again(slow), Some(Again::Slower), "{slow}");
     }
     assert_eq!(asks_again("thoda tez bolo"), Some(Again::Faster));
     // These are requests about something else.
-    for other in ["Ravi ko phir se call karo", "phir se bhejo", "Ravi ko bolo dheere chale", "gaana dheere bajao", "bolo", "haan bolo", "phir", "phir kya hua", "Asha ko phir bolo ki main aa raha hoon", "kya"] {
+    for other in [
+        "Ravi ko phir se call karo",
+        "phir se bhejo",
+        "Ravi ko bolo dheere chale",
+        "gaana dheere bajao",
+        "bolo",
+        "haan bolo",
+        "phir",
+        "phir kya hua",
+        "Asha ko phir bolo ki main aa raha hoon",
+        "kya",
+    ] {
         assert_eq!(asks_again(other), None, "{other}");
     }
 }
 
 #[test]
 fn a_user_who_cannot_hear_gets_more_sound_and_not_less() {
-    for quiet in ["Awaaz nahi aa rahi", "mujhe sunai nahi de raha", "awaaz bahut kam hai", "Zor se boliye", "आवाज़ नहीं आ रही है", "I can't hear you", "Louder please", "கேட்கல"] {
+    for quiet in [
+        "Awaaz nahi aa rahi",
+        "mujhe sunai nahi de raha",
+        "awaaz bahut kam hai",
+        "Zor se boliye",
+        "आवाज़ नहीं आ रही है",
+        "I can't hear you",
+        "Louder please",
+        "கேட்கல",
+    ] {
         assert!(cannot_hear(quiet), "{quiet}");
     }
     for other in ["awaaz kam karo", "Ravi ko awaaz nahi aa rahi", "gaane ki awaaz kam hai", "is video mein no sound", "mujhe sunai diya", ""] {
@@ -64,10 +87,19 @@ fn who_wants_to_ask_somebody_first_says_no_yes() {
         let label = labels[language]["Ask {name} first"].as_str().unwrap().replace("{name}", "Asha");
         assert!(wants_to_ask(&label), "{label}");
     }
-    for wish in ["Pehle beti se pooch loon", "mujhe Asha se poochna hai", "ruko, bete se pooch ke batati hoon", "पहले बेटी से पूछ लूँ", "Let me ask my son", "அண்ணாகிட்ட கேட்டுட்டு சொல்றேன்"] {
+    for wish in [
+        "Pehle beti se pooch loon",
+        "mujhe Asha se poochna hai",
+        "ruko, bete se pooch ke batati hoon",
+        "पहले बेटी से पूछ लूँ",
+        "Let me ask my son",
+        "அண்ணாகிட்ட கேட்டுட்டு சொல்றேன்",
+    ] {
         assert!(wants_to_ask(wish), "{wish}");
     }
-    for other in ["haan", "haan bhej do", "mujhse mat poocho", "kya pooch rahe ho", "dobara poocho", "don't ask me", "ask me again", "ಕೇಳಿಸ್ತಿಲ್ಲ", "கேட்கல", "beti ko bhejo"] {
+    for other in
+        ["haan", "haan bhej do", "mujhse mat poocho", "kya pooch rahe ho", "dobara poocho", "don't ask me", "ask me again", "ಕೇಳಿಸ್ತಿಲ್ಲ", "கேட்கல", "beti ko bhejo"]
+    {
         assert!(!wants_to_ask(other), "{other}");
     }
 }
@@ -82,7 +114,18 @@ fn a_reminder_is_done_only_when_the_user_says_so() {
             assert_eq!(is_done(words, ""), Some(done), "{words}");
         }
     }
-    for done in ["ho gaya", "Haan, le li", "dawai kha li beta", "हाँ हो गया", "Done.", "I'm done", "Dawai ho gayi", "I have taken it", "Maine BP ki dawai le li", "मैंने दवाई खा ली"] {
+    for done in [
+        "ho gaya",
+        "Haan, le li",
+        "dawai kha li beta",
+        "हाँ हो गया",
+        "Done.",
+        "I'm done",
+        "Dawai ho gayi",
+        "I have taken it",
+        "Maine BP ki dawai le li",
+        "मैंने दवाई खा ली",
+    ] {
         assert_eq!(is_done(done, "Reminder: BP ki dawai"), Some(true), "{done}");
     }
     // The words of the reminder can stand beside it, and no other ones.
@@ -90,7 +133,9 @@ fn a_reminder_is_done_only_when_the_user_says_so() {
     for other in ["Khana kha liya", "खाना खा लिया", "Chai le li", "Ravi ne le li", "Alarm band kar diya", "Reminder cancel kar diya"] {
         assert_eq!(is_done(other, "It is time: BP ki dawai"), None, "{other}");
     }
-    for later in ["baad mein", "abhi nahi li", "ho gaya nahi", "thodi der baad", "not yet", "नहीं ली", "not done", "I haven't taken it", "never taken", "half done"] {
+    for later in
+        ["baad mein", "abhi nahi li", "ho gaya nahi", "thodi der baad", "not yet", "नहीं ली", "not done", "I haven't taken it", "never taken", "half done"]
+    {
         assert_eq!(is_done(later, ""), Some(false), "{later}");
     }
     // The medicine ran out, it got late, and it is lost.

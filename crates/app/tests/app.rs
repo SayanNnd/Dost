@@ -1385,7 +1385,9 @@ async fn reads_a_bill_and_saves_a_reminder_only_after_the_click_of_the_user() {
 /// Gives files to a field of the page, as the user does with the window of Windows.
 fn give(field: &str, files: &[&str]) -> String {
     let all: String = files.iter().map(|name| format!("data.items.add(new File(['%PDF-1.4 /Type /Page '], '{name}'));")).collect();
-    format!("(() => {{ const data = new DataTransfer(); {all} const input = document.getElementById('{field}'); input.files = data.files; input.dispatchEvent(new Event('change')); return true; }})()")
+    format!(
+        "(() => {{ const data = new DataTransfer(); {all} const input = document.getElementById('{field}'); input.files = data.files; input.dispatchEvent(new Event('change')); return true; }})()"
+    )
 }
 
 #[tokio::test]

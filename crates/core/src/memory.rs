@@ -190,7 +190,17 @@ impl Memory {
         let mut id = uuid::Uuid::new_v4().simple().to_string();
         id.truncate(8);
         let source = cut(self.request.borrow().trim(), 200);
-        Memo { id, kind, text, scope: scope.trim().to_owned(), source: if is_secret(&source) { String::new() } else { source }, at: now, used: None, fails: 0, times: 0 }
+        Memo {
+            id,
+            kind,
+            text,
+            scope: scope.trim().to_owned(),
+            source: if is_secret(&source) { String::new() } else { source },
+            at: now,
+            used: None,
+            fails: 0,
+            times: 0,
+        }
     }
 
     /// Saves a preference or a correction. With the id of an older one, it takes its place.
@@ -314,8 +324,46 @@ impl Memory {
 /// The words of a request that say what the lesson is about. The rest only asks to learn.
 fn subject(request: &str) -> String {
     const ASKS: [&str; 40] = [
-        "mujhe", "mujhko", "sikhao", "sikhado", "sikha", "do", "de", "dena", "dijiye", "sikhaiye", "sikhaye", "kaise", "karte", "karna", "hai", "hain", "ka", "ki",
-        "ke", "ko", "se", "please", "show", "me", "how", "to", "i", "a", "the", "on", "in", "मुझे", "सिखाओ", "सिखा", "दो", "सिखाइए", "दीजिए", "कैसे", "है", "हैं",
+        "mujhe",
+        "mujhko",
+        "sikhao",
+        "sikhado",
+        "sikha",
+        "do",
+        "de",
+        "dena",
+        "dijiye",
+        "sikhaiye",
+        "sikhaye",
+        "kaise",
+        "karte",
+        "karna",
+        "hai",
+        "hain",
+        "ka",
+        "ki",
+        "ke",
+        "ko",
+        "se",
+        "please",
+        "show",
+        "me",
+        "how",
+        "to",
+        "i",
+        "a",
+        "the",
+        "on",
+        "in",
+        "मुझे",
+        "सिखाओ",
+        "सिखा",
+        "दो",
+        "सिखाइए",
+        "दीजिए",
+        "कैसे",
+        "है",
+        "हैं",
     ];
     let mut words: Vec<_> = words(request).into_iter().filter(|word| !ASKS.contains(&word.as_str())).collect();
     words.sort();

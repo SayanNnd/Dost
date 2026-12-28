@@ -644,7 +644,8 @@ impl Engine {
         let id = self.ear.get() + 1; // The number that `listen` takes next.
         let busy = self.session.busy();
         let began = self.session.begins();
-        *self.hold.borrow_mut() = Some(Hold { id, began, busy, bytes: 0, released: false, done: false, words: Vec::new(), partial: String::new(), language: None });
+        *self.hold.borrow_mut() =
+            Some(Hold { id, began, busy, bytes: 0, released: false, done: false, words: Vec::new(), partial: String::new(), language: None });
         self.listen().await;
         if self.ears.borrow().id().is_none() {
             self.hold.borrow_mut().take_if(|h| h.id == id); // It could not start.
