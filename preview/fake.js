@@ -284,7 +284,7 @@
       if (value.do === 'begin' || value.do === 'join') Object.assign(link, { me: { id: 'pc', name: value.name }, others: value.do === 'join' ? [{ id: 'phone', name: 'Asha phone' }] : [] });
       if (value.do === 'leave') Object.assign(link, { me: null, others: [] });
       if (value.do === 'unlink') link.others = [];
-      if (value.do !== 'chats') link.tell();
+      if (value.do !== 'chats') link.tell?.();
     },
   };
   /** Numbers that look real, for the dashboard. `?usage=none` shows the first day. */
@@ -414,10 +414,19 @@
   } else {
     window.chrome = Object.assign(window.chrome ?? {}, {
       storage: {
-        local: { get: async () => ({ mascot: defaults.mascot, ...saved(), apiKey: 'preview' }), set: async (change) => save(change) },
+        local: { get: async () => ({ mascot: defaults.mascot, ...saved(), apiKey: 'preview', linked: linked !== null }), set: async (change) => save(change) },
         onChanged: { addListener: (call) => addEventListener('storage', ({ key }) => { if (key === KEY) call({ settings: {} }); }) },
       },
-      runtime: { openOptionsPage: () => parent.location.assign('/#setup'), onMessage: { addListener() {} } },
+      runtime: {
+        openOptionsPage: () => parent.location.assign('/#setup'),
+        onMessage: { addListener() {} },
+        // The service worker answers here, and the only messages are for the other devices.
+        sendMessage: async (message) => {
+          const code = await link.act(message);
+          const { state, tasks } = link.now();
+          return { value: { state: { ...state, name: 'Chrome' }, tasks, code } };
+        },
+      },
       scripting: {
         executeScript: async ({ args }) => {
           if (args?.[0] === 'fillSecret') play(DONE);

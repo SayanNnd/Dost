@@ -18,7 +18,12 @@ use serde_json::{Value, json};
 use tokio::sync::{Mutex, Notify};
 use url::{Host, Url};
 
+pub mod board;
+#[cfg(any(target_arch = "wasm32", test))]
+mod browser_lock;
 pub mod list;
+#[cfg(not(target_arch = "wasm32"))]
+mod native_lock;
 mod seal;
 mod things;
 
@@ -111,6 +116,8 @@ pub struct Devices {
     problem: RefCell<String>,
     /// The time of the last good exchange.
     at: Cell<i64>,
+    /// This device has a place for chats.
+    chats: bool,
     /// Two exchanges at the same time would send the same things.
     one: Mutex<()>,
     wake: Notify,
@@ -174,10 +181,17 @@ impl Devices {
             all: RefCell::new(all),
             problem: RefCell::default(),
             at: Cell::default(),
+            chats: true,
             one: Mutex::default(),
             wake: Notify::new(),
             closed: Signal::new(),
         }
+    }
+
+    /// For the extension: it shows no chats, and Chrome gives it little room.
+    pub fn without_chats(mut self) -> Self {
+        self.chats = false;
+        self
     }
 
     pub fn on(&self) -> bool {
@@ -397,6 +411,9 @@ impl Devices {
                 continue;
             };
             all.clock = all.clock.max(theirs.clock);
+            if theirs.kind == Kind::Chat && !self.chats {
+                continue;
+            }
             let one = old.as_ref().map_or_else(|| theirs.clone(), |old| merge(&old.thing, &theirs));
             if old.as_ref().map_or(!one.gone, |old| old.thing.gone != one.gone || old.thing.body != one.body) {
                 taken.things.push(one.clone());
@@ -437,7 +454,7 @@ impl Devices {
     }
 
     /// The others do not need to know for long that a task is over. A task of a device that left has nobody who tells its end.
-    fn tidy(&self) {
+    pub fn tidy(&self) {
         let me = self.me().map(|me| me.id).unwrap_or_default();
         let old = |thing: &Thing| thing.body["over"] == true && thing.body["at"].as_i64().unwrap_or_default() < now_ms() - OLD_TASK_MS;
         for thing in self.list(Kind::Task) {

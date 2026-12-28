@@ -1,8 +1,10 @@
 import { micState, micProblem } from '../../ui/audio/mic.js';
 import { Speaker } from '../../ui/audio/speaker.js';
+import { devices } from '../../ui/devices.js';
 import { guards } from '../../ui/guards.js';
 import { mascots } from '../../ui/mascots.js';
 import { memory } from '../../ui/memory.js';
+import { follow, share } from '../share.js';
 import init, { remembered, sample, tables, voice } from '../wasm/dost.js';
 
 const form = document.getElementById('form');
@@ -28,6 +30,17 @@ for (const [key, value] of Object.entries(settings)) {
 
 guards(settings, (change) => chrome.storage.local.set(change));
 memory(settings, (change) => chrome.storage.local.set(change), remembered);
+let shown;
+devices({
+  ask: async (what) => {
+    const news = await share(what);
+    shown(news); // At once, and not with the next look.
+    return news.code;
+  },
+  follow: (handler) => { shown = handler; follow(handler); },
+  heard() {},
+  things: 'reminders',
+});
 
 const showMic = async () => say('mic-state', { granted: 'Allowed.', denied: 'Blocked. Allow it in the site settings of this page.' }[await micState()] || '');
 await showMic();

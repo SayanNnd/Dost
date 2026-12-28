@@ -1,9 +1,14 @@
 //! The real extension in Chromium, with an imitation of Sarvam. Make it first: cargo xtask extension
 #![cfg(not(target_arch = "wasm32"))]
+use dost_core::{
+    Result,
+    sync::{Devices, Disk, Kind, Saved},
+};
 use dost_testkit::{
     Page,
     browser::{Extension, Tab},
     sarvam::{Mock, Say, Step, step, words},
+    sync::Server,
     wait_for,
 };
 use serde_json::{Value, json};
@@ -300,6 +305,82 @@ async fn the_settings_show_and_delete_what_dost_remembers() {
     setup.eval("document.querySelector('#memory-list button').click()").await.unwrap();
     setup.see("#memory-note", "Deleted").await;
     assert_eq!(setup.eval("chrome.storage.local.get('memories').then((s) => s.memories.length)").await.unwrap(), 0);
+    dost.close().await;
+}
+
+/// Another device of the user. It keeps nothing after the test.
+struct Nowhere;
+
+impl Disk for Nowhere {
+    fn load(&self) -> Saved {
+        Saved::default()
+    }
+
+    fn save(&self, _: &Saved) -> Result<()> {
+        Ok(())
+    }
+}
+
+/// Exchanges with the server until the other device has it.
+async fn arrives<T>(pc: &Devices, what: &str, look: impl Fn(&Devices) -> Option<T>) -> T {
+    wait_for(what, 20_000, async || {
+        pc.round().await.map_err(|e| e.to_string())?;
+        Ok(look(pc))
+    })
+    .await
+}
+
+#[tokio::test]
+async fn a_linked_computer_shares_reminders_and_sees_how_a_task_goes() {
+    let server = Server::start().await;
+    let pc = Devices::new(Nowhere, |_| {});
+    pc.begin(&server.url, "Asha laptop").await.unwrap();
+    let bill = json!({ "task": "Bijli ka bill bharna", "at": 4_070_908_800_000_i64, "repeat": "none", "remind": true });
+    pc.put(Kind::Reminder, "bill", bill).unwrap();
+    pc.put(Kind::Chat, "chat-1", json!({ "title": "Jaipur trip", "lines": [], "dropped": [] })).unwrap();
+    pc.round().await.unwrap();
+    let code = pc.code().await.unwrap();
+
+    let (mock, dost) = start().await;
+    dost.page("shop.html").await;
+    let setup = dost.setup().await;
+    let link = json!({ "server": server.url, "code": code, "name": "Chrome" });
+    let fill = format!("(() => {{ const form = document.getElementById('link-form'); for (const [k, v] of Object.entries({link})) form.elements[k].value = v; form.requestSubmit(); return true; }})()");
+    setup.eval(&fill).await.unwrap();
+    setup.see("#linked-state", "Chrome is linked").await;
+    setup.see("#device-list", "Asha laptop").await;
+
+    // The reminder of the computer is here, with an alarm. The chat is not.
+    let panel = dost.open_dost().await;
+    panel.see("#later", "Bijli ka bill bharna").await;
+    let alarm = "chrome.alarms.get('bill').then((alarm) => alarm?.scheduledTime ?? null)";
+    assert_eq!(dost.worker().await.eval(alarm).await.unwrap(), 4_070_908_800_000_i64);
+    let kept = dost.worker().await.eval("chrome.storage.local.get('devices').then((all) => all.devices)").await.unwrap().to_string();
+    assert!(kept.contains("Bijli ka bill") && !kept.contains("Jaipur"), "{kept}");
+
+    // A task that somebody saves here goes to the computer, and so does the state of the work.
+    mock.plan([step(|_| Say::Tool("do_later", json!({ "task": "Kiraya bharna", "at": "2099-01-02T09:00" }))), step(|_| words("Yaad rakhunga."))]);
+    panel.ask("Kiraye ka yaad rakhna").await;
+    panel.see(".dost", "Yaad rakhunga").await;
+    let words_of = |all: &Devices, kind| all.list(kind).iter().map(|thing| thing.body.to_string()).collect::<Vec<_>>().concat();
+    arrives(&pc, "the task from Chrome", |pc| words_of(pc, Kind::Reminder).contains("Kiraya bharna").then_some(())).await;
+    arrives(&pc, "the end of the work", |pc| words_of(pc, Kind::Task).contains("ended").then_some(())).await;
+    assert!(words_of(&pc, Kind::Task).contains("Kiraye ka yaad rakhna"));
+
+    // The computer closes the reminder, and it goes away here too. The same the other way round.
+    pc.remove(Kind::Reminder, "bill").unwrap();
+    pc.round().await.unwrap();
+    let list = "chrome.storage.local.get('later').then((all) => all.later.map((task) => task.task))";
+    wait_for("the reminder goes away", 20_000, async || Ok((dost.worker().await.eval(list).await? == json!(["Kiraya bharna"])).then_some(()))).await;
+    panel.eval("document.querySelector('#later li button').click()").await.unwrap();
+    arrives(&pc, "the task goes away", |pc| pc.list(Kind::Reminder).is_empty().then_some(())).await;
+
+    // After the end of the link Chrome keeps no key, and the server never saw a word.
+    setup.eval("(() => { const leave = document.getElementById('device-leave'); leave.click(); leave.click(); return true; })()").await.unwrap();
+    setup.see("#devices-note", "not linked any more").await;
+    let left = dost.worker().await.eval("chrome.storage.local.get(['devices', 'linked']).then((all) => [JSON.parse(all.devices).keys, all.linked])").await.unwrap();
+    assert_eq!(left, json!(["", false]));
+    assert!(!["Bijli", "Kiraya", "Kiraye", "Chrome", "Asha"].iter().any(|word| server.state().seen.contains(word)));
     dost.close().await;
 }
 

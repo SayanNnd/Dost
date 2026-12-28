@@ -2,6 +2,7 @@
 #![cfg(target_arch = "wasm32")]
 
 mod browser;
+mod devices;
 mod tools;
 mod web;
 
@@ -16,6 +17,7 @@ use dost_core::{
     memory::{self, Memo, Memory},
     sarvam::tts::open_speech,
     settings::Settings,
+    sync::board::Tasks,
 };
 use js_sys::{Function, Int16Array, Uint8Array};
 use serde::Serialize;
@@ -45,14 +47,18 @@ extern "C" {
     async fn storage_set(values: &JsValue) -> Result<JsValue, JsValue>;
 }
 
+/// The list of saved tasks, as Chrome keeps it.
+fn read_tasks(list: JsValue) -> Vec<Task> {
+    serde_wasm_bindgen::from_value(list).unwrap_or_default()
+}
+
 struct ChromeStore;
 
 impl Store for ChromeStore {
     fn load(&self) -> LocalBoxFuture<'_, Result<Vec<Task>>> {
         Box::pin(async {
             let found = storage_get("later").await.map_err(problem)?;
-            let list = js_sys::Reflect::get(&found, &"later".into()).unwrap_or_default();
-            Ok(serde_wasm_bindgen::from_value(list).unwrap_or_default())
+            Ok(read_tasks(js_sys::Reflect::get(&found, &"later".into()).unwrap_or_default()))
         })
     }
 
@@ -76,7 +82,7 @@ impl memory::Store for ChromeStore {
 }
 
 #[wasm_bindgen]
-pub struct Dost(Rc<Engine>);
+pub struct Dost(Rc<Engine>, Rc<Later>);
 
 #[wasm_bindgen]
 impl Dost {
@@ -84,7 +90,13 @@ impl Dost {
     #[wasm_bindgen(constructor)]
     pub fn new(settings: JsValue, emit: Function, in_page: Function) -> Self {
         let settings: Settings = serde_wasm_bindgen::from_value(settings).unwrap_or_default();
+        // How a task goes here, for the other devices of the user. The panel gives it to the service worker.
+        let tell = emit.clone();
+        let tasks = Tasks::new(move |id, body| {
+            let _ = tell.call2(&JsValue::NULL, &"task".into(), &to_js(&json!({ "id": id, "body": body })));
+        });
         let show = move |event: Event| {
+            tasks.see(&event);
             let voice = |payload: js_sys::Object| ("voice".into(), payload.into());
             let set = |object: &js_sys::Object, key: &str, value: JsValue| {
                 let _ = js_sys::Reflect::set(object, &key.into(), &value);
@@ -116,7 +128,8 @@ impl Dost {
             let _ = emit.call2(&JsValue::NULL, &kind, &payload);
         };
         let hands = Browser::hands(in_page, &settings);
-        Self(Engine::new(settings, hands, Rc::new(Later::new(ChromeStore)), Rc::new(Memory::new(ChromeStore)), Rc::new(show)))
+        let later = Rc::new(Later::new(ChromeStore));
+        Self(Engine::new(settings, hands, later.clone(), Rc::new(Memory::new(ChromeStore)), Rc::new(show)), later)
     }
 
     /// Call one time when the page is ready to show things.
@@ -164,6 +177,12 @@ impl Dost {
     #[wasm_bindgen(js_name = stopListening)]
     pub fn stop_listening(&self) {
         self.0.stop_listening();
+    }
+
+    /// The list of saved tasks changed outside this page. When the open question is about a task that is gone, it closes.
+    #[wasm_bindgen(js_name = lookLater)]
+    pub fn look_later(&self) {
+        self.1.look();
     }
 
     #[wasm_bindgen(js_name = removeLater)]

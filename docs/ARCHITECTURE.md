@@ -234,7 +234,7 @@ Two of the nine reports had no price at all. The rule was repaired after that (a
 
 ## Sync
 
-`crates/core/src/sync/` has the copy of a device, the rules for two versions (`things.rs`), the keys and the closed letters (`seal.rs`) and the exchange (`mod.rs`). `list.rs` shares each change of the saved tasks. `crates/desktop/src/sync.rs` has the file, and `Board`, which tells the other devices how the tasks here go. `crates/testkit/src/sync.rs` is the server for tests. [SYNC.md](SYNC.md) has the rest.
+`crates/core/src/sync/` has the copy of a device, the rules for two versions (`things.rs`), the keys and the closed letters (`seal.rs`) and the exchange (`mod.rs`). `list.rs` shares each change of the saved tasks, and `board.rs` makes from the events of the engine what the other devices see of a task. `crates/desktop/src/sync.rs` has the file and the jobs in the background. In Chrome the service worker does all this: `crates/extension/src/devices.rs`. `crates/testkit/src/sync.rs` is the server for tests. [SYNC.md](SYNC.md) has the rest.
 
 ## Hold to dictate
 

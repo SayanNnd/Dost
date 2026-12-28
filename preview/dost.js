@@ -20,5 +20,6 @@ export class Dost {
   press(button) { answer('press', button); }
   stopListening() { answer('quiet'); }
   changeList(change) { answer('change-list', change); }
+  lookLater() {}
   async removeLater(id) { answer('remove-later', id); }
 }

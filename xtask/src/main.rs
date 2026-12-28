@@ -15,7 +15,8 @@ const HELP: &str = "\
 cargo xtask extension    makes the browser extension in dist/extension, ready for \"Load unpacked\"
 cargo xtask android      makes the Android app in dist/. Needs the Android SDK and its NDK. Add --release for the small one
 cargo xtask phone        puts the app on the phone at the cable (or the emulator), and shows each change of the code at once
-cargo xtask dist         makes the Windows installer and the portable program in dist/. Needs: cargo install tauri-cli";
+cargo xtask dist         makes the Windows installer and the portable program in dist/, or on Linux the .deb and the AppImage.
+                         Needs: cargo install tauri-cli";
 
 fn main() -> Result {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).parent().ok_or("no parent folder")?;
@@ -75,9 +76,19 @@ fn extension(root: &Path) -> Result {
 
     copy(&root.join("extension"), &out.join("extension"))?;
     copy(&root.join("ui/audio"), &out.join("ui/audio"))?;
-    for file in
-        ["bird.js", "birds.js", "guards.js", "look.css", "mascots.css", "mascots.js", "memory.js", "waiting.js", "fonts/jersey-10.woff2", "fonts/OFL.txt"]
-    {
+    for file in [
+        "bird.js",
+        "birds.js",
+        "devices.js",
+        "guards.js",
+        "look.css",
+        "mascots.css",
+        "mascots.js",
+        "memory.js",
+        "waiting.js",
+        "fonts/jersey-10.woff2",
+        "fonts/OFL.txt",
+    ] {
         copy(&root.join("ui").join(file), &out.join("ui").join(file))?;
     }
     fs::remove_file(out.join("extension/manifest.json"))?;

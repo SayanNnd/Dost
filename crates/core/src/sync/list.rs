@@ -44,16 +44,21 @@ impl<S: Store> Store for SharedList<S> {
             let old = self.inner.load().await?;
             // First the list that Dost works with. When Dost ends between the two, `meet` shares it at the next start.
             self.inner.save(list.clone()).await?;
-            for task in old.iter().filter(|old| !list.iter().any(|new| new.id == old.id)) {
-                self.devices.remove(Kind::Reminder, &task.id)?;
-            }
-            // Only what changed here: a task that came from another device can have a newer version on its way to this list.
-            for task in list.iter().filter(|new| !old.contains(new)) {
-                self.devices.put(Kind::Reminder, &task.id, body(task))?;
-            }
-            Ok(())
+            share(&self.devices, &old, &list)
         })
     }
+}
+
+/// The user changed the list from `old` to `new`.
+pub fn share(devices: &Devices, old: &[Task], new: &[Task]) -> Result<()> {
+    for task in old.iter().filter(|old| !new.iter().any(|new| new.id == old.id)) {
+        devices.remove(Kind::Reminder, &task.id)?;
+    }
+    // Only what changed here: a task that came from another device can have a newer version on its way to this list.
+    for task in new.iter().filter(|new| !old.contains(new)) {
+        devices.put(Kind::Reminder, &task.id, body(task))?;
+    }
+    Ok(())
 }
 
 /// The list after news from another device: a new task, another time, or a task that is over.

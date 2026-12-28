@@ -1,13 +1,15 @@
 //! What the server gets is closed: it can put letters in an order, and it cannot read them.
 //! One secret belongs to all devices of the user. The three keys for the server and for the letters come from it.
 use base64::{Engine as _, prelude::BASE64_STANDARD};
-use ring::{
-    aead::{AES_256_GCM, Aad, LessSafeKey, NONCE_LEN, Nonce, UnboundKey},
-    hkdf::{HKDF_SHA256, Salt},
-    rand::{SecureRandom, SystemRandom},
-};
 
+#[cfg(target_arch = "wasm32")]
+use super::browser_lock as lock;
+#[cfg(not(target_arch = "wasm32"))]
+use super::native_lock as lock;
 use crate::{Error, Result};
+use lock::{close, derive, fill, open};
+
+pub const NONCE: usize = 12;
 
 /// The letters of a code. None of them looks like another one, and none is I, L, O or U.
 const LETTERS: &[u8; 32] = b"0123456789ABCDEFGHJKMNPQRSTVWXYZ";
@@ -16,15 +18,8 @@ const CODE: usize = 10;
 
 fn random<const N: usize>() -> [u8; N] {
     let mut bytes = [0; N];
-    SystemRandom::new().fill(&mut bytes).expect("the system gives random numbers");
+    fill(&mut bytes);
     bytes
-}
-
-fn derive(secret: &[u8], what: &str) -> [u8; 32] {
-    let mut key = [0; 32];
-    let made = Salt::new(HKDF_SHA256, b"dost sync 1").extract(secret);
-    made.expand(&[what.as_bytes()], HKDF_SHA256).and_then(|made| made.fill(&mut key)).expect("32 bytes fit");
-    key
 }
 
 fn hex(bytes: &[u8]) -> String {
@@ -63,7 +58,7 @@ impl Secret {
 
     /// None when somebody changed the letter, or put it in another place.
     pub fn open(&self, about: &str, letter: &str) -> Option<Vec<u8>> {
-        open(&derive(&self.0, "letters"), about, letter)
+        unseal(&derive(&self.0, "letters"), about, letter)
     }
 }
 
@@ -74,20 +69,14 @@ impl Default for Secret {
 }
 
 fn seal(key: &[u8; 32], about: &str, words: &[u8]) -> String {
-    let key = LessSafeKey::new(UnboundKey::new(&AES_256_GCM, key).expect("the length is right"));
-    let nonce: [u8; NONCE_LEN] = random();
-    let mut out = words.to_vec();
-    key.seal_in_place_append_tag(Nonce::assume_unique_for_key(nonce), Aad::from(about.as_bytes()), &mut out).expect("the words are short enough");
-    BASE64_STANDARD.encode([&nonce[..], &out].concat())
+    let nonce: [u8; NONCE] = random();
+    BASE64_STANDARD.encode([&nonce[..], &close(key, &nonce, about.as_bytes(), words)].concat())
 }
 
-fn open(key: &[u8; 32], about: &str, letter: &str) -> Option<Vec<u8>> {
-    let key = LessSafeKey::new(UnboundKey::new(&AES_256_GCM, key).ok()?);
+fn unseal(key: &[u8; 32], about: &str, letter: &str) -> Option<Vec<u8>> {
     let bytes = BASE64_STANDARD.decode(letter).ok()?;
-    let (nonce, words) = bytes.split_first_chunk::<NONCE_LEN>()?;
-    let mut words = words.to_vec();
-    let open = key.open_in_place(Nonce::assume_unique_for_key(*nonce), Aad::from(about.as_bytes()), &mut words).ok()?;
-    Some(open.to_vec())
+    let (nonce, words) = bytes.split_first_chunk::<NONCE>()?;
+    open(key, nonce, about.as_bytes(), words)
 }
 
 /// The code that brings the secret to a new device. The server has it for ten minutes, gives it out one time, and cannot open it.
@@ -125,7 +114,7 @@ impl Ticket {
     }
 
     pub fn unwrap(&self, letter: &str) -> Option<Secret> {
-        Some(Secret(open(&derive(&self.0, "wrap"), "secret", letter)?.try_into().ok()?))
+        Some(Secret(unseal(&derive(&self.0, "wrap"), "secret", letter)?.try_into().ok()?))
     }
 }
 
@@ -153,6 +142,24 @@ mod tests {
         // The server knows these two. Neither is the secret or a part of the other one.
         assert!(mine.account() != other.account() && !mine.door().contains(&mine.account()));
         assert!(Secret::read(&mine.text()) == Some(mine) && Secret::read("short").is_none());
+    }
+
+    /// A computer and a browser must read each other's letters, and they use two libraries.
+    #[test]
+    fn the_browser_and_the_computer_lock_in_the_same_way() {
+        use super::super::{browser_lock as browser, native_lock as native};
+        let (secret, nonce) = (random::<32>(), random::<NONCE>());
+        for (what, words) in [("letters", "नमस्ते".as_bytes()), ("wrap", &[0; 32][..]), ("", &[][..])] {
+            let key = native::derive(&secret, what);
+            assert_eq!(key, browser::derive(&secret, what));
+            let letter = native::close(&key, &nonce, b"chat-1", words);
+            assert_eq!(letter, browser::close(&key, &nonce, b"chat-1", words));
+            assert_eq!(browser::open(&key, &nonce, b"chat-1", &letter).as_deref(), Some(words));
+            assert!(browser::open(&key, &nonce, b"chat-2", &letter).is_none() && browser::open(&secret, &nonce, b"chat-1", &letter).is_none());
+        }
+        assert!(browser::open(&secret, &nonce, b"", b"short").is_none());
+        // A code has 10 bytes, and it gives keys too.
+        assert_eq!(native::derive(&secret[..10], "place"), browser::derive(&secret[..10], "place"));
     }
 
     #[test]

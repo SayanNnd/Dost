@@ -2,8 +2,10 @@
 import { micState, openMic, micProblem } from '../../ui/audio/mic.js';
 import { Speaker } from '../../ui/audio/speaker.js';
 import { bird, tint } from '../../ui/bird.js';
+import { elsewhere } from '../../ui/devices.js';
 import { waiting } from '../../ui/waiting.js';
 import { inPage } from '../page/inject.js';
+import { follow, share } from '../share.js';
 import init, { Dost } from '../wasm/dost.js';
 
 const $ = (id) => document.getElementById(id);
@@ -134,7 +136,7 @@ const show = {
       const li = document.createElement('li');
       const text = document.createElement('span');
       const when = new Date(t.at).toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
-      text.textContent = `${when}${t.repeat === 'none' ? '' : ` (${t.repeat})`}: ${t.task}`;
+      text.textContent = `${when}${t.repeat === 'none' ? '' : ` (${t.repeat})`}: ${t.task}${t.on ? ` (starts on ${t.on})` : ''}`;
       const remove = document.createElement('button');
       remove.type = 'button';
       remove.className = 'quiet';
@@ -145,7 +147,12 @@ const show = {
     }));
   },
   voice: (part) => speaker.play(part),
+  /** How a task goes here, for the other devices. */
+  task(change) { if (settings.linked) tell({ do: 'task', ...change }); },
 };
+
+/** The work goes on when the other devices hear nothing about it. */
+const tell = (change) => share(change).catch((error) => console.warn('The other devices:', error.message));
 
 // A private value goes from this form to the field on the page. The engine, the model and the history never get it.
 let closeSecret = () => {};
@@ -202,12 +209,23 @@ $('examples').onclick = ({ target }) => target.closest('button') && type(target.
 chrome.runtime.onMessage.addListener(({ type: kind }) => { if (kind === 'talk') talk(); });
 // New settings need a fresh start. It also ends the work and the voice that still use the old ones. Only a new tone counts at once, in the same talk.
 chrome.storage.onChanged.addListener((changes) => {
-  const keys = Object.keys(changes).filter((key) => !['later', 'memories'].includes(key));
+  if (changes.linked) settings.linked = changes.linked.newValue;
+  if (changes.later) {
+    // Another device can have answered a question that is open here.
+    engine.lookLater();
+    show.later([...changes.later.newValue ?? []].sort((a, b) => a.at - b.at));
+  }
+  const keys = Object.keys(changes).filter((key) => !['later', 'memories', 'devices', 'linked'].includes(key));
   if (!keys.length) return;
   if (keys.some((key) => !['profanity', 'funny'].includes(key))) return location.reload();
   for (const key of keys) settings[key] = changes[key].newValue;
   engine.restyle(settings);
 });
+
+const others = elsewhere($('elsewhere'));
+const heard = ({ state, tasks }) => others(state.me ? tasks : []);
+if (settings.linked) tell({ do: 'open' });
+follow(heard, () => settings.linked);
 
 await engine.start();
 if (await canTalk()) engine.listen();

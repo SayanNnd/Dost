@@ -142,6 +142,11 @@ impl Later {
         Ok(())
     }
 
+    /// Something outside this program changed the list.
+    pub fn look(&self) {
+        self.changed.notify_waiters();
+    }
+
     /// Waits until this occurrence is not in the list any more: the user took it away, or answered on another device.
     pub async fn gone(&self, task: &Task) {
         loop {

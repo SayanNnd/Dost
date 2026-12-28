@@ -716,6 +716,16 @@ Each decision has a number that never changes. To add one, copy the template at 
 - **Limit:** made-up voices and an added echo, no real room.
 - **Proof:** `the_echo_of_dost_is_found_also_in_other_letters`, `ruko_kal_nahi_parson_makes_dost_quiet_and_the_new_day_needs_its_own_yes`, `a_correction_that_does_not_arrive_leaves_the_mail_unsent`
 
+## D-80: In Chrome, one worker does the sync
+
+- **Decision:** only the service worker of the extension talks to the server for the devices. The panel and the settings page ask it, and it hears each change of the list from Chrome itself.
+- **Other choice:** each open page syncs, as the desktop app does. Two pages would then send the same thing, and a closed panel would get nothing.
+- **Decision:** the extension uses `aes-gcm`, `hkdf` and `sha2` for the lock, and the other places keep `ring`.
+- **Other choice:** `ring` for WebAssembly. It needs a C compiler on each computer that builds the extension.
+- **Price:** two libraries for one lock. A test compares them, because a difference would close the letters for the other side.
+- **Limit:** no chats in the extension, and the keys lie in its storage without encryption, like the API key.
+- **Proof:** `the_browser_and_the_computer_lock_in_the_same_way`, `a_linked_computer_shares_reminders_and_sees_how_a_task_goes`
+
 ## Template
 
 ```

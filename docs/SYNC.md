@@ -1,6 +1,6 @@
 # Sync between devices
 
-**Status:** it works between two copies of the desktop app, and between the desktop app and the Android app, with a small server for tests. The Android app ran in an emulator, not on a real phone. No server of ours is on the internet, and nobody has an account. This page says how it works, what we propose for the real service, and what the team must decide first.
+**Status:** it works between two copies of the desktop app, and between the desktop app and the Android app, with a small server for tests. The Android app ran in an emulator, not on a real phone. The Chrome extension shares reminders, saved tasks and the state of tasks. Its code and its test are written, and nobody ran them yet. No server of ours is on the internet, and nobody has an account. This page says how it works, what we propose for the real service, and what the team must decide first.
 
 ## What the user gets
 
@@ -44,6 +44,8 @@ A device closes everything with AES-256-GCM before it goes out. The key comes fr
 
 The code for a new device carries the secret. The server keeps a closed copy of it for ten minutes and gives it out one time. The code itself never goes to the server.
 
+With this copy the server gives a pass that also works one time. A new device needs both, the secret and the pass. So a device that the user unlinked cannot come in again with the secret that it still knows: a linked device must make a new code for it.
+
 On Windows the secret is encrypted for the account of the user, like the API key. On Android a key in the secure hardware of the phone encrypts it. The shared chats and reminders are plain text in `%APPDATA%\Dost\sync.json`, like the chats in the app window.
 
 ## The end of a link
@@ -69,6 +71,17 @@ cargo run -p dost-testkit --bin sync-server -- 127.0.0.1:5200
 Then link two copies of Dost with `http://127.0.0.1:5200`. For another device in the home network, start it with `0.0.0.0:5200 sync.json` and use the address of this computer. Dost accepts `http` only for this computer and for the home network. Everything else must be `https`.
 
 The tests: `crates/desktop/tests/sync.rs` (two devices, two users, letters that come twice, changes without the internet, a device that was unlinked while it was away, a server that spoils letters, a copy of the secret without a code), and `two_devices_share_a_chat_a_reminder_and_the_state_of_a_task` with two real copies of the app.
+
+## In Chrome
+
+The extension shares the reminders, the saved tasks and how tasks go. It has no chats, so it does not keep the ones that come.
+
+- **One place for all pages.** Only the service worker talks to the server (`crates/extension/src/devices.rs`, `extension/background.js`). The panel and the settings page ask it. So two open pages never send the same thing twice.
+- **Also without an open page.** Chrome wakes the worker each minute, and at each change of the list. While the panel or the settings page is open, it looks every five seconds.
+- **Two libraries, one lock.** `ring` needs a C compiler for WebAssembly, so the browser uses `aes-gcm` and `hkdf`, which are only Rust. A test compares each step of the two.
+- **The keys** are in the storage of the extension, like the API key. Pages and other extensions cannot read it, but Chrome does not encrypt it.
+
+The setting is in the settings page of the extension, "Your devices". The test: `a_linked_computer_shares_reminders_and_sees_how_a_task_goes`.
 
 ## What we propose for the real service
 
@@ -97,6 +110,6 @@ The tests: `crates/desktop/tests/sync.rs` (two devices, two users, letters that 
 
 - **A phone that sleeps.** The Android app gets news only while it runs: when its page is open, or when Dost is with the user in the panel. A phone that was asleep gets the news when the user opens Dost. Its own alarm can ring for a reminder that the computer closed in the meantime.
 - **A real phone.** `crates/android/tests/phone.rs` tests the engine of the phone with a second device, and `crates/android/tests/emulator.rs` the real app in an emulator.
-- **Chrome.** The extension compiles to WebAssembly, and this part is not in it: `ring` needs another random source there. WebCrypto can do the same with AES-GCM and HKDF. Its chats are also of another kind.
+- **Chats in Chrome.** The extension has no page for old chats, so there is no place to show them.
 - **Pictures and meetings** between devices. They are large, and a meeting has the voices of other people.
 - **A task from the phone that runs on the computer.** It needs a rule for the approval first, so it is a decision of its own.

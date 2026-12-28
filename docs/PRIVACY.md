@@ -66,7 +66,7 @@ The words of your chats, your reminders, and the words and the state of your tas
 - Your settings, your name, your choice of microphone and speaker, and your saved tasks, as plain files in `%APPDATA%\Dost`, or in the same Chrome storage.
 - The connection to LinkedIn, in the same file, in the same way. The draft and its picture or video are in `%APPDATA%\Dost\post`.
 - The list of the last 20 research jobs in `%APPDATA%\Dost\jobs.json`, and their PDFs in your Documents, in the folder Dost.
-- When devices are linked: a second copy of the shared chats and reminders in `%APPDATA%\Dost\sync.json`. Windows encrypts the secret in it, and not the chats.
+- When devices are linked: a second copy of the shared chats and reminders in `%APPDATA%\Dost\sync.json`. Windows encrypts the secret in it, and not the chats. The Chrome extension keeps the reminders and the secret in its own storage. Pages and other extensions cannot read it, but it is not encrypted, like the API key there.
 - What you say to the bird is only in memory. It is gone when you quit Dost.
 - The last 50 chats of the app window, as plain text in the storage of that window, with the pictures that you attached and the transcripts and notes of your meetings. Dost does not encrypt them. You can delete one chat or all of them on the chat page, and their pictures and meetings go with them.
 - The sound of a meeting, in `%APPDATA%\Dost\meetings`, only until its transcript is ready. Dost deletes it then, when you press "Delete", and three days after a recording that you did not come back for. While the microphone is open for a meeting, the floating window and the chat page show it all the time.

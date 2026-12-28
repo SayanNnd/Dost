@@ -16,6 +16,16 @@ meter { width: 200px; vertical-align: middle; }
 .row + p { margin-top: 12px; }
 #saved { font-weight: 600; }
 
+#device-list { margin: 0; padding: 0; list-style: none; }
+#device-list li { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid #8884; }
+#device-list span { flex: 1; font-weight: 600; overflow-wrap: anywhere; }
+#device-list small { margin-left: 10px; font-weight: 400; color: var(--soft); }
+#device-list button { padding: 0; border: 0; background: none; color: var(--soft); text-decoration: underline; }
+#linked-state.problem { color: var(--alarm); }
+#linked > button { margin-top: 16px; }
+#linked > #code { margin: 16px 0 0; }
+#code strong { display: block; margin-top: 8px; font-size: 24px; letter-spacing: .06em; color: var(--ink); font-variant-numeric: tabular-nums; user-select: all; }
+
 .birds { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 14px; }
 .pick { position: relative; display: grid; justify-items: center; gap: 0; margin: 3px; padding: 10px 6px 9px; text-align: center; cursor: pointer; background: var(--raised);
   box-shadow: 0 -3px var(--line), 0 3px var(--line), -3px 0 var(--line), 3px 0 var(--line); }

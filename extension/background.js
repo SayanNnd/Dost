@@ -1,4 +1,7 @@
-// The service worker opens Dost and rings when a saved task is due. The conversation itself runs in the panel.
+// The service worker opens Dost, rings when a saved task is due, and shares the list with the other devices of the user. The conversation
+// itself runs in the panel.
+import init, { Shared } from './wasm/dost.js';
+
 const PERIOD = { none: undefined, daily: 1440, weekly: 10080 };
 
 const saved = async () => (await chrome.storage.local.get('later')).later || [];
@@ -55,6 +58,43 @@ chrome.runtime.onStartup.addListener(async () => {
 chrome.runtime.onConnect.addListener((port) => {
   const [kind, tab] = port.name.split(' ');
   if (kind === 'reader') port.onDisconnect.addListener(() => chrome.tabs.remove(Number(tab)).catch(() => {}));
+});
+
+// ---------------------------------------------------------------- the other devices
+// Only this worker talks to their server, so two open pages cannot send the same thing twice. Without a link, nothing of this loads.
+const LOOK = 'devices';
+const isLinked = async () => Boolean((await chrome.storage.local.get('linked')).linked);
+
+let shared = null;
+const devices = () => {
+  shared ??= Promise.all([chrome.storage.local.get('devices'), init()]).then(([{ devices: saved }]) => new Shared(saved));
+  shared.catch(() => { shared = null; });
+  return shared;
+};
+
+async function act(change) {
+  const answer = await (await devices()).act(change);
+  // Reminders come also while no page of Dost is open.
+  if (!answer.state.me) await chrome.alarms.clear(LOOK);
+  else if (!(await chrome.alarms.get(LOOK))) await chrome.alarms.create(LOOK, { periodInMinutes: 1 });
+  return answer;
+}
+const look = async () => { if (await isLinked()) await act({ do: 'look' }); };
+const quietly = (work) => work.catch((error) => console.warn('The other devices:', error.message));
+
+chrome.alarms.onAlarm.addListener(({ name }) => { if (name === LOOK) quietly(look()); });
+chrome.runtime.onStartup.addListener(() => quietly(look()));
+
+// The user, Dost or this worker changed the list. `Shared` knows its own changes.
+chrome.storage.onChanged.addListener(({ later: change }) => {
+  if (change) quietly((async () => { if (await isLinked()) await (await devices()).changed(change.oldValue ?? [], change.newValue ?? []); })());
+});
+
+// The settings page and the panel ask here: share.js.
+chrome.runtime.onMessage.addListener((message, _, answer) => {
+  if (message.type !== 'devices') return false;
+  act(message).then((value) => answer({ value }), (error) => answer({ error: error.message }));
+  return true; // The answer comes later.
 });
 
 /** A click on a notification may not open the side panel, so Dost gets its own small window. It offers what is due by itself. */
