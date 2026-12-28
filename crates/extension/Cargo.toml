@@ -3,7 +3,7 @@ name = "dost-extension"
 description = "Dost for Chrome: the engine and the browser tools as WebAssembly."
 version.workspace = true
 edition.workspace = true
-license.workspace = true
+license-file.workspace = true
 publish.workspace = true
 
 [lib]

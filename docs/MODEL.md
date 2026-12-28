@@ -18,7 +18,7 @@ We chose this job because it is narrow, it has only four answers (`yes`, `no`, `
 
 | Choice | For | Against |
 |---|---|---|
-| [`sarvamai/sarvam-1`](https://huggingface.co/sarvamai/sarvam-1), 2B | Made for Indian languages and for fine-tuning. Small enough for one GPU with LoRA. LoRA also works on a processor: one step of 16 replies takes 2.7 s on 16 threads | The Sarvam AI Research License permits research and non-commercial use only. An adapter is a derivative: it must say that it changes `sarvam-1`, and it must stay out of the MIT-licensed app. It reads one reply in about 0.1 s on a server processor, which is not faster than Prism |
+| [`sarvamai/sarvam-1`](https://huggingface.co/sarvamai/sarvam-1), 2B | Made for Indian languages and for fine-tuning. Small enough for one GPU with LoRA. LoRA also works on a processor: one step of 16 replies takes 2.7 s on 16 threads | The Sarvam AI Research License permits research and non-commercial use only. An adapter is a derivative: it must say that it changes `sarvam-1`, and it must stay out of the distributed app. It reads one reply in about 0.1 s on a server processor, which is not faster than Prism |
 | [`sarvamai/sarvam-30b`](https://huggingface.co/sarvamai/sarvam-30b) | Apache licence | 32B parameters: too large for a free GPU |
 | [`google/muril-base-cased`](https://huggingface.co/google/muril-base-cased), 237M | Apache 2.0 licence, no sign-in to download. A BERT model for 17 Indian languages that also learned their text in Latin letters, so it knows "haan bhej do". It learns in minutes on a processor and reads one reply in about 0.015 s | An encoder: it only chooses one of the four answers. The weights are 950 MB, too large for the app as they are. The files are in the old PyTorch format (`pytorch_model.bin`), not in safetensors |
 
@@ -124,6 +124,6 @@ Accuracy by language and script is in `compare.md`. Hindi and English have 184 a
 2. Fall back to Prism on an error or a slow answer: **built, not tested** (`crates/core/src/sarvam/local.rs`).
 3. An option: **built** ("Who reads your yes or no"). For a new user it is sarvam-1 with LoRA, version 2 (D-81). The model needs `training/serve.py` on the same computer. Without that, Prism reads alone, and the settings say so.
 
-A yes always needs Prism too, so a trained model can only take a yes away. The app does not contain them: `training/serve.py` runs them beside it. The licence of sarvam-1 also keeps its adapter out of the MIT-licensed app.
+A yes always needs Prism too, so a trained model can only take a yes away. The app does not contain them: `training/serve.py` runs them beside it. The licence of sarvam-1 also keeps its adapter out of the distributed app.
 
 Next: collect the test set as `training/README.md` tells, let speakers check the seeds, then run `baseline.py --set test`, `run.sh` and `compare.py`.

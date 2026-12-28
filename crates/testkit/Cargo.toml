@@ -3,7 +3,7 @@ name = "dost-testkit"
 description = "For tests only: an imitation of Sarvam, a small server for sync, the practice pages, and the launchers of the app, Chromium and Edge."
 version.workspace = true
 edition.workspace = true
-license.workspace = true
+license-file.workspace = true
 publish.workspace = true
 
 [dependencies]

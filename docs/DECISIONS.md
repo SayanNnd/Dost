@@ -821,7 +821,7 @@ Replaced by D-81.
 ## D-90: The chess engine is chess-rs
 
 - **Decision:** the app has the engine chess-rs (crate `chess-rs-uci`, MIT or Apache 2.0) in place of our own small search.
-- **Other choice:** Stockfish. It is stronger, but its licence is GPL 3, and the app is MIT.
+- **Other choice:** Stockfish. It is stronger, but its licence is GPL 3, and Dost used the MIT license at the time of this decision.
 - **Price:** about 13 MB more in the test app. Its library for endgame files does not compile for ARM phones, so `vendor/pyrrhic-rs` stands in for it, without files.
 - **Gain:** it won 8 of 8 games against our search, with 60 ms for each move.
 - **Proof:** the tests in `crates/android/src/chess.rs`

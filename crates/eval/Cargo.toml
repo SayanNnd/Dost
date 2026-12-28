@@ -3,7 +3,7 @@ name = "dost-eval"
 description = "Measures Dost with the real Sarvam models on everyday tasks."
 version.workspace = true
 edition.workspace = true
-license.workspace = true
+license-file.workspace = true
 publish.workspace = true
 
 [dependencies]

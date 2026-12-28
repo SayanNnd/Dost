@@ -7,7 +7,7 @@ default-members = ["crates/core", "crates/desktop", "crates/driver"]
 [workspace.package]
 version = "1.1.0"
 edition = "2024"
-license = "MIT"
+license-file = "LICENSE"
 authors = ["The Dost team"]
 publish = false
 

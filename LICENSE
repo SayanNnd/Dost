@@ -1,5 +1,86 @@
+Dost Noncommercial License 1.0
+
+Copyright (c) 2026 SkyDost Team. All rights reserved except as granted below.
+
+1. Scope
+
+This license covers the Dost code, documentation, artwork and other material
+distributed under these terms (the "Software"). It applies to source code,
+compiled builds and the covered portions of modified versions.
+
+Third-party material and separately licensed components remain under their
+own terms. This license does not withdraw permissions previously granted
+under the MIT License, including for Dost v0.4. The earlier notice is
+preserved below. Nothing here limits rights you have under applicable law.
+
+2. What you may do
+
+Subject to these terms, the copyright holders grant you a worldwide,
+royalty-free, nonexclusive license for noncommercial purposes to:
+
+  - Use, study, copy, test and build the Software on any platform.
+  - Fork the repository, modify the Software and submit pull requests.
+  - Publish and redistribute original or modified copies, including forks,
+    ports, installers and other builds, free of charge.
+
+3. No commercial use or monetization
+
+You may not use the Software for commercial advantage, business operations
+or paid work, even if you offer the Software itself for free. You may not
+earn money or receive other compensation, directly or indirectly, from
+the Software, its distribution or a modified version.
+
+Prohibited uses include selling copies, charging for access or downloads,
+paid hosting or support, subscriptions, advertising, paid bundles, and
+collecting donations, tips or sponsorships tied to the Software.
+
+Paying an independent provider for services such as hosting or API access
+is allowed for otherwise permitted use. You may not pass those costs on
+to users as a condition of access. Commercial use requires separate written
+permission from the relevant copyright holders.
+
+4. Sharing copies and changes
+
+When distributing source or builds, include this entire license and keep
+all copyright, attribution and third-party notices. For a build, you may
+include them in the package or in an accessible notices screen.
+
+Clearly identify modified versions, describe your changes and state that
+they are unofficial. Distribute the Software and your modifications to it
+under these same terms. Do not imply endorsement by the original authors.
+You may publish a free build without publishing its source code.
+
+5. Contributions
+
+You retain ownership of your contributions. By intentionally submitting a
+contribution for inclusion in Dost, you license it under these same terms
+unless you and the project agree otherwise in writing. Submit only material
+you have the right to contribute.
+
+6. Termination
+
+Your permissions under this license end automatically if you violate its
+terms. This does not terminate the rights of recipients who comply with
+this license or affect permissions granted under a separate license.
+
+7. Warranty and liability
+
+To the extent permitted by law, the Software is provided "as is", without
+warranty of any kind, express or implied, including merchantability,
+fitness for a particular purpose and noninfringement. The authors and
+copyright holders are not liable for claims, damages or other liability
+arising from the Software or its use, whether in contract, tort or otherwise.
+
+------------------------------------------------------------------------
+Historical MIT notice for previously released material only
+
+The following text preserves existing MIT rights in material previously
+distributed under MIT. It does not grant MIT rights in new material first
+released under the Dost Noncommercial License.
+
 MIT License
 
+Copyright (c) 2026 The Dost team
 Copyright (c) 2026 SkyDost Team
 
 Permission is hereby granted, free of charge, to any person obtaining a copy

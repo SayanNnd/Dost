@@ -3,7 +3,7 @@ name = "dost-desktop"
 description = "Dost on a computer, without its windows: the driver, the user's folders, the settings."
 version.workspace = true
 edition.workspace = true
-license.workspace = true
+license-file.workspace = true
 publish.workspace = true
 
 [features]

@@ -3,7 +3,7 @@ name = "dost-core"
 description = "Dost without a window: ears, brain, voice, safety and saved tasks."
 version.workspace = true
 edition.workspace = true
-license.workspace = true
+license-file.workspace = true
 publish.workspace = true
 
 [dependencies]

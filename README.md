@@ -33,7 +33,7 @@ Choose a **v0.4** build below or [let the website pick one for this device](http
 | Android 11+ · Preview | [Android APK](https://github.com/SayanNnd/Dost/releases/download/v0.4/Dost-android-preview.apk) | Talk or type in chat. Controlling other apps requires the Dost accessibility service. |
 
 > [!IMPORTANT]
-> Dost is open source under the [MIT license](LICENSE). Live requests require a [Sarvam API key](https://indus.sarvam.ai/key-management) and may incur charges. To explore without a key, [play the scripted demo](https://dost-friend.vercel.app/#try) or [run the local preview](#verify-the-results).
+> The [Dost Noncommercial License](#license) covers new work on main. The v0.4 downloads retain their [MIT license](https://github.com/SayanNnd/Dost/blob/v0.4/LICENSE). Live requests require a [Sarvam API key](https://indus.sarvam.ai/key-management) and may incur charges. To explore without a key, [play the scripted demo](https://dost-friend.vercel.app/#try) or [run the local preview](#verify-the-results).
 
 ## Try it
 
@@ -162,6 +162,14 @@ Install [Rust via rustup](https://rustup.rs/). Use Windows for real desktop cont
 
 ## Project documentation
 
-[Architecture](docs/ARCHITECTURE.md) · [Design decisions](docs/DECISIONS.md) · [Specification](docs/SPEC.md) · [Privacy](docs/PRIVACY.md) · [MIT license](LICENSE)
+[Architecture](docs/ARCHITECTURE.md) · [Design decisions](docs/DECISIONS.md) · [Specification](docs/SPEC.md) · [Privacy](docs/PRIVACY.md)
 
 In development · [Android](docs/MOBILE.md) · [Fine-tuned model](docs/MODEL.md) · [Sync between devices](docs/SYNC.md)
+
+## License
+
+Copyright © 2026 SkyDost Team. The [Dost Noncommercial License 1.0](LICENSE) permits personal and other noncommercial use, forks, pull requests and custom builds. You can publish free modifications and unofficial releases under the same terms. Keep the license and notices, identify your version as unofficial and describe your changes.
+
+Commercial use and monetization require separate written permission. This includes internal business use, paid services, ads, subscriptions and donations tied to Dost. You can pay for your own Sarvam API usage.
+
+Earlier MIT grants, including [v0.4](https://github.com/SayanNnd/Dost/blob/v0.4/LICENSE), remain valid. Third-party components keep their own licenses.

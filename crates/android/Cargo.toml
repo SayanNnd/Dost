@@ -3,7 +3,7 @@ name = "dost-android"
 description = "Dost for Android: the engine, the tools for a phone, and the door to the Kotlin app in mobile/."
 version.workspace = true
 edition.workspace = true
-license.workspace = true
+license-file.workspace = true
 publish.workspace = true
 
 [lib]

@@ -3,7 +3,7 @@ name = "dost-driver"
 description = "Dost's hands: reads and uses other programs. It takes one JSON object on each line."
 version.workspace = true
 edition.workspace = true
-license.workspace = true
+license-file.workspace = true
 publish.workspace = true
 
 [dependencies]
