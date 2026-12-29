@@ -170,7 +170,7 @@ impl Default for Settings {
             // On a phone much is not in the text of an app, so there the model must see.
             chat_model: if cfg!(target_os = "android") { GLM } else { SARVAM_105B }.into(),
             reasoning: "low".into(),
-            reply_reader: "sarvam-1-lora-v2".into(),
+            reply_reader: "muril-v2".into(),
             planning: true,
             habits: Habits::default(),
             memory: true,
@@ -321,7 +321,7 @@ mod tests {
         let new = Settings::default();
         assert!(new.tasks && new.planning && new.translation && new.freefall && new.risk_check && new.trust_requests && new.memory);
         assert!(new.pictures && new.screens && new.background_lookup && new.background_jobs && new.run_commands && new.use_terminals);
-        assert_eq!((new.chat_model.as_str(), new.reasoning.as_str(), new.reply_reader.as_str()), (SARVAM_105B, "low", "sarvam-1-lora-v2"));
+        assert_eq!((new.chat_model.as_str(), new.reasoning.as_str(), new.reply_reader.as_str()), (SARVAM_105B, "low", "muril-v2"));
         assert_eq!((new.job_worker.as_str(), new.job_limit), ("dost", 10.0));
         assert!(!new.fill_private, "nobody asked for this one");
 

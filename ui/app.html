@@ -389,17 +389,17 @@
       <section id="tuned" data-group="sarvam">
         <h2>Fine-tuned</h2>
         <div class="rows">
-        <p>When Dost asks "Should I go ahead?", a model reads your answer. Prism does this job. You can also test the models that we trained for it.</p>
+        <p>When Dost asks "Should I go ahead?", a model reads your answer. Prism does this job, and a second model that we trained checks each yes: a yes counts only when both say yes.</p>
         <label>Who reads your yes or no <select class="field" name="replyReader">
           <option value="prism">Sarvam Prism</option>
-          <option value="sarvam-1-lora-v2">sarvam-1 with LoRA, version 2</option>
           <option value="muril-v2">MuRIL, version 2</option>
+          <option value="sarvam-1-lora-v2">sarvam-1 with LoRA, version 2</option>
           <option value="sarvam-1-lora">sarvam-1 with LoRA, version 1</option>
           <option value="muril">MuRIL, version 1</option>
           <option value="sarvam-1">sarvam-1, not trained</option>
         </select></label>
         <p id="reader-note" role="status"></p>
-        <p>All except Prism are for tests. They run on this computer, next to Prism, and need the risk check: a yes counts only when both say yes. MuRIL version 2 needs only its file. The others need <code>training/serve.py</code>.</p>
+        <p>The second model runs on this computer, sends nothing, and needs the risk check. We recommend MuRIL version 2: it needs only its file, and without the file Prism reads alone. The others are for tests and need <code>training/serve.py</code>.</p>
         </div>
       </section>
       <section id="open" data-group="more">

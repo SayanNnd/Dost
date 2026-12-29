@@ -925,7 +925,7 @@ async fn a_new_user_starts_with_everything_on_and_a_guard_needs_its_warning() {
         let switch = if name == "memory" { "#memory-on".to_owned() } else { format!("input[name={name}]") };
         assert_eq!(settings.eval(&format!("document.querySelector('{switch}').checked")).await.unwrap(), true, "{name}");
     }
-    for (name, value) in [("chatModel", "sarvam-105b"), ("reasoning", "low"), ("replyReader", "sarvam-1-lora-v2"), ("jobWorker", "dost"), ("jobLimit", "10")] {
+    for (name, value) in [("chatModel", "sarvam-105b"), ("reasoning", "low"), ("replyReader", "muril-v2"), ("jobWorker", "dost"), ("jobLimit", "10")] {
         assert_eq!(all[name].as_f64().map_or_else(|| all[name].as_str().unwrap().to_owned(), |n| n.to_string()), value, "{name}");
         assert_eq!(settings.eval(&format!("document.querySelector('[name={name}]').value")).await.unwrap(), value, "{name}");
     }
