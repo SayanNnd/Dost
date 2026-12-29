@@ -123,7 +123,7 @@ Accuracy by language and script is in `compare.md`. Hindi and English have 184 a
 
 1. False yes rate on the test set not higher than Prism's: **not met**. The test set does not exist.
 2. Fall back to Prism on an error or a slow answer: **built, not tested** (`crates/core/src/sarvam/local.rs`).
-3. An option: **built** ("Who reads your yes or no"). For a new user it is MuRIL, version 2 (D-92). It needs its file, `reply-reader.gguf`, in the settings folder. Without the file, Prism reads alone, and the settings say so.
+3. An option: **built** ("Who reads your yes or no"). For a new user it is MuRIL, version 2 (D-92). The desktop app gets its file, `reply-reader.gguf`, one time by itself. Without the file, Prism reads alone, and the settings say so.
 
 A yes always needs Prism too, so a trained model can only take a yes away. The app does not contain them. MuRIL version 2 runs inside Dost from its file, and `training/serve.py` runs the others beside it. The licence of sarvam-1 also keeps its adapter out of the distributed app.
 

@@ -260,6 +260,8 @@ struct Dost {
     report: RefCell<Report>,
     /// The reader of a yes or a no, when the user chose it and its file is in the folder.
     reply_reader: RefCell<Option<Arc<ReplyReader>>>,
+    /// How much of its file is there, in percent, while Dost gets it.
+    reader_comes: Cell<Option<u8>>,
     /// Ends the wait after which a drawing goes away.
     drawing: RefCell<Signal>,
     /// The user closed the window. What still arrives from the old work does not open it again.
@@ -398,6 +400,7 @@ async fn run(app: AppHandle, mut inbox: mpsc::UnboundedReceiver<Ask>, test: Opti
             hiding: RefCell::default(),
             report: RefCell::default(),
             reply_reader: RefCell::default(),
+            reader_comes: Cell::default(),
             drawing: RefCell::default(),
             closed: Cell::default(),
             guiding: Cell::default(),
@@ -741,12 +744,16 @@ impl Dost {
             }
             (Ask::ReplyReader(model, reply), _) => {
                 spawn_local(async move {
-                    // One real answer is the only proof that it runs.
+                    let comes = self.reader_comes.get().filter(|_| model == readers::INSIDE);
                     let chosen = Settings { reply_reader: model, ..self.settings.borrow().clone() };
-                    self.open_reply_reader(&chosen).await;
-                    readers::wake();
-                    let runs = readers::read_reply(&chosen, Some(&self.reader()), "Should I go ahead?", "haan").await.is_some();
-                    reply.send(json!({ "runs": runs, "riskCheck": chosen.allows(Model::Prism), "file": self.folder.join(reply::FILE) }))
+                    // One real answer is the only proof that it runs.
+                    let runs = comes.is_none() && {
+                        self.open_reply_reader(&chosen).await;
+                        readers::wake();
+                        readers::read_reply(&chosen, Some(&self.reader()), "Should I go ahead?", "haan").await.is_some()
+                    };
+                    let file = self.folder.join(reply::FILE);
+                    reply.send(json!({ "runs": runs, "riskCheck": chosen.allows(Model::Prism), "file": file, "comes": comes }))
                 });
             }
             (Ask::Home(reply), _) => {
@@ -898,6 +905,22 @@ impl Dost {
         }
     }
 
+    /// Gets the file of that model once, for somebody who uses the model. Until it is there, Prism reads alone.
+    async fn get_reply_reader(&self, settings: &Settings) {
+        let address = if self.testing { self.fixed["readerUrl"].as_str() } else { Some(reply::ADDRESS) };
+        let wanted = settings.reply_reader == readers::INSIDE && settings.allows(Model::Prism) && self.has_key();
+        let Some(address) = address.filter(|_| wanted && self.reader_comes.get().is_none()) else { return };
+        if self.folder.join(reply::FILE).exists() || reply::metered() {
+            return;
+        }
+        self.reader_comes.set(Some(0));
+        if reply::fetch(address, reply::MARK, &self.folder, |percent| self.reader_comes.set(Some(percent))).await.is_ok() {
+            let now = self.settings.borrow().clone();
+            self.open_reply_reader(&now).await;
+        }
+        self.reader_comes.set(None);
+    }
+
     fn reader(self: &Rc<Self>) -> readers::Reader {
         let dost = self.clone();
         Rc::new(move |question, reply| {
@@ -942,6 +965,7 @@ impl Dost {
         spawn_local(async move {
             let settings = dost.settings.borrow().clone();
             dost.open_reply_reader(&settings).await;
+            dost.get_reply_reader(&settings).await;
         });
         self.engine.replace(Some(engine.clone()));
         engine.keep_list(waiting); // A change in the settings does not lose what the user still wants.

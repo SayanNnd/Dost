@@ -1,7 +1,7 @@
 //! The trained reader of a yes or a no: MuRIL, on this computer and with no request. It is a second opinion next to Prism.
-//! The model is a file of 250 MB that does not come with Dost. Without it Prism reads the reply alone.
+//! The model is a file of 250 MB that does not come with Dost: `fetch` gets it once. Without it Prism reads the reply alone.
 //! How we trained it: training/README.md on the training branch. training/pack.py makes the file.
-use std::{fs::File, path::Path};
+use std::{fmt::Write, fs::File, path::Path, time::Duration};
 
 use candle_core::{
     D, Device, Error, Module, Result, Tensor,
@@ -9,9 +9,15 @@ use candle_core::{
 };
 use candle_nn::{LayerNorm, ops::softmax_last_dim};
 use dost_core::agent::safety::Answer;
+use sha2::{Digest, Sha256};
 use tokenizers::{Tokenizer, TruncationParams, TruncationStrategy};
+use tokio::io::AsyncWriteExt;
 
 pub const FILE: &str = "reply-reader.gguf";
+/// Where everybody can get the file.
+pub const ADDRESS: &str = "https://github.com/SayanNnd/Dost/releases/download/v0.4/reply-reader.gguf";
+/// The SHA-256 of the file. Other bytes never become the model.
+pub const MARK: &str = "d08530cdbcfa74d73c098eb53d22c29a603a5d030b6b51e03a44ac3cf274d503";
 /// A yes below this is unclear. It comes from replies that the model did not train on: training/report.py.
 const YES_ABOVE: f32 = 0.3;
 const HEADS: usize = 12;
@@ -25,6 +31,57 @@ const BLOCK: usize = 34;
 pub fn use_one_thread() {
     // SAFETY: no other thread reads or writes the environment yet.
     unsafe { std::env::set_var("RAYON_NUM_THREADS", "1") };
+}
+
+/// Gets the file into `folder` and says how much of it is there, in percent. The bytes get the name of the model only when all of them are right.
+pub async fn fetch(address: &str, mark: &str, folder: &Path, tell: impl Fn(u8)) -> dost_core::Result<()> {
+    let part = folder.join("reply-reader.part");
+    let got = load(address, mark, &part, tell).await;
+    let done = match got {
+        Ok(()) => tokio::fs::rename(&part, folder.join(FILE)).await.map_err(problem),
+        error => error,
+    };
+    if done.is_err() {
+        let _ = tokio::fs::remove_file(&part).await;
+    }
+    done
+}
+
+fn problem(_: impl std::error::Error) -> dost_core::Error {
+    dost_core::Error::new("Dost could not get the file of the model.")
+}
+
+async fn load(address: &str, mark: &str, part: &Path, tell: impl Fn(u8)) -> dost_core::Result<()> {
+    let client = reqwest::Client::builder().connect_timeout(Duration::from_secs(10)).read_timeout(Duration::from_secs(60)).build().map_err(problem)?;
+    let mut response = client.get(address).send().await.and_then(reqwest::Response::error_for_status).map_err(problem)?;
+    let size = response.content_length().unwrap_or_default().max(1);
+    let mut file = tokio::fs::File::create(part).await.map_err(problem)?;
+    let (mut sum, mut have) = (Sha256::new(), 0);
+    while let Some(bytes) = response.chunk().await.map_err(problem)? {
+        sum.update(&bytes);
+        file.write_all(&bytes).await.map_err(problem)?;
+        have += bytes.len() as u64;
+        tell((have * 100 / size).min(100) as u8);
+    }
+    file.sync_all().await.map_err(problem)?;
+    let sum = sum.finalize().iter().fold(String::new(), |mut all, byte| {
+        let _ = write!(all, "{byte:02x}");
+        all
+    });
+    if sum == mark { Ok(()) } else { Err(dost_core::Error::new("The file of the model is damaged.")) }
+}
+
+/// Windows says that the user pays for each byte, as with the hotspot of a phone.
+#[cfg(windows)]
+pub fn metered() -> bool {
+    use windows::Networking::Connectivity::{NetworkCostType, NetworkInformation};
+    let line = NetworkInformation::GetInternetConnectionProfile().and_then(|line| line.GetConnectionCost()).and_then(|cost| cost.NetworkCostType());
+    line.is_ok_and(|kind| kind == NetworkCostType::Fixed || kind == NetworkCostType::Variable)
+}
+
+#[cfg(not(windows))]
+pub fn metered() -> bool {
+    false
 }
 
 struct Linear(QMatMul, Tensor);

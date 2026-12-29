@@ -839,10 +839,10 @@ Replaced by D-81.
 
 - **Decision:** a new user has MuRIL, version 2, as the second reader of a yes or a no, in place of sarvam-1 with LoRA (D-81). A yes still needs Prism too (D-36).
 - **Other choice:** sarvam-1 with LoRA, version 2. It is the most accurate: with Prism it has 1,370 of 1,450 written and 739 of 784 spoken replies right, and MuRIL 1,346 and 722. But it needs a Python program and 5 GB beside Dost, and its licence keeps it out of the app. So nearly every user had Prism alone.
-- **Price:** a file of 250 MB, which does not come with Dost yet, and about 400 MB of memory. Without the file, Prism reads alone, as before. 28 of 324 real yes in the written replies must be said again.
+- **Price:** a file of 250 MB and about 400 MB of memory. The desktop app gets the file one time from our release and checks its SHA-256. It does not do this when Windows says that the user pays for each MB. On a phone the user adds the file. Until it is there, Prism reads alone, as before. 28 of 324 real yes in the written replies must be said again.
 - **Gain:** of 1,735 replies that are not a yes, Prism alone takes 116 for a yes, Prism with MuRIL 16, and Prism with sarvam-1 15. MuRIL answers in about 0.05 s and sends nothing.
 - **Limit:** models wrote the replies, and no real user said them. The stop words of the app are not part of these numbers. The question that Dost asks Prism today lets more false yes through (116) than the one of 27 December (87).
-- **Proof:** `training/results/bench.md`, made on 29 December 2026 with the question of the app, and `a_new_user_starts_with_everything_on_and_an_update_turns_nothing_on` in `crates/core/src/settings.rs`
+- **Proof:** `only_the_whole_and_right_file_becomes_the_model` in `crates/desktop/tests/reply.rs`, `training/results/bench.md`, made on 29 December 2026 with the question of the app, and `a_new_user_starts_with_everything_on_and_an_update_turns_nothing_on` in `crates/core/src/settings.rs`
 
 ## Template
 

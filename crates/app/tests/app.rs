@@ -1713,18 +1713,22 @@ async fn the_settings_say_that_a_chosen_reader_does_not_run_and_prism_goes_on() 
     dost.close().await;
 }
 
-/// REPLY_READER=reply-reader.gguf cargo test --release -p dost-app --test app -- --ignored the_real_reader
+/// It gets the real file, 250 MB: cargo test --release -p dost-app --test app -- --ignored the_real_reader
 #[tokio::test]
-#[ignore = "needs the model"]
-async fn the_real_reader_stops_a_no_that_prism_takes_for_a_yes() {
+#[ignore = "needs the internet"]
+async fn the_real_reader_comes_by_itself_and_stops_a_no_that_prism_takes_for_a_yes() {
     let mock = Mock::start().await;
-    let dost = App::launch(env!("CARGO_BIN_EXE_dost"), with_reader(&mock), "practice", json!([])).await;
+    let mut chosen = with_reader(&mock);
+    chosen["readerUrl"] = dost_desktop::reply::ADDRESS.into();
+    let dost = App::launch(env!("CARGO_BIN_EXE_dost"), chosen, "practice", json!([])).await;
     dost.overlay().eval("window.__TAURI__.core.invoke('open_settings')").await.unwrap();
     let settings = dost.settings();
-    let note = reader_note(&settings, "Put its file here: ").await;
-    std::fs::copy(std::env::var("REPLY_READER").expect("set REPLY_READER"), note.split("here: ").last().unwrap()).unwrap();
-    settings.eval("document.querySelector('[name=replyReader]').onchange()").await.unwrap();
-    reader_note(&settings, "This model runs").await;
+    reader_note(&settings, "Dost gets this model now").await;
+    wait_for("the model", 240_000, async || {
+        let note: Value = settings.eval("document.getElementById('reader-note').textContent").await?;
+        Ok(note.as_str().is_some_and(|note| note.contains("This model runs")).then_some(()))
+    })
+    .await;
 
     mock.plan(mail_plan());
     dost.overlay().ask("asha@example.in ko mail karo ki kal 5 baje milte hain").await;

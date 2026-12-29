@@ -45,6 +45,10 @@ Dost reads the issues of the one repository that you name in the settings. The t
 
 The "MCP gate" in the settings decides about these requests: let them through, ask you each time with the exact request, or closed. The settings show the last 20 requests. This list is only in memory.
 
+**Gets a model from GitHub** (desktop, one time)
+
+MuRIL, the second reader of your yes or no, is a file of 250 MB in the releases of Dost on GitHub. Dost gets it one time, after you saved your key, and checks that it is exactly our file. GitHub sees your internet address, and nothing else goes there. On Windows, Dost does not get it when the system says that you pay for each MB. The model then runs on this computer and sends nothing. For no download, choose "Sarvam Prism" in Settings, Sarvam, Fine-tuned.
+
 **Posts on LinkedIn** (desktop, only after you connect it)
 
 A draft stays on this computer, and its words go to Sarvam when Dost writes or changes it. LinkedIn gets the words and the picture or video only after your yes to the whole post. Dost reads your name and the number of your account from LinkedIn, and nothing else. "Disconnect LinkedIn" deletes the token from this computer.

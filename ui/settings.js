@@ -52,19 +52,25 @@ function fill() {
   }
 }
 fill();
-const tryReader = async () => {
+let again = 0;
+const tryReader = async (first = true) => {
+  clearTimeout(again);
   const note = document.getElementById('reader-note');
   const model = fields.replyReader.value;
-  note.textContent = model === 'prism' ? '' : 'Trying this model…';
+  if (first) note.textContent = model === 'prism' ? '' : 'Trying this model…';
   if (model === 'prism') return;
-  const { runs, riskCheck, file, problem } = await ask('reply_reader', model);
+  const { runs, riskCheck, file, problem, comes } = await ask('reply_reader', model);
   if (model !== fields.replyReader.value) return; // The user chose another one in the meantime.
   if (runs) note.textContent = 'This model runs. A yes needs Prism and this model.';
   else if (!riskCheck) note.textContent = 'This model does not run, because the risk check is off.';
-  else if (problem) note.textContent = `This model does not run, so Prism reads your answer alone. ${problem}`;
-  else note.textContent = `This model does not run, so Prism reads your answer alone.${model === 'muril-v2' ? ` Put its file here: ${file}` : ''}`;
+  else if (Number.isFinite(comes)) {
+    note.textContent = `Dost gets this model now: ${comes}%. Until it is there, Prism reads your answer alone.`;
+    clearTimeout(again);
+    again = setTimeout(() => tryReader(false), 2000);
+  } else if (problem) note.textContent = `This model does not run, so Prism reads your answer alone. ${problem}`;
+  else note.textContent = `This model does not run, so Prism reads your answer alone.${model === 'muril-v2' ? ` Dost gets its file (250 MB) by itself, but not when you pay for each MB. You can also put the file here: ${file}` : ''}`;
 };
-fields.replyReader.onchange = tryReader;
+fields.replyReader.onchange = () => tryReader();
 tryReader();
 const showHow = () => {
   document.getElementById('how-toggle').hidden = Boolean(fields.holdToTalk.value);
@@ -240,6 +246,7 @@ form.onsubmit = async (event) => {
     // Only the changes go. The page can be older than what the user said to Dost in the meantime.
     await ask('save_settings', { apiKey: fields.apiKey.value.trim(), ...(first ? now : Object.fromEntries(changes())) });
     known = now;
+    if (first || now.replyReader !== settings.replyReader) tryReader();
     choose({ ...chosen(), ...(offered && { mic: picked(fields.mic), speaker: picked(fields.speaker) }), ignoreSound: ignoreSound.checked });
     fields.apiKey.value = '';
     showKey(true); // The page can save again without the key.
