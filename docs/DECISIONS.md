@@ -343,9 +343,9 @@ Each decision has a number that never changes. To add one, copy the template at 
 
 - **Decision:** when the user chooses a reader on this computer, a spoken yes counts only when Prism and the reader both say yes. MuRIL runs inside Dost from one file.
 - **Other choice:** the reader in place of Prism, as before.
-- **Price:** a file of 250 MB that does not come with Dost, about 400 MB of memory while it is chosen, and about 30 of 324 real yes replies in the test set must be said again.
+- **Price:** a file of 250 MB that does not come with Dost, about 400 MB of memory while it runs, and about 30 of 324 real yes replies in the test set must be said again.
 - **Gain:** of 1,126 generated texts that are not a yes, Prism alone took 182 for a yes, and both together 5.
-- **Limit:** the replies are generated. The file is off until the user chooses it.
+- **Limit:** the replies are generated. Without the file, Prism reads alone.
 - **Proof:** `a_yes_needs_prism_and_the_model_on_this_computer` in `crates/core/tests/safety.rs`, `crates/desktop/tests/reply.rs`, #40
 
 ## D-39: One task at a time, a list, and answers beside the task
@@ -744,7 +744,7 @@ Replaced by D-81.
 
 ## D-81: A new user starts with everything on
 
-- **Decision:** a new user has multi-agent planning, Freefall, tasks across monitors, research jobs, terminals and "Skip per-action prompts" on, and sarvam-1 with LoRA, version 2, as the second reader of a yes or a no. "Fill private fields" stays off.
+- **Decision:** a new user has multi-agent planning, Freefall, tasks across monitors, research jobs, terminals and "Skip per-action prompts" on, and a trained model as the second reader of a yes or a no: MuRIL since [D-92](#d-92-muril-is-the-second-reader-from-the-start), before that sarvam-1 with LoRA. "Fill private fields" stays off.
 - **Other choice:** each of them off until the user finds it, as before (D-31, D-74). Most users never open the settings, so they never saw what Dost can do.
 - **Price:** the text of the window goes to Sarvam with every request, a request that names the action and its target needs no second question, and planning costs one or two requests more for a long task (D-74 has the numbers).
 - **What stays:** Prism compares the words of the user with the action. A saved task, words from a page, a changed recipient and a request without a target still ask. A command, a terminal and Registry Editor still show the exact text each time. Elder mode always asks.
@@ -834,6 +834,15 @@ Replaced by D-81.
 - **Price:** one more question in an app that has no address yet.
 - **Gain:** no app learns where the user is, and no order goes to a wrong place, without the user.
 - **Proof:** `where_the_user_is_and_where_an_order_goes_needs_a_yes` in `crates/core/tests/safety.rs`
+
+## D-92: MuRIL is the second reader from the start
+
+- **Decision:** a new user has MuRIL, version 2, as the second reader of a yes or a no, in place of sarvam-1 with LoRA (D-81). A yes still needs Prism too (D-36).
+- **Other choice:** sarvam-1 with LoRA, version 2. It is the most accurate: with Prism it has 1,370 of 1,450 written and 739 of 784 spoken replies right, and MuRIL 1,346 and 722. But it needs a Python program and 5 GB beside Dost, and its licence keeps it out of the app. So nearly every user had Prism alone.
+- **Price:** a file of 250 MB, which does not come with Dost yet, and about 400 MB of memory. Without the file, Prism reads alone, as before. 28 of 324 real yes in the written replies must be said again.
+- **Gain:** of 1,735 replies that are not a yes, Prism alone takes 116 for a yes, Prism with MuRIL 16, and Prism with sarvam-1 15. MuRIL answers in about 0.05 s and sends nothing.
+- **Limit:** models wrote the replies, and no real user said them. The stop words of the app are not part of these numbers. The question that Dost asks Prism today lets more false yes through (116) than the one of 27 December (87).
+- **Proof:** `training/results/bench.md`, made on 29 December 2026 with the question of the app, and `a_new_user_starts_with_everything_on_and_an_update_turns_nothing_on` in `crates/core/src/settings.rs`
 
 ## Template
 

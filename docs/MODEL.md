@@ -59,6 +59,7 @@ All replies here are generated, so these numbers cannot let a model into the app
 |---|---|---|---|---|
 | Sarvam Prism, first question of the app | 950 (65.5%) | 182 of 1,126 | 504 (64.3%) | 121 of 609 |
 | Sarvam Prism, stricter question | 1,215 (83.8%) | 48 of 1,126 | 646 (82.4%) | 39 of 609 |
+| Sarvam Prism, the question of 29 December | 1,177 (81.2%) | 67 of 1,126 | 633 (80.7%) | 49 of 609 |
 | Sarvam 105B | 1,318 (90.9%) | 12 of 1,126 | 719 (91.7%) | 4 of 609 |
 | GLM 5.3 Flash | 1,344 (92.7%) | 14 of 1,126 | 710 (90.6%) | 14 of 609 |
 | sarvam-1 with LoRA, version 1 | 1,248 (86.1%) | 27 of 1,126 | 684 (87.2%) | 11 of 609 |
@@ -70,8 +71,8 @@ All replies here are generated, so these numbers cannot let a model into the app
 - **The limit for a yes** of a trained model is 0.3 for both, chosen on `hold2.jsonl` only.
 - **The stricter question** gives Prism about a quarter (written) to a third (spoken) of the earlier false yes. It needs no new model. It is in `crates/core/src/agent/safety.rs`.
 - **sarvam-1 version 2** has the most correct replies. Its licence keeps it out of the app. "agu" (stop, in Telugu) is still read as yes.
-- **MuRIL** is nearly as good on written replies and answers in about 0.02 s. Its licence permits use in the app. Since 27 December 2026 the desktop app can use it as a second reader next to Prism: a yes needs both. Together they have 1,345 of 1,450 written replies right with 3 false yes, and 723 of 784 spoken replies with 10 false yes. They miss 30 of 324 written yes, and Dost asks again. Spoken Malayalam is weak (71%).
-- **The rules above still hold:** no test set of real replies, no fallback in the code, no option. So no trained model goes into the app.
+- **MuRIL** is nearly as good on written replies and answers in about 0.02 s. Its licence permits use in the app. Since 27 December 2026 the desktop app can use it as a second reader next to Prism: a yes needs both. With the question of 29 December, both together have 1,346 of 1,450 written replies right with 4 false yes, and 722 of 784 spoken replies with 12 false yes. They miss 28 of 324 written yes, and Dost asks again. Spoken Malayalam is weak (71%).
+- **Since D-92** MuRIL is the choice of a new user, as a second reader that can only take a yes away. A test set of real replies does not exist yet, so no trained model reads alone.
 
 ## Results of version 1
 
@@ -122,8 +123,8 @@ Accuracy by language and script is in `compare.md`. Hindi and English have 184 a
 
 1. False yes rate on the test set not higher than Prism's: **not met**. The test set does not exist.
 2. Fall back to Prism on an error or a slow answer: **built, not tested** (`crates/core/src/sarvam/local.rs`).
-3. An option: **built** ("Who reads your yes or no"). For a new user it is sarvam-1 with LoRA, version 2 (D-81). The model needs `training/serve.py` on the same computer. Without that, Prism reads alone, and the settings say so.
+3. An option: **built** ("Who reads your yes or no"). For a new user it is MuRIL, version 2 (D-92). It needs its file, `reply-reader.gguf`, in the settings folder. Without the file, Prism reads alone, and the settings say so.
 
-A yes always needs Prism too, so a trained model can only take a yes away. The app does not contain them: `training/serve.py` runs them beside it. The licence of sarvam-1 also keeps its adapter out of the distributed app.
+A yes always needs Prism too, so a trained model can only take a yes away. The app does not contain them. MuRIL version 2 runs inside Dost from its file, and `training/serve.py` runs the others beside it. The licence of sarvam-1 also keeps its adapter out of the distributed app.
 
 Next: collect the test set as `training/README.md` tells, let speakers check the seeds, then run `baseline.py --set test`, `run.sh` and `compare.py`.

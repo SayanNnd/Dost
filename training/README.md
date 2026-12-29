@@ -150,9 +150,9 @@ The packages and their versions are in `requirements.txt`. `train.py --base sarv
 
 ## Try a model in Dost
 
-**MuRIL version 2** needs no Python. Put `reply-reader.gguf` (248 MB, not in git) in the settings folder of Dost: `%APPDATA%\Dost` on Windows. Choose "MuRIL, version 2" in Settings, Sarvam, Fine-tuned. The line under the list says if it runs. A yes then needs Prism and this model. For the other models:
+**MuRIL version 2** needs no Python. Put `reply-reader.gguf` (248 MB, not in git) in the settings folder of Dost: `%APPDATA%\Dost` on Windows. A new user has "MuRIL, version 2" already. Somebody who used Dost before chooses it in Settings, Sarvam, Fine-tuned. The line under the list says if it runs. A yes then needs Prism and this model. For the other models:
 
-This is a test. No test set of real replies exists yet, and a model can read a no as a yes. Use it only for actions that you can undo.
+These are only for tests. Prism must say yes too, so they can take a yes away but never give one.
 
 1. Install the packages of `training/requirements.txt`.
 2. Get the weights, or make them with `run.sh`. They are not in git. `sarvam-1` needs none. `sarvam-1-lora` needs `sarvam-1/adapter.safetensors`, and `muril` needs `muril/classifier.safetensors`. `sarvam-1-lora-v2` and `muril-v2` need the same files in `sarvam-1-v2/` and `muril-v2/`. See [Version 2](#version-2).
