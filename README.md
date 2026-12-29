@@ -6,7 +6,7 @@
   <p>
     <a href="https://dost-friend.vercel.app/"><strong>Download Dost</strong></a> ·
     <a href="https://dost-friend.vercel.app/#try">Watch the inbox demo</a> ·
-    <a href="https://github.com/SayanNnd/Dost/releases/tag/v0.4">v0.4 release notes</a> ·
+    <a href="https://github.com/SayanNnd/Dost/releases/tag/v1.0">v1.0 release notes</a> ·
     <a href="docs/PRIVACY.md">Privacy</a>
   </p>
 </div>
@@ -23,17 +23,17 @@ Say that in Hinglish with your inbox open. Dost reads the page, opens Compose, f
 
 ## Downloads
 
-Choose a **v0.4** build below or [let the website pick one for this device](https://dost-friend.vercel.app/). The public builds come from `main`. The desktop app displays **1.1.0**. See [all releases](https://github.com/SayanNnd/Dost/releases) for earlier builds or [build from source](#build-and-test-from-source) to test this checkout.
+Choose a **v1.0** build below or [let the website pick one for this device](https://dost-friend.vercel.app/). The public builds come from `main`. The desktop app displays **1.1.0**. See [all releases](https://github.com/SayanNnd/Dost/releases) for earlier builds or [build from source](#build-and-test-from-source) to test this checkout.
 
 | Platform | Download | What to expect |
 | --- | --- | --- |
-| Windows 10 or 11 | [Installer](https://github.com/SayanNnd/Dost/releases/download/v0.4/Dost-Setup-1.1.0.exe) · [Portable EXE](https://github.com/SayanNnd/Dost/releases/download/v0.4/Dost-1.1.0-portable.exe) | Control desktop programs and websites. The installer upgrades Dost in place and keeps your settings. |
-| Chrome 116+ on desktop | [Extension ZIP](https://github.com/SayanNnd/Dost/releases/download/v0.4/Dost-extension.zip) | Work inside Chrome tabs. Install the unpacked extension manually. |
-| Linux x86-64 · Preview | [Debian package](https://github.com/SayanNnd/Dost/releases/download/v0.4/Dost-1.1.0-linux-x86_64.deb) · [AppImage](https://github.com/SayanNnd/Dost/releases/download/v0.4/Dost-1.1.0-linux-x86_64.AppImage) | Ubuntu 24.04 or newer. Driver tests passed on X11. Real desktops and Wayland remain untested. |
-| Android 11+ · Preview | [Android APK](https://github.com/SayanNnd/Dost/releases/download/v0.4/Dost-android-preview.apk) | Talk or type in chat. Controlling other apps requires the Dost accessibility service. |
+| Windows 10 or 11 | [Installer](https://github.com/SayanNnd/Dost/releases/download/v1.0/Dost-Setup-1.1.0.exe) · [Portable EXE](https://github.com/SayanNnd/Dost/releases/download/v1.0/Dost-1.1.0-portable.exe) | Control desktop programs and websites. The installer upgrades Dost in place and keeps your settings. |
+| Chrome 116+ on desktop | [Extension ZIP](https://github.com/SayanNnd/Dost/releases/download/v1.0/Dost-extension.zip) | Work inside Chrome tabs. Install the unpacked extension manually. |
+| Linux x86-64 · Preview | [Debian package](https://github.com/SayanNnd/Dost/releases/download/v1.0/Dost-1.1.0-linux-x86_64.deb) · [AppImage](https://github.com/SayanNnd/Dost/releases/download/v1.0/Dost-1.1.0-linux-x86_64.AppImage) | Ubuntu 24.04 or newer. Driver tests passed on X11. Real desktops and Wayland remain untested. |
+| Android 11+ · Preview | [Android APK](https://github.com/SayanNnd/Dost/releases/download/v1.0/Dost-android-preview.apk) | Talk or type in chat. Controlling other apps requires the Dost accessibility service. |
 
 > [!IMPORTANT]
-> The [Dost Noncommercial License 1.1](#license) prohibits commercial use and AI training on new work. The v0.4 downloads retain their [MIT license](https://github.com/SayanNnd/Dost/blob/v0.4/LICENSE). Live requests require a [Sarvam API key](https://indus.sarvam.ai/key-management) and may incur charges. To explore without a key, [play the scripted demo](https://dost-friend.vercel.app/#try) or [run the local preview](#verify-the-results).
+> The [Dost Noncommercial License 1.1](#license) prohibits commercial use and AI training on new work and covers v1.0. Dost v0.4 retains its [MIT license](https://github.com/SayanNnd/Dost/blob/v0.4/LICENSE). Live requests require a [Sarvam API key](https://indus.sarvam.ai/key-management) and may incur charges. To explore without a key, [play the scripted demo](https://dost-friend.vercel.app/#try) or [run the local preview](#verify-the-results).
 
 ## Try it
 
@@ -41,9 +41,11 @@ Choose a **v0.4** build below or [let the website pick one for this device](http
 
 ### Windows
 
-1. Open `Dost-Setup-1.1.0.exe`. The installer is unsigned, so verify that it came from the [official release](https://github.com/SayanNnd/Dost/releases/tag/v0.4) before running it. For a portable session, open the portable EXE instead.
+1. Open `Dost-Setup-1.1.0.exe`. The installer is unsigned, so verify that it came from the [official release](https://github.com/SayanNnd/Dost/releases/tag/v1.0) before running it. For a portable session, open the portable EXE instead.
 2. Paste your Sarvam key, choose a language and a bird, then enable **Ask me every time** in the welcome tour.
 3. Press **Ctrl+Shift+Space** to talk. Press it again to stop.
+
+On a new install, Dost downloads a 250 MB model from this repository once. It runs on your computer and double-checks a spoken yes. Dost works without it in the meantime and skips the download on a metered connection.
 
 **Quick Windows demo** · Open a blank Notepad window, press **Ctrl+Shift+Space** and say *“Shopping list likho, har cheez alag line pe. Doodh, atta, chai.”* Check for three editable lines in Notepad.
 
@@ -57,7 +59,7 @@ Choose a **v0.4** build below or [let the website pick one for this device](http
 
 **Linux.** From the download directory, run `sudo apt install ./Dost-1.1.0-linux-x86_64.deb` or make the AppImage executable with `chmod +x Dost-1.1.0-linux-x86_64.AppImage` and launch it. Check the [Linux desktop requirements](docs/LINUX.md) for accessibility and screen sharing support.
 
-**Android.** Removing an older preview **deletes its settings**. Save anything you need before uninstalling it, then install the APK. Enter your key and follow the tour to enable app control. Tap the microphone to start or stop a conversation, or type a task under **Do it** in Chat. The v0.4 APK has emulator coverage. The [Android testing notes](docs/MOBILE.md#tried-on-a-real-phone) describe separate typed trials on one phone. Real voice use remains unverified.
+**Android.** Removing an older preview **deletes its settings**. Save anything you need before uninstalling it, then install the APK. Enter your key and follow the tour to enable app control. Tap the microphone to start or stop a conversation, or type a task under **Do it** in Chat. The v1.0 APK passed automated tests with a simulated phone. The [Android testing notes](docs/MOBILE.md#tried-on-a-real-phone) describe separate typed trials on one phone. Real voice use remains unverified.
 
 ## Working with Dost
 
