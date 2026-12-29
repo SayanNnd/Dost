@@ -1,6 +1,6 @@
 """Measures Sarvam Prism on the development replies, with the request that Dost sends today.
 
-The texts of the request come from the Rust code each time (fn read_reply and fn read in crates/core/src/agent/safety.rs,
+The texts of the request come from the Rust code each time (fn read_permission and fn read in crates/core/src/agent/safety.rs,
 the body in crates/core/src/sarvam/decide.rs), so this script has no second copy of them. It needs the key, so it runs
 on a computer of the team, never on the build machine. Load the key only for this one command:
   ( set -a; . path/to/sarvam.env; set +a; exec python3 training/baseline.py )
@@ -22,14 +22,14 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parent
 RESULTS = HERE / "results"
 RUPEES_PER_TOKEN = 4 / 1_000_000  # Prism: ₹4 for 1 million tokens, the team's note of 24 December 2026.
-STRING = r'"((?:[^"\\]|\\.)*)"'
+STRING = r'"((?:[^"\\]|\\[\s\S])*)"'  # Also with a line break after a backslash, as Rust permits.
 
 
 def app_request():
     """The address, the model, the instructions, the four criteria and the limit for a yes, as the app has them."""
     safety, decide, settings = (Path(REPO, p).read_text(encoding="utf-8") for p in ("crates/core/src/agent/safety.rs", "crates/core/src/sarvam/decide.rs", "crates/core/src/settings.rs"))
-    text = lambda s: json.loads(f'"{s}"')
-    ask, yes = re.search(r"pub async fn read_reply\(.*?let ask = " + STRING + r";\s*read\(decide, question, reply, ask, " + STRING + r"\)", safety, re.S).groups()
+    text = lambda s: json.loads('"' + re.sub(r"\\\n\s*", "", s) + '"')
+    ask, yes = re.search(r"\nasync fn read_permission\((?:(?!\n}).)*?let ask = " + STRING + r";(?:(?!\n}).)*?read\(decide, question, reply, ask, " + STRING + r"\)", safety, re.S).groups()
     read_fn = re.search(r"\nasync fn read\(.*?\n}\n", safety, re.S).group(0)
     # The shape of the request. If the code changes it, this script must change too.
     shape = ['json!({ "question": question, "reply": reply })', 'json!({ "answer": {', '"type": "choice",', '"instructions": ask,', '"yes": yes,']
