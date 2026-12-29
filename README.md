@@ -33,7 +33,7 @@ Choose a **v0.4** build below or [let the website pick one for this device](http
 | Android 11+ · Preview | [Android APK](https://github.com/SayanNnd/Dost/releases/download/v0.4/Dost-android-preview.apk) | Talk or type in chat. Controlling other apps requires the Dost accessibility service. |
 
 > [!IMPORTANT]
-> The [Dost Noncommercial License](#license) covers new work on main. The v0.4 downloads retain their [MIT license](https://github.com/SayanNnd/Dost/blob/v0.4/LICENSE). Live requests require a [Sarvam API key](https://indus.sarvam.ai/key-management) and may incur charges. To explore without a key, [play the scripted demo](https://dost-friend.vercel.app/#try) or [run the local preview](#verify-the-results).
+> The [Dost Noncommercial License 1.1](#license) prohibits commercial use and AI training on new work. The v0.4 downloads retain their [MIT license](https://github.com/SayanNnd/Dost/blob/v0.4/LICENSE). Live requests require a [Sarvam API key](https://indus.sarvam.ai/key-management) and may incur charges. To explore without a key, [play the scripted demo](https://dost-friend.vercel.app/#try) or [run the local preview](#verify-the-results).
 
 ## Try it
 
@@ -168,8 +168,10 @@ In development · [Android](docs/MOBILE.md) · [Fine-tuned model](docs/MODEL.md)
 
 ## License
 
-Copyright © 2026 SkyDost Team. The [Dost Noncommercial License 1.0](LICENSE) permits personal and other noncommercial use, forks, pull requests and custom builds. You can publish free modifications and unofficial releases under the same terms. Keep the license and notices, identify your version as unofficial and describe your changes.
+Copyright © 2026 SkyDost Team. The [Dost Noncommercial License 1.1](LICENSE) permits personal and other noncommercial use, forks, pull requests and custom builds. You can publish free modifications and unofficial releases under the same terms. Keep the license and notices, identify your version as unofficial and describe your changes.
 
 Commercial use and monetization require separate written permission. This includes internal business use, paid services, ads, subscriptions and donations tied to Dost. You can pay for your own Sarvam API usage.
 
-Earlier MIT grants, including [v0.4](https://github.com/SayanNnd/Dost/blob/v0.4/LICENSE), remain valid. Third-party components keep their own licenses.
+**No AI training.** Section 4 prohibits using covered code, documentation, artwork or other project material to train or fine-tune models without separate written permission. This includes preparing training datasets for others, even for noncommercial research. You can use AI development tools if they do not train on the project.
+
+Earlier permissions under [version 1.0](https://github.com/SayanNnd/Dost/blob/b0ab1f4c6ac76af59d0978cd74d6bb841aefb0db/LICENSE) remain in effect for copies received under those terms. Earlier MIT grants, including [v0.4](https://github.com/SayanNnd/Dost/blob/v0.4/LICENSE), remain valid. Third-party components keep their own licenses.

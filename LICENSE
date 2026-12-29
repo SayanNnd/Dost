@@ -1,4 +1,4 @@
-Dost Noncommercial License 1.0
+Dost Noncommercial License 1.1 (No AI Training)
 
 Copyright (c) 2026 SkyDost Team. All rights reserved except as granted below.
 
@@ -39,7 +39,27 @@ is allowed for otherwise permitted use. You may not pass those costs on
 to users as a condition of access. Commercial use requires separate written
 permission from the relevant copyright holders.
 
-4. Sharing copies and changes
+4. No AI training or training datasets
+
+Without separate written permission from the relevant copyright holders,
+you may not use any part of the Software to train, pretrain, fine-tune,
+distill or otherwise teach an artificial intelligence or machine learning
+model. This applies to commercial and noncommercial projects, including
+research, whether you act for yourself or for someone else.
+
+You may not scrape, mine, collect, transform or supply the Software for
+those purposes. This includes adding it to a training dataset, generating
+synthetic training examples from it or asking a provider to train on it.
+The copyright holders expressly reserve text and data mining rights for
+these purposes under Article 4(3) of EU Directive 2019/790 and similar laws,
+to the extent permitted by law.
+
+Running Dost or using an existing model to help with permitted development
+is allowed under this license when the Software is not used for training.
+This section does not restrict independent data you own or have permission
+to use.
+
+5. Sharing copies and changes
 
 When distributing source or builds, include this entire license and keep
 all copyright, attribution and third-party notices. For a build, you may
@@ -50,20 +70,20 @@ they are unofficial. Distribute the Software and your modifications to it
 under these same terms. Do not imply endorsement by the original authors.
 You may publish a free build without publishing its source code.
 
-5. Contributions
+6. Contributions
 
 You retain ownership of your contributions. By intentionally submitting a
 contribution for inclusion in Dost, you license it under these same terms
 unless you and the project agree otherwise in writing. Submit only material
 you have the right to contribute.
 
-6. Termination
+7. Termination
 
 Your permissions under this license end automatically if you violate its
 terms. This does not terminate the rights of recipients who comply with
 this license or affect permissions granted under a separate license.
 
-7. Warranty and liability
+8. Warranty and liability
 
 To the extent permitted by law, the Software is provided "as is", without
 warranty of any kind, express or implied, including merchantability,

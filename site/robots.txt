@@ -1,0 +1,8 @@
+# Training crawlers and datasets. See section 4 of the Dost license.
+User-agent: ClaudeBot
+User-agent: GPTBot
+User-agent: Google-Extended
+User-agent: Applebot-Extended
+User-agent: CCBot
+User-agent: meta-externalagent
+Disallow: /
