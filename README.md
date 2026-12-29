@@ -27,10 +27,10 @@ Choose a **v1.0** build below or [let the website pick one for this device](http
 
 | Platform | Download | What to expect |
 | --- | --- | --- |
-| Windows 10 or 11 | [Installer](https://github.com/SayanNnd/Dost/releases/download/v1.0/Dost-Setup-1.1.0.exe) · [Portable EXE](https://github.com/SayanNnd/Dost/releases/download/v1.0/Dost-1.1.0-portable.exe) | Control desktop programs and websites. The installer upgrades Dost in place and keeps your settings. |
-| Chrome 116+ on desktop | [Extension ZIP](https://github.com/SayanNnd/Dost/releases/download/v1.0/Dost-extension.zip) | Work inside Chrome tabs. Install the unpacked extension manually. |
-| Linux x86-64 · Preview | [Debian package](https://github.com/SayanNnd/Dost/releases/download/v1.0/Dost-1.1.0-linux-x86_64.deb) · [AppImage](https://github.com/SayanNnd/Dost/releases/download/v1.0/Dost-1.1.0-linux-x86_64.AppImage) | Ubuntu 24.04 or newer. Driver tests passed on X11. Real desktops and Wayland remain untested. |
-| Android 11+ · Preview | [Android APK](https://github.com/SayanNnd/Dost/releases/download/v1.0/Dost-android-preview.apk) | Talk or type in chat. Controlling other apps requires the Dost accessibility service. |
+| Windows 10 or 11 | [Installer](https://github.com/SayanNnd/Dost/releases/download/v1.0/Dost-Setup-v1.0.0.exe) · [Portable EXE](https://github.com/SayanNnd/Dost/releases/download/v1.0/Dost-v1.0.0-portable.exe) | Control desktop programs and websites. The installer upgrades Dost in place and keeps your settings. |
+| Chrome 116+ on desktop | [Extension ZIP](https://github.com/SayanNnd/Dost/releases/download/v1.0/Dost-v1.0.0-extension.zip) | Work inside Chrome tabs. Install the unpacked extension manually. |
+| Linux x86-64 · Preview | [Debian package](https://github.com/SayanNnd/Dost/releases/download/v1.0/Dost-v1.0.0-linux-x86_64.deb) · [AppImage](https://github.com/SayanNnd/Dost/releases/download/v1.0/Dost-v1.0.0-linux-x86_64.AppImage) | Ubuntu 24.04 or newer. Driver tests passed on X11. Real desktops and Wayland remain untested. |
+| Android 11+ · Preview | [Android APK](https://github.com/SayanNnd/Dost/releases/download/v1.0/Dost-v1.0.0-android-preview.apk) | Talk or type in chat. Controlling other apps requires the Dost accessibility service. |
 
 > [!IMPORTANT]
 > The [Dost Noncommercial License 1.1](#license) prohibits commercial use and AI training on new work and covers v1.0. Dost v0.4 retains its [MIT license](https://github.com/SayanNnd/Dost/blob/v0.4/LICENSE). Live requests require a [Sarvam API key](https://indus.sarvam.ai/key-management) and may incur charges. To explore without a key, [play the scripted demo](https://dost-friend.vercel.app/#try) or [run the local preview](#verify-the-results).
@@ -41,7 +41,7 @@ Choose a **v1.0** build below or [let the website pick one for this device](http
 
 ### Windows
 
-1. Open `Dost-Setup-1.1.0.exe`. The installer is unsigned, so verify that it came from the [official release](https://github.com/SayanNnd/Dost/releases/tag/v1.0) before running it. For a portable session, open the portable EXE instead.
+1. Open `Dost-Setup-v1.0.0.exe`. The installer is unsigned, so verify that it came from the [official release](https://github.com/SayanNnd/Dost/releases/tag/v1.0) before running it. For a portable session, open the portable EXE instead.
 2. Paste your Sarvam key, choose a language and a bird, then enable **Ask me every time** in the welcome tour.
 3. Press **Ctrl+Shift+Space** to talk. Press it again to stop.
 
@@ -51,13 +51,13 @@ On a new install, Dost downloads a 250 MB model from this repository once. It ru
 
 ### Chrome
 
-1. Unzip `Dost-extension.zip`. Open `chrome://extensions`, enable **Developer mode**, select **Load unpacked** and choose the folder containing `manifest.json`.
+1. Unzip `Dost-v1.0.0-extension.zip`. Open `chrome://extensions`, enable **Developer mode**, select **Load unpacked** and choose the folder containing `manifest.json`.
 2. Paste your key, allow microphone access, turn off **Skip per-action prompts for authorized actions** and click **Save**.
 3. Press **Ctrl+Shift+9** or open Dost from the toolbar. On Mac, check `chrome://extensions/shortcuts` for the assigned shortcut.
 
 ### Linux and Android previews
 
-**Linux.** From the download directory, run `sudo apt install ./Dost-1.1.0-linux-x86_64.deb` or make the AppImage executable with `chmod +x Dost-1.1.0-linux-x86_64.AppImage` and launch it. Check the [Linux desktop requirements](docs/LINUX.md) for accessibility and screen sharing support.
+**Linux.** From the download directory, run `sudo apt install ./Dost-v1.0.0-linux-x86_64.deb` or make the AppImage executable with `chmod +x Dost-v1.0.0-linux-x86_64.AppImage` and launch it. Check the [Linux desktop requirements](docs/LINUX.md) for accessibility and screen sharing support.
 
 **Android.** Removing an older preview **deletes its settings**. Save anything you need before uninstalling it, then install the APK. Enter your key and follow the tour to enable app control. Tap the microphone to start or stop a conversation, or type a task under **Do it** in Chat. The v1.0 APK passed automated tests with a simulated phone. The [Android testing notes](docs/MOBILE.md#tried-on-a-real-phone) describe separate typed trials on one phone. Real voice use remains unverified.
 
